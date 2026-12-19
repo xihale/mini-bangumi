@@ -120,10 +120,11 @@ class ApiClient(
         createBgmHttpClient(
             connectTimeoutMillis = WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS,
             socketTimeoutMillis = WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS,
-            poolKey = POOL_API_BACKGROUND,
+            // 复用关键 API 连接池以共享启动期预热的 bgm.tv HTTP/2 长连接，同时保持独立低并发 Dispatcher。
+            poolKey = POOL_API_CRITICAL,
             maxRequests = BACKGROUND_MAX_REQUESTS,
             maxRequestsPerHost = BACKGROUND_MAX_REQUESTS_PER_HOST,
-            maxIdleConnections = BACKGROUND_MAX_IDLE_CONNECTIONS,
+            maxIdleConnections = CRITICAL_MAX_IDLE_CONNECTIONS,
         )
     }
 

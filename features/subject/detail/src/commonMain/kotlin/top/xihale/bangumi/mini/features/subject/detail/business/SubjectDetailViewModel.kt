@@ -41,6 +41,8 @@ import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -211,7 +213,7 @@ class SubjectDetailViewModel(
         detailDeferred: CompletableDeferred<ComposeSubject?>,
         shouldFetchEpisodes: Boolean,
     ) {
-        secondaryJob = viewModelScope.launch {
+        secondaryJob = viewModelScope.launch(Dispatchers.IO) {
             intent {
                 if (generation != refreshGeneration) return@intent
                 reduceData { state.copy(previewLoading = LoadingState.Loading) }

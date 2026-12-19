@@ -196,6 +196,7 @@ actual object System {
             engine {
                 config {
                     connectionPool(getOrCreateConnectionPool(poolKey, maxIdleConnections))
+                    pingInterval(H2_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
                     dispatcher(
                         Dispatcher().apply {
                             this.maxRequests = maxRequests
@@ -488,5 +489,6 @@ actual object System {
 
     private const val MAX_CF_PROBE_CONCURRENCY = 12
     private const val CF_WARM_VERIFY_COUNT = 8
-    private const val CONNECTION_KEEP_ALIVE_MINUTES = 5L
+    private const val CONNECTION_KEEP_ALIVE_MINUTES = 10L
+    private const val H2_PING_INTERVAL_SECONDS = 30L
 }

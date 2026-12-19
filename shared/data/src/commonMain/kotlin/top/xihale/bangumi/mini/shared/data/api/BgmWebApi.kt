@@ -38,7 +38,7 @@ interface BgmWebApi {
     /**
      * 主页
      */
-    @GET("/")
+    @GET(".")
     suspend fun fetchMain(): Document
 
     /**

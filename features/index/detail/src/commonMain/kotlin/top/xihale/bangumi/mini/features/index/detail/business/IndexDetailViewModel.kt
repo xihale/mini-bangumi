@@ -43,6 +43,8 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -93,7 +95,7 @@ class IndexDetailViewModel(
         val generation = ++refreshGeneration
         secondaryJob?.cancel()
 
-        secondaryJob = viewModelScope.launch {
+        secondaryJob = viewModelScope.launch(Dispatchers.IO) {
             indexRepository.fetchIndexComments(args.id)
                 .onSuccess { comments ->
                     intent {

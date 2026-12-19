@@ -1,6 +1,9 @@
 package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
+import io.ktor.http.HttpStatusCode
+import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebPath
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
@@ -79,6 +82,8 @@ class SubjectRepositoryImpl(
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
+    private val paradeMissingMutex = Mutex()
+    private val paradeMissingUntil = mutableMapOf<Long, Long>()
     private val sortedCollectionCacheMutex = Mutex()
     private val sortedCollectionCache = mutableMapOf<SortedCollectionCacheKey, List<ComposeSubjectRelation>>()
 
@@ -431,12 +436,37 @@ class SubjectRepositoryImpl(
             else -> error("不支持的列表类型: ${param.type}")
         }
 
-    override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> =
-        singleFlight.execute("subject_parade:$subjectId") {
-            client.requestChoreApi {
-                fetchSubjectParade(subjectId)
+    override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> {
+        val now = System.currentTimeMillis()
+        val isNegativeCached = paradeMissingMutex.withLock {
+            val expireAt = paradeMissingUntil[subjectId] ?: return@withLock false
+            if (now < expireAt) {
+                true
+            } else {
+                paradeMissingUntil.remove(subjectId)
+                false
             }
         }
+        if (isNegativeCached) {
+            return Result.success(ComposeParade.Empty)
+        }
+        return singleFlight.execute("subject_parade:$subjectId") {
+            client.requestChoreApi {
+                try {
+                    fetchSubjectParade(subjectId)
+                } catch (e: ApiHttpException) {
+                    if (e.code == HttpStatusCode.NotFound.value) {
+                        paradeMissingMutex.withLock {
+                            paradeMissingUntil[subjectId] = System.currentTimeMillis() + PARADE_MISSING_CACHE_TTL_MS
+                        }
+                        ComposeParade.Empty
+                    } else {
+                        throw e
+                    }
+                }
+            }
+        }
+    }
 
     override suspend fun submitEpisodeCommentReaction(commentId: Long, value: String?): Result<Unit> = client.requestNextEpisodeApi {
         if (value.isNullOrBlank()) {
@@ -627,5 +657,6 @@ class SubjectRepositoryImpl(
         const val NEXT_MAX_PAGE_SIZE = 100
         const val MAX_LOCAL_SORT_COUNT = 1000
         const val MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH = 3
+        const val PARADE_MISSING_CACHE_TTL_MS = 24L * 60 * 60 * 1000
     }
 }

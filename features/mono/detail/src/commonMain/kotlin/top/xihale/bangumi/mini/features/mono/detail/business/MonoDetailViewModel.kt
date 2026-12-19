@@ -40,6 +40,8 @@ import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
@@ -150,7 +152,7 @@ class MonoDetailViewModel(
         secondaryJob?.cancel()
         val detailDeferred = CompletableDeferred<ComposeMono?>()
 
-        secondaryJob = viewModelScope.launch {
+        secondaryJob = viewModelScope.launch(Dispatchers.IO) {
             supervisorScope {
                 launch {
                     val castsResult = if (args.type == MonoType.CHARACTER) {
