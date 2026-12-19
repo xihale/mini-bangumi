@@ -42,7 +42,6 @@ espressoCore = "3.7.0"
 profileinstaller = "1.4.1"
 compose-markdown = "0.46.0"
 conscrypt = "2.10.0"
-avifCoder = "3.0.0"
 
 [libraries]
 gradle-plugin-compose-compiler = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin-compose-compiler" }
@@ -171,7 +170,6 @@ filekit-coil = { module = "io.github.vinceglb:filekit-coil", version.ref = "file
 krop = { module = "com.attafitamim.krop:core", version.ref = "krop" }
 krop-file = { module = "com.attafitamim.krop:extensions-filekit", version.ref = "krop" }
 
-avif-coder = { module = "io.github.awxkee:avif-coder-coil", version.ref = "avifCoder" }
 
 
 [bundles]

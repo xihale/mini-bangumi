@@ -11,7 +11,6 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
-            implementation(libs.avif.coder)
             implementation(libs.androidx.webkit)
             implementation(libs.conscrypt.android)
         }

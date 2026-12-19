@@ -30,7 +30,6 @@ import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedState
 import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedViewModel
 import com.xiaoyv.bangumi.shared.data.manager.shared.SharedEvent
 import com.xiaoyv.bangumi.shared.data.manager.shared.SharedViewModel
-import com.xiaoyv.bangumi.shared.libnative.avif.AvifDecoderFactory
 import com.xiaoyv.bangumi.shared.libnative.gif.addPlatformGifSupport
 import com.xiaoyv.bangumi.shared.ui.component.action.LocalActionHandler
 import com.xiaoyv.bangumi.shared.ui.component.action.rememberAppActionHandler
@@ -68,7 +67,6 @@ fun App() = KoinApplication(configuration = koinConfiguration(declaration = { in
             .components {
                 add(KtorNetworkFetcherFactory(apiClient.imageHttpClient))
                 add(ImageInterceptor)
-                add(AvifDecoderFactory.create(context))
                 addPlatformGifSupport()
             }
             .memoryCachePolicy(CachePolicy.ENABLED)
