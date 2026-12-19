@@ -438,12 +438,18 @@ class SubjectRepositoryImpl(
 
     override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> {
         val now = System.currentTimeMillis()
+        val cacheKey = "$PARADE_MISSING_CACHE_KEY_PREFIX$subjectId"
         val isNegativeCached = paradeMissingMutex.withLock {
-            val expireAt = paradeMissingUntil[subjectId] ?: return@withLock false
-            if (now < expireAt) {
+            val memExpireAt = paradeMissingUntil[subjectId]
+            if (memExpireAt != null) {
+                if (now < memExpireAt) return@withLock true
+                paradeMissingUntil.remove(subjectId)
+            }
+            val diskExpireAt = databaseRepository.getLong(cacheKey, 0L)
+            if (diskExpireAt > now) {
+                putParadeMissingMemoryLocked(subjectId, diskExpireAt)
                 true
             } else {
-                paradeMissingUntil.remove(subjectId)
                 false
             }
         }
@@ -456,9 +462,11 @@ class SubjectRepositoryImpl(
                     fetchSubjectParade(subjectId)
                 } catch (e: ApiHttpException) {
                     if (e.code == HttpStatusCode.NotFound.value) {
+                        val expireAt = System.currentTimeMillis() + PARADE_MISSING_CACHE_TTL_MS
                         paradeMissingMutex.withLock {
-                            paradeMissingUntil[subjectId] = System.currentTimeMillis() + PARADE_MISSING_CACHE_TTL_MS
+                            putParadeMissingMemoryLocked(subjectId, expireAt)
                         }
+                        databaseRepository.put(cacheKey, expireAt)
                         ComposeParade.Empty
                     } else {
                         throw e
@@ -466,6 +474,20 @@ class SubjectRepositoryImpl(
                 }
             }
         }
+    }
+
+    /**
+     * 写入巡礼 404 负缓存到有界内存表（调用方需持有 [paradeMissingMutex]）。
+     *
+     * @param subjectId 条目 ID。
+     * @param expireAt 过期时间戳（Unix 毫秒）。
+     */
+    private fun putParadeMissingMemoryLocked(subjectId: Long, expireAt: Long) {
+        if (paradeMissingUntil.size >= MAX_PARADE_MISSING_MEMORY_ENTRIES && subjectId !in paradeMissingUntil) {
+            val oldestKey = paradeMissingUntil.keys.firstOrNull()
+            if (oldestKey != null) paradeMissingUntil.remove(oldestKey)
+        }
+        paradeMissingUntil[subjectId] = expireAt
     }
 
     override suspend fun submitEpisodeCommentReaction(commentId: Long, value: String?): Result<Unit> = client.requestNextEpisodeApi {
@@ -658,5 +680,7 @@ class SubjectRepositoryImpl(
         const val MAX_LOCAL_SORT_COUNT = 1000
         const val MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH = 3
         const val PARADE_MISSING_CACHE_TTL_MS = 24L * 60 * 60 * 1000
+        const val PARADE_MISSING_CACHE_KEY_PREFIX = "PARADE_MISS_"
+        const val MAX_PARADE_MISSING_MEMORY_ENTRIES = 500
     }
 }

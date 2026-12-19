@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -333,6 +334,40 @@ class MultiLevelCacheTest {
         assertEquals(0, afterClear.stats.l2Entries)
         assertEquals(0L, afterClear.stats.l2Bytes)
         assertTrue(afterClear.namespaces.isEmpty())
+    }
+
+    @Test
+    fun concurrentReadsAndInvalidationsWithAsyncTouchStayConsistent() = runBlocking {
+        val (cache, _) = createCache()
+        val subjectOptions = CacheOptions(namespace = CacheNamespace.SUBJECT, ttlMs = 60_000L)
+        val keys = (1..16).map { CacheKey.build(CacheNamespace.SUBJECT, it) }
+
+        keys.forEachIndexed { idx, key ->
+            cache.putJson(key = key, value = SamplePayload(idx, "payload-$idx"), options = subjectOptions)
+        }
+
+        // 并发读取（触发异步批量 touch）并穿插写入与局部失效，确认无死锁与状态损坏
+        val jobs = (1..24).map { worker ->
+            async(Dispatchers.Default) {
+                val key = keys[worker % keys.size]
+                repeat(10) {
+                    cache.getJson<SamplePayload>(key, subjectOptions)
+                }
+            }
+        }
+        val writer = async(Dispatchers.Default) {
+            repeat(8) { round ->
+                val target = keys[round % keys.size]
+                cache.putJson(key = target, value = SamplePayload(round, "updated-$round"), options = subjectOptions)
+            }
+        }
+        jobs.awaitAll()
+        writer.await()
+
+        cache.invalidateNamespace(CacheNamespace.SUBJECT)
+        val afterInvalidate = cache.details()
+        assertEquals(0, afterInvalidate.stats.l1Entries)
+        assertEquals(0, afterInvalidate.stats.l2Entries)
     }
 
     @Serializable

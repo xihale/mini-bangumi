@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -107,7 +107,7 @@ import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTrackingBar
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 
 /**
  * [SubjectDetailMainScreen]
@@ -120,46 +120,69 @@ fun SubjectDetailMainScreen(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
+    val listState = rememberScrollUpLazyListState()
+    val hasEpisodeSection = state.subject.type == SubjectType.MUSIC
+        || state.subject.type == SubjectType.REAL
+        || state.subject.type == SubjectType.ANIME
+    val hasVisualMediaSection = state.subject.type == SubjectType.REAL || state.subject.type == SubjectType.ANIME
 
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = listState,
+    ) {
         // 收藏
-        SubjectDetailCollection(state, onUiEvent, onActionEvent)
+        item(key = "collection", contentType = "collection") {
+            SubjectDetailCollection(state, onUiEvent, onActionEvent)
+        }
 
         // 章节
-        if (state.subject.type == SubjectType.MUSIC
-            || state.subject.type == SubjectType.REAL
-            || state.subject.type == SubjectType.ANIME
-        ) {
-            SubjectDetailEpisode(state, onUiEvent, onActionEvent)
+        if (hasEpisodeSection) {
+            item(key = "episode", contentType = "episode") {
+                SubjectDetailEpisode(state, onUiEvent, onActionEvent)
+            }
         }
 
         // 描述
-        SubjectDetailSummary(state, onUiEvent, onActionEvent)
+        item(key = "summary", contentType = "summary") {
+            SubjectDetailSummary(state, onUiEvent, onActionEvent)
+        }
         // 标签
-        SubjectDetailTag(state, onUiEvent, onActionEvent)
+        item(key = "tag", contentType = "tag") {
+            SubjectDetailTag(state, onUiEvent, onActionEvent)
+        }
 
-        // 图片预览 | 巡礼数据
-        if (state.subject.type == SubjectType.REAL || state.subject.type == SubjectType.ANIME) {
-            // 图片预览
-            if (state.photo.photos.isNotEmpty()) SubjectDetailPreview(state, onUiEvent, onActionEvent)
-            // 巡礼数据
-            if (state.parade.litePoints.isNotEmpty()) SubjectDetailParade(state, onUiEvent, onActionEvent)
+        // 图片预览 | 巡礼数据（按需组合，避免首屏抢占主线程与图片带宽）
+        if (hasVisualMediaSection && state.photo.photos.isNotEmpty()) {
+            item(key = "preview", contentType = "preview") {
+                SubjectDetailPreview(state, onUiEvent, onActionEvent)
+            }
+        }
+        if (hasVisualMediaSection && state.parade.litePoints.isNotEmpty()) {
+            item(key = "parade", contentType = "parade") {
+                SubjectDetailParade(state, onUiEvent, onActionEvent)
+            }
         }
 
         // 详细信息
-        SubjectDetailInfo(state, onUiEvent, onActionEvent)
+        item(key = "info", contentType = "info") {
+            SubjectDetailInfo(state, onUiEvent, onActionEvent)
+        }
         // 评分
-        SubjectDetailScore(state, onUiEvent, onActionEvent)
+        item(key = "score", contentType = "score") {
+            SubjectDetailScore(state, onUiEvent, onActionEvent)
+        }
         // 相关人物
-        SubjectDetailCharacter(state, onUiEvent, onActionEvent)
+        item(key = "character", contentType = "character") {
+            SubjectDetailCharacter(state, onUiEvent, onActionEvent)
+        }
         // 相关条目
-        SubjectDetailRelated(state, onUiEvent, onActionEvent)
+        item(key = "related", contentType = "related") {
+            SubjectDetailRelated(state, onUiEvent, onActionEvent)
+        }
         // 相关目录
-        SubjectDetailIndexList(state, onUiEvent, onActionEvent)
+        item(key = "index", contentType = "index") {
+            SubjectDetailIndexList(state, onUiEvent, onActionEvent)
+        }
     }
 }
 
