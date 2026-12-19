@@ -157,9 +157,7 @@ private fun SettingsNetworkScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.global_proxy)) }) {
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_tls_fragment),
-                supportingContent = {
-                    Text(text = stringResource(Res.string.settings_proxy_bypass_tip))
-                },
+                description = stringResource(Res.string.settings_proxy_bypass_tip),
                 shape = ListItemDefaults.segmentedShapes(0, 2),
                 value = settings.network.customResolve,
                 onValueChange = {
