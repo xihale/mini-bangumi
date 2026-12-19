@@ -382,7 +382,7 @@
     <string name="settings_live2d_size_175">特大 (175dp)</string>
     <string name="settings_live2d_size_200">超大 (200dp)</string>
     <string name="settings_ui">UI 配置</string>
-    <string name="settings_bar">底栏配置</string>
+    <string name="settings_bar">底栏与主页</string>
     <string name="settings_network">网络配置</string>
     <string name="settings_translate">翻译配置</string>
     <string name="settings_clean_cache">清理缓存</string>
@@ -473,6 +473,18 @@
     <string name="settings_bar_3">首页底栏 Tab-3</string>
     <string name="settings_bar_4">首页底栏 Tab-4</string>
     <string name="settings_bar_5">首页底栏 Tab-5</string>
+    <string name="settings_bar_home_actions">主页快捷入口</string>
+    <string name="settings_bar_home_action_columns">每行个数</string>
+    <string name="settings_bar_editor_reset">恢复默认</string>
+    <string name="settings_bar_canvas_pool_title">组件池（长按拖入画布 / 轻点选择添加）</string>
+    <string name="settings_bar_canvas_drop_remove">松手移出画布</string>
+    <string name="settings_bar_canvas_empty_home">从下方拖入组件到首页</string>
+    <string name="settings_bar_canvas_tip">长按画布内任意组件可自由排序，或在「首页」与「底栏」之间直接互拖；拖回组件池或点 × 移除；点击底栏项可切换冷启动默认 Tab。</string>
+    <string name="settings_bar_canvas_add_home">添加到首页</string>
+    <string name="settings_bar_canvas_add_bottom">添加到底栏</string>
+    <string name="settings_bar_canvas_badge_home">首</string>
+    <string name="settings_bar_canvas_badge_bottom">底</string>
+    <string name="settings_bar_canvas_badge_both">首/底</string>
     <string name="settings_domain_bgm">Bangumi 域</string>
     <string name="settings_domain_bgm_change_title">切换 Bangumi 域名</string>
     <string name="settings_domain_bgm_change_desc">切换域名后需要重新登录，是否继续？</string>
@@ -995,25 +1007,14 @@
     <string name="type_action_listen">听</string>
     <string name="type_action_play">玩</string>
     <string name="type_feature_unset">未设置</string>
-    <string name="type_feature_dollars">Dollars</string>
-    <string name="type_feature_magi">MAGI</string>
-    <string name="type_feature_syncer">豆哔同步</string>
-    <string name="type_feature_anime_yuc">新番</string>
     <string name="type_feature_schedule">每日放送</string>
-    <string name="type_feature_almanac">年鉴</string>
-    <string name="type_feature_wiki">WIKI</string>
     <string name="type_feature_rank">排行榜</string>
     <string name="type_feature_process">追番进度</string>
-    <string name="type_feature_detect_anime">以图搜番</string>
-    <string name="type_feature_detect_character">以图识人</string>
     <string name="type_feature_discover">首页</string>
     <string name="type_feature_hidden">隐藏</string>
     <string name="type_feature_profile">我的</string>
     <string name="type_feature_timeline">时间胶囊</string>
-    <string name="type_feature_rakuen">超展开</string>
-    <string name="type_feature_magnet">搜番资源</string>
     <string name="type_feature_tag">标签</string>
-    <string name="type_feature_pixiv">Pixiv</string>
     <string name="type_feature_subject_browser">条目浏览</string>
     <string name="type_feature_pm">短信</string>
 
@@ -1100,6 +1101,8 @@
     <string name="index_dialog_comment_hint">写点推荐理由或备注…</string>
     <string name="index_dialog_login_required">请先登录后再管理目录</string>
     <string name="index_comment_add">发表留言</string>
+    <string name="subject_tag_loading">正在加载标签…</string>
+    <string name="subject_tag_empty">暂无标签</string>
 
     <!-- 首页模块 -->
     <string name="home_logged_in">已登录</string>
