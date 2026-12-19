@@ -3,15 +3,8 @@ package com.xiaoyv.bangumi.features.main.tab.home.business
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import com.xiaoyv.bangumi.shared.core.types.SubjectType
-import com.xiaoyv.bangumi.shared.core.types.list.ListBlogType
-import com.xiaoyv.bangumi.shared.core.types.list.ListGroupType
 import com.xiaoyv.bangumi.shared.core.types.list.ListIndexType
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
-import com.xiaoyv.bangumi.shared.data.model.emnu.GroupFilterMode
-import com.xiaoyv.bangumi.shared.data.model.request.list.blog.ListBlogParam
-import com.xiaoyv.bangumi.shared.data.model.request.list.group.ListGroupBrowserParam
-import com.xiaoyv.bangumi.shared.data.model.request.list.group.ListGroupParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.index.ListIndexParam
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomeSection
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomepageCard
@@ -38,7 +31,7 @@ data class HomeState(
     /**
      * 下发横向条目数据
      */
-    @SerialName("sections") val sections: List<ComposeHomepageCard> = emptyList(),
+    @SerialName("sections") val sections: SerializeList<ComposeHomepageCard> = persistentListOf(),
 
     /**
      * 追番日程
@@ -50,34 +43,11 @@ data class HomeState(
 ) {
 
     @Composable
-    fun rememberListBlogParam(@SubjectType type: Int): ListBlogParam {
-        return remember(type) {
-            ListBlogParam(
-                type = ListBlogType.BROWSER,
-                browserType = type
-            )
-        }
-    }
-
-    @Composable
     fun rememberListIndexParam(order: String): ListIndexParam {
         return remember(order) {
             ListIndexParam(
                 type = ListIndexType.BROWSER,
                 browserOrder = order
-            )
-        }
-    }
-
-    @Composable
-    fun rememberListGroupParam(sort: String): ListGroupParam {
-        return remember {
-            ListGroupParam(
-                type = ListGroupType.BROWSER,
-                browser = ListGroupBrowserParam(
-                    sort = sort,
-                    mode = GroupFilterMode.All
-                )
             )
         }
     }

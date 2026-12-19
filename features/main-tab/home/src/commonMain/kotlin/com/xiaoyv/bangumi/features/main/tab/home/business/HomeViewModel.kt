@@ -148,7 +148,7 @@ class HomeViewModel(
                 state.copy(
                     hotSubjects = it.data1.toPersistentList(),
                     todayCalendar = todayItems.toPersistentList(),
-                    todayTotal = tomorrowItems.sumOf { section -> section.watchers },
+                    todayTotal = todayItems.sumOf { section -> section.watchers },
                     tomorrowCalendar = tomorrowItems.toPersistentList(),
                     tomorrow = tomorrowItems.sumOf { section -> section.watchers },
                 )

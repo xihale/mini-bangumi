@@ -35,7 +35,8 @@ import com.xiaoyv.bangumi.shared.ui.view.mono.MonoCardItem
 import org.koin.compose.viewmodel.koinViewModel
 import org.orbitmvi.orbit.compose.collectAsState
 
-private const val CONTENT_TYPE_MONO_SECTION = "CONTENT_TYPE_MONO_SECTION"
+private const val CONTENT_TYPE_MONO_HEADER = "CONTENT_TYPE_MONO_HEADER"
+private const val CONTENT_TYPE_MONO_ITEM = "CONTENT_TYPE_MONO_ITEM"
 
 @Composable
 fun HomeMonoScreen(
@@ -79,7 +80,9 @@ private fun HomeMonoScreenContent(
             items = state.sections,
             key = { it.key + ":" + it.item.key },
             span = { if (it.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-            contentType = { CONTENT_TYPE_MONO_SECTION }
+            contentType = {
+                if (it.isHeader) CONTENT_TYPE_MONO_HEADER else CONTENT_TYPE_MONO_ITEM
+            }
         ) {
             HomeMonoScreenSection(
                 item = it,

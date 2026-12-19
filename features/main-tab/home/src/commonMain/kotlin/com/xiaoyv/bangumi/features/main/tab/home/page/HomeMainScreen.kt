@@ -57,7 +57,10 @@ import com.xiaoyv.bangumi.shared.core.types.FeatureType
 import com.xiaoyv.bangumi.shared.core.types.SubjectSortBrowserType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.core.utils.clickWithoutRipped
+import com.xiaoyv.bangumi.shared.data.manager.shared.currentSettings
+import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
 import com.xiaoyv.bangumi.shared.data.model.request.list.subject.SubjectBrowserBody
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomeSection
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomepageCard
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import com.xiaoyv.bangumi.shared.ui.component.image.InfoImage
@@ -71,6 +74,7 @@ import com.xiaoyv.bangumi.shared.ui.component.text.SectionTitle
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeActions
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
+import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
 import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectCardItem
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -123,13 +127,21 @@ fun HomeMainScreen(
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
         ) {
             item(key = CONTENT_TYPE_BANNER, contentType = CONTENT_TYPE_BANNER) {
-                HomeMainBanner(state, onUiEvent, onActionEvent)
+                HomeMainBanner(
+                    hotSubjects = state.hotSubjects,
+                    onUiEvent = onUiEvent,
+                )
             }
             item(key = CONTENT_TYPE_ACTION, contentType = CONTENT_TYPE_ACTION) {
-                HomeMainAction(state, onUiEvent, onActionEvent)
+                HomeMainAction(onUiEvent = onUiEvent)
             }
             item(key = CONTENT_TYPE_CALENDAR, contentType = CONTENT_TYPE_CALENDAR) {
-                HomeMainCalendar(state, onUiEvent, onActionEvent)
+                HomeMainCalendar(
+                    todayCalendar = state.todayCalendar,
+                    todayTotal = state.todayTotal,
+                    tomorrowCalendar = state.tomorrowCalendar,
+                    onUiEvent = onUiEvent,
+                )
             }
 
             items(
@@ -137,7 +149,10 @@ fun HomeMainScreen(
                 contentType = { CONTENT_TYPE_OVERVIEW },
                 key = { it.type }
             ) {
-                HomeMainOverview(state, it, onUiEvent, onActionEvent)
+                HomeMainOverview(
+                    entity = it,
+                    onUiEvent = onUiEvent,
+                )
             }
         }
     }
@@ -145,12 +160,11 @@ fun HomeMainScreen(
 
 @Composable
 fun HomeMainBanner(
-    state: HomeState,
+    hotSubjects: SerializeList<ComposeSubjectRelation>,
     onUiEvent: (HomeEvent.UI) -> Unit,
-    onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
-    if (state.hotSubjects.isEmpty()) return
-    val carouselState = rememberCarouselState { state.hotSubjects.size }
+    if (hotSubjects.isEmpty()) return
+    val carouselState = rememberCarouselState { hotSubjects.size }
     HorizontalCenteredHeroCarousel(
         modifier = Modifier.fillMaxWidth()
             .padding(top = ContentMarginHalf)
@@ -164,7 +178,8 @@ fun HomeMainBanner(
         ),
         contentPadding = PaddingValues(horizontal = ContentMargin),
     ) { index ->
-        val subject = state.hotSubjects[index].subject
+        val subject = hotSubjects[index].subject
+        val quickCollect = LocalSubjectQuickCollect.current
         InfoImage(
             modifier = Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.medium),
             model = subject.images.displayMediumImage,
@@ -180,47 +195,59 @@ fun HomeMainBanner(
             onClick = {
                 onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
             },
+            onLongClick = { quickCollect(subject) },
         )
     }
 }
 
 @Composable
 fun HomeMainAction(
-    state: HomeState,
     onUiEvent: (HomeEvent.UI) -> Unit,
-    onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val settings = currentSettings()
+    val actions = remember(settings.homeTab.homeActions) {
+        val actionMap = mainHomeActions.associateBy { it.type }
+        settings.homeTab.homeActions.mapNotNull { actionMap[it] }
+    }
+
+    if (actions.isEmpty()) return
+
+    val columns = settings.homeTab.homeActionColumns.coerceIn(2, 6)
+    val iconContainerSize = when {
+        columns <= 2 -> 64.dp
+        columns == 3 -> 60.dp
+        columns == 4 -> 56.dp
+        else -> 48.dp
+    }
+    val iconSize = iconContainerSize / 2
 
     AdaptiveGrid(
-        minColumnWidth = 56.dp,
+        minColumnWidth = 48.dp,
+        fixedColumnCount = columns,
         horizontalSpacing = ContentMarginHalf,
         verticalSpacing = ContentMarginHalf,
         modifier = Modifier
             .fillMaxWidth()
             .padding(ContentMargin),
     ) {
-        mainHomeActions.forEach {
+        actions.forEach {
             val label = stringResource(it.label)
 
             HomeActionItem(
                 icon = it.icon,
                 label = label,
+                iconContainerSize = iconContainerSize,
+                iconSize = iconSize,
                 onClick = {
                     when (it.type) {
                         FeatureType.TYPE_SUBJECT_BROWSER -> onUiEvent(
-                            HomeEvent.UI.OnNavScreen(
-                                Screen.SubjectBrowser()
-                            )
+                            HomeEvent.UI.OnNavScreen(Screen.SubjectBrowser())
                         )
 
                         FeatureType.TYPE_TAG -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.TagDetail()))
                         FeatureType.TYPE_SCHEDULE -> onUiEvent(
-                            HomeEvent.UI.OnNavScreen(
-                                Screen.Calendar(
-                                    true
-                                )
-                            )
+                            HomeEvent.UI.OnNavScreen(Screen.Calendar(true))
                         )
 
                         FeatureType.TYPE_RANK -> scope.launch {
@@ -240,6 +267,7 @@ fun HomeMainAction(
 
                         FeatureType.TYPE_TRACKING -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Tracking))
                         FeatureType.TYPE_TIMELINE -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Timeline))
+                        FeatureType.TYPE_SMS -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.MessageMain))
                         else -> Unit
                     }
                 },
@@ -253,6 +281,8 @@ fun HomeMainAction(
 private fun HomeActionItem(
     icon: DrawableResource,
     label: String,
+    iconContainerSize: androidx.compose.ui.unit.Dp,
+    iconSize: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
     Column(
@@ -265,7 +295,7 @@ private fun HomeActionItem(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(iconContainerSize)
                 .background(
                     MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.shapes.medium
@@ -275,7 +305,7 @@ private fun HomeActionItem(
             Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(iconSize),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -291,9 +321,10 @@ private fun HomeActionItem(
 
 @Composable
 fun HomeMainCalendar(
-    state: HomeState,
+    todayCalendar: SerializeList<ComposeHomeSection>,
+    todayTotal: Int,
+    tomorrowCalendar: SerializeList<ComposeHomeSection>,
     onUiEvent: (HomeEvent.UI) -> Unit,
-    onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
@@ -308,8 +339,8 @@ fun HomeMainCalendar(
             modifier = Modifier.padding(horizontal = ContentMargin),
             text = stringResource(
                 Res.string.subject_home_calendar,
-                state.todayCalendar.size,
-                state.todayTotal
+                todayCalendar.size,
+                todayTotal
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -321,13 +352,13 @@ fun HomeMainCalendar(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             items(
-                items = state.todayCalendar,
+                items = todayCalendar,
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_CALENDAR_ITEM }
             ) {
                 SubjectCardItem(
                     modifier = Modifier.width(LayoutGridWidth),
-                    display = remember(it.subject.id) { ComposeSubjectRelation(it.subject) },
+                    display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
                     onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
                 )
@@ -350,13 +381,13 @@ fun HomeMainCalendar(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             items(
-                state.tomorrowCalendar,
+                tomorrowCalendar,
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_CALENDAR_ITEM }
             ) {
                 SubjectCardItem(
                     modifier = Modifier.width(LayoutGridWidth),
-                    display = remember(it.subject.id) { ComposeSubjectRelation(it.subject) },
+                    display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
                     onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
                 )
@@ -367,10 +398,8 @@ fun HomeMainCalendar(
 
 @Composable
 fun HomeMainOverview(
-    state: HomeState,
     entity: ComposeHomepageCard,
     onUiEvent: (HomeEvent.UI) -> Unit,
-    onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
@@ -404,7 +433,7 @@ fun HomeMainOverview(
             ) {
                 SubjectCardItem(
                     modifier = Modifier.width(LayoutGridWidth),
-                    display = remember(it.id) { ComposeSubjectRelation(it) },
+                    display = remember(it) { ComposeSubjectRelation(it) },
                     maxLine = 1,
                     onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id))) },
                 )

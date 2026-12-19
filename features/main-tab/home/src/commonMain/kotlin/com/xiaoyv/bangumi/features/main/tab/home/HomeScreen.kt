@@ -13,7 +13,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,7 +44,6 @@ import com.xiaoyv.bangumi.shared.ui.component.pager.BgmTabHorizontalPager
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeTabs
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -149,16 +147,11 @@ private fun HomeScreenContent(
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
-    val tabs = remember {
-        mainHomeTabs
-            .filter { it.type != HomeTab.GROUP && it.type != HomeTab.BLOG }
-            .toPersistentList()
-    }
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
-        tabs = tabs,
+        tabs = mainHomeTabs,
     ) {
-        when (tabs[it].type) {
+        when (mainHomeTabs[it].type) {
             HomeTab.HOME -> HomeMainScreen(uiState, onUiEvent, onActionEvent)
             HomeTab.MONO -> HomeMonoScreen(onUiEvent, onActionEvent)
             HomeTab.INDEX -> HomeIndexScreen(state, onUiEvent, onActionEvent)

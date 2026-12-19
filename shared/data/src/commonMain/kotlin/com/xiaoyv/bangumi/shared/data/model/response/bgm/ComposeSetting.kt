@@ -9,7 +9,9 @@ import com.xiaoyv.bangumi.shared.core.types.settings.SettingIndication
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingNavigationAnimation
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingTheme
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingUpdateChannel
+import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -60,10 +62,27 @@ data class ComposeSetting(
         @SerialName("tab1") @field:FeatureType val tab1: String = FeatureType.TYPE_HOME,
         @SerialName("tab2") @field:FeatureType val tab2: String = FeatureType.TYPE_TIMELINE,
         @SerialName("tab3") @field:FeatureType val tab3: String = FeatureType.TYPE_SUBJECT_BROWSER,
-        @SerialName("tab4") @field:FeatureType val tab4: String = FeatureType.TYPE_RAKUEN,
+        @SerialName("tab4") @field:FeatureType val tab4: String = FeatureType.TYPE_UNSET,
         @SerialName("tab5") @field:FeatureType val tab5: String = FeatureType.TYPE_PROFILE,
+        @SerialName("homeActions") val homeActions: SerializeList<String> = DefaultHomeActions,
+        @SerialName("homeActionColumns") val homeActionColumns: Int = DefaultHomeActionColumns,
     ) {
         companion object {
+            /**
+             * 首页快捷入口默认每行列数
+             */
+            const val DefaultHomeActionColumns: Int = 4
+
+            /**
+             * 首页快捷入口默认展示项
+             */
+            val DefaultHomeActions: SerializeList<String> = persistentListOf(
+                FeatureType.TYPE_RANK,
+                FeatureType.TYPE_TRACKING,
+                FeatureType.TYPE_SCHEDULE,
+                FeatureType.TYPE_TAG,
+            )
+
             val Default = HomeTabConfig()
         }
     }

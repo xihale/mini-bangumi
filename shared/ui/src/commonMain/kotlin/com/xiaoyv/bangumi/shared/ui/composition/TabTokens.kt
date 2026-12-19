@@ -22,15 +22,12 @@ import com.xiaoyv.bangumi.core_resource.resources.calendar_tuesday
 import com.xiaoyv.bangumi.core_resource.resources.calendar_wednesday
 import com.xiaoyv.bangumi.core_resource.resources.global_all
 import com.xiaoyv.bangumi.core_resource.resources.global_anime
-import com.xiaoyv.bangumi.core_resource.resources.global_blog
 import com.xiaoyv.bangumi.core_resource.resources.global_book
 import com.xiaoyv.bangumi.core_resource.resources.global_game
 import com.xiaoyv.bangumi.core_resource.resources.global_grid
-import com.xiaoyv.bangumi.core_resource.resources.global_group
 import com.xiaoyv.bangumi.core_resource.resources.global_hide
 import com.xiaoyv.bangumi.core_resource.resources.global_home
 import com.xiaoyv.bangumi.core_resource.resources.global_hot
-import com.xiaoyv.bangumi.core_resource.resources.global_hot_group
 import com.xiaoyv.bangumi.core_resource.resources.global_index
 import com.xiaoyv.bangumi.core_resource.resources.global_list
 import com.xiaoyv.bangumi.core_resource.resources.global_music
@@ -55,30 +52,19 @@ import com.xiaoyv.bangumi.core_resource.resources.group_tab_intro
 import com.xiaoyv.bangumi.core_resource.resources.group_tab_members
 import com.xiaoyv.bangumi.core_resource.resources.group_tab_recent_topics
 import com.xiaoyv.bangumi.core_resource.resources.ic_bottom_rank
-import com.xiaoyv.bangumi.core_resource.resources.ic_calendar
-import com.xiaoyv.bangumi.core_resource.resources.ic_chat
-import com.xiaoyv.bangumi.core_resource.resources.ic_dollars
-import com.xiaoyv.bangumi.core_resource.resources.ic_globe
-import com.xiaoyv.bangumi.core_resource.resources.ic_image_search
-import com.xiaoyv.bangumi.core_resource.resources.ic_manage_search
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_browse
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_hidden
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_home
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_message
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_profile
-import com.xiaoyv.bangumi.core_resource.resources.ic_nav_rakuen
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_rank
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_schedule
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_tag
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_timeline
 import com.xiaoyv.bangumi.core_resource.resources.ic_nav_tracking
-import com.xiaoyv.bangumi.core_resource.resources.ic_new
-import com.xiaoyv.bangumi.core_resource.resources.ic_person_search
-import com.xiaoyv.bangumi.core_resource.resources.ic_pixiv
 import com.xiaoyv.bangumi.core_resource.resources.ic_process
 import com.xiaoyv.bangumi.core_resource.resources.ic_show
 import com.xiaoyv.bangumi.core_resource.resources.ic_tag
-import com.xiaoyv.bangumi.core_resource.resources.ic_timeline
 import com.xiaoyv.bangumi.core_resource.resources.pixiv_tab_manga
 import com.xiaoyv.bangumi.core_resource.resources.pixiv_tag_tab_illustrations
 import com.xiaoyv.bangumi.core_resource.resources.search_match_e
@@ -109,15 +95,11 @@ import com.xiaoyv.bangumi.core_resource.resources.type_feature_hidden
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_pm
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_process
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_profile
-import com.xiaoyv.bangumi.core_resource.resources.type_feature_rakuen
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_rank
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_schedule
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_subject_browser
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_tag
 import com.xiaoyv.bangumi.core_resource.resources.type_feature_timeline
-import com.xiaoyv.bangumi.core_resource.resources.type_group_created
-import com.xiaoyv.bangumi.core_resource.resources.type_group_members
-import com.xiaoyv.bangumi.core_resource.resources.type_group_topics
 import com.xiaoyv.bangumi.core_resource.resources.type_interest_doing
 import com.xiaoyv.bangumi.core_resource.resources.type_interest_done
 import com.xiaoyv.bangumi.core_resource.resources.type_interest_drop
@@ -144,7 +126,6 @@ import com.xiaoyv.bangumi.shared.core.types.settings.SettingNavigationAnimation
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingTheme
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingUpdateChannel
 import com.xiaoyv.bangumi.shared.data.model.emnu.GroupMemberRole
-import com.xiaoyv.bangumi.shared.data.model.emnu.GroupSortType
 import com.xiaoyv.bangumi.shared.data.model.request.list.subject.SubjectBrowserBody
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.tab.ComposeDrawableTab
@@ -157,8 +138,6 @@ import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.DrawableResource
 
 object TabTokens {
-    const val TAB_GROUP_HOMEPAGE = "TAB_GROUP_HOT"
-
     val ScreenBrowser = Screen.SubjectBrowser(
         body = SubjectBrowserBody(
             subjectType = SubjectType.ANIME,
@@ -312,43 +291,27 @@ object TabTokens {
     val mainHomeTabs = persistentListOf(
         ComposeTextTab(HomeTab.HOME, Res.string.global_home),
         ComposeTextTab(HomeTab.MONO, Res.string.global_person),
-        ComposeTextTab(HomeTab.BLOG, Res.string.global_blog),
-        ComposeTextTab(HomeTab.GROUP, Res.string.global_group),
         ComposeTextTab(HomeTab.INDEX, Res.string.global_index),
     )
 
     val mainHomeActions = persistentListOf(
-//        createFeature(FeatureType.TYPE_MAGI, Res.drawable.ic_magi),
-        createFeature(FeatureType.TYPE_NEWEST, Res.drawable.ic_new),
-//        createFeature(FeatureType.TYPE_SYNCER, Res.drawable.ic_sync_cloud),
         createFeature(FeatureType.TYPE_RANK, Res.drawable.ic_bottom_rank),
         createFeature(FeatureType.TYPE_TRACKING, Res.drawable.ic_process),
-        createFeature(FeatureType.TYPE_ALMANAC, Res.drawable.ic_calendar),
         createFeature(FeatureType.TYPE_SCHEDULE, Res.drawable.ic_show),
-        createFeature(FeatureType.TYPE_SUBJECT_BROWSER, Res.drawable.ic_globe),
         createFeature(FeatureType.TYPE_TAG, Res.drawable.ic_tag),
-        createFeature(FeatureType.TYPE_DETECT_ANIME, Res.drawable.ic_image_search),
-        createFeature(FeatureType.TYPE_DETECT_CHARACTER, Res.drawable.ic_person_search),
-        createFeature(FeatureType.TYPE_MAGNET, Res.drawable.ic_manage_search),
-        createFeature(FeatureType.TYPE_DOLLARS, Res.drawable.ic_dollars),
-        createFeature(FeatureType.TYPE_TIMELINE, Res.drawable.ic_timeline),
-        createFeature(FeatureType.TYPE_RAKUEN, Res.drawable.ic_chat),
-        createFeature(FeatureType.TYPE_PIXIV, Res.drawable.ic_pixiv),
+        createFeature(FeatureType.TYPE_SUBJECT_BROWSER, Res.drawable.ic_nav_browse),
+        createFeature(FeatureType.TYPE_TIMELINE, Res.drawable.ic_nav_timeline),
+        createFeature(FeatureType.TYPE_SMS, Res.drawable.ic_nav_message),
     )
 
-    val mainHomeBlogFilters = persistentListOf(
-        ComposeTextTab(SubjectType.ANIME, Res.string.global_anime),
-        ComposeTextTab(SubjectType.BOOK, Res.string.global_book),
-        ComposeTextTab(SubjectType.MUSIC, Res.string.global_music),
-        ComposeTextTab(SubjectType.GAME, Res.string.global_game),
-        ComposeTextTab(SubjectType.REAL, Res.string.global_real),
+    val homeActionColumnsItems = persistentListOf(
+        ComposeTextTab(2, labelText = "2"),
+        ComposeTextTab(3, labelText = "3"),
+        ComposeTextTab(4, labelText = "4"),
+        ComposeTextTab(5, labelText = "5"),
+        ComposeTextTab(6, labelText = "6"),
     )
-    val mainHomeGroupFilters = persistentListOf(
-        ComposeTextTab(TAB_GROUP_HOMEPAGE, Res.string.global_hot_group),
-        ComposeTextTab(GroupSortType.TOPICS, Res.string.type_group_topics),
-        ComposeTextTab(GroupSortType.MEMBERS, Res.string.type_group_members),
-        ComposeTextTab(GroupSortType.CREATED, Res.string.type_group_created),
-    )
+
     val mainHomeIndexFilters = persistentListOf(
         ComposeTextTab(IndexOrderType.HOT, Res.string.global_hot),
         ComposeTextTab(IndexOrderType.LATEST, Res.string.global_newest),
