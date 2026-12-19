@@ -156,11 +156,49 @@ actual object System {
     ): List<CloudflareProbeResult> = withContext(Dispatchers.IO) {
         val semaphore = Semaphore(MAX_CF_PROBE_CONCURRENCY)
         val socketFactory = AntiSniSocketFactory(DomainTlsFragmentationPolicy(setOf(host)))
-        coroutineScope {
+        val baseClient = OkHttpClient.Builder()
+            .socketFactory(socketFactory)
+            .sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
+            .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .retryOnConnectionFailure(false)
+            .build()
+
+        // 第一阶段：高并发快筛所有候选 IP（单次建连 + /cdn-cgi/trace）
+        val screened = coroutineScope {
             ips.distinct().map { ip ->
                 async {
                     semaphore.withPermit {
-                        probeSingleCloudflareIp(host, ip, timeoutMillis, socketFactory)
+                        probeSingleCloudflareIp(
+                            host = host,
+                            ip = ip,
+                            baseClient = baseClient,
+                            measureWarmTtfb = false,
+                        )
+                    }
+                }
+            }.awaitAll()
+        }
+            .filter { it.success }
+            .sortedBy { it.rttMillis }
+            .take(CF_WARM_VERIFY_COUNT)
+
+        if (screened.isEmpty()) return@withContext emptyList()
+
+        // 第二阶段：对 Top 候选复测长连接稳态 TTFB，排除偶发低延迟抖动
+        coroutineScope {
+            screened.map { candidate ->
+                async {
+                    semaphore.withPermit {
+                        val verified = probeSingleCloudflareIp(
+                            host = host,
+                            ip = candidate.ip,
+                            baseClient = baseClient,
+                            measureWarmTtfb = true,
+                        )
+                        if (verified.success) verified else candidate
                     }
                 }
             }.awaitAll()
@@ -172,34 +210,41 @@ actual object System {
     private fun probeSingleCloudflareIp(
         host: String,
         ip: String,
-        timeoutMillis: Long,
-        socketFactory: AntiSniSocketFactory,
+        baseClient: OkHttpClient,
+        measureWarmTtfb: Boolean,
     ): CloudflareProbeResult {
         val singleIpDns = object : Dns {
             override fun lookup(hostname: String): List<InetAddress> = listOf(
                 InetAddress.getByAddress(hostname, InetAddress.getByName(ip).address)
             )
         }
-        val client = OkHttpClient.Builder()
+        val client = baseClient.newBuilder()
             .dns(singleIpDns)
-            .socketFactory(socketFactory)
-            .sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
-            .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .followRedirects(false)
-            .retryOnConnectionFailure(false)
             .build()
 
+        val url = "https://$host/cdn-cgi/trace"
         val request = Request.Builder()
-            .url("https://$host/cdn-cgi/trace")
+            .url(url)
             .header("Host", host)
-            .header("Connection", "close")
+            .header("Connection", if (measureWarmTtfb) "keep-alive" else "close")
             .header("User-Agent", "mini-bangumi-cf-probe/1.0")
             .build()
 
-        val startNanos = System.nanoTime()
         return runCatching {
+            if (measureWarmTtfb) {
+                // 先预热连接，再测量稳态 RTT
+                client.newCall(request).execute().use { warmResp ->
+                    if (!warmResp.isSuccessful) {
+                        return@runCatching CloudflareProbeResult(
+                            ip = ip,
+                            rttMillis = Long.MAX_VALUE,
+                            success = false,
+                        )
+                    }
+                    warmResp.body.string()
+                }
+            }
+            val startNanos = System.nanoTime()
             client.newCall(request).execute().use { response ->
                 val body = response.body.string()
                 val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
@@ -220,5 +265,6 @@ actual object System {
         }
     }
 
-    private const val MAX_CF_PROBE_CONCURRENCY = 6
+    private const val MAX_CF_PROBE_CONCURRENCY = 12
+    private const val CF_WARM_VERIFY_COUNT = 8
 }

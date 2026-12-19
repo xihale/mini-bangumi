@@ -145,8 +145,8 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
 
     private companion object {
         const val CF_PROBE_HOST = "lain.bgm.tv"
-        const val CF_PROBE_TIMEOUT_MILLIS = 3_500L
-        const val MAX_CF_CANDIDATE_COUNT = 18
+        const val CF_PROBE_TIMEOUT_MILLIS = 2_500L
+        const val MAX_CF_CANDIDATE_COUNT = 48
         val IPV4_REGEX = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
         /**
