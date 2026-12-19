@@ -5,6 +5,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.xiaoyv.bangumi.shared.resource"
+        androidResources {
+            enable = false
+        }
     }
 }
 

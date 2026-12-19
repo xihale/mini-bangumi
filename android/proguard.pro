@@ -21,23 +21,11 @@
 
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
 
--keep class androidx.compose.runtime.** { *; }
--keep class androidx.collection.** { *; }
--keep class androidx.lifecycle.** { *; }
+# Keep Compose reflection utility if referenced
 -keep class androidx.compose.ui.text.platform.ReflectionUtil { *; }
 
 # We're excluding Material 2 from the project as we're using Material 3
 -dontwarn androidx.compose.material.**
-
-# Kotlinx coroutines rules seems to be outdated with the latest version of Kotlin and Proguard
--keep class kotlinx.coroutines.** { *; }
-
-# Keep DataStore Preferences classes
--keep class androidx.datastore.preferences.** { *; }
-
--keep class io.ktor.** { *; }
--keep class coil3.** { *; }
--keep class ui.navigation.** { *; }
 
 -dontwarn io.ktor.network.sockets.**
 
@@ -50,7 +38,3 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
--keep class okio.** { *; }
-
-# Ksoup
--keep class com.fleeksoft.ksoup.** { *; }
