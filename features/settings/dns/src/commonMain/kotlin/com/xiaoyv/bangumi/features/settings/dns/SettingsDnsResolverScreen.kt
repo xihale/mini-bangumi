@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -136,7 +135,7 @@ fun SettingsDnsResolverScreen(
         },
     ) { paddingValues ->
         PullToRefreshBox(
-            isRefreshing = state.isResolving,
+            isRefreshing = false,
             onRefresh = onRefresh,
             enabled = !state.isResolving,
             modifier = Modifier
@@ -148,15 +147,6 @@ fun SettingsDnsResolverScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
             ) {
-                if (state.isResolving) {
-                    LinearProgressIndicator(
-                        progress = {
-                            if (state.isOptimizingCf) 0.5f else state.progress.coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
                 SettingContainer(modifier = Modifier.padding(top = ContentMarginHalf)) {
                     SettingItem(
                         title = stringResource(Res.string.global_refresh),
