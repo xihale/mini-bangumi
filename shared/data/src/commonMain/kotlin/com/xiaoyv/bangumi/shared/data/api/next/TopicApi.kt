@@ -1,7 +1,6 @@
 package com.xiaoyv.bangumi.shared.data.api.next
 
 import androidx.annotation.IntRange
-import com.xiaoyv.bangumi.shared.core.types.RakuenType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.data.marker.AppJsonApiDsl
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateCommentParam
@@ -12,7 +11,6 @@ import com.xiaoyv.bangumi.shared.data.model.request.bgm.UpdateTopic
 import com.xiaoyv.bangumi.shared.data.model.response.base.ComposeId
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposePage
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeReply
-import com.xiaoyv.bangumi.shared.data.model.response.bgm.rakuen.ComposeRakuenTopic
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.topic.ComposeChannelSubjectTopic
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import de.jensklingenberg.ktorfit.http.Body
@@ -207,18 +205,6 @@ interface TopicApi {
         @Path("topicID") topicID: Long,
         @Body updateSubjectTopicRequest: UpdateSubjectTopicRequest
     ): HttpResponse
-
-    /**
-     * 获取超展开聚合
-     *
-     * @param type 筛选类型，未提供时使用服务端默认值
-     * @param limit 返回数量，范围为 1 至 200，默认为 50
-     */
-    @GET("p1/rakuen/topics")
-    suspend fun getRakuenTopicList(
-        @Query("type") @RakuenType type: String? = null,
-        @Query("limit") @IntRange(from = 1, to = 200) limit: Int = 50,
-    ): ComposePage<ComposeRakuenTopic>
 
     /**
      * 获取频道中的条目讨论。
