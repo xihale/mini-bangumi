@@ -14,7 +14,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -152,18 +154,26 @@ fun BgmLinkedText(
     val resolvedQuoteStyle = remember(quoteBaseStyle, quoteTextColor) {
         quoteBaseStyle.copy(color = quoteTextColor)
     }
+    val currentActionHandler by rememberUpdatedState(actionHandler)
+    val onClickImage = remember {
+        { image: com.xiaoyv.library.HtmlImageData ->
+            if (image.smileId.isNullOrBlank()) {
+                currentActionHandler.openImage(image.source)
+            }
+        }
+    }
+    val onClickUrl = remember {
+        { url: String ->
+            currentActionHandler.openBgmLink(url)
+            Unit
+        }
+    }
     val config = HtmlDefaults.config(
         textStyle = resolvedTextStyle,
         quoteTextStyle = resolvedQuoteStyle,
         image = BgmHtmlImageContent,
-        onClickImage = {
-            if (it.smileId.isNullOrBlank()) {
-                actionHandler.openImage(it.source)
-            }
-        },
-        onClickUrl = {
-            actionHandler.openBgmLink(it)
-        }
+        onClickImage = onClickImage,
+        onClickUrl = onClickUrl,
     )
 
     Html(

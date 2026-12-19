@@ -83,7 +83,7 @@ fun CommentReplyItem(
                         .clickWithoutRipped { onClickUser(item.user.username) },
                     shape = MaterialTheme.shapes.small,
                     border = ThinBorderStrokeVariant,
-                    model = item.user.avatar.displayMediumImage,
+                    model = item.user.avatar.displaySmallImage,
                 )
             }
         },
@@ -99,18 +99,21 @@ fun CommentReplyItem(
                 val reactionState = rememberPopupReactionState()
                 val actionHandler = LocalActionHandler.current
 
-                PopupReaction(
-                    state = reactionState,
-                    onClick = {
-                        onClickReaction(ComposeReaction(value = it))
-                    }
-                )
+                if (reactionState.expanded) {
+                    PopupReaction(
+                        state = reactionState,
+                        onClick = {
+                            onClickReaction(ComposeReaction(value = it))
+                        }
+                    )
+                }
 
+                val menuKey = (if (isLikeable) 1 else 0) or (if (isDeletable) 2 else 0)
                 DropMenuActionButton(
                     modifier = Modifier.size(20.dp),
                     imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
                     imageTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    options = rememberButtonTypeMenu {
+                    options = rememberButtonTypeMenu(key = menuKey) {
                         if (isLikeable) {
                             add(ButtonType.Reaction)
                         }
@@ -184,7 +187,7 @@ private fun ComposeReplyItemHeader(
                 .clickWithoutRipped { onClickUser(item.user.username) },
             shape = MaterialTheme.shapes.small,
             border = ThinBorderStrokeVariant,
-            model = item.user.avatar.displayMediumImage
+            model = item.user.avatar.displaySmallImage
         )
 
         Text(

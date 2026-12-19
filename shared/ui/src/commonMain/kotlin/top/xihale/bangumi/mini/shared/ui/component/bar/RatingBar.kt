@@ -67,32 +67,46 @@ fun RatingBar(
                 else -> 0.0f
             }
 
-            Box(
-                modifier = Modifier.size(starSize),
-                contentAlignment = Alignment.Center
-            ) {
-                // 底层灰色星（未激活部分）
-                Icon(
-                    imageVector = starIcon,
-                    contentDescription = null,
-                    tint = inactiveColor,
-                    modifier = Modifier.size(starSize)
-                )
-
-                // 上层彩色星（激活部分）
-                if (fillRatio > 0f) {
-                    val activeModifier = if (fillRatio == 1f) {
-                        Modifier.size(starSize)
-                    } else {
-                        val cutoutShape = remember(fillRatio) { HalfCutoutShape(fillRatio) }
-                        Modifier.size(starSize).clip(cutoutShape)
-                    }
+            when {
+                fillRatio >= 1f -> {
                     Icon(
                         imageVector = starIcon,
                         contentDescription = null,
                         tint = activeColor,
-                        modifier = activeModifier,
+                        modifier = Modifier.size(starSize),
                     )
+                }
+
+                fillRatio <= 0f -> {
+                    Icon(
+                        imageVector = starIcon,
+                        contentDescription = null,
+                        tint = inactiveColor,
+                        modifier = Modifier.size(starSize),
+                    )
+                }
+
+                else -> {
+                    val cutoutShape = remember(fillRatio) { HalfCutoutShape(fillRatio) }
+                    Box(
+                        modifier = Modifier.size(starSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = starIcon,
+                            contentDescription = null,
+                            tint = inactiveColor,
+                            modifier = Modifier.size(starSize),
+                        )
+                        Icon(
+                            imageVector = starIcon,
+                            contentDescription = null,
+                            tint = activeColor,
+                            modifier = Modifier
+                                .size(starSize)
+                                .clip(cutoutShape),
+                        )
+                    }
                 }
             }
         }

@@ -9,6 +9,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
@@ -31,6 +32,8 @@ import top.xihale.bangumi.mini.shared.data.repository.SignRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
@@ -100,10 +103,12 @@ class HomeViewModel(
     override fun createInitialState() = HomeState()
 
     override suspend fun Syntax<UiState<HomeState>, UiSideEffect<HomeSideEffect>>.refreshSync() {
-        onFetchAboveFold()
+        ResourcePriorityCoordinator.withCriticalTask {
+            onFetchAboveFold()
+        }
         coroutineScope {
-            launch { onFetchTrendsSections() }
-            launch { onFetchOnlineCount() }
+            launch(Dispatchers.IO) { onFetchTrendsSections() }
+            launch(Dispatchers.IO) { onFetchOnlineCount() }
         }
         saveCache()
     }

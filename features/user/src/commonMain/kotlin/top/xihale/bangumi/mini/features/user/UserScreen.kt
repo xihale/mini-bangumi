@@ -220,7 +220,7 @@ private fun UserScreenHeader(
             .heightIn(min = 330.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        val coverImage = state.user.roomPic.ifBlank { state.user.avatar.displayLargeImage }
+        val coverImage = state.user.roomPic.ifBlank { state.user.avatar.displayMediumImage }
 
         BlurImage(
             modifier = Modifier.matchParentSize(),

@@ -6,10 +6,16 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.store.MemoryPag
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PageResult
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
 
+/**
+ * 创建统一的分页配置，将预取距离收紧为页大小的一半，避免首屏刚返回就立刻触发下一页请求。
+ *
+ * @param pageSize 单页条目数量。
+ */
 fun createPagingConfig(pageSize: Int): PagingConfig {
     return PagingConfig(
         pageSize = pageSize,
         initialLoadSize = pageSize,
+        prefetchDistance = (pageSize / 2).coerceAtLeast(1),
         enablePlaceholders = false,
     )
 }

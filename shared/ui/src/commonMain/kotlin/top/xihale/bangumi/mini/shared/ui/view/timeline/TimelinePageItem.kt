@@ -177,13 +177,17 @@ fun TimelinePageItem(
                 if (item.cat == TimelineCat.STATUS || selfTimeline) {
                     Box {
                         val reactionState = rememberPopupReactionState()
-                        PopupReaction(state = reactionState) { onReactionClick(item, ComposeReaction(value = it)) }
+                        val isStatus = item.cat == TimelineCat.STATUS
+                        val menuKey = (if (isStatus) 1 else 0) or (if (selfTimeline) 2 else 0)
+                        if (reactionState.expanded) {
+                            PopupReaction(state = reactionState) { onReactionClick(item, ComposeReaction(value = it)) }
+                        }
                         DropMenuActionButton(
                             modifier = Modifier.size(20.dp),
                             imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
                             imageTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                            options = rememberButtonTypeMenu {
-                                if (item.cat == TimelineCat.STATUS) add(ButtonType.Reaction)
+                            options = rememberButtonTypeMenu(key = menuKey) {
+                                if (isStatus) add(ButtonType.Reaction)
                                 if (selfTimeline) add(ButtonType.Delete)
                             },
                             onOptionClick = {

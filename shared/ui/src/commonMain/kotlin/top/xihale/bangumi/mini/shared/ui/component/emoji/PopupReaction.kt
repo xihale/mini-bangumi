@@ -47,8 +47,9 @@ fun PopupReaction(
     properties: PopupProperties = PopupProperties(focusable = true),
     onClick: (String) -> Unit = {},
 ) {
+    if (!state.expanded) return
     DropdownMenu(
-        expanded = state.expanded,
+        expanded = true,
         onDismissRequest = { state.dismiss() },
         properties = properties,
     ) {

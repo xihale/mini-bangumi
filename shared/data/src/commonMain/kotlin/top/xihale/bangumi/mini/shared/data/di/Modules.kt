@@ -123,7 +123,7 @@ private val repositoryModules = module {
     single<BlogRepository> { BlogRepositoryImpl(get(), get(), get()) }
     single<UgcRepository> { UgcRepositoryImpl(get(), get(), get(), get(), get()) }
     single<TimelineRepository> { TimelineRepositoryImpl(get(), get(), get()) }
-    single<ChoreRepository> { ChoreRepositoryImpl(get()) }
+    single<ChoreRepository> { ChoreRepositoryImpl(get(), get()) }
     single<GroupRepository> { GroupRepositoryImpl(get(), get(), get()) }
     single<TopicRepository> { TopicRepositoryImpl(get(), get()) }
     single<CollectionRepository> { CollectionRepositoryImpl(get(), get(), get(), get()) }

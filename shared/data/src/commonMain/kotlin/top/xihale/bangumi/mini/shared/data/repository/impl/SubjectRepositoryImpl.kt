@@ -55,6 +55,7 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingCon
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -64,6 +65,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -135,9 +137,8 @@ class SubjectRepositoryImpl(
         return createMemoryOffsetLimitPagingController(
             idSelector = { it.id },
             pagingConfig = pagingConfig,
-            transformData = { it.normalizedReplies() },
             onLoadData = {
-                client.requestNextSubjectApi {
+                val rawReplies = client.requestNextBackgroundSubjectApi {
                     getSubjectComments(
                         subjectID = subjectId,
                         type = collectionType.takeIf { type -> type != CollectionType.UNKNOWN },
@@ -145,6 +146,9 @@ class SubjectRepositoryImpl(
                         offset = it
                     ).result
                 }.getOrThrow()
+                withContext(Dispatchers.Default) {
+                    rawReplies.normalizedReplies()
+                }
             }
         )
     }
@@ -231,7 +235,7 @@ class SubjectRepositoryImpl(
     override suspend fun fetchTrends(
         type: Int,
         limit: Int,
-    ): Result<List<ComposeHomeSection>> = client.requestNextSubjectApi {
+    ): Result<List<ComposeHomeSection>> = client.requestNextBackgroundSubjectApi {
         getTrends(type = type, limit = limit).result
     }
 

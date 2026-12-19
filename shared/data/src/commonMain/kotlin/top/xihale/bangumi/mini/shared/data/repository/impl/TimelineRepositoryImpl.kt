@@ -18,6 +18,8 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingCon
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPageLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryStepUniquePagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class TimelineRepositoryImpl(
     private val client: ApiClient,
@@ -25,7 +27,8 @@ class TimelineRepositoryImpl(
     private val preferenceStore: PreferenceStore,
 ) : TimelineRepository {
 
-    private val userCache = HashMap<String, ComposeUser>()
+    private val userCacheMutex = Mutex()
+    private val userCache = LinkedHashMap<String, ComposeUser>()
 
     override fun fetchTimelineDisplayPager(
         @TimelineTarget target: String,
@@ -67,7 +70,16 @@ class TimelineRepositoryImpl(
             onLoadData = {
                 val displays = if (target == TimelineTarget.USER) {
                     client.requestNextUserApi {
-                        val user = userCache.getOrPut(username) { getUser(username) }
+                        val cachedUser = userCacheMutex.withLock { userCache[username] }
+                        val user = cachedUser ?: getUser(username).also { loaded ->
+                            userCacheMutex.withLock {
+                                if (userCache.size >= MAX_USER_CACHE_ENTRIES && username !in userCache) {
+                                    val oldestKey = userCache.keys.firstOrNull()
+                                    if (oldestKey != null) userCache.remove(oldestKey)
+                                }
+                                userCache[username] = loaded
+                            }
+                        }
 
                         getUserTimeline(
                             username = username,
@@ -138,5 +150,9 @@ class TimelineRepositoryImpl(
 //        return client.requestNextTimelineApi {
 //            deleteTimeline(timelineId)
 //        }
+    }
+
+    private companion object {
+        const val MAX_USER_CACHE_ENTRIES = 200
     }
 }

@@ -174,7 +174,7 @@ private fun TopicPageItemTrailing(
                 modifier = Modifier.size(20.dp),
                 imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
                 imageTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                options = rememberButtonTypeMenu { add(ButtonType.Report) },
+                options = rememberButtonTypeMenu(key = ButtonType.Report) { add(ButtonType.Report) },
                 onOptionClick = {
                     when (it.type) {
                         ButtonType.Report -> onReport()
@@ -193,7 +193,7 @@ private fun TopicPageItemTrailing(
                 modifier = Modifier.size(20.dp),
                 imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
                 imageTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                options = rememberButtonTypeMenu { add(ButtonType.Share) },
+                options = rememberButtonTypeMenu(key = ButtonType.Share) { add(ButtonType.Share) },
                 onOptionClick = {
                     actionHandler.shareContent(item.shareUrl)
                 }

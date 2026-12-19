@@ -10,6 +10,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
@@ -34,9 +35,13 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -59,6 +64,7 @@ class UserViewModel(
         scope = CacheScope.USER,
         tags = setOf("user:${args.username}"),
     )
+    private var timeMachineJob: Job? = null
 
     init {
         loadMultiLevelCacheIntoState(
@@ -106,12 +112,14 @@ class UserViewModel(
     }
 
     override suspend fun Syntax<UiState<UserState>, UiSideEffect<UserSideEffect>>.refreshSync() {
-        userRepository.fetchUserInfo(args.username)
+        val userResult = ResourcePriorityCoordinator.withCriticalTask {
+            userRepository.fetchUserInfo(args.username)
+        }
+        userResult
             .onFailure { reduceError { it } }
-            .onSuccess {
-                reduceData { state.copy(user = it) }
-
-                refreshTimeMachine()
+            .onSuccess { user ->
+                reduceData { state.copy(user = user) }
+                refreshTimeMachine(user)
             }
     }
 
@@ -130,25 +138,32 @@ class UserViewModel(
         saveCache()
     }
 
-    private fun refreshTimeMachine() = intent {
-        val user = state.data.user
-        val batchSize = userManager.settings.ui.timeMachineGridLimit
+    /**
+     * 在后台 IO 调度器并行刷新用户时光机各分类收藏，并允许单分类失败独立降级。
+     *
+     * @param user 已加载的用户信息。
+     */
+    private fun refreshTimeMachine(user: ComposeUser) {
+        timeMachineJob?.cancel()
+        timeMachineJob = viewModelScope.launch(Dispatchers.IO) {
+            val batchSize = userManager.settings.ui.timeMachineGridLimit
+            val sections = awaitAll(
+                block1 = { fetchSingleSection(user, SubjectType.ANIME, batchSize) },
+                block2 = { fetchSingleSection(user, SubjectType.BOOK, batchSize) },
+                block3 = { fetchSingleSection(user, SubjectType.GAME, batchSize) },
+                block4 = { fetchSingleSection(user, SubjectType.MUSIC, batchSize) },
+                block5 = { fetchSingleSection(user, SubjectType.REAL, batchSize) },
+            ).map {
+                (it.data1 + it.data2 + it.data3 + it.data4 + it.data5).distinctBy { section -> section.key }
+            }.getOrDefault(emptyList())
 
-        awaitAll(
-            block1 = { fetchSingleSection(user, SubjectType.ANIME, batchSize) },
-            block2 = { fetchSingleSection(user, SubjectType.BOOK, batchSize) },
-            block3 = { fetchSingleSection(user, SubjectType.GAME, batchSize) },
-            block4 = { fetchSingleSection(user, SubjectType.MUSIC, batchSize) },
-            block5 = { fetchSingleSection(user, SubjectType.REAL, batchSize) }
-        ).map {
-            (it.data1 + it.data2 + it.data3 + it.data4 + it.data5).distinctBy { section -> section.key }
-        }.onFailure {
-            reduceError { it }
-        }.onSuccess {
-            reduceData { state.copy(timeMachine = it.toImmutableList()) }
+            if (sections.isNotEmpty()) {
+                intent {
+                    reduceData { state.copy(timeMachine = sections.toImmutableList()) }
+                }
+                saveCache()
+            }
         }
-
-        saveCache()
     }
 
 
@@ -158,8 +173,14 @@ class UserViewModel(
         limit: Int = 10,
     ): Result<ImmutableList<ComposeSection<ComposeSubject>>> {
         val result = awaitAll(
-            block1 = { userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DONE, limit = limit) },
-            block2 = { userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DOING, limit = limit) }
+            block1 = {
+                userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DONE, limit = limit)
+                    .recover { emptyList() }
+            },
+            block2 = {
+                userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DOING, limit = limit)
+                    .recover { emptyList() }
+            }
         ).getOrNull() ?: ResultZip2(emptyList(), emptyList())
 
         val sections = mutableListOf<ComposeSection<ComposeSubject>>()

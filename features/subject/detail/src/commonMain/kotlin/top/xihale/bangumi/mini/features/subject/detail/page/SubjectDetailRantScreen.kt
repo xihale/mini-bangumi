@@ -36,9 +36,12 @@ fun SubjectDetailRantScreen(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
 ) {
     CompositionLocalProvider(LocalCommentSubjectType provides subjectType) {
-        val tabs = subjectRantFilters
-            .map { it.copy(labelText = CollectionType.string(subjectType, it.type), label = null) }
-            .toPersistentList()
+        val labels = subjectRantFilters.map { CollectionType.string(subjectType, it.type) }
+        val tabs = remember(subjectType, labels) {
+            subjectRantFilters
+                .mapIndexed { index, tab -> tab.copy(labelText = labels[index], label = null) }
+                .toPersistentList()
+        }
 
         BgmChipHorizontalPager(
             modifier = Modifier.fillMaxSize(),

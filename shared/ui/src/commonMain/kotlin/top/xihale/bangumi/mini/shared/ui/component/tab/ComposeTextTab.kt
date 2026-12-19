@@ -40,10 +40,16 @@ fun ButtonType.toTextTab(colorScheme: ColorScheme): ComposeTextTab<ButtonType> {
     )
 }
 
+/**
+ * 根据指定键缓存按钮菜单列表，避免调用处传入新 lambda 时每次重组都失效重建。
+ *
+ * @param key 决定菜单项集合是否变化的状态键。
+ * @param builderAction 构建菜单项列表的回调。
+ */
 @Composable
 fun rememberButtonTypeMenu(key: Any? = null, builderAction: MutableList<ButtonType>.() -> Unit): SerializeList<ComposeTextTab<ButtonType>> {
     val colorScheme = MaterialTheme.colorScheme
-    return remember(colorScheme, builderAction, key) {
+    return remember(colorScheme, key) {
         buildList(builderAction)
             .map { it.toTextTab(colorScheme) }
             .toPersistentList()

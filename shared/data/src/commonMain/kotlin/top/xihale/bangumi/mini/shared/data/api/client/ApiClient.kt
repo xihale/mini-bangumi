@@ -104,15 +104,15 @@ class ApiClient(
     }
 
     /**
-     * 后台列表预取与批量任务专用客户端，使用独立连接池与较低并发上限，避免挤占关键详情/收藏请求。
+     * 后台列表预取与批量任务专用客户端，复用关键 API 连接池以共享 HTTP/2 长连接，同时保持独立低并发上限。
      */
     val bgmBackgroundHttpClient by lazy {
         createBgmHttpClient(
             redirect = false,
-            poolKey = POOL_API_BACKGROUND,
+            poolKey = POOL_API_CRITICAL,
             maxRequests = BACKGROUND_MAX_REQUESTS,
             maxRequestsPerHost = BACKGROUND_MAX_REQUESTS_PER_HOST,
-            maxIdleConnections = BACKGROUND_MAX_IDLE_CONNECTIONS,
+            maxIdleConnections = CRITICAL_MAX_IDLE_CONNECTIONS,
         )
     }
 
@@ -340,14 +340,12 @@ class ApiClient(
         const val WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS = 6_000L
         const val WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS = 8_000L
         const val POOL_API_CRITICAL = "api_critical"
-        const val POOL_API_BACKGROUND = "api_background"
         const val POOL_IMAGE = "image"
         const val CRITICAL_MAX_REQUESTS = 32
         const val CRITICAL_MAX_REQUESTS_PER_HOST = 12
         const val CRITICAL_MAX_IDLE_CONNECTIONS = 8
         const val BACKGROUND_MAX_REQUESTS = 16
         const val BACKGROUND_MAX_REQUESTS_PER_HOST = 4
-        const val BACKGROUND_MAX_IDLE_CONNECTIONS = 4
         const val IMAGE_MAX_REQUESTS = 16
         const val IMAGE_MAX_REQUESTS_PER_HOST = 4
         const val IMAGE_MAX_IDLE_CONNECTIONS = 6

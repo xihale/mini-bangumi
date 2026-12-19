@@ -14,6 +14,7 @@ import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateReportParam
@@ -63,6 +64,8 @@ class UserRepositoryImpl(
     private val preferenceStore: PreferenceStore,
     private val pagingConfig: PagingConfig,
 ) : UserRepository {
+
+    private val userInfoSingleFlight = SingleFlight()
 
     override fun fetchUserPmConversationPager(): MemoryPagingController<ComposePmConversation, Long> {
         return createMemoryPageLimitPagingController(
@@ -160,20 +163,23 @@ class UserRepositoryImpl(
         }
     }
 
-    override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = client.requestNextUserApi {
-        awaitAll(
-            block1 = { client.requestNextUserApi { getUser(username) } },
-            block2 = {
-                client.requestWebApi {
-                    with(userParser) {
-                        fetchUserHomepage(username)
-                            .fetchUserHomepageConverted()
+    override suspend fun fetchUserInfo(username: String): Result<ComposeUser> =
+        userInfoSingleFlight.execute("user_info:$username") {
+            client.requestNextUserApi {
+                awaitAll(
+                    block1 = { client.requestNextUserApi { getUser(username) } },
+                    block2 = {
+                        client.requestWebApi {
+                            with(userParser) {
+                                fetchUserHomepage(username)
+                                    .fetchUserHomepageConverted()
+                            }
+                        }
                     }
-                }
+                ).map { it.data1.copy(stats = it.data1.stats.copy(rating = it.data2)) }
+                    .getOrThrow()
             }
-        ).map { it.data1.copy(stats = it.data1.stats.copy(rating = it.data2)) }
-            .getOrThrow()
-    }
+        }
 
     override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = client.requestWebApi {
         fetchMyFriends()
@@ -250,7 +256,7 @@ class UserRepositoryImpl(
         type: Int,
         offset: Int,
         limit: Int,
-    ): Result<List<ComposeSubjectRelation>> = client.requestNextUserApi {
+    ): Result<List<ComposeSubjectRelation>> = client.requestNextBackgroundUserApi {
         getUserSubjectCollections(
             username = username,
             subjectType = subjectType,

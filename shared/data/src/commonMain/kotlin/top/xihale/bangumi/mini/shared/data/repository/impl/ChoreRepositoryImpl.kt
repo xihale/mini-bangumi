@@ -42,10 +42,16 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
 import kotlinx.io.buffered
 import okio.ByteString.Companion.encodeUtf8
 
-class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
+class ChoreRepositoryImpl(
+    private val client: ApiClient,
+    private val databaseRepository: DatabaseRepository,
+) : ChoreRepository {
 
     override suspend fun fetchDns(hostname: String): Result<Pair<String, List<String>>> = runResult {
         val normalizedHostname = hostname.trim().lowercase().removeSuffix(".")
@@ -160,6 +166,8 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
         const val CF_VERIFY_PATH = "/p1/subjects/400602/characters?limit=12&offset=0"
         const val CF_PROBE_TIMEOUT_MILLIS = 4_500L
         const val MAX_CF_CANDIDATE_COUNT = 48
+        const val RELEASE_NOT_FOUND_COOLDOWN_MS = 6L * 60 * 60 * 1000
+        const val RELEASE_NOT_FOUND_KEY_PREFIX = "APP_RELEASE_404_"
         val IPV4_REGEX = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
         /**
@@ -284,11 +292,25 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
     override suspend fun fetchBangumiStatus(): Result<ComposeBangumiStatus> =
         client.requestChoreApi { fetchBangumiStatus() }
 
-    override suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease> =
-        client.requestChoreApi {
-            when (channel) {
-                SettingUpdateChannel.PREVIEW -> fetchPreReleaseAppRelease()
-                else -> fetchLatestAppRelease()
+    override suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease> {
+        val now = System.currentTimeMillis()
+        val cacheKey = "$RELEASE_NOT_FOUND_KEY_PREFIX$channel"
+        val cooldownUntil = databaseRepository.getLong(cacheKey, 0L)
+        if (cooldownUntil > now) {
+            return Result.failure(ApiHttpException(code = HttpStatusCode.NotFound.value))
+        }
+        return client.requestChoreApi {
+            try {
+                when (channel) {
+                    SettingUpdateChannel.PREVIEW -> fetchPreReleaseAppRelease()
+                    else -> fetchLatestAppRelease()
+                }
+            } catch (e: ApiHttpException) {
+                if (e.code == HttpStatusCode.NotFound.value) {
+                    databaseRepository.put(cacheKey, System.currentTimeMillis() + RELEASE_NOT_FOUND_COOLDOWN_MS)
+                }
+                throw e
             }
         }
+    }
 }

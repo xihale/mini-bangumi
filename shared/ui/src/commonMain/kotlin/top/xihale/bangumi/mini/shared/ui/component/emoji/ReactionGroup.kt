@@ -22,9 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,12 +115,23 @@ private fun ReactionChip(
     border: BorderStroke?,
     onClick: (ComposeReaction) -> Unit,
 ) {
-    val scaleAnim = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
+    var scale by remember { mutableFloatStateOf(1f) }
+    var bounceTrigger by remember { mutableIntStateOf(0) }
     var showExplosion by remember { mutableStateOf(false) }
     val bitmap = imageResource(image)
     val painter = remember(bitmap) {
         BitmapPainter(image = bitmap, filterQuality = FilterQuality.None)
+    }
+
+    LaunchedEffect(bounceTrigger) {
+        if (bounceTrigger > 0) {
+            animate(1f, 1.5f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { value, _ ->
+                scale = value
+            }
+            animate(1.5f, 1f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { value, _ ->
+                scale = value
+            }
+        }
     }
 
     Box {
@@ -130,10 +142,7 @@ private fun ReactionChip(
             border = border,
             onClick = {
                 onClick(item)
-                scope.launch {
-                    scaleAnim.animateTo(1.5f, tween(150, easing = FastOutSlowInEasing))
-                    scaleAnim.animateTo(1f, tween(150, easing = FastOutSlowInEasing))
-                }
+                bounceTrigger++
                 showExplosion = true
             },
             leadingIcon = {
@@ -142,9 +151,8 @@ private fun ReactionChip(
                         .padding(start = 4.dp)
                         .size(20.dp)
                         .graphicsLayer {
-                            val s = scaleAnim.value
-                            scaleX = s
-                            scaleY = s
+                            scaleX = scale
+                            scaleY = scale
                         },
                     painter = painter,
                     contentDescription = null,

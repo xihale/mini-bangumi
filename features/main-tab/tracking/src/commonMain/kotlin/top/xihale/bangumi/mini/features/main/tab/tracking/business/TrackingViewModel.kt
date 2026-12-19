@@ -15,8 +15,10 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.core.utils.formatMills
 import top.xihale.bangumi.mini.shared.core.utils.isToday
+import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -252,9 +254,20 @@ class TrackingViewModel(
         return userRepository.fetchUserHomeInfo().map {
             val trackingDesc = userManager.settings.ui.trackingDesc
             val progresses = if (trackingDesc) it.progress.reversed() else it.progress
+            val nowMillis = System.currentTimeMillis()
+            val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
             val subjectProgress = progresses.sortedBy { progress ->
                 if (!progress.todayOnAir) return@sortedBy 3
-                val airingTodayEp = progress.eps.find { episode -> episode.airdate.formatMills().isToday() }
+                val airingTodayEp = progress.eps.find { episode ->
+                    val airdate = episode.airdate
+                    if (airdate.isBlank()) {
+                        false
+                    } else if (airdate.startsWith(todayPrefix)) {
+                        true
+                    } else {
+                        airdate.length != todayPrefix.length && airdate.formatMills().isToday()
+                    }
+                }
 
                 when {
                     // 今日放送放、且还没有点的格子放在最前面

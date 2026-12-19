@@ -16,7 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,7 +42,7 @@ fun <T : Any> DropMenuActionButton(
     onOptionClick: (ComposeTextTab<T>) -> Unit = {},
 ) {
     Box {
-        var expanded by rememberSaveable { mutableStateOf(false) }
+        var expanded by remember { mutableStateOf(false) }
 
         IconButton(
             modifier = modifier,
@@ -55,21 +55,23 @@ fun <T : Any> DropMenuActionButton(
             }
         }
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            options.fastForEach {
-                DropdownMenuItem(
-                    colors = MenuDefaults.itemColors(
-                        textColor = if (it.contentColor != Color.Unspecified) it.contentColor else LocalContentColor.current
-                    ),
-                    text = { Text(text = it.displayText()) },
-                    onClick = {
-                        expanded = false
-                        onOptionClick(it)
-                    }
-                )
+        if (expanded) {
+            DropdownMenu(
+                expanded = true,
+                onDismissRequest = { expanded = false },
+            ) {
+                options.fastForEach {
+                    DropdownMenuItem(
+                        colors = MenuDefaults.itemColors(
+                            textColor = if (it.contentColor != Color.Unspecified) it.contentColor else LocalContentColor.current
+                        ),
+                        text = { Text(text = it.displayText()) },
+                        onClick = {
+                            expanded = false
+                            onOptionClick(it)
+                        }
+                    )
+                }
             }
         }
     }
@@ -91,7 +93,7 @@ fun <T : Any> DropMenuChip(
     onOptionClick: (ComposeTextTab<T>) -> Unit = {},
 ) {
     Box {
-        var expanded by rememberSaveable { mutableStateOf(false) }
+        var expanded by remember { mutableStateOf(false) }
 
         AssistChip(
             onClick = { expanded = true },
@@ -115,18 +117,20 @@ fun <T : Any> DropMenuChip(
             }
         )
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            options.fastForEach {
-                DropdownMenuItem(
-                    text = { Text(text = it.displayText()) },
-                    onClick = {
-                        expanded = false
-                        onOptionClick(it)
-                    }
-                )
+        if (expanded) {
+            DropdownMenu(
+                expanded = true,
+                onDismissRequest = { expanded = false },
+            ) {
+                options.fastForEach {
+                    DropdownMenuItem(
+                        text = { Text(text = it.displayText()) },
+                        onClick = {
+                            expanded = false
+                            onOptionClick(it)
+                        }
+                    )
+                }
             }
         }
     }
