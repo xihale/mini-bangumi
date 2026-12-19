@@ -14,7 +14,8 @@ import androidx.annotation.StringDef
     IndexCatWebTabType.EP,
     IndexCatWebTabType.BLOG,
     IndexCatWebTabType.TOPIC_GROUP,
-    IndexCatWebTabType.TOPIC_SUBJECT
+    IndexCatWebTabType.TOPIC_SUBJECT,
+    IndexCatWebTabType.COMMENTS
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class IndexCatWebTabType {
@@ -31,5 +32,6 @@ annotation class IndexCatWebTabType {
         const val BLOG = "blog"
         const val TOPIC_GROUP = "group_topic"
         const val TOPIC_SUBJECT = "subject_topic"
+        const val COMMENTS = "comments"
     }
 }

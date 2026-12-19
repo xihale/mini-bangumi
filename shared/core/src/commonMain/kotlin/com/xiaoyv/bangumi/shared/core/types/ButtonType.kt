@@ -12,6 +12,7 @@ import com.xiaoyv.bangumi.core_resource.resources.global_copy_link
 import com.xiaoyv.bangumi.core_resource.resources.global_copy_name
 import com.xiaoyv.bangumi.core_resource.resources.global_copy_name_cn
 import com.xiaoyv.bangumi.core_resource.resources.global_delete
+import com.xiaoyv.bangumi.core_resource.resources.global_edit
 import com.xiaoyv.bangumi.core_resource.resources.global_netabare
 import com.xiaoyv.bangumi.core_resource.resources.global_open_browser
 import com.xiaoyv.bangumi.core_resource.resources.global_reaction
@@ -37,6 +38,7 @@ enum class ButtonType(val label: StringResource) {
     CopyNameCn(Res.string.global_copy_name_cn),
     SortDesc(Res.string.global_sort_desc),
     SortAsc(Res.string.global_sort_asc),
+    Edit(Res.string.global_edit),
     Delete(Res.string.global_delete);
 
     fun contentColor(colorScheme: ColorScheme): Color {

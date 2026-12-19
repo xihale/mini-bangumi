@@ -1,6 +1,8 @@
 package com.xiaoyv.bangumi.shared.data.repository
 
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.IndexCreateParam
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.UpdateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.index.ListIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.index.ListIndexRelatedParam
 import com.xiaoyv.bangumi.shared.data.model.response.base.ComposeId
@@ -23,6 +25,36 @@ interface IndexRepository {
     suspend fun submitBookmarkOrCancelIndex(indexId: Long, bookmarked: Boolean): Result<Boolean>
 
     suspend fun submitIndexAddRelated(indexId: Long, param: IndexCreateParam): Result<Unit>
+
+    /**
+     * 创建新目录。
+     *
+     * @param param 目录标题、简介与可见性参数
+     */
+    suspend fun submitCreateIndex(param: CreateIndexParam): Result<ComposeId>
+
+    /**
+     * 更新目录信息。
+     *
+     * @param indexId 目录 ID
+     * @param param 需要更新的目录字段
+     */
+    suspend fun submitUpdateIndex(indexId: Long, param: UpdateIndexParam): Result<Unit>
+
+    /**
+     * 删除目录。
+     *
+     * @param indexId 目录 ID
+     */
+    suspend fun submitDeleteIndex(indexId: Long): Result<Unit>
+
+    /**
+     * 移除目录中的关联内容。
+     *
+     * @param indexId 目录 ID
+     * @param relatedId 关联记录 ID
+     */
+    suspend fun submitDeleteIndexRelated(indexId: Long, relatedId: Long): Result<Unit>
 
     suspend fun submitIndexComment(
         indexId: Long,

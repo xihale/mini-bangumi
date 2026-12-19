@@ -17,6 +17,15 @@ sealed class IndexDialogEvent {
         data class OnRefresh(val loading: Boolean) : Action()
         data object OnRefreshCollection : Action()
 
-        data class OnSaveToCollection(val indexId: Long) : Action()
+        data class OnSaveToCollection(
+            val indexId: Long,
+            val comment: String = "",
+        ) : Action()
+
+        data class OnCreateIndex(
+            val title: String,
+            val desc: String,
+            val isPrivate: Boolean,
+        ) : Action()
     }
 }

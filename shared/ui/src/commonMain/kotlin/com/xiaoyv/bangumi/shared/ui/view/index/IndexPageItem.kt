@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.global_index
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_topic
+import com.xiaoyv.bangumi.core_resource.resources.index_detail_private_badge
 import com.xiaoyv.bangumi.core_resource.resources.index_page_item_collects
 import com.xiaoyv.bangumi.core_resource.resources.index_page_item_replies
 import com.xiaoyv.bangumi.core_resource.resources.index_page_item_total
@@ -147,14 +148,15 @@ fun IndexPageItem(
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             ) {
-                if (item.total > 0) {
-                    IndexPageItemMetadata(stringResource(Res.string.index_page_item_total, item.total))
-                }
+                IndexPageItemMetadata(stringResource(Res.string.index_page_item_total, item.total))
                 if (item.collects > 0) {
                     IndexPageItemMetadata(stringResource(Res.string.index_page_item_collects, item.collects))
                 }
                 if (item.replies > 0) {
                     IndexPageItemMetadata(stringResource(Res.string.index_page_item_replies, item.replies))
+                }
+                if (item.private) {
+                    IndexPageItemMetadata(stringResource(Res.string.index_detail_private_badge))
                 }
             }
         }
@@ -179,20 +181,25 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
             shape = MaterialTheme.shapes.medium,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.creator.nickname,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(Res.string.index_page_item_updated, item.updatedAt.formatAgo()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val creatorName = item.creator.nickname.ifBlank { item.creator.username }
+            if (creatorName.isNotBlank()) {
+                Text(
+                    text = creatorName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (item.updatedAt > 0L) {
+                Text(
+                    text = stringResource(Res.string.index_page_item_updated, item.updatedAt.formatAgo()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

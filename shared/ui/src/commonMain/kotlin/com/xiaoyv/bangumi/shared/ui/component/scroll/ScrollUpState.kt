@@ -67,7 +67,9 @@ fun rememberScrollUpState(): ScrollUpState = remember { ScrollUpState() }
 class ScrollUpPagerState internal constructor(
     private val pageStates: List<ScrollUpState>,
 ) {
-    fun pageState(page: Int): ScrollUpState = pageStates[page]
+    fun pageState(page: Int): ScrollUpState = pageStates.getOrNull(page) ?: EmptyScrollUpState
+
+    internal fun pageStateOrNull(page: Int): ScrollUpState? = pageStates.getOrNull(page)
 }
 
 /**
@@ -83,13 +85,19 @@ fun rememberScrollUpPagerState(
 ): ScrollUpPagerState {
     val parentState = LocalScrollUpState.current
     val pagerState = remember(pageCount) {
-        ScrollUpPagerState(List(pageCount) { ScrollUpState() })
+        ScrollUpPagerState(List(pageCount.coerceAtLeast(0)) { ScrollUpState() })
     }
-    val currentPageState = pagerState.pageState(currentPage)
+    val currentPageState = pagerState.pageStateOrNull(currentPage)
 
     DisposableEffect(parentState, currentPageState) {
-        parentState.setChildState(currentPageState)
-        onDispose { parentState.clearChildState(currentPageState) }
+        if (currentPageState != null) {
+            parentState.setChildState(currentPageState)
+        }
+        onDispose {
+            if (currentPageState != null) {
+                parentState.clearChildState(currentPageState)
+            }
+        }
     }
 
     return pagerState

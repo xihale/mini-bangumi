@@ -16,7 +16,7 @@ fun SubjectDetailIndexScreen(
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     IndexPageRoute(
-        param = remember {
+        param = remember(state.id) {
             ListIndexParam(
                 type = ListIndexType.SUBJECT_RELATED,
                 related = IndexRelatedBody(subjectId = state.id)

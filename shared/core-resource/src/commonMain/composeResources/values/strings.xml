@@ -1045,6 +1045,33 @@
     <string name="index_page_item_collects">%1$d 人收藏</string>
     <string name="index_page_item_replies">%1$d 条留言</string>
     <string name="index_page_item_updated">更新于 %1$s</string>
+    <string name="index_detail_tab_comments">留言 %1$d</string>
+    <string name="index_detail_empty_related">该目录暂未收录任何内容</string>
+    <string name="index_detail_desc_expand">展开简介</string>
+    <string name="index_detail_desc_collapse">收起简介</string>
+    <string name="index_detail_private_badge">私密</string>
+    <string name="index_detail_delete_title">删除目录</string>
+    <string name="index_detail_delete_confirm">确定删除目录「%1$s」吗？删除后无法恢复。</string>
+    <string name="index_detail_delete_success">目录已删除</string>
+    <string name="index_detail_update_success">目录已更新</string>
+    <string name="index_detail_remove_related">移除</string>
+    <string name="index_detail_remove_related_title">移除收录</string>
+    <string name="index_detail_remove_related_confirm">确定从目录中移除该项吗？</string>
+    <string name="index_detail_remove_related_success">已从目录移除</string>
+    <string name="index_create_title">新建目录</string>
+    <string name="index_edit_title">编辑目录</string>
+    <string name="index_form_title_label">目录标题</string>
+    <string name="index_form_title_hint">请输入 1~80 字的标题</string>
+    <string name="index_form_title_empty_tip">请输入目录标题</string>
+    <string name="index_form_desc_label">目录简介</string>
+    <string name="index_form_desc_hint">介绍一下这个目录的收录主题（可选）</string>
+    <string name="index_form_private_label">仅自己可见</string>
+    <string name="index_create_success">目录已创建</string>
+    <string name="index_dialog_empty_tip">你还没有创建任何目录</string>
+    <string name="index_dialog_comment_label">目录备注（可选）</string>
+    <string name="index_dialog_comment_hint">写点推荐理由或备注…</string>
+    <string name="index_dialog_login_required">请先登录后再管理目录</string>
+    <string name="index_comment_add">发表留言</string>
 
     <!-- 首页模块 -->
     <string name="home_logged_in">已登录</string>

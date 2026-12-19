@@ -6,4 +6,9 @@ package com.xiaoyv.bangumi.features.index.detail.business
  * @author why
  * @since 2025/1/12
  */
-sealed class IndexDetailSideEffect
+sealed class IndexDetailSideEffect {
+    /**
+     * 目录删除完成后返回上一页。
+     */
+    data object OnNavUp : IndexDetailSideEffect()
+}

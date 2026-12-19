@@ -3,6 +3,7 @@ package com.xiaoyv.bangumi.features.index.detail.business
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.collect_cancel_success
 import com.xiaoyv.bangumi.core_resource.resources.collect_success
+import com.xiaoyv.bangumi.core_resource.resources.global_all
 import com.xiaoyv.bangumi.core_resource.resources.global_anime
 import com.xiaoyv.bangumi.core_resource.resources.global_blog
 import com.xiaoyv.bangumi.core_resource.resources.global_book
@@ -14,9 +15,14 @@ import com.xiaoyv.bangumi.core_resource.resources.global_music
 import com.xiaoyv.bangumi.core_resource.resources.global_person
 import com.xiaoyv.bangumi.core_resource.resources.global_real
 import com.xiaoyv.bangumi.core_resource.resources.global_subject_topic
+import com.xiaoyv.bangumi.core_resource.resources.index_detail_delete_success
+import com.xiaoyv.bangumi.core_resource.resources.index_detail_tab_comments
+import com.xiaoyv.bangumi.core_resource.resources.index_detail_update_success
+import com.xiaoyv.bangumi.core_resource.resources.index_dialog_login_required
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
+import com.xiaoyv.bangumi.shared.core.mvi.postEffect
 import com.xiaoyv.bangumi.shared.core.mvi.postToast
 import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.core.mvi.reduceError
@@ -24,6 +30,7 @@ import com.xiaoyv.bangumi.shared.core.mvi.withActionLoading
 import com.xiaoyv.bangumi.shared.core.types.IndexCatWebTabType
 import com.xiaoyv.bangumi.shared.core.utils.errMsg
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.UpdateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndex
 import com.xiaoyv.bangumi.shared.data.repository.IndexRepository
 import com.xiaoyv.bangumi.shared.libnative.System
@@ -31,6 +38,9 @@ import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -54,45 +64,132 @@ class IndexDetailViewModel(
         when (event) {
             is IndexDetailEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
             is IndexDetailEvent.Action.OnToggleBookmarkIndex -> onToggleBookmarkIndex()
+            is IndexDetailEvent.Action.OnAppendComment -> onAppendComment()
+            is IndexDetailEvent.Action.OnUpdateIndex -> onUpdateIndex(
+                title = event.title,
+                desc = event.desc,
+                isPrivate = event.isPrivate,
+            )
+
+            is IndexDetailEvent.Action.OnDeleteIndex -> onDeleteIndex()
         }
     }
 
     override suspend fun Syntax<UiState<IndexDetailState>, UiSideEffect<IndexDetailSideEffect>>.refreshSync() {
-        indexRepository.fetchIndexDetail(args.id)
+        val (detailResult, commentsResult) = coroutineScope {
+            val detailDeferred = async { indexRepository.fetchIndexDetail(args.id) }
+            val commentsDeferred = async { indexRepository.fetchIndexComments(args.id) }
+            detailDeferred.await() to commentsDeferred.await()
+        }
+
+        detailResult
             .onFailure {
                 reduceError { it }
-            }.onSuccess {
-                val tabs = createTabs(it)
+            }.onSuccess { index ->
+                val replies = commentsResult.getOrNull()?.toPersistentList() ?: state.data.replies
+                val commentsCount = if (commentsResult.isSuccess) replies.size else index.replies
+                val tabs = createTabs(index, commentsCount)
+                val currentUsername = userManager.userInfo.username
+                val isOwner = currentUsername.isNotBlank() && currentUsername == index.creator.username
 
                 reduceData(forceRefresh = true) {
-                    state.copy(index = it, tabs = tabs)
+                    state.copy(
+                        index = index,
+                        tabs = tabs,
+                        replies = replies,
+                        isOwner = isOwner,
+                    )
                 }
             }
     }
 
     private fun onToggleBookmarkIndex() = intent {
+        if (userManager.userInfo.username.isBlank()) {
+            postToast { getString(Res.string.index_dialog_login_required) }
+            return@intent
+        }
+
         val isBookmarked = state.data.index.isBookmarked
         val toast = if (isBookmarked) getString(Res.string.collect_cancel_success) else getString(Res.string.collect_success)
 
         withActionLoading { indexRepository.submitBookmarkOrCancelIndex(args.id, !isBookmarked) }
             .onFailure { postToast { it.errMsg } }
-            .onSuccess {
-                reduceData { state.copy(index = state.index.copy(collectedAt = if (it) System.currentTimeMillis() else 0)) }
+            .onSuccess { bookmarked ->
+                reduceData {
+                    val delta = if (bookmarked) 1 else -1
+                    state.copy(
+                        index = state.index.copy(
+                            collectedAt = if (bookmarked) System.currentTimeMillis() else 0,
+                            collects = (state.index.collects + delta).coerceAtLeast(0),
+                        )
+                    )
+                }
 
                 postToast { toast }
             }
     }
 
-    private suspend fun createTabs(index: ComposeIndex): ImmutableList<ComposeTextTab<String>> {
+    private fun onAppendComment() = intent {
+        indexRepository.fetchIndexComments(args.id)
+            .onFailure { postToast { it.errMsg } }
+            .onSuccess { replies ->
+                val updatedIndex = state.data.index.copy(replies = replies.size)
+                val updatedTabs = createTabs(updatedIndex, replies.size)
+                reduceData {
+                    state.copy(
+                        index = updatedIndex,
+                        tabs = updatedTabs,
+                        replies = replies.toPersistentList(),
+                    )
+                }
+            }
+    }
+
+    private fun onUpdateIndex(
+        title: String,
+        desc: String,
+        isPrivate: Boolean,
+    ) = intent {
+        withActionLoading {
+            indexRepository.submitUpdateIndex(
+                indexId = args.id,
+                param = UpdateIndexParam(
+                    title = title,
+                    desc = desc,
+                    isPrivate = isPrivate,
+                ),
+            )
+        }.onFailure {
+            postToast { it.errMsg }
+        }.onSuccess {
+            reduceData {
+                state.copy(
+                    index = state.index.copy(
+                        title = title,
+                        desc = desc,
+                        private = isPrivate,
+                    )
+                )
+            }
+            postToast { getString(Res.string.index_detail_update_success) }
+        }
+    }
+
+    private fun onDeleteIndex() = intent {
+        withActionLoading { indexRepository.submitDeleteIndex(args.id) }
+            .onFailure { postToast { it.errMsg } }
+            .onSuccess {
+                postToast { getString(Res.string.index_detail_delete_success) }
+                postEffect { IndexDetailSideEffect.OnNavUp }
+            }
+    }
+
+    private suspend fun createTabs(
+        index: ComposeIndex,
+        commentsCount: Int,
+    ): ImmutableList<ComposeTextTab<String>> {
         val stats = index.stats
         val items = mutableListOf<ComposeTextTab<String>>()
-
-//        items.add(
-//            ComposeTextTab(
-//                IndexCatWebTabType.ALL,
-//                labelText = getString(Res.string.global_all) + " " + index.total
-//            )
-//        )
 
         if (stats.subject.anime > 0) {
             items.add(
@@ -183,6 +280,22 @@ class IndexDetailViewModel(
                 )
             )
         }
+
+        if (items.isEmpty() && index.total > 0) {
+            items.add(
+                ComposeTextTab(
+                    IndexCatWebTabType.ALL,
+                    labelText = getString(Res.string.global_all) + " " + index.total
+                )
+            )
+        }
+
+        items.add(
+            ComposeTextTab(
+                IndexCatWebTabType.COMMENTS,
+                labelText = getString(Res.string.index_detail_tab_comments, commentsCount)
+            )
+        )
 
         return items.toImmutableList()
     }

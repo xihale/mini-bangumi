@@ -1,12 +1,14 @@
 package com.xiaoyv.bangumi.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
+import com.xiaoyv.bangumi.shared.core.exception.ApiHttpException
 import com.xiaoyv.bangumi.shared.core.types.list.ListIndexType
-import com.xiaoyv.bangumi.shared.core.utils.toApiOffset
 import com.xiaoyv.bangumi.shared.data.api.client.ApiClient
 import com.xiaoyv.bangumi.shared.data.manager.app.PreferenceStore
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateCommentParam
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.IndexCreateParam
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.UpdateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.index.ListIndexParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.index.ListIndexRelatedParam
 import com.xiaoyv.bangumi.shared.data.model.response.base.ComposeId
@@ -15,12 +17,14 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndex
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndexRelated
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.loadAllData
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.normalizedReplies
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.user.ComposeUser
 import com.xiaoyv.bangumi.shared.data.parser.bgm.IndexParser
 import com.xiaoyv.bangumi.shared.data.repository.IndexRepository
 import com.xiaoyv.bangumi.shared.data.repository.datasource.MemoryPagingController
 import com.xiaoyv.bangumi.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
 import com.xiaoyv.bangumi.shared.data.repository.datasource.createMemoryPageLimitPagingController
 import com.xiaoyv.bangumi.shared.data.repository.datasource.createPagingConfig
+import io.ktor.http.isSuccess
 
 class IndexRepositoryImpl(
     private val client: ApiClient,
@@ -30,46 +34,70 @@ class IndexRepositoryImpl(
 ) : IndexRepository {
 
     override fun fetchIndexPager(param: ListIndexParam): MemoryPagingController<ComposeIndex, Long> {
-        return createMemoryPageLimitPagingController(
-            pagingConfig = createPagingConfig(20),
-            onlyOnePage = true,
+        val pageConfig = createPagingConfig(20)
+        if (param.type == ListIndexType.SEARCH) {
+            return createMemoryPageLimitPagingController(
+                pagingConfig = pageConfig,
+                idSelector = { it.id },
+                onLoadData = { page ->
+                    client.appApi.fetchSearchIndex(
+                        keyword = param.search.keyword,
+                        exact = param.search.exact,
+                        page = page,
+                        size = pageConfig.pageSize
+                    ).data.records.map { it.toComposeIndex() }
+                }
+            )
+        }
+
+        var cachedCreator: ComposeUser? = null
+        return createMemoryOffsetLimitPagingController(
+            pagingConfig = pageConfig,
             idSelector = { it.id },
-            onLoadData = { page ->
+            onLoadData = { offset ->
                 when (param.type) {
                     ListIndexType.USER_CREATE -> client.requestNextUserApi {
-                        val user = client.nextUserApi.getUser(param.username)
-
+                        val user = cachedCreator ?: client.nextUserApi.getUser(param.username).also {
+                            cachedCreator = it
+                        }
                         getUserIndexes(
                             username = param.username,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
-                        ).result.map { it.copy(creator = user) }
+                            limit = pageConfig.pageSize,
+                            offset = offset
+                        ).result.map {
+                            if (it.creator == ComposeUser.Empty) it.copy(creator = user) else it
+                        }
                     }.getOrThrow()
 
                     ListIndexType.USER_COLLECTION -> client.requestNextUserApi {
                         getUserIndexCollections(
                             username = param.username,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
+                            limit = pageConfig.pageSize,
+                            offset = offset
                         ).result
                     }.getOrThrow()
 
                     ListIndexType.SUBJECT_RELATED -> client.requestNextSubjectApi {
                         getSubjectIndexes(
                             subjectID = param.related.subjectId,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
+                            limit = pageConfig.pageSize,
+                            offset = offset
                         ).result
                     }.getOrThrow()
 
                     ListIndexType.PERSON_RELATED -> client.requestNextPersonApi {
                         getPersonIndexes(
                             personID = param.related.monoId,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
+                            limit = pageConfig.pageSize,
+                            offset = offset
                         ).result
                     }.getOrThrow()
 
                     ListIndexType.CHARACTER_RELATED -> client.requestNextCharacterApi {
                         getCharacterIndexes(
                             characterID = param.related.monoId,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
+                            limit = pageConfig.pageSize,
+                            offset = offset
                         ).result
                     }.getOrThrow()
 
@@ -77,18 +105,10 @@ class IndexRepositoryImpl(
                         getIndexes(
                             type = param.browserType,
                             order = param.browserOrder,
-                            offset = page.toApiOffset(pagingConfig.pageSize)
+                            limit = pageConfig.pageSize,
+                            offset = offset
                         ).result
                     }.getOrThrow()
-
-                    ListIndexType.SEARCH -> {
-                        client.appApi.fetchSearchIndex(
-                            keyword = param.search.keyword,
-                            exact = param.search.exact,
-                            page = page,
-                            size = pagingConfig.pageSize
-                        ).data.records.map { it.toComposeIndex() }
-                    }
 
                     else -> error("暂不支持该类型")
                 }
@@ -140,6 +160,28 @@ class IndexRepositoryImpl(
 
     override suspend fun submitIndexAddRelated(indexId: Long, param: IndexCreateParam): Result<Unit> = client.requestNextIndexApi {
         putIndexRelated(indexID = indexId, param = param)
+    }
+
+    override suspend fun submitCreateIndex(param: CreateIndexParam): Result<ComposeId> = client.requestNextIndexApi {
+        createIndex(param)
+    }
+
+    override suspend fun submitUpdateIndex(indexId: Long, param: UpdateIndexParam): Result<Unit> = client.requestNextIndexApi {
+        updateIndex(indexID = indexId, param = param)
+    }
+
+    override suspend fun submitDeleteIndex(indexId: Long): Result<Unit> = client.requestNextIndexApi {
+        val response = deleteIndex(indexID = indexId)
+        if (!response.status.isSuccess()) {
+            throw ApiHttpException(response.status.value, response.status.description)
+        }
+    }
+
+    override suspend fun submitDeleteIndexRelated(indexId: Long, relatedId: Long): Result<Unit> = client.requestNextIndexApi {
+        val response = deleteIndexRelated(indexID = indexId, id = relatedId)
+        if (!response.status.isSuccess()) {
+            throw ApiHttpException(response.status.value, response.status.description)
+        }
     }
 
     override suspend fun submitIndexComment(

@@ -90,8 +90,10 @@ fun <Key : Any> BgmTabHorizontalPager(
     divider: @Composable () -> Unit = @Composable { BgmHorizontalDivider() },
     pageContent: @Composable (page: Int) -> Unit,
 ) {
+    if (tabs.isEmpty()) return
+
     val scope = rememberCoroutineScope()
-    val currentPage = pagerState.currentPage.coerceAtMost(tabs.size - 1)
+    val currentPage = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
     val scrollUpPagerState = rememberScrollUpPagerState(tabs.size, currentPage)
     var inputType by remember { mutableStateOf(PointerType.Touch) }
 
@@ -115,7 +117,8 @@ fun <Key : Any> BgmTabHorizontalPager(
                                     return@tabIndicatorLayout layout(0, 0) {}
                                 }
 
-                                val currentTab = tabPositions[currentPage]
+                                val currentTab = tabPositions.getOrNull(currentPage)
+                                    ?: return@tabIndicatorLayout layout(0, 0) {}
                                 val nextTab = tabPositions.getOrNull(currentPage + 1)
                                 val preTab = tabPositions.getOrNull(currentPage - 1)
 
@@ -258,7 +261,14 @@ fun <Key : Any> BgmChipHorizontalPager(
     extra: @Composable (ColumnScope.() -> Unit)? = null,
     pageContent: @Composable (page: Int) -> Unit,
 ) {
-    val currentPage = pagerState.currentPage.coerceAtMost(tabs.size - 1)
+    if (tabs.isEmpty()) {
+        if (extra != null) {
+            Column(modifier = modifier) { extra() }
+        }
+        return
+    }
+
+    val currentPage = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
     val scrollUpPagerState = rememberScrollUpPagerState(tabs.size, currentPage)
 
     Column(modifier = modifier) {

@@ -17,7 +17,7 @@ fun MonoDetailIndexScreen(
     onActionEvent: (MonoDetailEvent.Action) -> Unit,
 ) {
     IndexPageRoute(
-        param = remember {
+        param = remember(state.type, state.id) {
             ListIndexParam(
                 type = if (state.type == MonoType.CHARACTER) ListIndexType.CHARACTER_RELATED else ListIndexType.PERSON_RELATED,
                 related = IndexRelatedBody(monoId = state.id)

@@ -96,7 +96,7 @@ data class ProfileState(
 
     @Composable
     fun rememberListIndexParam(@ListIndexType type: Int, username: String): ListIndexParam {
-        return remember(username) {
+        return remember(type, username) {
             ListIndexParam(
                 type = type,
                 username = username

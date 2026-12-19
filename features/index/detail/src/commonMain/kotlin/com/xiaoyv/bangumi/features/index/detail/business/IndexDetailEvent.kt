@@ -17,5 +17,13 @@ sealed class IndexDetailEvent {
     sealed class Action : IndexDetailEvent() {
         data class OnRefresh(val loading: Boolean) : Action()
         data object OnToggleBookmarkIndex : Action()
+        data object OnAppendComment : Action()
+        data class OnUpdateIndex(
+            val title: String,
+            val desc: String,
+            val isPrivate: Boolean,
+        ) : Action()
+
+        data object OnDeleteIndex : Action()
     }
 }
