@@ -7,13 +7,17 @@ import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
+import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
 import top.xihale.bangumi.mini.shared.libnative.AppVersion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.OrbitContainer
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.orbitContainer
@@ -29,6 +33,7 @@ class SharedViewModel(
     private val userManager: UserManager,
     private val choreRepository: ChoreRepository,
     private val userRepository: UserRepository,
+    private val cloudflareOptimizeUseCase: CloudflareOptimizeUseCase,
 ) : OrbitContainerHost<SharedState, SharedState, SharedEvent>, ViewModel() {
 
     override val container: OrbitContainer<SharedState, SharedState, SharedEvent> by lazy {
@@ -71,9 +76,27 @@ class SharedViewModel(
     private suspend fun onCreate() {
         coroutineScope {
             launch {
-                delay(3000.milliseconds)
+                delay(APP_RELEASE_CHECK_DELAY_MILLIS.milliseconds)
                 onRefreshAppRelease()
             }
+            launch {
+                autoOptimizeCloudflareIfDue()
+            }
+        }
+    }
+
+    /**
+     * 首次进入或距上次 Cloudflare 优选超过周期时，在首帧后错峰于后台静默执行一次优选。
+     *
+     * 成功后热更新配置与运行期 DNS 映射，失败进入退避冷却且不弹出提示。
+     */
+    private suspend fun autoOptimizeCloudflareIfDue() {
+        userManager.awaitSettingsPreloaded()
+        if (!cloudflareOptimizeUseCase.shouldAutoOptimize(userManager.settings.network)) return
+
+        delay(AUTO_CF_OPTIMIZE_DELAY_MILLIS.milliseconds)
+        withContext(Dispatchers.IO) {
+            cloudflareOptimizeUseCase.optimizeAndApply(onlyIfAutoDue = true)
         }
     }
 
@@ -111,5 +134,10 @@ class SharedViewModel(
             }.onSuccess {
                 reduce { state.copy(unread = it) }
             }
+    }
+
+    private companion object {
+        const val APP_RELEASE_CHECK_DELAY_MILLIS = 3_000L
+        const val AUTO_CF_OPTIMIZE_DELAY_MILLIS = 6_000L
     }
 }

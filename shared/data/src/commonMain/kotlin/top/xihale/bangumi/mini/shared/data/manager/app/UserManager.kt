@@ -135,6 +135,13 @@ class UserManager(
     }
 
     /**
+     * 等待本地配置从 DataStore 预加载完成，避免冷启动读取到默认值。
+     */
+    internal suspend fun awaitSettingsPreloaded() {
+        preferenceStore.isCachePreloaded.first { it }
+    }
+
+    /**
      * 更新设置
      */
     fun updateSettings(block: (ComposeSetting) -> ComposeSetting) {

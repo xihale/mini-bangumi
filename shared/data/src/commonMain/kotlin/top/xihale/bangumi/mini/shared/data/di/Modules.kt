@@ -67,6 +67,7 @@ import top.xihale.bangumi.mini.shared.data.repository.impl.TopicRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.TraceRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.UgcRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.UserRepositoryImpl
+import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.ImageRepoUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.MonoRepoUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.SubjectRepoUseCase
@@ -133,6 +134,7 @@ private val repositoryModules = module {
 
 
 private val useCaseModules = module {
+    singleOf(::CloudflareOptimizeUseCase)
     factoryOf(::MonoRepoUseCase)
     factoryOf(::SubjectRepoUseCase)
     factoryOf(::ImageRepoUseCase)
