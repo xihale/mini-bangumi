@@ -2,6 +2,8 @@ package com.xiaoyv.bangumi.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
+import com.xiaoyv.bangumi.shared.core.types.CollectionWebPath
+import com.xiaoyv.bangumi.shared.core.types.CollectionWebSortType
 import com.xiaoyv.bangumi.shared.core.types.EpisodeType
 import com.xiaoyv.bangumi.shared.core.types.MonoType
 import com.xiaoyv.bangumi.shared.core.types.PersonType
@@ -22,6 +24,7 @@ import com.xiaoyv.bangumi.shared.data.model.request.list.tag.ListTagParam
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeEpisode
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomeSection
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeMonoDisplay
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposePage
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeParade
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeReply
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeTag
@@ -39,12 +42,15 @@ import com.xiaoyv.bangumi.shared.data.repository.SubjectRepository
 import com.xiaoyv.bangumi.shared.data.repository.datasource.MemoryPagingController
 import com.xiaoyv.bangumi.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
 import com.xiaoyv.bangumi.shared.data.repository.datasource.createMemoryPageLimitPagingController
+import com.xiaoyv.bangumi.shared.data.repository.datasource.createPagingConfig
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
 /**
@@ -61,7 +67,19 @@ class SubjectRepositoryImpl(
     private val userManager: UserManager
 ) : SubjectRepository {
 
+    private val sortedCollectionCacheMutex = Mutex()
+    private val sortedCollectionCache = mutableMapOf<SortedCollectionCacheKey, List<ComposeSubjectRelation>>()
+
     override fun fetchSubjectPager(param: ListSubjectParam): MemoryPagingController<ComposeSubjectRelation, Long> {
+        if (param.shouldUseSortedCollectionList()) {
+            return createMemoryPageLimitPagingController(
+                pagingConfig = createPagingConfig(WEB_COLLECTION_PAGE_SIZE),
+                idSelector = { it.subject.id },
+                onLoadData = { page ->
+                    fetchSortedUserCollections(param, page).getOrThrow()
+                }
+            )
+        }
         return createMemoryOffsetLimitPagingController(
             pagingConfig = pagingConfig,
             idSelector = { it.subject.id },
@@ -323,7 +341,12 @@ class SubjectRepositoryImpl(
             }
 
             ListSubjectType.USER_COLLECTION -> {
-                if (userManager.isLogin && userManager.userInfo.username == param.collection.username) {
+                if (param.shouldUseSortedCollectionList()) {
+                    fetchSortedUserCollections(
+                        param = param,
+                        page = offset.toApiPage(WEB_COLLECTION_PAGE_SIZE),
+                    )
+                } else if (userManager.isLogin && userManager.userInfo.username == param.collection.username) {
                     client.requestNextCollectionApi {
                         getMySubjectCollections(
                             subjectType = param.collection.subjectType,
@@ -358,5 +381,184 @@ class SubjectRepositoryImpl(
         } else {
             likeEpisodeComment(commentId, LikeCommentParam(value.toInt()))
         }
+    }
+
+    /**
+     * 判断当前列表请求是否需要走排序后的用户收藏逻辑
+     */
+    private fun ListSubjectParam.shouldUseSortedCollectionList(): Boolean {
+        return type == ListSubjectType.USER_COLLECTION &&
+            collection.collectionSort != CollectionWebSortType.COLLECT_TIME
+    }
+
+    /**
+     * 拉取排序后的用户条目收藏。
+     *
+     * 优先使用 Next API 批量拉取后本地排序，保留完整字段（包括全站排名、精确收藏时间等）；
+     * 若收藏总数超过上限 [MAX_LOCAL_SORT_COUNT]，则回退到 Web 端分页接口避免请求过多。
+     *
+     * @param param 条目列表请求参数
+     * @param page 页码（从 1 开始）
+     */
+    private suspend fun fetchSortedUserCollections(
+        param: ListSubjectParam,
+        page: Int,
+    ): Result<List<ComposeSubjectRelation>> {
+        val cacheKey = SortedCollectionCacheKey(
+            username = param.collection.username,
+            subjectType = param.collection.subjectType,
+            collectionType = param.collection.collectionType,
+            collectionSort = param.collection.collectionSort,
+        )
+        val cached = sortedCollectionCacheMutex.withLock {
+            if (page == 1) {
+                sortedCollectionCache.remove(cacheKey)
+                null
+            } else {
+                sortedCollectionCache[cacheKey]
+            }
+        }
+        if (cached != null) {
+            return Result.success(cached.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
+        }
+
+        val firstPage = fetchUserCollectionPageByNext(param, offset = 0, limit = NEXT_MAX_PAGE_SIZE)
+            .getOrElse { return Result.failure(it) }
+
+        if (firstPage.total > MAX_LOCAL_SORT_COUNT) {
+            return fetchUserCollectionByWeb(param, page)
+        }
+
+        val allSubjects = if (firstPage.result.size >= firstPage.total || firstPage.result.isEmpty()) {
+            firstPage.result
+        } else {
+            val offsets = generateSequence(NEXT_MAX_PAGE_SIZE) { it + NEXT_MAX_PAGE_SIZE }
+                .takeWhile { it < firstPage.total }
+                .toList()
+            val restResult = runResult {
+                coroutineScope {
+                    offsets.map { nextOffset ->
+                        async {
+                            fetchUserCollectionPageByNext(param, offset = nextOffset, limit = NEXT_MAX_PAGE_SIZE)
+                                .getOrThrow()
+                                .result
+                        }
+                    }.awaitAll().flatten()
+                }
+            }.getOrElse { return Result.failure(it) }
+            firstPage.result + restResult
+        }
+
+        val sorted = allSubjects
+            .map { it.normalized() }
+            .sortedWith(collectionComparator(param.collection.collectionSort))
+            .map { ComposeSubjectRelation(subject = it) }
+
+        sortedCollectionCacheMutex.withLock {
+            sortedCollectionCache[cacheKey] = sorted
+        }
+        return Result.success(sorted.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
+    }
+
+    /**
+     * 通过 Next API 拉取单页用户条目收藏
+     *
+     * @param param 条目列表请求参数
+     * @param offset 偏移量
+     * @param limit 每页数量（最大 100）
+     */
+    private suspend fun fetchUserCollectionPageByNext(
+        param: ListSubjectParam,
+        offset: Int,
+        limit: Int,
+    ): Result<ComposePage<ComposeSubject>> {
+        return if (userManager.isLogin && userManager.userInfo.username == param.collection.username) {
+            client.requestNextCollectionApi {
+                getMySubjectCollections(
+                    subjectType = param.collection.subjectType,
+                    type = param.collection.collectionType,
+                    offset = offset,
+                    limit = limit,
+                )
+            }
+        } else {
+            client.requestNextUserApi {
+                getUserSubjectCollections(
+                    username = param.collection.username,
+                    subjectType = param.collection.subjectType,
+                    type = param.collection.collectionType,
+                    offset = offset,
+                    limit = limit,
+                )
+            }
+        }
+    }
+
+    /**
+     * 根据排序类型构建收藏条目比较器
+     *
+     * @param sort 收藏排序类型
+     */
+    private fun collectionComparator(@CollectionWebSortType sort: String): Comparator<ComposeSubject> {
+        return when (sort) {
+            CollectionWebSortType.RATE -> compareByDescending<ComposeSubject> { it.interest.rate }
+                .thenByDescending { it.interest.updatedAt }
+
+            CollectionWebSortType.DATE -> compareByDescending<ComposeSubject> { it.sortableAirDate() }
+                .thenByDescending { it.interest.updatedAt }
+
+            CollectionWebSortType.TITLE -> compareBy<ComposeSubject> { it.displayName.lowercase() }
+            else -> compareByDescending<ComposeSubject> { it.interest.updatedAt }
+        }
+    }
+
+    private fun ComposeSubject.sortableAirDate(): String {
+        if (airtime.date.isNotBlank()) return airtime.date
+        if (airtime.year <= 0) return ""
+        return "${airtime.year.toString().padStart(4, '0')}-${airtime.month.toString().padStart(2, '0')}-00"
+    }
+
+    private fun <T> List<T>.slicePage(page: Int, pageSize: Int): List<T> {
+        val from = ((page - 1) * pageSize).coerceAtLeast(0)
+        if (from >= size) return emptyList()
+        val to = (from + pageSize).coerceAtMost(size)
+        return subList(from, to)
+    }
+
+    /**
+     * 通过 Web 端接口分页拉取用户条目收藏（支持按评分、发售日、名称排序）
+     *
+     * @param param 条目列表请求参数
+     * @param page 页码（从 1 开始）
+     */
+    private suspend fun fetchUserCollectionByWeb(
+        param: ListSubjectParam,
+        page: Int,
+    ): Result<List<ComposeSubjectRelation>> = client.requestWebApi {
+        with(subjectParser) {
+            fetchUserSubjectCollections(
+                subjectType = SubjectWebPath.from(param.collection.subjectType),
+                username = param.collection.username,
+                collectionType = CollectionWebPath.from(param.collection.collectionType),
+                orderby = param.collection.collectionSort.takeIf { it != CollectionWebSortType.COLLECT_TIME },
+                page = page,
+            ).fetchUserCollectionCoverted(
+                subjectType = param.collection.subjectType,
+                collectionType = param.collection.collectionType,
+            )
+        }
+    }
+
+    private data class SortedCollectionCacheKey(
+        val username: String,
+        @field:SubjectType val subjectType: Int,
+        @field:CollectionType val collectionType: Int,
+        @field:CollectionWebSortType val collectionSort: String,
+    )
+
+    private companion object {
+        const val WEB_COLLECTION_PAGE_SIZE = 24
+        const val NEXT_MAX_PAGE_SIZE = 100
+        const val MAX_LOCAL_SORT_COUNT = 1000
     }
 }

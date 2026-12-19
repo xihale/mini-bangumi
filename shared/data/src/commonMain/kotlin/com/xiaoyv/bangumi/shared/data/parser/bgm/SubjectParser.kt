@@ -5,6 +5,7 @@ package com.xiaoyv.bangumi.shared.data.parser.bgm
 import com.fleeksoft.ksoup.nodes.Element
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
+import com.xiaoyv.bangumi.shared.core.utils.formatMills
 import com.xiaoyv.bangumi.shared.core.utils.fromJson
 import com.xiaoyv.bangumi.shared.core.utils.groupValue
 import com.xiaoyv.bangumi.shared.core.utils.groupValueOne
@@ -154,7 +155,10 @@ class SubjectParser : BaseParser() {
     }
 
     /**
-     * 用户收藏的条目解析，没有用API因为，API暂未提供WEB的排序过滤功能
+     * 用户收藏的条目解析，API 暂未提供 Web 端的排序过滤功能
+     *
+     * @param subjectType 条目类型
+     * @param collectionType 收藏类型
      */
     suspend fun Element.fetchUserCollectionCoverted(
         @SubjectType subjectType: Int,
@@ -184,7 +188,8 @@ class SubjectParser : BaseParser() {
             val collectionRate = collectInfo.parseStar().roundToInt()
             val collectionComment = item.select("#comment_box .text").text()
             val collectionTags = collectInfo.select(".tip").text()
-                .replace("标签: ", "")
+                .removePrefix("标签:")
+                .trim()
                 .split(" ")
                 .filter { it.isNotBlank() }
 
@@ -202,9 +207,8 @@ class SubjectParser : BaseParser() {
                         comment = collectionComment,
                         type = collectionType,
                         tags = collectionTags.toPersistentList(),
-//                        subjectType = subjectType,
                         rate = collectionRate,
-//                        updatedAt = collectionTime
+                        updatedAt = collectionTime.formatMills(),
                     ),
                     webInfo = ComposeSubjectWebInfo(
                         info = info,
@@ -272,9 +276,11 @@ class SubjectParser : BaseParser() {
     suspend fun Element.fetchMySubjectTagsCovConverted(): List<ComposeTag> {
         requireNoError()
         return select(".tagList")
-            .last { it.select("span").text().contains("我的标签") }
-            .select("div > a").map {
+            .lastOrNull { it.select("span").text().contains("我的标签") }
+            ?.select("div > a")
+            ?.map {
                 ComposeTag(name = it.text(), count = 0)
             }
+            .orEmpty()
     }
 }

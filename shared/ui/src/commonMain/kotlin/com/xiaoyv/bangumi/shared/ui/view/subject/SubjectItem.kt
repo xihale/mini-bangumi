@@ -2,6 +2,7 @@ package com.xiaoyv.bangumi.shared.ui.view.subject
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastForEach
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.global_ep_cnt
 import com.xiaoyv.bangumi.core_resource.resources.global_rank_no
@@ -72,9 +75,12 @@ fun SubjectCardItem(
     modifier: Modifier = Modifier,
     maxLine: Int = 2,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val subject = display.subject
+    val quickCollect = LocalSubjectQuickCollect.current
+    val resolvedLongClick = onLongClick ?: if (subject.id > 0L) ({ quickCollect(subject) }) else null
 
     Column(
         modifier = modifier,
@@ -83,7 +89,10 @@ fun SubjectCardItem(
         Box(
             Modifier
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onClick)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = resolvedLongClick,
+                )
         ) {
             InfoImage(
                 modifier = Modifier.fillMaxWidth(),
@@ -145,16 +154,20 @@ fun SubjectCardItem(
             overflow = TextOverflow.Ellipsis
         )
 
-        Text(
-            text = buildString {
-                append(stringResource(SubjectType.string(subject.type)))
+        val typeLabel = stringResource(SubjectType.string(subject.type))
+        val subtitleText = remember(typeLabel, display.relation.displayRelation, display.relation.desc) {
+            buildString {
+                append(typeLabel)
                 append(" ")
                 append(display.relation.displayRelation)
                 if (display.relation.desc.isNotBlank()) {
                     append(" - ")
                     append(display.relation.desc)
                 }
-            },
+            }
+        }
+        Text(
+            text = subtitleText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -168,17 +181,27 @@ fun SubjectCardItem(
  * @param modifier The modifier applied to the list item.
  * @param contentPadding The padding around the item content.
  * @param onClick Handles navigation to the subject detail page.
+ * @param onLongClick 长按条目回调，用于快捷修改收藏状态
  */
 @Composable
 fun SubjectLineItem(
     display: ComposeSubjectRelation,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val quickCollect = LocalSubjectQuickCollect.current
+    val resolvedLongClick = onLongClick ?: if (display.subject != ComposeSubject.Empty && display.subject.id > 0L) {
+        { quickCollect(display.subject) }
+    } else null
+
     Row(
         modifier = modifier
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = resolvedLongClick,
+            )
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -214,7 +237,15 @@ fun SubjectLineItem(
                 }
             }
         } else {
-            SubjectInfoCover(subject = display.subject)
+            val listParam = LocalListSubjectParam.current
+            val isUserCollection = listParam.type == ListSubjectType.USER_COLLECTION
+
+            SubjectInfoCover(
+                subject = display.subject,
+                showDate = !isUserCollection,
+                showRankLabel = !isUserCollection,
+                showEpsBadge = !isUserCollection,
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -239,8 +270,14 @@ fun SubjectLineItem(
 
                 when {
                     // 如果在收藏列表，优先展示收藏的数据
-                    LocalListSubjectParam.current.type == ListSubjectType.USER_COLLECTION -> {
-                        SubjectLineCollectionItem(display.subject, onClick)
+                    isUserCollection -> {
+                        val showStatusBadge = listParam.collection.collectionType == CollectionType.UNKNOWN
+                        SubjectLineCollectionItem(
+                            subject = display.subject,
+                            showStatusBadge = showStatusBadge,
+                            onLongClick = resolvedLongClick,
+                            onClick = onClick,
+                        )
                     }
                     // 其次展示全站评分
                     display.subject.rating.score > 0 -> {
@@ -286,12 +323,22 @@ fun SubjectLineItem(
 @Composable
 private fun SubjectLineCollectionItem(
     subject: ComposeSubject,
-    onClick: () -> Unit
+    showStatusBadge: Boolean,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
+    val collection = subject.interest
+    val hasDate = collection.updatedAt > 0
+
     OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
         shape = MaterialTheme.shapes.small,
-        onClick = onClick
     ) {
         Column(
             modifier = Modifier
@@ -299,82 +346,106 @@ private fun SubjectLineCollectionItem(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
         ) {
-            val collection = subject.interest
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val buttonColors = collectionButtonColors(collection.type)
-                Text(
-                    modifier = Modifier
-                        .background(buttonColors.containerColor, MaterialTheme.shapes.extraSmall)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    text = CollectionType.string(subject.type, collection.type),
-                    color = buttonColors.contentColor,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    modifier = Modifier.size(16.dp),
-                    imageVector = vectorResource(Res.drawable.ic_action_calendar_month),
-                    contentDescription = stringResource(Res.string.global_timeline),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = collection.updatedAt.formatDate("yyyy/MM/dd"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (showStatusBadge) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val buttonColors = collectionButtonColors(collection.type)
+                    Text(
+                        modifier = Modifier
+                            .background(buttonColors.containerColor, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        text = CollectionType.string(subject.type, collection.type),
+                        color = buttonColors.contentColor,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (hasDate) {
+                        Spacer(Modifier.weight(1f))
+                        CollectionDateText(updatedAt = collection.updatedAt)
+                    }
+                }
+                CollectionRateRow(rate = collection.rate)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CollectionRateRow(rate = collection.rate)
+                    Spacer(Modifier.weight(1f))
+                    if (hasDate) {
+                        CollectionDateText(updatedAt = collection.updatedAt)
+                    }
+                }
             }
 
-            // 收藏的评分，吐槽，标签
-            if (collection.rate > 0 || collection.comment.isNotBlank() || collection.tags.isNotEmpty()) {
-
-                // 评分
-                if (collection.rate > 0) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
-                    ) {
-                        RatingBar(
-                            value = collection.rate.toDouble(),
-                            starSize = 16.dp
-                        )
-                        Text(
-                            text = "(${collection.rate})",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = StarColor,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    }
+            // 收藏填写的标签
+            if (collection.tags.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    TagItems(collection.tags, color = MaterialTheme.colorScheme.primary)
                 }
+            }
 
-                // 收藏填写的标签
-                if (collection.tags.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                    ) {
-                        TagItems(collection.tags, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                // 收藏填写的吐槽
-                if (collection.comment.isNotBlank()) {
-                    Text(
-                        text = collection.comment,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 22.sp
-                        )
+            // 收藏填写的吐槽
+            if (collection.comment.isNotBlank()) {
+                Text(
+                    text = collection.comment,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = 22.sp
                     )
-                }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun CollectionRateRow(rate: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+    ) {
+        RatingBar(
+            value = rate.toDouble(),
+            starSize = 16.dp
+        )
+        if (rate > 0) {
+            Text(
+                text = "($rate)",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = StarColor,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollectionDateText(updatedAt: Long) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            modifier = Modifier.size(16.dp),
+            imageVector = vectorResource(Res.drawable.ic_action_calendar_month),
+            contentDescription = stringResource(Res.string.global_timeline),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = updatedAt.formatDate("yyyy/MM/dd"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -386,10 +457,19 @@ private fun SubjectLineCollectionItem(
 fun SubjectWorkItem(
     display: ComposeSubjectRelation,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val quickCollect = LocalSubjectQuickCollect.current
+    val resolvedLongClick = onLongClick ?: if (display.subject.id > 0L) ({ quickCollect(display.subject) }) else null
+
     Row(
-        modifier = Modifier.clickable(onClick = onClick).then(modifier),
+        modifier = Modifier
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = resolvedLongClick,
+            )
+            .then(modifier),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
     ) {
         Row(
@@ -401,7 +481,6 @@ fun SubjectWorkItem(
                 model = display.subject.images.displayMediumImage,
                 text = stringResource(SubjectType.string(display.subject.type)),
                 textStyle = MaterialTheme.typography.bodySmall,
-                onClick = onClick
             )
 
             Column(Modifier.weight(1f), Arrangement.spacedBy(ContentMarginHalf)) {
@@ -429,7 +508,7 @@ fun SubjectWorkItem(
                     horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 ) {
-                    display.positions.forEach { item ->
+                    display.positions.fastForEach { item ->
                         Text(
                             modifier = Modifier
                                 .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
@@ -448,10 +527,23 @@ fun SubjectWorkItem(
     HorizontalDivider()
 }
 
+/**
+ * 条目封面组件，支持在右上角展示排名/话数角标以及左下角日期遮罩。
+ *
+ * @param subject 条目数据
+ * @param modifier 外部修饰符
+ * @param showDate 是否显示封面左下角发售日期
+ * @param showRankLabel 是否在排名角标前显示“排名”文案
+ * @param showEpsBadge 无排名时是否回退显示话数角标
+ * @param onClick 点击封面回调
+ */
 @Composable
 fun SubjectInfoCover(
     subject: ComposeSubject,
     modifier: Modifier = Modifier,
+    showDate: Boolean = true,
+    showRankLabel: Boolean = true,
+    showEpsBadge: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier.noNull(onClick) { clickable(onClick = it) }) {
@@ -459,19 +551,23 @@ fun SubjectInfoCover(
             modifier = Modifier.width(ContentCoverWidth),
             model = subject.images.displayMediumImage,
             shape = MaterialTheme.shapes.small,
-            text = subject.airtime.date
+            text = subject.airtime.date.takeIf { showDate }
         )
 
         // 右上角文案
         val badgeText = when {
             // 排名
-            subject.rating.rank != 0 -> buildString {
-                append(stringResource(Res.string.global_rank_no))
-                append(" ")
-                append(subject.rating.rank)
+            subject.rating.rank != 0 -> if (showRankLabel) {
+                buildString {
+                    append(stringResource(Res.string.global_rank_no))
+                    append(" ")
+                    append(subject.rating.rank)
+                }
+            } else {
+                subject.rating.rank.toString()
             }
             // 话数
-            subject.eps > 0 -> stringResource(Res.string.global_ep_cnt, subject.eps)
+            showEpsBadge && subject.eps > 0 -> stringResource(Res.string.global_ep_cnt, subject.eps)
             else -> null
         }
 

@@ -69,6 +69,15 @@ fun ProfileCollectionScreen(
                             onActionEvent(ProfileEvent.Action.OnChangeSubjectTypeFilter(it.type))
                         }
                     )
+
+                    DropMenuChip(
+                        options = TabTokens.collectionSortFilters,
+                        current = state.selectedCollectSort,
+                        trailingIcon = { Icon(vectorResource(Res.drawable.ic_action_arrow_drop_down), contentDescription = null) },
+                        onOptionClick = {
+                            onActionEvent(ProfileEvent.Action.OnChangeCollectionSortFilter(it.type))
+                        }
+                    )
                 }
             }
         )

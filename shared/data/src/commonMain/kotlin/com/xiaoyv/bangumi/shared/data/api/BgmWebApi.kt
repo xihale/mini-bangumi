@@ -3,6 +3,8 @@
 package com.xiaoyv.bangumi.shared.data.api
 
 import com.fleeksoft.ksoup.nodes.Document
+import com.xiaoyv.bangumi.shared.core.types.CollectionWebPath
+import com.xiaoyv.bangumi.shared.core.types.CollectionWebSortType
 import com.xiaoyv.bangumi.shared.core.types.SubjectWebPath
 import com.xiaoyv.bangumi.shared.data.constant.WebConstant
 import com.xiaoyv.bangumi.shared.data.marker.AppWebApiDsl
@@ -159,6 +161,24 @@ interface BgmWebApi {
      */
     @GET("ajax/buddy_search")
     suspend fun fetchMyFriends(): List<ComposeFriend>
+
+    /**
+     * 获取用户条目收藏列表（Web 端，支持排序）
+     *
+     * @param subjectType 条目类型路径
+     * @param username 用户名
+     * @param collectionType 收藏类型路径
+     * @param orderby 排序方式，传空时按收藏时间排序
+     * @param page 页码（从 1 开始）
+     */
+    @GET("{subjectType}/list/{username}/{collectionType}")
+    suspend fun fetchUserSubjectCollections(
+        @Path("subjectType") @SubjectWebPath subjectType: String,
+        @Path("username", encoded = true) username: String,
+        @Path("collectionType") @CollectionWebPath collectionType: String,
+        @Query("orderby") @CollectionWebSortType orderby: String? = null,
+        @Query("page") page: Int = 1,
+    ): Document
 
     /**
      * 用户页面

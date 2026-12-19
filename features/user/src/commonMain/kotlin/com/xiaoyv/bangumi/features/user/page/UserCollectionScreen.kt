@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xiaoyv.bangumi.core_resource.resources.Res
@@ -57,14 +58,24 @@ fun UserCollectionScreen(
                         }
                     )
 
+                    val collectionOptions = TabTokens.collectionTypeFilters
+                        .map { it.copy(labelText = CollectionType.string(state.selectedSubjectType, it.type)) }
+                        .toPersistentList()
                     DropMenuChip(
-                        options = TabTokens.collectionTypeFilters
-                            .map { it.copy(labelText = CollectionType.string(state.selectedSubjectType, it.type)) }
-                            .toPersistentList(),
+                        options = collectionOptions,
                         current = state.selectedCollectType,
                         trailingIcon = { Icon(vectorResource(Res.drawable.ic_action_arrow_drop_down), contentDescription = null) },
                         onOptionClick = {
                             onActionEvent(UserEvent.Action.OnChangeCollectionTypeFilter(it.type))
+                        }
+                    )
+
+                    DropMenuChip(
+                        options = TabTokens.collectionSortFilters,
+                        current = state.selectedCollectSort,
+                        trailingIcon = { Icon(vectorResource(Res.drawable.ic_action_arrow_drop_down), contentDescription = null) },
+                        onOptionClick = {
+                            onActionEvent(UserEvent.Action.OnChangeCollectionSortFilter(it.type))
                         }
                     )
                 }
