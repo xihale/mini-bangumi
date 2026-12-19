@@ -4,6 +4,7 @@ import androidx.paging.PagingConfig
 import com.xiaoyv.bangumi.shared.core.exception.ApiHttpException
 import com.xiaoyv.bangumi.shared.core.types.list.ListIndexType
 import com.xiaoyv.bangumi.shared.data.api.client.ApiClient
+import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.PreferenceStore
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateCommentParam
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CreateIndexParam
@@ -31,7 +32,17 @@ class IndexRepositoryImpl(
     private val pagingConfig: PagingConfig,
     private val preferenceStore: PreferenceStore,
     private val indexParser: IndexParser,
+    private val personalStateStore: PersonalStateStore,
 ) : IndexRepository {
+
+    private fun List<ComposeIndex>.applyPersonalState(): List<ComposeIndex> {
+        val snapshot = personalStateStore.state.value
+        if (snapshot.deletedIndexIds.isEmpty() && snapshot.indexes.isEmpty()) return this
+        return mapNotNull { item ->
+            if (item.id in snapshot.deletedIndexIds) null
+            else snapshot.indexes[item.id] ?: item
+        }
+    }
 
     override fun fetchIndexPager(param: ListIndexParam): MemoryPagingController<ComposeIndex, Long> {
         val pageConfig = createPagingConfig(20)
@@ -45,7 +56,7 @@ class IndexRepositoryImpl(
                         exact = param.search.exact,
                         page = page,
                         size = pageConfig.pageSize
-                    ).data.records.map { it.toComposeIndex() }
+                    ).data.records.map { it.toComposeIndex() }.applyPersonalState()
                 }
             )
         }
@@ -54,6 +65,7 @@ class IndexRepositoryImpl(
         return createMemoryOffsetLimitPagingController(
             pagingConfig = pageConfig,
             idSelector = { it.id },
+            transformData = { it.applyPersonalState() },
             onLoadData = { offset ->
                 when (param.type) {
                     ListIndexType.USER_CREATE -> client.requestNextUserApi {
@@ -135,7 +147,7 @@ class IndexRepositoryImpl(
     override suspend fun fetchUserCreatedIndex(username: String): Result<List<ComposeIndex>> = client.requestNextUserApi {
         loadAllData(100) { offset, limit ->
             getUserIndexes(username = username, limit = limit, offset = offset)
-        }
+        }.applyPersonalState()
     }
 
     override suspend fun fetchIndexDetail(indexId: Long): Result<ComposeIndex> = client.requestNextIndexApi {

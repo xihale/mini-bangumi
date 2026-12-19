@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.xiaoyv.bangumi.shared.core.types.PublishPostType
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeMap
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeMono
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndex
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.timeline.ComposeTimeline
 import kotlinx.collections.immutable.persistentMapOf
@@ -48,13 +49,27 @@ sealed interface AppEvent {
 
     /**
      * 条目进度更新事件
+     *
+     * @param id 条目 ID
+     * @param source 触发来源标识，用于避免发起方自我重复刷新
      */
-    data class UpdateTrackingSuccess(val id: Long) : AppEvent
+    data class UpdateTrackingSuccess(
+        val id: Long,
+        val source: String = "",
+    ) : AppEvent
 
     /**
      * 条目数据更新事件
+     *
+     * @param id 条目 ID
+     * @param data 更新后的条目数据
+     * @param isMutation 是否由用户主动修改（收藏状态/评分/进度变更或删除）触发
      */
-    data class SubjectUpdated(val id: Long, val data: ComposeSubject) : AppEvent
+    data class SubjectUpdated(
+        val id: Long,
+        val data: ComposeSubject,
+        val isMutation: Boolean = false,
+    ) : AppEvent
 
     /**
      * 角色/人物数据更新事件
@@ -70,6 +85,32 @@ sealed interface AppEvent {
      * 动态/时间线数据删除事件
      */
     data class TimelineDeleted(val id: Long) : AppEvent
+
+    /**
+     * 角色/人物收藏状态变更事件
+     *
+     * @param id 角色/人物 ID
+     * @param bookmarked 是否已收藏
+     */
+    data class MonoBookmarkChanged(
+        val id: Long,
+        val bookmarked: Boolean,
+    ) : AppEvent
+
+    /**
+     * 目录数据更新事件
+     *
+     * @param id 目录 ID
+     * @param data 更新后的目录数据
+     */
+    data class IndexUpdated(val id: Long, val data: ComposeIndex) : AppEvent
+
+    /**
+     * 目录数据删除事件
+     *
+     * @param id 目录 ID
+     */
+    data class IndexDeleted(val id: Long) : AppEvent
 }
 
 /**
@@ -81,6 +122,8 @@ sealed interface AppEvent {
  * @property monos 修改或更新过的角色/人物数据 Map (ID -> ComposeMono)
  * @property timelines 修改或更新过的动态/时间线数据 Map (ID -> ComposeTimeline)
  * @property deletedTimelineIds 已删除的动态/时间线 ID 集合
+ * @property indexes 修改或更新过的目录数据 Map (ID -> ComposeIndex)
+ * @property deletedIndexIds 已删除的目录 ID 集合
  */
 @Stable
 data class PersonalState(
@@ -88,6 +131,8 @@ data class PersonalState(
     val monos: SerializeMap<Long, ComposeMono> = persistentMapOf(),
     val timelines: SerializeMap<Long, ComposeTimeline> = persistentMapOf(),
     val deletedTimelineIds: Set<Long> = persistentSetOf(),
+    val indexes: SerializeMap<Long, ComposeIndex> = persistentMapOf(),
+    val deletedIndexIds: Set<Long> = persistentSetOf(),
 )
 
 /**
@@ -121,8 +166,11 @@ class PersonalStateStore {
      */
     val onSubjectUpdated = events.filterIsInstance<AppEvent.SubjectUpdated>()
     val onMonoUpdated = events.filterIsInstance<AppEvent.MonoUpdated>()
+    val onMonoBookmarkChanged = events.filterIsInstance<AppEvent.MonoBookmarkChanged>()
     val onTimelineUpdated = events.filterIsInstance<AppEvent.TimelineUpdated>()
     val onTimelineDeleted = events.filterIsInstance<AppEvent.TimelineDeleted>()
+    val onIndexUpdated = events.filterIsInstance<AppEvent.IndexUpdated>()
+    val onIndexDeleted = events.filterIsInstance<AppEvent.IndexDeleted>()
 
     /**
      * 发送发布成功事件
@@ -139,9 +187,10 @@ class PersonalStateStore {
      * 发送更新条目进度事件
      *
      * @param id 条目 ID
+     * @param source 触发来源标识，用于避免发起方自我重复刷新
      */
-    fun emitUpdateTrackingSuccess(id: Long) {
-        _events.tryEmit(AppEvent.UpdateTrackingSuccess(id))
+    fun emitUpdateTrackingSuccess(id: Long, source: String = "") {
+        _events.tryEmit(AppEvent.UpdateTrackingSuccess(id, source))
     }
 
 
@@ -150,10 +199,15 @@ class PersonalStateStore {
      *
      * @param id 条目 ID
      * @param data 新的条目数据对象
+     * @param isMutation 是否由用户主动修改收藏/进度触发
      */
-    fun emitSubjectUpdated(id: Long, data: ComposeSubject) {
+    fun emitSubjectUpdated(
+        id: Long,
+        data: ComposeSubject,
+        isMutation: Boolean = false,
+    ) {
         _state.update { it.copy(subjects = it.subjects.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
-        _events.tryEmit(AppEvent.SubjectUpdated(id, data))
+        _events.tryEmit(AppEvent.SubjectUpdated(id, data, isMutation))
     }
 
     /**
@@ -165,6 +219,16 @@ class PersonalStateStore {
     fun emitMonoUpdated(id: Long, data: ComposeMono) {
         _state.update { it.copy(monos = it.monos.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
         _events.tryEmit(AppEvent.MonoUpdated(id, data))
+    }
+
+    /**
+     * 发送角色/人物收藏状态变更事件，供我的收藏列表精确移除或刷新。
+     *
+     * @param id 角色/人物 ID
+     * @param bookmarked 是否已收藏
+     */
+    fun emitMonoBookmarkChanged(id: Long, bookmarked: Boolean) {
+        _events.tryEmit(AppEvent.MonoBookmarkChanged(id, bookmarked))
     }
 
     /**
@@ -191,6 +255,32 @@ class PersonalStateStore {
             )
         }
         _events.tryEmit(AppEvent.TimelineDeleted(id))
+    }
+
+    /**
+     * 更新目录数据状态（如编辑信息、收藏/留言/收录数变化）。
+     *
+     * @param id 目录 ID
+     * @param data 新的目录数据对象
+     */
+    fun emitIndexUpdated(id: Long, data: ComposeIndex) {
+        _state.update { it.copy(indexes = it.indexes.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
+        _events.tryEmit(AppEvent.IndexUpdated(id, data))
+    }
+
+    /**
+     * 标记指定目录已删除并广播给所有目录列表页面。
+     *
+     * @param id 目录 ID
+     */
+    fun emitIndexDeleted(id: Long) {
+        _state.update {
+            it.copy(
+                indexes = it.indexes.minus(id).toPersistentMap(),
+                deletedIndexIds = it.deletedIndexIds.addBounded(id, MAX_PERSONAL_ENTRIES).toPersistentSet(),
+            )
+        }
+        _events.tryEmit(AppEvent.IndexDeleted(id))
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.xiaoyv.bangumi.shared.data.model.request.list.tag
 
 import androidx.compose.runtime.Immutable
-import com.appmattus.crypto.Algorithm
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.core.types.list.ListTagType
 import kotlinx.serialization.SerialName
@@ -28,7 +27,11 @@ data class ListTagParam(
     @SerialName("search")
     val search: TagSearchBody = TagSearchBody.Empty,
 ) {
-    val uniqueKey = Algorithm.SHA_1.hash(toString().encodeToByteArray()).toHexString()
+    /**
+     * 用于区分不同标签列表参数的稳定唯一键，直接拼接字段以避免每次实例化都计算 SHA-1。
+     */
+    val uniqueKey: String
+        get() = "$type:$subjectType:${search.subjectType}:${search.keyword}"
 
     companion object {
         val Empty = ListTagParam()

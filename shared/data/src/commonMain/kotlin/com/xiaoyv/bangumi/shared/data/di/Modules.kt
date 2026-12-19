@@ -126,7 +126,7 @@ private val repositoryModules = module {
     single<GroupRepository> { GroupRepositoryImpl(get(), get(), get()) }
     single<TopicRepository> { TopicRepositoryImpl(get(), get()) }
     single<CollectionRepository> { CollectionRepositoryImpl(get(), get(), get(), get()) }
-    single<IndexRepository> { IndexRepositoryImpl(get(), get(), get(), get()) }
+    single<IndexRepository> { IndexRepositoryImpl(get(), get(), get(), get(), get()) }
     single<TerminalRepository> { TerminalRepositoryImpl(get()) }
     single<AniListRepository> { AniListRepositoryImpl(get()) }
 }

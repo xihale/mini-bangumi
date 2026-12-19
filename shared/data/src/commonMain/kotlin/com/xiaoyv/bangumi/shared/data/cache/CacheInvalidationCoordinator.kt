@@ -99,12 +99,24 @@ class CacheInvalidationCoordinator(
                 multiLevelCache.invalidateTag("mono:${event.id}")
             }
 
+            is AppEvent.MonoBookmarkChanged -> {
+                multiLevelCache.invalidateTag("mono:${event.id}")
+            }
+
             is AppEvent.TimelineUpdated -> {
                 multiLevelCache.invalidateTag("timeline:${event.id}")
             }
 
             is AppEvent.TimelineDeleted -> {
                 multiLevelCache.invalidateTag("timeline:${event.id}")
+            }
+
+            is AppEvent.IndexUpdated -> {
+                multiLevelCache.invalidateTag("index:${event.id}")
+            }
+
+            is AppEvent.IndexDeleted -> {
+                multiLevelCache.invalidateTag("index:${event.id}")
             }
 
             is AppEvent.PublishSuccess -> {

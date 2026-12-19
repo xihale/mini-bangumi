@@ -240,15 +240,26 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         initialized = true
         val itemCountBefore = items.size
 
-        result.data.forEach { incoming ->
-            val id = idSelector(incoming)
-            if (id in deletedIds) return@forEach
-            val index = items.indexOfFirst { idSelector(it) == id }
+        if (result.data.isNotEmpty()) {
+            val indexById = HashMap<Id, Int>(items.size + result.data.size)
+            for (i in items.indices) {
+                val id = idSelector(items[i])
+                if (!indexById.containsKey(id)) {
+                    indexById[id] = i
+                }
+            }
 
-            if (index >= 0) {
-                items[index] = incoming
-            } else {
-                items.add(incoming)
+            result.data.forEach { incoming ->
+                val id = idSelector(incoming)
+                if (id in deletedIds) return@forEach
+                val existingIndex = indexById[id]
+
+                if (existingIndex != null) {
+                    items[existingIndex] = incoming
+                } else {
+                    indexById[id] = items.size
+                    items.add(incoming)
+                }
             }
         }
 
