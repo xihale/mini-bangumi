@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -160,6 +160,9 @@ fun BgmAppTheme(
 
 /**
  * 某些设备最小宽度逻辑单位会被修改，这里强制恢复
+ *
+ * @param minWidthDp 页面期望的最小逻辑宽度
+ * @param content 需要应用目标密度的子内容
  */
 @Composable
 fun MinWidthDensityProvider(
@@ -167,19 +170,26 @@ fun MinWidthDensityProvider(
     content: @Composable () -> Unit,
 ) {
     val currentDensity = LocalDensity.current
+    val containerWidthPx = LocalWindowInfo.current.containerSize.width
+    val maxWidthDp = with(currentDensity) { containerWidthPx.toDp() }
+    val scale = if (containerWidthPx > 0 && maxWidthDp < minWidthDp) {
+        maxWidthDp.value / minWidthDp.value
+    } else {
+        1f
+    }
 
-    BoxWithConstraints {
-        val scale = if (maxWidth < minWidthDp) maxWidth.value / minWidthDp.value else 1f
-
-        val targetDensity = remember(currentDensity, scale) {
+    val targetDensity = remember(currentDensity, scale) {
+        if (scale == 1f) {
+            currentDensity
+        } else {
             Density(
                 density = currentDensity.density * scale,
                 fontScale = currentDensity.fontScale,
             )
         }
-
-        CompositionLocalProvider(LocalDensity provides targetDensity, content = content)
     }
+
+    CompositionLocalProvider(LocalDensity provides targetDensity, content = content)
 }
 
 @Composable

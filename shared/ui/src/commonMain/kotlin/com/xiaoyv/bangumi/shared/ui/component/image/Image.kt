@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,12 +34,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter.Companion.DefaultTransform
 import coil3.compose.AsyncImagePainter.State
 import coil3.compose.SubcomposeAsyncImage
@@ -73,29 +75,85 @@ fun produceThumbHashImage(key: Any?): ImageBitmap? {
     return imageBitmap
 }
 
+/**
+ * 通用异步图片组件。
+ *
+ * 默认使用非子组合的 [AsyncImage] 配合纯色占位图，避免在列表/网格中触发嵌套 `SubcomposeLayout`。
+ * 仅在显式开启 [blurLoading] 时回退到带 ThumbHash 占位图的子组合加载路径。
+ *
+ * @param model 图片数据源
+ * @param modifier 修饰符
+ * @param contentDescription 无障碍描述
+ * @param shape 裁剪形状
+ * @param blurLoading 是否启用 ThumbHash 模糊占位与加载指示器，默认关闭以降低首帧开销
+ * @param transform 图片加载状态转换函数
+ * @param alignment 对齐方式
+ * @param contentScale 缩放模式
+ * @param alpha 透明度
+ * @param colorFilter 颜色滤镜
+ * @param border 边框
+ * @param filterQuality 采样过滤质量，默认使用性能更佳的 [FilterQuality.Low]
+ * @param clipToBounds 是否裁剪到边界
+ * @param containerColor 占位与背景色
+ */
 @Composable
 fun StateImage(
     model: Any?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     shape: Shape = RectangleShape,
-    blurLoading: Boolean = true,
+    blurLoading: Boolean = false,
     transform: (State) -> State = DefaultTransform,
     alignment: Alignment = Alignment.Center,
     contentScale: ContentScale = ContentScale.Crop,
     alpha: Float = DefaultAlpha,
     colorFilter: ColorFilter? = null,
     border: BorderStroke? = null,
-    filterQuality: FilterQuality = FilterQuality.High,
+    filterQuality: FilterQuality = FilterQuality.Low,
     clipToBounds: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
+    val imageModifier = modifier
+        .fillMaxSize()
+        .clip(shape)
+        .let { if (border != null) it.border(border, shape) else it }
+        .background(containerColor)
+
+    if (!blurLoading) {
+        val placeholderPainter = remember(containerColor) { ColorPainter(containerColor) }
+        if (transform === DefaultTransform) {
+            AsyncImage(
+                modifier = imageModifier,
+                model = model,
+                contentDescription = contentDescription,
+                placeholder = placeholderPainter,
+                error = placeholderPainter,
+                alignment = alignment,
+                contentScale = contentScale,
+                alpha = alpha,
+                colorFilter = colorFilter,
+                filterQuality = filterQuality,
+                clipToBounds = clipToBounds,
+            )
+        } else {
+            AsyncImage(
+                modifier = imageModifier,
+                model = model,
+                contentDescription = contentDescription,
+                transform = transform,
+                alignment = alignment,
+                contentScale = contentScale,
+                alpha = alpha,
+                colorFilter = colorFilter,
+                filterQuality = filterQuality,
+                clipToBounds = clipToBounds,
+            )
+        }
+        return
+    }
+
     SubcomposeAsyncImage(
-        modifier = modifier
-            .fillMaxSize()
-            .clip(shape)
-            .let { if (border != null) it.border(border, shape) else it }
-            .background(containerColor),
+        modifier = imageModifier,
         model = model,
         contentDescription = contentDescription,
         transform = transform,
@@ -106,22 +164,20 @@ fun StateImage(
         filterQuality = filterQuality,
         clipToBounds = clipToBounds,
         loading = {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (blurLoading) {
-                    val imageBitmap = produceThumbHashImage(model.toString())
-                    if (imageBitmap != null) Image(
-                        bitmap = imageBitmap,
-                        contentDescription = contentDescription,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                val imageBitmap = produceThumbHashImage(model.toString())
+                if (imageBitmap != null) Image(
+                    bitmap = imageBitmap,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 BgmProgressIndicator(
                     modifier = Modifier
-                        .size(minOf(maxWidth / 2, 40.dp))
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(3.dp),

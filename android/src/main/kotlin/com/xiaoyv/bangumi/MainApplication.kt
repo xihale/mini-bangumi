@@ -8,4 +8,9 @@ import com.xiaoyv.bangumi.shared.libnative.AppApplication
  * @author why
  * @since 2025/1/13
  */
-class MainApplication : AppApplication()
+class MainApplication : AppApplication() {
+    override fun onCreate() {
+        super.onCreate()
+        ensureKoinStarted()
+    }
+}

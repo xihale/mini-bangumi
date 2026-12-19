@@ -55,8 +55,13 @@ kotlin {
     }
 
     composeCompiler {
-        reportsDestination = layout.buildDirectory.dir("compose_compiler")
-        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+        val enableComposeReports = providers
+            .gradleProperty("enableComposeCompilerReports")
+            .orNull == "true"
+        if (enableComposeReports) {
+            reportsDestination = layout.buildDirectory.dir("compose_compiler")
+            metricsDestination = layout.buildDirectory.dir("compose_compiler")
+        }
     }
 
     sourceSets {

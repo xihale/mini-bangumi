@@ -54,11 +54,11 @@ class SharedViewModel(
             }
             .launchIn(viewModelScope)
 
-        // 消息通知轮询
+        // 消息通知轮询（先延迟，避免冷启动与 UserManager 重复请求）
         viewModelScope.launch {
             while (isActive) {
-                if (userManager.isLogin) onRefreshUserUnreadNotification()
                 delay(10000.milliseconds)
+                if (userManager.isLogin) onRefreshUserUnreadNotification()
             }
         }
     }
@@ -70,7 +70,10 @@ class SharedViewModel(
 
     private suspend fun onCreate() {
         coroutineScope {
-            launch { onRefreshAppRelease() }
+            launch {
+                delay(3000.milliseconds)
+                onRefreshAppRelease()
+            }
         }
     }
 

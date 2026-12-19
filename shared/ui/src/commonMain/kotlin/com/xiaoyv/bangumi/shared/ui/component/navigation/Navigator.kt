@@ -34,7 +34,7 @@ sealed interface StackAction {
 }
 
 @Stable
-class Navigator(startDestination: NavKey = Screen.Splash) {
+class Navigator(startDestination: NavKey = Screen.Main) {
     private val debounceMap = HashMap<NavKey, Long>()
 
     val backStack = NavBackStack(startDestination)

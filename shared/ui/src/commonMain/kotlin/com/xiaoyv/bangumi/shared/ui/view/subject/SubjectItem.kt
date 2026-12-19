@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -95,6 +94,7 @@ fun SubjectCardItem(
                 } else {
                     stringResource(SubjectType.string(subject.type))
                 },
+                textAutoSize = null,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = if (subject.rating.score > 0) StarColor else Color.White,
                     fontWeight = if (subject.rating.score > 0) FontWeight.SemiBold else FontWeight.Normal,
@@ -146,7 +146,7 @@ fun SubjectCardItem(
         )
 
         Text(
-            text = buildAnnotatedString {
+            text = buildString {
                 append(stringResource(SubjectType.string(subject.type)))
                 append(" ")
                 append(display.relation.displayRelation)
