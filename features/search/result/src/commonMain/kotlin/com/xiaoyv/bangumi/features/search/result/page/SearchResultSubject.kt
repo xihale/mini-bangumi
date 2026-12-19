@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,13 +198,21 @@ fun SearchResultSubjectAdvanceFilter(
             mutableStateOf(filter.rating.orEmpty().joinToString(" ").asTextFieldValue())
         }
 
-        val fieldStates = listOf(
+        val fieldStates = remember(
             airdateState,
             publicTagsState,
             tagsState,
             rankState,
-            scoreState
-        )
+            scoreState,
+        ) {
+            listOf(
+                airdateState,
+                publicTagsState,
+                tagsState,
+                rankState,
+                scoreState
+            )
+        }
 
         Row(
             Modifier
@@ -248,12 +257,16 @@ fun SearchResultSubjectAdvanceFilter(
                 .weight(1f)
         ) {
             val scrollState = rememberScrollState()
-            val imeHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+            val density = LocalDensity.current
+            val imeInsets = WindowInsets.ime
+            val isImeVisible by remember(imeInsets, density) {
+                derivedStateOf { imeInsets.getBottom(density) > 0 }
+            }
             var focusedIndex by remember { mutableStateOf(-1) }
 
             // 靠近底部输入框，弹起键盘自动滑动
-            LaunchedEffect(imeHeight, focusedIndex) {
-                if (imeHeight > 0 && focusedIndex >= 2) {
+            LaunchedEffect(isImeVisible, focusedIndex) {
+                if (isImeVisible && focusedIndex >= 2) {
                     delay(50)
                     scrollState.animateScrollTo(scrollState.maxValue, tween(500))
                 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,10 +45,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -70,6 +72,7 @@ import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.types.LoadingState
 import com.xiaoyv.bangumi.shared.core.utils.resetSize
+import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
 import com.xiaoyv.bangumi.shared.data.manager.shared.currentUser
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.pm.ComposePmMessage
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar
@@ -91,6 +94,9 @@ import org.orbitmvi.orbit.compose.collectAsState
 
 private const val CONTENT_TYPE_MESSAGE_ITEM = "CONTENT_TYPE_MESSAGE_ITEM"
 private const val CONTENT_TYPE_SUBJECT_TIP = "CONTENT_TYPE_SUBJECT_TIP"
+private const val CONTENT_TYPE_WARNING_CARD = "CONTENT_TYPE_WARNING_CARD"
+private const val CONTENT_TYPE_THREAD_CHIP = "CONTENT_TYPE_THREAD_CHIP"
+private const val KEY_WARNING_CARD = "KEY_WARNING_CARD"
 private const val KEY_PREFIX_SUBJECT_TIP = "KEY_PREFIX_SUBJECT_TIP"
 private const val KEY_TOPIC_INPUT = "KEY_TOPIC_INPUT"
 private const val KEY_MESSAGE_INPUT = "KEY_MESSAGE_INPUT"
@@ -220,79 +226,131 @@ private fun MessageChatScreenContent(
             .navigationBarsPadding()
             .imePadding()
     ) {
+        val messages = state.message.messages
         val listState = rememberLazyListState(
-            initialFirstVisibleItemIndex = state.message.messages.lastIndex.coerceAtLeast(0)
+            initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0)
         )
 
-        LaunchedEffect(state.message.messages.size) {
-            listState.animateScrollToItem(state.message.messages.lastIndex.coerceAtLeast(0))
+        LaunchedEffect(messages.size) {
+            listState.animateScrollToItem(messages.lastIndex.coerceAtLeast(0))
         }
 
-        LazyColumn(
+        val onAvatarClick = remember(onUiEvent) {
+            { username: String ->
+                onUiEvent(MessageChatEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+            }
+        }
+
+        MessageChatList(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            state = com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState(listState),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginGrid),
-            contentPadding = PaddingValues(ContentMarginGrid)
-        ) {
-            item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
-                ) {
-                    Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(ContentMarginHalf),
-                        text = stringResource(Res.string.reply_message_warn),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
+            listState = listState,
+            messages = messages,
+            onAvatarClick = onAvatarClick,
+        )
 
-            state.message.messages.forEachIndexed { index, item ->
-                if (item.isSubjectTip) {
-                    stickyHeader(
-                        key = "${KEY_PREFIX_SUBJECT_TIP}_${item.title}_$index",
-                        contentType = CONTENT_TYPE_SUBJECT_TIP,
-                    ) {
-                        MessageChatSubjectTip(item = item)
-                    }
-                } else if (item.isContent) {
-                    item(
-                        key = item.msgId,
-                        contentType = CONTENT_TYPE_MESSAGE_ITEM,
-                    ) {
-                        MessageChatScreenPageItem(
-                            item = item,
-                            onAvatarClick = {
-                                onUiEvent(
-                                    MessageChatEvent.UI.OnNavScreen(Screen.UserDetail(item.user.username))
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-
-        val bottom = WindowInsets.ime.getBottom(LocalDensity.current)
-
-        LaunchedEffect(bottom, listState) {
-            if (bottom > 0) {
-                listState.animateScrollToItem(state.message.messages.lastIndex.coerceAtLeast(0))
-            }
-        }
+        MessageChatImeScrollEffect(
+            listState = listState,
+            lastIndex = messages.lastIndex.coerceAtLeast(0),
+        )
 
         MessageChatBottomBar(
             state = state,
             onUiEvent = onUiEvent,
             onActionEvent = onActionEvent
         )
+    }
+}
+
+/**
+ * 独立的消息列表组件，隔离输入框状态变更引起的整页重组。
+ *
+ * @param modifier 修饰符
+ * @param listState 列表滚动状态
+ * @param messages 消息列表数据
+ * @param onAvatarClick 头像点击回调
+ */
+@Composable
+private fun MessageChatList(
+    modifier: Modifier,
+    listState: LazyListState,
+    messages: SerializeList<ComposePmMessage>,
+    onAvatarClick: (String) -> Unit,
+) {
+    val currentUsername = currentUser().username
+
+    LazyColumn(
+        modifier = modifier,
+        state = com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState(listState),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginGrid),
+        contentPadding = PaddingValues(ContentMarginGrid)
+    ) {
+        item(
+            key = KEY_WARNING_CARD,
+            contentType = CONTENT_TYPE_WARNING_CARD,
+        ) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+            ) {
+                Text(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(ContentMarginHalf),
+                    text = stringResource(Res.string.reply_message_warn),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
+        }
+
+        messages.forEachIndexed { index, item ->
+            if (item.isSubjectTip) {
+                stickyHeader(
+                    key = "${KEY_PREFIX_SUBJECT_TIP}_${item.title}_$index",
+                    contentType = CONTENT_TYPE_SUBJECT_TIP,
+                ) {
+                    MessageChatSubjectTip(item = item)
+                }
+            } else if (item.isContent) {
+                item(
+                    key = if (item.msgId != 0L) item.msgId else "msg_$index",
+                    contentType = CONTENT_TYPE_MESSAGE_ITEM,
+                ) {
+                    MessageChatScreenPageItem(
+                        item = item,
+                        isSelf = item.user.username == currentUsername,
+                        onAvatarClick = { onAvatarClick(item.user.username) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 监听软键盘弹出并滚动到底部，避免动画期间触发消息列表重组。
+ *
+ * @param listState 列表滚动状态
+ * @param lastIndex 列表最后一项索引
+ */
+@Composable
+private fun MessageChatImeScrollEffect(
+    listState: LazyListState,
+    lastIndex: Int,
+) {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+
+    LaunchedEffect(ime, density, listState, lastIndex) {
+        snapshotFlow { ime.getBottom(density) }
+            .collect { bottom ->
+                if (bottom > 0) {
+                    listState.animateScrollToItem(lastIndex)
+                }
+            }
     }
 }
 
@@ -310,6 +368,7 @@ private fun MessageChatThreadBar(
         items(
             items = state.message.threads,
             key = { it.id },
+            contentType = { CONTENT_TYPE_THREAD_CHIP },
         ) { thread ->
             FilterChip(
                 modifier = Modifier.alpha(0.7f),
@@ -337,14 +396,10 @@ private fun MessageChatThreadBar(
 @Composable
 private fun MessageChatScreenPageItem(
     item: ComposePmMessage,
+    isSelf: Boolean,
     onAvatarClick: () -> Unit,
 ) {
-    val isSelf = item.user.username == currentUser().username
-    val bubbleColor = if (isSelf) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    val bubbleColor = MaterialTheme.colorScheme.surfaceContainer
     val contentColor = MaterialTheme.colorScheme.onSurface
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -418,8 +473,7 @@ private fun MessageChatAvatar(
     StateImage(
         modifier = Modifier
             .size(MessageChatAvatarSize)
-            .clickable(onClick = onClick)
-            .shadow(1.dp),
+            .clickable(onClick = onClick),
         border = BorderStrokeVariant,
         model = item.user.avatar.displayMediumImage,
         shape = MaterialTheme.shapes.medium,

@@ -1,9 +1,9 @@
 package com.xiaoyv.bangumi.shared.ui.component.emoji
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -21,17 +21,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -47,14 +48,13 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.reaction.ComposeReactio
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.imageResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.milliseconds
 
 
 @Composable
@@ -66,6 +66,15 @@ fun ReactionGroup(
     itemVerticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     onClick: (ComposeReaction) -> Unit = {},
 ) {
+    val defaultColors = AssistChipDefaults.assistChipColors()
+    val selectedColors = AssistChipDefaults.assistChipColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+    )
+    val defaultBorder = AssistChipDefaults.assistChipBorder(true)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val selectedBorder = remember(primaryColor) { BorderStroke(1.dp, primaryColor) }
+
     FlowRow(
         modifier = modifier,
         horizontalArrangement = horizontalArrangement,
@@ -74,76 +83,88 @@ fun ReactionGroup(
     ) {
         reactions.fastForEach { item ->
             bgmReactionKey[item.value]?.let { image ->
-                var targetScale by remember { mutableStateOf(1f) }
-                val scope = rememberCoroutineScope()
-                val scale by animateFloatAsState(
-                    targetValue = targetScale,
-                    animationSpec = tween(150, easing = FastOutSlowInEasing)
-                )
-
-                // 点赞动画
-                var showExplosion by remember { mutableStateOf(false) }
-
-                Box {
-                    AssistChip(
-                        modifier = Modifier,
-                        shape = CircleShape,
-                        colors = if (item.selected) {
-                            AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        } else {
-                            AssistChipDefaults.assistChipColors()
-                        },
-                        border = if (item.selected) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                        } else {
-                            AssistChipDefaults.assistChipBorder(true)
-                        },
-                        onClick = {
-                            onClick(item)
-                            scope.launch {
-                                targetScale = 1.5f
-                                delay(150.milliseconds)
-                                targetScale = 1f
-                            }
-                            scope.launch {
-                                showExplosion = true
-                            }
-                        },
-                        leadingIcon = {
-                            Image(
-                                modifier = Modifier
-                                    .padding(start = 4.dp)
-                                    .size(20.dp)
-                                    .scale(scale),
-                                painter = BitmapPainter(
-                                    image = imageResource(image),
-                                    filterQuality = FilterQuality.None
-                                ),
-                                contentDescription = null,
-                            )
-
-                            if (showExplosion) {
-                                ParticleExplosionPopup(
-                                    onFinished = { showExplosion = false }
-                                )
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = item.count.toString(),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (item.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
+                key(item.value) {
+                    ReactionChip(
+                        item = item,
+                        image = image,
+                        colors = if (item.selected) selectedColors else defaultColors,
+                        border = if (item.selected) selectedBorder else defaultBorder,
+                        onClick = onClick,
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * 单个贴贴表情芯片，隔离点击动画状态并缓存位图画刷以降低列表项开销。
+ *
+ * @param item 表情统计数据
+ * @param image 表情图标资源
+ * @param colors 芯片配色
+ * @param border 芯片描边
+ * @param onClick 点击回调
+ */
+@Composable
+private fun ReactionChip(
+    item: ComposeReaction,
+    image: DrawableResource,
+    colors: androidx.compose.material3.ChipColors,
+    border: BorderStroke?,
+    onClick: (ComposeReaction) -> Unit,
+) {
+    val scaleAnim = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    var showExplosion by remember { mutableStateOf(false) }
+    val bitmap = imageResource(image)
+    val painter = remember(bitmap) {
+        BitmapPainter(image = bitmap, filterQuality = FilterQuality.None)
+    }
+
+    Box {
+        AssistChip(
+            modifier = Modifier,
+            shape = CircleShape,
+            colors = colors,
+            border = border,
+            onClick = {
+                onClick(item)
+                scope.launch {
+                    scaleAnim.animateTo(1.5f, tween(150, easing = FastOutSlowInEasing))
+                    scaleAnim.animateTo(1f, tween(150, easing = FastOutSlowInEasing))
+                }
+                showExplosion = true
+            },
+            leadingIcon = {
+                Image(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(20.dp)
+                        .graphicsLayer {
+                            val s = scaleAnim.value
+                            scaleX = s
+                            scaleY = s
+                        },
+                    painter = painter,
+                    contentDescription = null,
+                )
+
+                if (showExplosion) {
+                    ParticleExplosionPopup(
+                        onFinished = { showExplosion = false }
+                    )
+                }
+            },
+            label = {
+                Text(
+                    text = item.count.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (item.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        )
     }
 }
 

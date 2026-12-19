@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -37,7 +37,11 @@ internal fun TimelinePageItemDaily(
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         if (item.memo.daily.users.isNotEmpty()) {
-            items(items = item.memo.daily.users, contentType = { CONTENT_TYPE_TIMELINE_DAILY }) { user ->
+            itemsIndexed(
+                items = item.memo.daily.users,
+                key = { index, user -> "u_${user.username}_$index" },
+                contentType = { _, _ -> CONTENT_TYPE_TIMELINE_DAILY }
+            ) { _, user ->
                 OutlinedCard(onClick = { onClickUser(user) }) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -57,7 +61,11 @@ internal fun TimelinePageItemDaily(
             }
         }
         if (item.memo.daily.groups.isNotEmpty()) {
-            items(items = item.memo.daily.groups, contentType = { CONTENT_TYPE_TIMELINE_DAILY }) { group ->
+            itemsIndexed(
+                items = item.memo.daily.groups,
+                key = { index, group -> "g_${group.name}_$index" },
+                contentType = { _, _ -> CONTENT_TYPE_TIMELINE_DAILY }
+            ) { _, group ->
                 OutlinedCard(onClick = { onClickGroup(group) }) {
                     Row(
                         modifier = Modifier.padding(12.dp),

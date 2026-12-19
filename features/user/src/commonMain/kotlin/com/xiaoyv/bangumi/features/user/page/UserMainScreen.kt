@@ -3,7 +3,7 @@ package com.xiaoyv.bangumi.features.user.page
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +43,10 @@ import com.xiaoyv.bangumi.shared.ui.component.text.SectionTitle
 import com.xiaoyv.bangumi.shared.ui.component.text.StarColor
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
+import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
 import org.jetbrains.compose.resources.stringResource
 
+private const val CONTENT_TYPE_SUBJECT_HEADER = "CONTENT_TYPE_SUBJECT_HEADER"
 private const val CONTENT_TYPE_SUBJECT_SECTION = "CONTENT_TYPE_SUBJECT_SECTION"
 
 @Composable
@@ -66,7 +68,7 @@ fun UserMainScreen(
             items = state.timeMachine,
             key = { it.key },
             span = { if (it.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-            contentType = { CONTENT_TYPE_SUBJECT_SECTION }
+            contentType = { if (it.isHeader) CONTENT_TYPE_SUBJECT_HEADER else CONTENT_TYPE_SUBJECT_SECTION }
         ) {
             UserMainScreenSection(
                 item = it,
@@ -101,12 +103,16 @@ private fun UserMainScreenSection(
         )
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
+            val quickCollect = LocalSubjectQuickCollect.current
             Box {
                 StateImage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clickable { onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id))) },
+                        .combinedClickable(
+                            onClick = { onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id))) },
+                            onLongClick = { quickCollect(item.item) },
+                        ),
                     model = item.item.images.displayMediumImage,
                     shape = MaterialTheme.shapes.small,
                 )

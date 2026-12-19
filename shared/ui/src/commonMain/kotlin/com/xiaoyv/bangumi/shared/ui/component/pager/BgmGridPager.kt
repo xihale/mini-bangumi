@@ -65,7 +65,7 @@ fun <T> BgmGridPager(
         HorizontalPager(
             modifier = Modifier.fillMaxSize(),
             state = pagerState,
-            key = key,
+            key = { page -> page },
             beyondViewportPageCount = 0,
             flingBehavior = PagerDefaults.flingBehavior(pagerState, pagerSnapDistance = PagerSnapDistance.atMost(10))
         ) { page ->

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,6 +61,9 @@ import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
+
+private const val CONTENT_TYPE_SUGGESTION = "Suggestion"
+private const val CONTENT_TYPE_HISTORY = "History"
 
 @Composable
 fun SearchInputRoute(
@@ -166,16 +170,20 @@ private fun SearchInputScreenContent(
                 modifier = Modifier.fillMaxSize(),
                 state = rememberScrollUpLazyListState()
             ) {
-                items(state.suggestions) {
+                itemsIndexed(
+                    items = state.suggestions,
+                    key = { index, item -> "$item-$index" },
+                    contentType = { _, _ -> CONTENT_TYPE_SUGGESTION },
+                ) { _, suggestion ->
                     Text(
                         modifier = Modifier
                             .clickable {
-                                onActionEvent(SearchInputEvent.Action.OnQueryChange(it.asTextFieldValue()))
+                                onActionEvent(SearchInputEvent.Action.OnQueryChange(suggestion.asTextFieldValue()))
                                 onActionEvent(SearchInputEvent.Action.OnSearch)
                             }
                             .fillMaxWidth()
                             .padding(horizontal = ContentMargin, vertical = 12.dp),
-                        text = it,
+                        text = suggestion,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Normal
@@ -256,7 +264,11 @@ private fun SearchInputHistory(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            items(state.histories, key = { it }) { keyword ->
+            items(
+                items = state.histories,
+                key = { it },
+                contentType = { CONTENT_TYPE_HISTORY },
+            ) { keyword ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

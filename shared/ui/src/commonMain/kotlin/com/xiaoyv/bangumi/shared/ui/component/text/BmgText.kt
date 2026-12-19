@@ -143,27 +143,32 @@ fun BgmLinkedText(
     actionHandler: AppActionHandler = LocalActionHandler.current,
 ) {
     // 如果没有显式传文字颜色，则自动回退到 onSurface
-    val resolvedTextStyle = textStyle.copy(
-        color = textStyle.color.takeOrElse { MaterialTheme.colorScheme.onSurface }
+    val fallbackTextColor = MaterialTheme.colorScheme.onSurface
+    val quoteTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val quoteBaseStyle = MaterialTheme.typography.bodyMedium
+    val resolvedTextStyle = remember(textStyle, fallbackTextColor) {
+        textStyle.copy(color = textStyle.color.takeOrElse { fallbackTextColor })
+    }
+    val resolvedQuoteStyle = remember(quoteBaseStyle, quoteTextColor) {
+        quoteBaseStyle.copy(color = quoteTextColor)
+    }
+    val config = HtmlDefaults.config(
+        textStyle = resolvedTextStyle,
+        quoteTextStyle = resolvedQuoteStyle,
+        image = BgmHtmlImageContent,
+        onClickImage = {
+            if (it.smileId.isNullOrBlank()) {
+                actionHandler.openImage(it.source)
+            }
+        },
+        onClickUrl = {
+            actionHandler.openBgmLink(it)
+        }
     )
 
     Html(
         modifier = modifier,
         html = text,
-        config = HtmlDefaults.config(
-            textStyle = resolvedTextStyle,
-            quoteTextStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            image = BgmHtmlImageContent,
-            onClickImage = {
-                if (it.smileId.isNullOrBlank()) {
-                    actionHandler.openImage(it.source)
-                }
-            },
-            onClickUrl = {
-                actionHandler.openBgmLink(it)
-            }
-        )
+        config = config
     )
 }

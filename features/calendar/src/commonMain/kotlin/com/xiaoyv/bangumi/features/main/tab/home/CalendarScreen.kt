@@ -8,14 +8,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,10 +29,8 @@ import com.xiaoyv.bangumi.features.main.tab.home.business.CalendarState
 import com.xiaoyv.bangumi.features.main.tab.home.business.CalendarViewModel
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.utils.currentWeekDay
-import com.xiaoyv.bangumi.shared.core.utils.debugLog
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeHomeSection
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubjectRelation
-import com.xiaoyv.bangumi.shared.data.repository.AniListRepository
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLayout
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
@@ -50,8 +47,10 @@ import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectCardItem
 import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectLineItem
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
-import org.koin.compose.koinInject
 import org.orbitmvi.orbit.compose.collectAsState
+
+private const val CONTENT_TYPE_SUBJECT_CARD = "SubjectCard"
+private const val CONTENT_TYPE_SUBJECT_LINE = "SubjectLine"
 
 @Composable
 fun CalendarRoute(
@@ -152,37 +151,20 @@ private fun CalendarScreenPage(
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             contentPadding = PaddingValues(ContentMarginGrid)
         ) {
-            items(sections) {
+            itemsIndexed(
+                items = sections,
+                key = { index, item -> "${item.subject.id}-$index" },
+                contentType = { _, _ -> CONTENT_TYPE_SUBJECT_CARD },
+            ) { _, item ->
                 SubjectCardItem(
                     modifier = Modifier.fillMaxWidth(),
-                    display = remember(it.subject.id) { ComposeSubjectRelation(it.subject) },
+                    display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     style = MaterialTheme.typography.bodyMedium,
-                    onClick = { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                    onClick = remember(item.subject.id, onUiEvent) {
+                        { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                    }
                 )
             }
-        }
-
-        val aniListRepository = koinInject<AniListRepository>()
-        LaunchedEffect(Unit) {
-            val subjects = sections.map { it.subject }
-            aniListRepository.fetchAniListMediaBySubjects(subjects)
-                .onFailure { debugLog { it } }
-                .onSuccess {
-                    it.forEach { (lng, listMedia) ->
-                        val subject = subjects.find { subject -> subject.id == lng }
-                        debugLog {
-                            buildString {
-                                append(subject?.displayName)
-                                append(", ")
-                                append(listMedia.nextAiringEpisode)
-                                append(", ")
-                                append(listMedia.nextAiringEpisode)
-                                append(", ")
-                                append(listMedia.airingSchedule)
-                            }
-                        }
-                    }
-                }
         }
     } else {
         val lazyListState = rememberScrollUpLazyListState()
@@ -191,12 +173,18 @@ private fun CalendarScreenPage(
             state = lazyListState,
             modifier = Modifier.fillMaxSize()
         ) {
-            items(sections) {
+            itemsIndexed(
+                items = sections,
+                key = { index, item -> "${item.subject.id}-$index" },
+                contentType = { _, _ -> CONTENT_TYPE_SUBJECT_LINE },
+            ) { _, item ->
                 SubjectLineItem(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
-                    display = remember(it.subject.id) { ComposeSubjectRelation(it.subject) },
-                    onClick = { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                    display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
+                    onClick = remember(item.subject.id, onUiEvent) {
+                        { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                    }
                 )
             }
         }

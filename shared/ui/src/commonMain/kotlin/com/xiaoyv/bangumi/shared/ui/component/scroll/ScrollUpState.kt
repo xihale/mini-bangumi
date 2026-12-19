@@ -110,7 +110,8 @@ fun rememberScrollUpPagerState(
 fun rememberScrollUpLazyListState(
     state: LazyListState = rememberLazyListState(),
 ): LazyListState {
-    RegisterScrollUpAction { state.animateScrollToItem(0) }
+    val action: suspend () -> Unit = remember(state) { { state.animateScrollToItem(0) } }
+    RegisterScrollUpAction(action)
     return state
 }
 
@@ -121,7 +122,8 @@ fun rememberScrollUpLazyListState(
 fun rememberScrollUpLazyGridState(
     state: LazyGridState = rememberLazyGridState(),
 ): LazyGridState {
-    RegisterScrollUpAction { state.animateScrollToItem(0) }
+    val action: suspend () -> Unit = remember(state) { { state.animateScrollToItem(0) } }
+    RegisterScrollUpAction(action)
     return state
 }
 
@@ -132,7 +134,8 @@ fun rememberScrollUpLazyGridState(
 fun rememberScrollUpLazyStaggeredGridState(
     state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
 ): LazyStaggeredGridState {
-    RegisterScrollUpAction { state.animateScrollToItem(0) }
+    val action: suspend () -> Unit = remember(state) { { state.animateScrollToItem(0) } }
+    RegisterScrollUpAction(action)
     return state
 }
 
@@ -143,7 +146,8 @@ fun rememberScrollUpLazyStaggeredGridState(
 fun rememberScrollUpScrollState(
     state: ScrollState = rememberScrollState(),
 ): ScrollState {
-    RegisterScrollUpAction { state.animateScrollTo(0) }
+    val action: suspend () -> Unit = remember(state) { { state.animateScrollTo(0) } }
+    RegisterScrollUpAction(action)
     return state
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
@@ -247,6 +248,12 @@ private fun ErrorImagePlaceholder() {
 }
 
 
+private val DefaultInfoImageAutoSize: TextAutoSize = TextAutoSize.StepBased(
+    minFontSize = 6.sp,
+    maxFontSize = 14.sp,
+    stepSize = 0.5.sp,
+)
+
 @Composable
 fun InfoImage(
     model: Any?,
@@ -255,24 +262,42 @@ fun InfoImage(
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
     textPadding: Dp = ContentMarginHalf,
     textMaxLines: Int = 1,
-    textAutoSize: TextAutoSize? = TextAutoSize.StepBased(
-        minFontSize = 6.sp,
-        maxFontSize = textStyle.fontSize,
-        stepSize = 0.5.sp,
-    ),
+    textAutoSize: TextAutoSize? = DefaultInfoImageAutoSize,
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.TopCenter,
     shape: Shape = MaterialTheme.shapes.small,
     contentDescription: String? = text,
     aspectRatio: Float = 32 / 45f,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null
 ) {
+    val resolvedAutoSize = remember(textAutoSize, textStyle.fontSize) {
+        if (textAutoSize === DefaultInfoImageAutoSize && textStyle.fontSize != 14.sp) {
+            TextAutoSize.StepBased(
+                minFontSize = 6.sp,
+                maxFontSize = textStyle.fontSize,
+                stepSize = 0.5.sp,
+            )
+        } else {
+            textAutoSize
+        }
+    }
+
     Box(
         modifier = modifier
             .aspectRatio(aspectRatio)
             .clip(shape)
-            .noNull(onClick) { clickable(onClick = it) }
+            .let {
+                if (onClick != null || onLongClick != null) {
+                    it.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    it
+                }
+            }
     ) {
         StateImage(
             modifier = Modifier.fillMaxSize(),
@@ -291,7 +316,7 @@ fun InfoImage(
                 .padding(bottom = textPadding, top = textPadding * 3)
                 .align(Alignment.BottomCenter),
             text = text,
-            autoSize = textAutoSize,
+            autoSize = resolvedAutoSize,
             style = textStyle,
             maxLines = textMaxLines,
             overflow = TextOverflow.Ellipsis,

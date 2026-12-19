@@ -40,13 +40,13 @@ object ImageInterceptor : Interceptor {
             ).proceed()
         }
 
-        // 去除 Bgm.TV 缺省图
-        val url = if (blankImageUrlRegex.matches(data)) "" else data
+        // 去除 Bgm.TV 缺省图，正常图片直接透传避免重复构建请求对象
+        if (!blankImageUrlRegex.matches(data)) return chain.proceed()
 
         return chain.withRequest(
             chain.request
                 .newBuilder()
-                .data(url)
+                .data("")
                 .build()
         ).proceed()
     }

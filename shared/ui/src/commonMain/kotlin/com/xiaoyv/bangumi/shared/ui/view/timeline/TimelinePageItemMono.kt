@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.runtime.Composable
@@ -31,10 +31,11 @@ internal fun TimelinePageItemMono(
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             if (item.memo.mono.persons.isNotEmpty()) {
-                items(
+                itemsIndexed(
                     items = item.memo.mono.persons,
-                    contentType = { CONTENT_TYPE_TIMELINE_MONO }
-                ) { mono ->
+                    key = { index, mono -> "p_${mono.id}_$index" },
+                    contentType = { _, _ -> CONTENT_TYPE_TIMELINE_MONO }
+                ) { _, mono ->
                     InfoImage(
                         modifier = Modifier.width(ContentCoverWidth),
                         model = mono.images.displayMediumImage,
@@ -47,10 +48,11 @@ internal fun TimelinePageItemMono(
                 }
             }
             if (item.memo.mono.characters.isNotEmpty()) {
-                items(
+                itemsIndexed(
                     items = item.memo.mono.characters,
-                    contentType = { CONTENT_TYPE_TIMELINE_MONO }
-                ) { mono ->
+                    key = { index, mono -> "c_${mono.id}_$index" },
+                    contentType = { _, _ -> CONTENT_TYPE_TIMELINE_MONO }
+                ) { _, mono ->
                     InfoImage(
                         modifier = Modifier.width(ContentCoverWidth),
                         model = mono.images.displayMediumImage,

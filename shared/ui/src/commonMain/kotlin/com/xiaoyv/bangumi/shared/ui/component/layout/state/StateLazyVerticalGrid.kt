@@ -2,7 +2,6 @@ package com.xiaoyv.bangumi.shared.ui.component.layout.state
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +93,7 @@ fun <T : Any> StateLazyVerticalGrid(
             onRefresh(false)
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             val loadingFooter = remember {
                 @Composable {
                     Box(
@@ -110,9 +109,11 @@ fun <T : Any> StateLazyVerticalGrid(
                 }
             }
 
-            val key: ((Int) -> Any)? = if (key == null) null else {
-                {
-                    pagingItems.peek(it)?.let { item -> key(item, it) } ?: it
+            val resolvedKey: ((Int) -> Any)? = remember(key, pagingItems) {
+                if (key == null) null else {
+                    { index ->
+                        pagingItems.peek(index)?.let { item -> key(item, index) } ?: index
+                    }
                 }
             }
 
@@ -130,7 +131,7 @@ fun <T : Any> StateLazyVerticalGrid(
 
                 items(
                     count = pagingItems.itemCount,
-                    key = key,
+                    key = resolvedKey,
                     contentType = contentType
                 ) { index ->
                     pagingItems[index]?.let { item ->

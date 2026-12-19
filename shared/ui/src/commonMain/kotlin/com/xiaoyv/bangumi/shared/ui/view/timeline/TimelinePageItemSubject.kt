@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -60,10 +60,11 @@ internal fun TimelinePageItemSubject(
                     modifier = Modifier.padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = item.memo.subject,
-                        contentType = { CONTENT_TYPE_TIMELINE_SUBJECT }
-                    ) { entry ->
+                        key = { index, entry -> "${entry.subject.id}_$index" },
+                        contentType = { _, _ -> CONTENT_TYPE_TIMELINE_SUBJECT }
+                    ) { _, entry ->
                         InfoImage(
                             modifier = Modifier.width(ContentCoverWidth),
                             model = entry.subject.images.displayMediumImage,

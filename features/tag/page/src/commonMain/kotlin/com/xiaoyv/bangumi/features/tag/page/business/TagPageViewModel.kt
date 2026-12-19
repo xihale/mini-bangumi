@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.types.list.ListTagType
 import com.xiaoyv.bangumi.shared.data.model.request.list.tag.ListTagParam
 import com.xiaoyv.bangumi.shared.data.repository.SubjectRepository
 import org.koin.compose.viewmodel.koinViewModel
@@ -32,7 +33,8 @@ class TagPageViewModel(
     val tags = tagPager.flow.cachedIn(viewModelScope)
 
     override fun createInitialState() = TagPageState(
-        keyword = param.search.keyword
+        keyword = param.search.keyword,
+        subjectType = if (param.type == ListTagType.SEARCH) param.search.subjectType else param.subjectType,
     )
 
     override fun onEvent(event: TagPageEvent.Action) {

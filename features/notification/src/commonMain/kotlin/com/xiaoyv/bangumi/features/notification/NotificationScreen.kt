@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -132,6 +132,8 @@ private fun NotificationScreen(
 }
 
 
+private const val CONTENT_TYPE_NOTIFICATION_ITEM = "CONTENT_TYPE_NOTIFICATION_ITEM"
+
 @Composable
 private fun NotificationScreenContent(
     state: NotificationState,
@@ -142,7 +144,11 @@ private fun NotificationScreenContent(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState()
     ) {
-        items(state.notifications) { item ->
+        itemsIndexed(
+            items = state.notifications,
+            key = { index, item -> if (item.id != 0L) item.id else "notice_$index" },
+            contentType = { _, _ -> CONTENT_TYPE_NOTIFICATION_ITEM },
+        ) { _, item ->
             ListItem(
                 modifier = Modifier.clickable {
                     onActionEvent(NotificationEvent.Action.OnClickItem(item))

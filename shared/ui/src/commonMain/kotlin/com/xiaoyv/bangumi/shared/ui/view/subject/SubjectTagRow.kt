@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.staggeredgrid.LazyHorizontalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
@@ -24,6 +24,9 @@ import com.xiaoyv.bangumi.shared.core.utils.formatShort
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeTag
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
+import kotlin.math.abs
+
+private const val CONTENT_TYPE_SUBJECT_TAG = "CONTENT_TYPE_SUBJECT_TAG"
 
 @Composable
 fun SubjectTagRow(
@@ -34,6 +37,10 @@ fun SubjectTagRow(
 ) {
     val density = LocalDensity.current
     var itemHeight by rememberSaveable { mutableStateOf(32f) }
+    val chipColors = SuggestionChipDefaults.suggestionChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        labelColor = MaterialTheme.colorScheme.onSurface
+    )
 
     LazyHorizontalStaggeredGrid(
         modifier = modifier.height(itemHeight.dp * maxLines + ContentMarginHalf * (maxLines - 1)),
@@ -41,30 +48,34 @@ fun SubjectTagRow(
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         horizontalItemSpacing = ContentMarginHalf
     ) {
-        items(tags) {
+        itemsIndexed(
+            items = tags,
+            key = { index, tag -> "${tag.name}_$index" },
+            contentType = { _, _ -> CONTENT_TYPE_SUBJECT_TAG }
+        ) { _, tag ->
             SuggestionChip(
                 modifier = Modifier.onGloballyPositioned { coordinates ->
-                    itemHeight = with(density) { coordinates.size.height.toDp().value }
+                    val measured = with(density) { coordinates.size.height.toDp().value }
+                    if (abs(measured - itemHeight) > 0.5f) {
+                        itemHeight = measured
+                    }
                 },
                 border = null,
-                colors = SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    labelColor = MaterialTheme.colorScheme.onSurface
-                ),
+                colors = chipColors,
                 label = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = it.name,
+                            text = tag.name,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (it.count > 0) Text(
-                            text = it.count.formatShort(1),
+                        if (tag.count > 0) Text(
+                            text = tag.count.formatShort(1),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 },
-                onClick = { onClick(it) }
+                onClick = { onClick(tag) }
             )
         }
     }

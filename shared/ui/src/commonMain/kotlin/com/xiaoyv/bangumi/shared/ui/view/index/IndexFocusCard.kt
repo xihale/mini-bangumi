@@ -30,7 +30,6 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeImages
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndex
 import com.xiaoyv.bangumi.shared.ui.platform.component.image.BlurImage
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
-import org.koin.compose.currentKoinScope
 import kotlin.math.sqrt
 
 typealias ImageData = UiState<SerializeList<ComposeImages>>
@@ -40,8 +39,6 @@ fun IndexFocusCard(
     item: ComposeIndex,
     modifier: Modifier = Modifier,
 ) {
-    val koinScope = currentKoinScope()
-
     Box(
         modifier = modifier
             .border(4.dp, MaterialTheme.colorScheme.onSurface)
@@ -88,19 +85,22 @@ fun IndexFocusCard(
         val cols = layout.cols
         val cellSize = containerSize / cols.toFloat()
 
+        val context = LocalPlatformContext.current
+        val density = LocalDensity.current
+
         Box(modifier = Modifier.size(containerSize)) {
             // 按 layout.cells 顺序将图片映射到格子上，多余图片将被丢弃
             layout.cells.forEachIndexed { index, cell ->
                 val img = images.getOrNull(index) ?: return@forEachIndexed
-                val context = LocalPlatformContext.current
-                val density = LocalDensity.current
                 val width = cellSize * cell.colSpan.toFloat()
                 val height = cellSize * cell.rowSpan.toFloat()
-                val size = with(density) { Size(width.roundToPx(), height.roundToPx()) }
+                val size = remember(density, width, height) {
+                    with(density) { Size(width.roundToPx(), height.roundToPx()) }
+                }
 
                 AsyncImage(
                     contentDescription = null,
-                    model = remember(img) {
+                    model = remember(context, img, size) {
                         ImageRequest.Builder(context)
                             .data(img.displayGridImage)
                             .size(size)

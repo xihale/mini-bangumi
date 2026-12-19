@@ -37,6 +37,14 @@ fun TagDetailRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val onUiEvent = remember(onNavUp, onNavScreen) {
+        { event: TagDetailEvent.UI ->
+            when (event) {
+                is TagDetailEvent.UI.OnNavUp -> onNavUp()
+                is TagDetailEvent.UI.OnNavScreen -> onNavScreen(event.screen)
+            }
+        }
+    }
 
     viewModel.collectBaseSideEffect {
 
@@ -45,12 +53,7 @@ fun TagDetailRoute(
     TagDetailScreen(
         uiState = baseState,
         onActionEvent = viewModel::onEvent,
-        onUiEvent = {
-            when (it) {
-                is TagDetailEvent.UI.OnNavUp -> onNavUp()
-                is TagDetailEvent.UI.OnNavScreen -> onNavScreen(it.screen)
-            }
-        },
+        onUiEvent = onUiEvent,
     )
 }
 
@@ -60,6 +63,9 @@ private fun TagDetailScreen(
     onUiEvent: (TagDetailEvent.UI) -> Unit,
     onActionEvent: (TagDetailEvent.Action) -> Unit,
 ) {
+    val onRefresh = remember(onActionEvent) {
+        { loading: Boolean -> onActionEvent(TagDetailEvent.Action.OnRefresh(loading)) }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -82,10 +88,10 @@ private fun TagDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(it),
-            onRefresh = { onActionEvent(TagDetailEvent.Action.OnRefresh(it)) },
+            onRefresh = onRefresh,
             uiState = uiState,
         ) { state ->
-            TagDetailScreenContent(state, onUiEvent, onActionEvent)
+            TagDetailScreenContent(state, onUiEvent)
         }
     }
 }
@@ -95,23 +101,29 @@ private fun TagDetailScreen(
 private fun TagDetailScreenContent(
     state: TagDetailState,
     onUiEvent: (TagDetailEvent.UI) -> Unit,
-    onActionEvent: (TagDetailEvent.Action) -> Unit,
 ) {
+    val initialPage = remember(state.type) {
+        subjectTypeTabs.indexOfFirst { it.type == state.type }.coerceAtLeast(0)
+    }
+    val onPageNavScreen = remember(onUiEvent) {
+        { screen: Screen -> onUiEvent(TagDetailEvent.UI.OnNavScreen(screen)) }
+    }
+
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = subjectTypeTabs,
-        initialPage = subjectTypeTabs.indexOfFirst { it.type == state.type }.coerceAtLeast(0),
-    ) {
+        initialPage = initialPage,
+    ) { page ->
+        val subjectType = subjectTypeTabs[page].type
+        val param = remember(subjectType) {
+            ListTagParam(
+                type = ListTagType.BROWSER,
+                subjectType = subjectType,
+            )
+        }
         TagPageRoute(
-            param = remember(state.type) {
-                ListTagParam(
-                    type = ListTagType.BROWSER,
-                    subjectType = subjectTypeTabs[it].type
-                )
-            },
-            onNavScreen = { screen ->
-                onUiEvent(TagDetailEvent.UI.OnNavScreen(screen))
-            }
+            param = param,
+            onNavScreen = onPageNavScreen,
         )
     }
 }

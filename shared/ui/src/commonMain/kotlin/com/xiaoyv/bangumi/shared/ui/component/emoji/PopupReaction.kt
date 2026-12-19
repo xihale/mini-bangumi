@@ -67,12 +67,16 @@ fun PopupReaction(
                         state.dismiss()
                     }
                 ) {
+                    val bitmap = imageResource(it.value)
+                    val painter = remember(bitmap) {
+                        BitmapPainter(
+                            image = bitmap,
+                            filterQuality = FilterQuality.None
+                        )
+                    }
                     Image(
                         modifier = Modifier.size(20.dp),
-                        painter = BitmapPainter(
-                            image = imageResource(it.value),
-                            filterQuality = FilterQuality.None
-                        ),
+                        painter = painter,
                         contentDescription = it.key,
                         contentScale = ContentScale.Crop
                     )

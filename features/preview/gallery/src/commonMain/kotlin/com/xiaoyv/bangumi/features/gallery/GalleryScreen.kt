@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +43,8 @@ import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
+
+private const val CONTENT_TYPE_GALLERY_ITEM = "GalleryItem"
 
 @Composable
 fun GalleryRoute(
@@ -101,18 +104,24 @@ private fun GalleryScreenContent(
     onUiEvent: (GalleryEvent.UI) -> Unit,
     onActionEvent: (GalleryEvent.Action) -> Unit,
 ) {
+    val originalUrls = remember(state.images) { state.images.map { it.original } }
+
     LazyVerticalStaggeredGrid(
         modifier = Modifier.fillMaxSize(),
         columns = StaggeredGridCells.Adaptive(350.dp)
     ) {
-        itemsIndexed(state.images) { index, item ->
+        itemsIndexed(
+            items = state.images,
+            key = { index, item -> "${item.id.ifBlank { item.original.ifBlank { item.image } }}-$index" },
+            contentType = { _, _ -> CONTENT_TYPE_GALLERY_ITEM },
+        ) { index, item ->
             GalleryPictureItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(item.aspect),
                 item = item,
-                onClick = {
-                    onUiEvent(GalleryEvent.UI.OnNavScreen(Screen.PreviewMain(index, state.images.map { it.original })))
+                onClick = remember(index, originalUrls, onUiEvent) {
+                    { onUiEvent(GalleryEvent.UI.OnNavScreen(Screen.PreviewMain(index, originalUrls))) }
                 }
             )
         }

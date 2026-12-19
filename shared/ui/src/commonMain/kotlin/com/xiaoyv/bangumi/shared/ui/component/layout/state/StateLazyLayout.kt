@@ -6,7 +6,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -286,7 +285,7 @@ private fun <T : Any> StateLazyLayoutImpl(
             onRefresh(false)
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             val loadingFooter = remember {
                 @Composable {
                     Box(
@@ -302,9 +301,11 @@ private fun <T : Any> StateLazyLayoutImpl(
                 }
             }
 
-            val key: ((Int) -> Any)? = if (key == null) null else {
-                {
-                    pagingItems.peek(it)?.let { item -> key(item, it) } ?: it
+            val resolvedKey: ((Int) -> Any)? = remember(key, pagingItems) {
+                if (key == null) null else {
+                    { index ->
+                        pagingItems.peek(index)?.let { item -> key(item, index) } ?: index
+                    }
                 }
             }
 
@@ -322,7 +323,7 @@ private fun <T : Any> StateLazyLayoutImpl(
 
                     items(
                         count = pagingItems.itemCount,
-                        key = key,
+                        key = resolvedKey,
                         contentType = contentType
                     ) { index ->
                         pagingItems[index]?.let { item ->
@@ -357,7 +358,7 @@ private fun <T : Any> StateLazyLayoutImpl(
 
                     items(
                         count = pagingItems.itemCount,
-                        key = key,
+                        key = resolvedKey,
                         contentType = contentType
                     ) { index ->
                         pagingItems[index]?.let { item ->

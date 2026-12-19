@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +36,8 @@ import com.xiaoyv.bangumi.shared.ui.component.text.StarColor
 import org.jetbrains.compose.resources.vectorResource
 import kotlin.math.roundToInt
 
-private class HalfCutoutShape(private val ratio: Float) : Shape {
+@Immutable
+private data class HalfCutoutShape(private val ratio: Float) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
@@ -53,6 +56,7 @@ fun RatingBar(
     starSize: Dp = 24.dp,
 ) {
     val fiveScaleValue = value / 2
+    val starIcon = vectorResource(Res.drawable.ic_action_star)
 
     Row(modifier = modifier) {
         for (i in 1..5) {
@@ -69,21 +73,25 @@ fun RatingBar(
             ) {
                 // 底层灰色星（未激活部分）
                 Icon(
-                    imageVector = vectorResource(Res.drawable.ic_action_star),
+                    imageVector = starIcon,
                     contentDescription = null,
                     tint = inactiveColor,
                     modifier = Modifier.size(starSize)
                 )
 
-                // 上层彩色心（激活部分）
+                // 上层彩色星（激活部分）
                 if (fillRatio > 0f) {
+                    val activeModifier = if (fillRatio == 1f) {
+                        Modifier.size(starSize)
+                    } else {
+                        val cutoutShape = remember(fillRatio) { HalfCutoutShape(fillRatio) }
+                        Modifier.size(starSize).clip(cutoutShape)
+                    }
                     Icon(
-                        imageVector = vectorResource(Res.drawable.ic_action_star),
+                        imageVector = starIcon,
                         contentDescription = null,
                         tint = activeColor,
-                        modifier = Modifier.size(starSize).run {
-                            if (fillRatio == 1f) this else clip(HalfCutoutShape(fillRatio))
-                        },
+                        modifier = activeModifier,
                     )
                 }
             }
@@ -101,10 +109,14 @@ fun RatingSeekBar(
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
 ) {
+    val starIcon = vectorResource(Res.drawable.ic_action_star)
+    val starHalfIcon = vectorResource(Res.drawable.ic_action_star_half)
+    val starBorderIcon = vectorResource(Res.drawable.ic_action_star_border)
+
     Row(
         modifier = modifier
             .wrapContentWidth()
-            .pointerInput(onRatingChanged) {
+            .pointerInput(onRatingChanged, stars) {
                 detectHorizontalDragGestures { change, _ ->
                     val x = change.position.x.coerceIn(0f, size.width.toFloat())
                     val widthPerStar = size.width / stars
@@ -118,9 +130,9 @@ fun RatingSeekBar(
     ) {
         for (i in 1..stars) {
             val icon = when {
-                i * 2 <= rating -> vectorResource(Res.drawable.ic_action_star)
-                i * 2 - 1 == rating -> vectorResource(Res.drawable.ic_action_star_half)
-                else -> vectorResource(Res.drawable.ic_action_star_border)
+                i * 2 <= rating -> starIcon
+                i * 2 - 1 == rating -> starHalfIcon
+                else -> starBorderIcon
             }
             Icon(
                 imageVector = icon,

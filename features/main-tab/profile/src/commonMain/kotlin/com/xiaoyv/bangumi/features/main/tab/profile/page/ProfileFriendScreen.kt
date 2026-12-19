@@ -18,7 +18,9 @@ fun ProfileFriendScreen(
 ) {
     val currentUser = currentUser()
     FriendRoute(
-        param = remember { ListUserParam(type = ListUserType.USER_FRIEND, username = currentUser.username) },
+        param = remember(currentUser.username) {
+            ListUserParam(type = ListUserType.USER_FRIEND, username = currentUser.username)
+        },
         onNavScreen = { screen -> onUiEvent(ProfileEvent.UI.OnNavScreen(screen)) }
     )
 }

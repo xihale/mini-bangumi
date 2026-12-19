@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
 import com.xiaoyv.bangumi.shared.core.utils.withSpanStyle
+import kotlinx.collections.immutable.persistentMapOf
 
 val StarColor = Color(0xFFFFAA00)
 
@@ -42,21 +44,54 @@ fun HighlightedText(
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
-    inlineContent: Map<String, InlineTextContent> = mapOf(),
+    inlineContent: Map<String, InlineTextContent> = persistentMapOf(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
     style: TextStyle = LocalTextStyle.current,
 ) {
-    val annotatedString = remember(text, highlights, highlightColor) {
+    if (highlights.isEmpty()) {
+        val plainAnnotated = remember(text) {
+            text as? AnnotatedString ?: buildAnnotatedString { append(text) }
+        }
+        Text(
+            text = plainAnnotated,
+            style = style,
+            modifier = modifier,
+            color = color,
+            fontSize = fontSize,
+            fontStyle = fontStyle,
+            fontWeight = fontWeight,
+            fontFamily = fontFamily,
+            letterSpacing = letterSpacing,
+            textDecoration = textDecoration,
+            textAlign = textAlign,
+            lineHeight = lineHeight,
+            overflow = overflow,
+            softWrap = softWrap,
+            maxLines = maxLines,
+            minLines = minLines,
+            inlineContent = inlineContent,
+            onTextLayout = onTextLayout,
+        )
+        return
+    }
+
+    val highlightRegex = remember(highlights) {
+        val pattern = highlights
+            .filter { it.isNotEmpty() }
+            .joinToString("|") { Regex.escape(it) }
+        if (pattern.isEmpty()) null else Regex(pattern)
+    }
+
+    val annotatedString = remember(text, highlightRegex, highlightColor) {
         buildAnnotatedString {
-            if (highlights.isEmpty()) append(text) else {
+            if (highlightRegex == null) {
+                append(text)
+            } else {
                 // 限制文本长度，避免超长文本 OOM
                 val safeText = if (text.length > 2000) text.take(2000) else text
 
-                // 构建正则，匹配所有关键字
-                val regex = Regex(highlights.joinToString("|") { Regex.escape(it) })
-
                 var lastIndex = 0
-                regex.findAll(safeText).forEach { match ->
+                highlightRegex.findAll(safeText).forEach { match ->
                     val start = match.range.first
                     val end = match.range.last + 1
 

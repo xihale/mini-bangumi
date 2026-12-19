@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
@@ -23,11 +24,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +52,8 @@ import com.xiaoyv.bangumi.core_resource.resources.episode_action_drop
 import com.xiaoyv.bangumi.core_resource.resources.episode_action_remove
 import com.xiaoyv.bangumi.core_resource.resources.episode_action_skip_to
 import com.xiaoyv.bangumi.core_resource.resources.episode_action_wish
+import com.xiaoyv.bangumi.core_resource.resources.global_all
+import com.xiaoyv.bangumi.core_resource.resources.global_hide
 import com.xiaoyv.bangumi.core_resource.resources.global_topic
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_close
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_delete_sweep
@@ -119,6 +124,25 @@ val episodeOptions: Map<Int, ImmutableList<ComposeTextTab<Int>>> =
         ),
     )
 
+private const val DEFAULT_COLLAPSED_ROWS = 5
+
+/**
+ * 剧集网格组件。
+ *
+ * 当剧集数量超过 [collapsedRows] 行时，默认仅渲染靠近当前观看进度的窗口区间，
+ * 避免长篇番剧在列表卡片内一次性组合大量单元格导致滚动卡顿，并提供展开/收起按钮查看全部剧集。
+ *
+ * @param episodes 剧集列表
+ * @param modifier 外部修饰符
+ * @param minItemSize 单个格子的最小边长
+ * @param maxRows 展开后允许显示的最大行数
+ * @param collapsedRows 默认折叠态展示的最大行数
+ * @param verticalSpacing 纵向间距
+ * @param horizontalSpacing 横向间距
+ * @param contentPadding 内容内边距
+ * @param onEpisodeChange 剧集状态变更回调
+ * @param onClickEpisode 点击剧集跳转讨论回调
+ */
 @Composable
 fun EpisodeGrid(
     episodes: SerializeList<ComposeEpisode>,
@@ -133,9 +157,13 @@ fun EpisodeGrid(
         end = ContentMargin,
         bottom = ContentMargin
     ),
+    @IntRange(from = 1) collapsedRows: Int = DEFAULT_COLLAPSED_ROWS,
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
     onClickEpisode: (ComposeEpisode) -> Unit = {},
 ) {
+    val episodeGroupKey = episodes.firstOrNull()?.subjectId ?: 0L
+    var expanded by rememberSaveable(episodeGroupKey) { mutableStateOf(false) }
+
     BoxWithConstraints(modifier = modifier) {
         val screenWidth = maxWidth -
                 contentPadding.calculateStartPadding(LocalLayoutDirection.current) -
@@ -146,28 +174,70 @@ fun EpisodeGrid(
             .coerceAtLeast(1)
         val horizontalSpacingCount = columns - 1
         val itemSize = (screenWidth - horizontalSpacing * horizontalSpacingCount) / columns
-        val items = episodes.take(columns * maxRows)
 
-        Grid(
-            config = {
-                repeat(columns) { column(minmax(0.dp, 1.fr)) }
-                gap(row = verticalSpacing, column = horizontalSpacing)
-            },
+        val maxLimit = (columns * maxRows).coerceAtMost(episodes.size)
+        val effectiveCollapsedLimit = (columns * minOf(maxRows, collapsedRows)).coerceAtMost(maxLimit)
+        val canToggle = maxLimit > effectiveCollapsedLimit
+
+        val items = remember(episodes, columns, maxLimit, effectiveCollapsedLimit, expanded) {
+            if (expanded || maxLimit <= effectiveCollapsedLimit) {
+                episodes.subList(0, maxLimit)
+            } else {
+                // 优先围绕最近看过的剧集定位折叠窗口，便于长篇作品直接看到当前追番进度
+                val lastDoneIndex = episodes.indexOfLast {
+                    it.collection.status == CollectionEpisodeType.DONE
+                }
+                val startIndex = if (lastDoneIndex >= effectiveCollapsedLimit) {
+                    val aligned = ((lastDoneIndex - columns).coerceAtLeast(0) / columns) * columns
+                    aligned.coerceAtMost(maxLimit - effectiveCollapsedLimit)
+                } else {
+                    0
+                }
+                episodes.subList(startIndex, startIndex + effectiveCollapsedLimit)
+            }
+        }
+
+        Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(contentPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            items.forEach {
-                key(it.key) {
-                    Box(modifier = Modifier.size(itemSize)) {
-                        EpisodeCell(
-                            episodes = episodes,
-                            item = it,
-                            onEpisodeChange = onEpisodeChange,
-                            onClickEpisode = onClickEpisode,
-                            textStyle = MaterialTheme.typography.bodySmall,
-                        )
+            Grid(
+                config = {
+                    repeat(columns) { column(minmax(0.dp, 1.fr)) }
+                    gap(row = verticalSpacing, column = horizontalSpacing)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items.forEach {
+                    key(it.key) {
+                        Box(modifier = Modifier.size(itemSize)) {
+                            EpisodeCell(
+                                episodes = episodes,
+                                item = it,
+                                onEpisodeChange = onEpisodeChange,
+                                onClickEpisode = onClickEpisode,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
+                }
+            }
+
+            if (canToggle) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf / 2),
+                ) {
+                    Text(
+                        text = if (expanded) {
+                            stringResource(Res.string.global_hide)
+                        } else {
+                            "${stringResource(Res.string.global_all)} ($maxLimit)"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
@@ -257,7 +327,7 @@ private fun BoxScope.EpisodeCell(
             )
         }
 
-        if (!isSplitter) {
+        if (!isSplitter && expanded) {
             EpisodeDropMenu(
                 episodes = episodes,
                 item = item,

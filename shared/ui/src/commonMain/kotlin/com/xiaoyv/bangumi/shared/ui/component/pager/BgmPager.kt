@@ -169,12 +169,15 @@ fun <Key : Any> BgmTabHorizontalPager(
                     )
                 },
                 tabs = {
+                    val selectedTextStyle = remember(style) { style.copy(fontWeight = FontWeight.SemiBold) }
+                    val unselectedTextStyle = remember(style) { style.copy(fontWeight = FontWeight.Medium) }
                     tabs.forEachIndexed { index, tab ->
                         val text = tab.displayText()
+                        val selected = currentPage == index
                         Tab(
                             modifier = Modifier.semantics { contentDescription = text },
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selected = currentPage == index,
+                            selected = selected,
                             onClick = {
                                 scope.launch {
                                     // callback
@@ -193,7 +196,7 @@ fun <Key : Any> BgmTabHorizontalPager(
                             text = {
                                 Text(
                                     text = text,
-                                    style = style.copy(fontWeight = if (currentPage != index) FontWeight.Medium else FontWeight.SemiBold),
+                                    style = if (selected) selectedTextStyle else unselectedTextStyle,
                                 )
                             }
                         )
@@ -217,7 +220,7 @@ fun <Key : Any> BgmTabHorizontalPager(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val pointer = event.changes.firstOrNull()
-                                if (pointer != null) {
+                                if (pointer != null && inputType != pointer.type) {
                                     inputType = pointer.type
                                 }
                             }
