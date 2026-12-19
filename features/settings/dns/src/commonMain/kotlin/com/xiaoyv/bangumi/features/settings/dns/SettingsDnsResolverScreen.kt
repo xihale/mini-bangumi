@@ -51,6 +51,7 @@ import com.xiaoyv.bangumi.features.settings.dns.business.DnsResolverState
 import com.xiaoyv.bangumi.features.settings.dns.business.SettingsDnsResolverEvent
 import com.xiaoyv.bangumi.features.settings.dns.business.SettingsDnsResolverSideEffect
 import com.xiaoyv.bangumi.features.settings.dns.business.SettingsDnsResolverViewModel
+import com.xiaoyv.bangumi.shared.core.utils.formatAgo
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmLargeTopAppBar
 import com.xiaoyv.bangumi.shared.ui.component.layout.refresh.PullToRefreshBox
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
@@ -200,9 +201,14 @@ private fun DnsStatusCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "${(state.progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = when {
+                        state.isResolving -> "${(state.progress * 100).toInt()}%"
+                        state.lastUpdatedAt > 0L -> state.lastUpdatedAt.formatAgo()
+                        else -> stringResource(Res.string.splash_node_safe_cache)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (state.isResolving) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 

@@ -13,6 +13,7 @@ data class DnsResolverState(
     val isComplete: Boolean = false,
     val isOptimizingCf: Boolean = false,
     val cfBestSummary: String = "",
+    val lastUpdatedAt: Long = 0L,
 ) {
     val progress: Float
         get() = if (nodes.isEmpty()) 0f else completedCount.toFloat() / nodes.size

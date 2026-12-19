@@ -32,18 +32,37 @@ class SettingsDnsResolverViewModel(
 ) : BaseViewModel<DnsResolverState, SettingsDnsResolverSideEffect, SettingsDnsResolverEvent.Action>() {
 
     override fun createInitialState(): DnsResolverState {
-        val configuredHosts = userManager.settings.network.sniHosts
+        val network = userManager.settings.network
+        val configuredHosts = network.sniHosts
+        val hasCache = network.sniHostsUpdatedAt > 0L
+        val nodes = ComposeSetting.NetworkConfig.DefaultSniHosts.keys
+            .map { hostname ->
+                val addresses = configuredHosts[hostname]
+                    ?: ComposeSetting.NetworkConfig.DefaultSniHosts.getValue(hostname)
+                DnsNodeState(
+                    hostname = hostname,
+                    addresses = addresses,
+                    status = when {
+                        hasCache && addresses.isNotEmpty() -> DnsNodeStatus.Resolved
+                        addresses.isNotEmpty() -> DnsNodeStatus.Fallback
+                        else -> DnsNodeStatus.Queued
+                    },
+                )
+            }.toPersistentList()
         return DnsResolverState(
-            nodes = ComposeSetting.NetworkConfig.DefaultSniHosts.keys
-                .map { hostname ->
-                    DnsNodeState(
-                        hostname = hostname,
-                        addresses = configuredHosts[hostname]
-                            ?: ComposeSetting.NetworkConfig.DefaultSniHosts.getValue(hostname),
-                    )
-                }.toPersistentList()
+            nodes = nodes,
+            completedCount = if (hasCache) nodes.size else 0,
+            isComplete = hasCache,
+            cfBestSummary = network.cfBestSummary,
+            lastUpdatedAt = network.sniHostsUpdatedAt,
         )
     }
+
+    /**
+     * 进入页面仅展示本地缓存，不自动触发网络刷新。
+     */
+    override suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.onCreate() =
+        Unit
 
     override fun onEvent(event: SettingsDnsResolverEvent.Action) {
         when (event) {
@@ -93,19 +112,27 @@ class SettingsDnsResolverViewModel(
                     }
                 }.build()
 
-                userManager.updateSettings { settings ->
-                    settings.copy(network = settings.network.copy(sniHosts = updatedHosts))
-                }
-                System.updateSniHosts(userManager.settings.network.configHosts)
-
                 val summary = "${best.ip} · ${best.rttMillis}ms" +
                     if (best.colo.isNotBlank()) " (${best.colo})" else ""
+                val updatedAt = System.currentTimeMillis()
+
+                userManager.updateSettings { settings ->
+                    settings.copy(
+                        network = settings.network.copy(
+                            sniHosts = updatedHosts,
+                            sniHostsUpdatedAt = updatedAt,
+                            cfBestSummary = summary,
+                        )
+                    )
+                }
+                System.updateSniHosts(userManager.settings.network.configHosts)
 
                 reduceData {
                     state.copy(
                         isOptimizingCf = false,
                         isComplete = true,
                         cfBestSummary = summary,
+                        lastUpdatedAt = updatedAt,
                         nodes = state.nodes.map { node ->
                             if (node.hostname in ComposeSetting.NetworkConfig.CloudflareDomains) {
                                 node.copy(addresses = topIps, status = DnsNodeStatus.Resolved)
@@ -194,9 +221,13 @@ class SettingsDnsResolverViewModel(
             resultChannel.close()
         }
 
+        val updatedAt = System.currentTimeMillis()
         userManager.updateSettings { settings ->
             settings.copy(
-                network = settings.network.copy(sniHosts = refreshedHosts.build())
+                network = settings.network.copy(
+                    sniHosts = refreshedHosts.build(),
+                    sniHostsUpdatedAt = updatedAt,
+                )
             )
         }
         System.updateSniHosts(userManager.settings.network.configHosts)
@@ -204,6 +235,7 @@ class SettingsDnsResolverViewModel(
             state.copy(
                 activeHostname = "",
                 isComplete = true,
+                lastUpdatedAt = updatedAt,
             )
         }
 

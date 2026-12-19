@@ -78,6 +78,8 @@ data class ComposeSetting(
         @SerialName("socketTimeoutMillis") val socketTimeoutMillis: Long = 15_000,
         @SerialName("hosts") val hosts: SerializeMap<String, List<String>> = DefaultHosts,
         @SerialName("sniHosts") val sniHosts: SerializeMap<String, List<String>> = DefaultSniHosts,
+        @SerialName("sniHostsUpdatedAt") val sniHostsUpdatedAt: Long = 0L,
+        @SerialName("cfBestSummary") val cfBestSummary: String = "",
         @SerialName("customResolve") val customResolve: Boolean = true,
 
         @SerialName("pixivImageHost") val pixivImageHost: String = "https://xget.xiaoyv.com.cn/pximg/",
