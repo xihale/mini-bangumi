@@ -449,7 +449,8 @@
     <string name="settings_domain_bgm_change_title">切换 Bangumi 域名</string>
     <string name="settings_domain_bgm_change_desc">切换域名后需要重新登录，是否继续？</string>
     <string name="settings_domain_resolver">域名解析与更新</string>
-    <string name="settings_domain_resolver_desc">如果 App 使用过程中，碰到数据长时间加载缓慢，请进入重新解析一次即可</string>
+    <string name="settings_domain_resolver_desc">如果 App 使用过程中，碰到数据长时间加载缓慢，请进入重新解析一次即可。若使用代理/VPN，请在代理规则中将 Bangumi 域名或本应用设为直连放行</string>
+    <string name="settings_proxy_bypass_tip">若开启了代理或 VPN，请在代理规则中将 Bangumi 域名（bgm.tv、api.bgm.tv、next.bgm.tv、lain.bgm.tv）或本应用设为直连放行，否则 CF 优选与 TLS 分片不会生效。</string>
     <string name="settings_domain_pixiv">图片域</string>
     <string name="settings_update_channel">更新检测通道</string>
     <string name="settings_update_notify">检测到更新时自动提醒</string>
@@ -933,6 +934,11 @@
     <string name="splash_secure_dns_description">加密 DNS  /  TLS 记录分片</string>
     <string name="splash_resolve_empty_ip_tip">存在域名未获取到 IP，请下拉刷新重新解析</string>
     <string name="splash_resolve_finish_empty_ip_tip">解析完成，部分域名未获取到 IP，请下拉刷新重新解析</string>
+    <string name="splash_cf_optimize_btn">CF 优选</string>
+    <string name="splash_cf_optimizing">正在优选 CF 节点…</string>
+    <string name="splash_cf_best_node">当前优选：%1$s</string>
+    <string name="splash_cf_optimize_success">CF 优选完成：%1$s（已即时生效）</string>
+    <string name="splash_cf_optimize_failed">CF 优选失败：%1$s</string>
 
     <!-- 各个枚举类型名称 -->
     <string name="type_unknown">未知</string>

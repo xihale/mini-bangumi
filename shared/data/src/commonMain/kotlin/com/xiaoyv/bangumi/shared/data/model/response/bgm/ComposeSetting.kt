@@ -117,6 +117,23 @@ data class ComposeSetting(
                 "imgur.la" to listOf("104.21.90.143", "172.67.157.192"),
                 "www.recaptcha.net" to listOf("120.253.255.98")
             )
+
+            /**
+             * 确认托管在 Cloudflare CDN 上的域名白名单。
+             * 仅对白名单域名应用 CF 优选 IP，避免影响非 CF 域名（如 bangumi.tv、www.recaptcha.net）。
+             */
+            val CloudflareDomains = setOf(
+                "bgm.tv",
+                "api.bgm.tv",
+                "next.bgm.tv",
+                "lain.bgm.tv",
+                "share.dmhy.org",
+                "www.pixiv.net",
+                "app-api.pixiv.net",
+                "oauth.secure.pixiv.net",
+                "accounts.pixiv.net",
+                "imgur.la",
+            )
             val Default = NetworkConfig()
         }
     }

@@ -11,12 +11,14 @@ data class DnsResolverState(
     val completedCount: Int = 0,
     val failureCount: Int = 0,
     val isComplete: Boolean = false,
+    val isOptimizingCf: Boolean = false,
+    val cfBestSummary: String = "",
 ) {
     val progress: Float
         get() = if (nodes.isEmpty()) 0f else completedCount.toFloat() / nodes.size
 
     val isResolving: Boolean
-        get() = !isComplete && nodes.any { it.status == DnsNodeStatus.Resolving }
+        get() = isOptimizingCf || (!isComplete && nodes.any { it.status == DnsNodeStatus.Resolving })
 }
 
 @Immutable

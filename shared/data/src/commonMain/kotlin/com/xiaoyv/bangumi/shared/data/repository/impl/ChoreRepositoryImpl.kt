@@ -17,6 +17,8 @@ import com.xiaoyv.bangumi.shared.data.model.response.chore.ComposeAppRelease
 import com.xiaoyv.bangumi.shared.data.model.response.chore.ComposeBangumiStatus
 import com.xiaoyv.bangumi.shared.data.model.response.trace.MicrosoftTranslate
 import com.xiaoyv.bangumi.shared.data.repository.ChoreRepository
+import com.xiaoyv.bangumi.shared.libnative.CloudflareProbeResult
+import com.xiaoyv.bangumi.shared.libnative.System
 import com.xiaoyv.bangumi.shared.libnative.platformContext
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.ImageFormat
@@ -79,6 +81,101 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
             }
         }
         throw lastException ?: IllegalStateException("No IPv4 address found for $normalizedHostname via DoH")
+    }
+
+    override suspend fun optimizeCloudflareIps(
+        extraCandidates: List<String>,
+    ): Result<List<CloudflareProbeResult>> = runResult {
+        val remoteIps = runCatching {
+            val response = client.dnsHttpClient.get(WebConstant.CLOUDFLARE_BEST_IP_ENDPOINT)
+            if (response.status.value in 200..299) {
+                IPV4_REGEX.findAll(response.bodyAsText())
+                    .map { it.value }
+                    .filter { it.isIpv4Address() && isOfficialCloudflareIpv4(it) }
+                    .distinct()
+                    .toList()
+            } else {
+                emptyList()
+            }
+        }.getOrDefault(emptyList())
+
+        val filteredExtra = extraCandidates
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isIpv4Address() && isOfficialCloudflareIpv4(it) }
+            .toList()
+
+        val candidates = (remoteIps + filteredExtra)
+            .distinct()
+            .take(MAX_CF_CANDIDATE_COUNT)
+
+        require(candidates.isNotEmpty()) { "No valid Cloudflare official IPv4 candidates available" }
+
+        val probeResults = System.probeCloudflareIps(
+            host = CF_PROBE_HOST,
+            ips = candidates,
+            timeoutMillis = CF_PROBE_TIMEOUT_MILLIS,
+        )
+        require(probeResults.isNotEmpty()) { "No Cloudflare IP passed TLS probe for $CF_PROBE_HOST" }
+        probeResults
+    }
+
+    /**
+     * 校验 IPv4 是否属于 Cloudflare 官方公开网段（`https://www.cloudflare.com/ips-v4`），
+     * 防止外部列表混入第三方反代 IP。
+     *
+     * @param ip 待校验的 IPv4 地址。
+     */
+    private fun isOfficialCloudflareIpv4(ip: String): Boolean {
+        val target = ipv4ToLong(ip) ?: return false
+        return OFFICIAL_CF_CIDRS.any { (network, mask) -> (target and mask) == network }
+    }
+
+    private fun ipv4ToLong(ip: String): Long? {
+        val parts = ip.split('.')
+        if (parts.size != 4) return null
+        var result = 0L
+        for (part in parts) {
+            val value = part.toIntOrNull() ?: return null
+            if (value !in 0..255) return null
+            result = (result shl 8) or value.toLong()
+        }
+        return result
+    }
+
+    private companion object {
+        const val CF_PROBE_HOST = "lain.bgm.tv"
+        const val CF_PROBE_TIMEOUT_MILLIS = 3_500L
+        const val MAX_CF_CANDIDATE_COUNT = 18
+        val IPV4_REGEX = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
+
+        /**
+         * Cloudflare 官方 IPv4 网段列表（网络地址，掩码）。
+         */
+        val OFFICIAL_CF_CIDRS: List<Pair<Long, Long>> = listOf(
+            "173.245.48.0/20",
+            "103.21.244.0/22",
+            "103.22.200.0/22",
+            "103.31.4.0/22",
+            "141.101.64.0/18",
+            "108.162.192.0/18",
+            "190.93.240.0/20",
+            "188.114.96.0/20",
+            "197.234.240.0/22",
+            "198.41.128.0/17",
+            "162.158.0.0/15",
+            "104.16.0.0/13",
+            "104.24.0.0/14",
+            "172.64.0.0/13",
+            "131.0.72.0/22",
+        ).map { cidr ->
+            val (addr, prefixStr) = cidr.split('/')
+            val prefix = prefixStr.toInt()
+            val mask = if (prefix == 0) 0L else (0xFFFFFFFFL shl (32 - prefix)) and 0xFFFFFFFFL
+            val parts = addr.split('.').map { it.toLong() }
+            val network = (parts[0] shl 24) or (parts[1] shl 16) or (parts[2] shl 8) or parts[3]
+            (network and mask) to mask
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class)

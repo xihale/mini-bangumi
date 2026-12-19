@@ -1,6 +1,8 @@
 package com.xiaoyv.bangumi.features.settings.dns.business
 
 import com.xiaoyv.bangumi.core_resource.resources.Res
+import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimize_failed
+import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimize_success
 import com.xiaoyv.bangumi.core_resource.resources.splash_resolve_empty_ip_tip
 import com.xiaoyv.bangumi.core_resource.resources.splash_resolve_finish_empty_ip_tip
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
@@ -12,6 +14,7 @@ import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeSetting
 import com.xiaoyv.bangumi.shared.data.repository.ChoreRepository
+import com.xiaoyv.bangumi.shared.libnative.System
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -60,7 +63,67 @@ class SettingsDnsResolverViewModel(
             SettingsDnsResolverEvent.Action.OnRefresh -> intent {
                 if (!state.data.isResolving) refreshSync()
             }
+
+            SettingsDnsResolverEvent.Action.OnOptimizeCf -> intent {
+                if (!state.data.isResolving) optimizeCloudflareIps()
+            }
         }
+    }
+
+    /**
+     * 执行 Cloudflare 优选探测，并仅将 Top 节点热更新写入 CF 白名单域名。
+     */
+    private suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.optimizeCloudflareIps() {
+        reduceData { state.copy(isOptimizingCf = true) }
+
+        val currentHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
+            .apply { putAll(userManager.settings.network.sniHosts) }
+            .build()
+        val extraCandidates = ComposeSetting.NetworkConfig.CloudflareDomains
+            .flatMap { currentHosts[it].orEmpty() }
+            .distinct()
+
+        choreRepository.optimizeCloudflareIps(extraCandidates = extraCandidates).fold(
+            onSuccess = { results ->
+                val topIps = results.take(MAX_CF_TOP_IPS).map { it.ip }
+                val best = results.first()
+                val updatedHosts = currentHosts.builder().apply {
+                    ComposeSetting.NetworkConfig.CloudflareDomains.forEach { domain ->
+                        this[domain] = topIps
+                    }
+                }.build()
+
+                userManager.updateSettings { settings ->
+                    settings.copy(network = settings.network.copy(sniHosts = updatedHosts))
+                }
+                System.updateSniHosts(userManager.settings.network.configHosts)
+
+                val summary = "${best.ip} · ${best.rttMillis}ms" +
+                    if (best.colo.isNotBlank()) " (${best.colo})" else ""
+
+                reduceData {
+                    state.copy(
+                        isOptimizingCf = false,
+                        isComplete = true,
+                        cfBestSummary = summary,
+                        nodes = state.nodes.map { node ->
+                            if (node.hostname in ComposeSetting.NetworkConfig.CloudflareDomains) {
+                                node.copy(addresses = topIps, status = DnsNodeStatus.Resolved)
+                            } else {
+                                node
+                            }
+                        }.toPersistentList(),
+                    )
+                }
+                postToast { getString(Res.string.splash_cf_optimize_success, summary) }
+            },
+            onFailure = { error ->
+                reduceData { state.copy(isOptimizingCf = false) }
+                postToast {
+                    getString(Res.string.splash_cf_optimize_failed, error.message.orEmpty())
+                }
+            }
+        )
     }
 
     override suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.refreshSync() {
@@ -136,6 +199,7 @@ class SettingsDnsResolverViewModel(
                 network = settings.network.copy(sniHosts = refreshedHosts.build())
             )
         }
+        System.updateSniHosts(userManager.settings.network.configHosts)
         reduceData {
             state.copy(
                 activeHostname = "",
@@ -167,6 +231,7 @@ class SettingsDnsResolverViewModel(
     private companion object {
         const val MAX_CONCURRENT_DNS_QUERIES = 5
         const val DNS_QUERY_TIMEOUT_MILLIS = 20_000L
+        const val MAX_CF_TOP_IPS = 5
     }
 
     private data class DnsResolveResult(

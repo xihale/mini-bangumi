@@ -23,9 +23,19 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import okio.Path.Companion.toPath
 import java.lang.System
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.ExperimentalTime
 
@@ -112,18 +122,21 @@ actual object System {
         }
     }
 
+    private val sharedAntiSniDns = AntiSniDns()
+
     actual fun createHttpClient(
         hosts: Map<String, List<String>>,
         tlsFragmentationDomains: Set<String>,
         customResolve: Boolean,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient {
+        sharedAntiSniDns.updateHosts(hosts)
         return HttpClient(OkHttp) {
             if (customResolve) {
                 engine {
                     config {
                         socketFactory(AntiSniSocketFactory(DomainTlsFragmentationPolicy(tlsFragmentationDomains)))
-                        dns(AntiSniDns(hosts))
+                        dns(sharedAntiSniDns)
                         sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
                     }
                 }
@@ -131,4 +144,81 @@ actual object System {
             block()
         }
     }
+
+    actual fun updateSniHosts(hosts: Map<String, List<String>>) {
+        sharedAntiSniDns.updateHosts(hosts)
+    }
+
+    actual suspend fun probeCloudflareIps(
+        host: String,
+        ips: List<String>,
+        timeoutMillis: Long,
+    ): List<CloudflareProbeResult> = withContext(Dispatchers.IO) {
+        val semaphore = Semaphore(MAX_CF_PROBE_CONCURRENCY)
+        val socketFactory = AntiSniSocketFactory(DomainTlsFragmentationPolicy(setOf(host)))
+        coroutineScope {
+            ips.distinct().map { ip ->
+                async {
+                    semaphore.withPermit {
+                        probeSingleCloudflareIp(host, ip, timeoutMillis, socketFactory)
+                    }
+                }
+            }.awaitAll()
+        }
+            .filter { it.success }
+            .sortedBy { it.rttMillis }
+    }
+
+    private fun probeSingleCloudflareIp(
+        host: String,
+        ip: String,
+        timeoutMillis: Long,
+        socketFactory: AntiSniSocketFactory,
+    ): CloudflareProbeResult {
+        val singleIpDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = listOf(
+                InetAddress.getByAddress(hostname, InetAddress.getByName(ip).address)
+            )
+        }
+        val client = OkHttpClient.Builder()
+            .dns(singleIpDns)
+            .socketFactory(socketFactory)
+            .sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
+            .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .callTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .retryOnConnectionFailure(false)
+            .build()
+
+        val request = Request.Builder()
+            .url("https://$host/cdn-cgi/trace")
+            .header("Host", host)
+            .header("Connection", "close")
+            .header("User-Agent", "mini-bangumi-cf-probe/1.0")
+            .build()
+
+        val startNanos = System.nanoTime()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val body = response.body.string()
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
+                val colo = body.lineSequence()
+                    .firstOrNull { it.startsWith("colo=") }
+                    ?.substringAfter('=')
+                    ?.trim()
+                    .orEmpty()
+                CloudflareProbeResult(
+                    ip = ip,
+                    rttMillis = elapsedMs,
+                    colo = colo,
+                    success = response.isSuccessful && colo.isNotBlank(),
+                )
+            }
+        }.getOrElse {
+            CloudflareProbeResult(ip = ip, rttMillis = Long.MAX_VALUE, success = false)
+        }
+    }
+
+    private const val MAX_CF_PROBE_CONCURRENCY = 6
 }

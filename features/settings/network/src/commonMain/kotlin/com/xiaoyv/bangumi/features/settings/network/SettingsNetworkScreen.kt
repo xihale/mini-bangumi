@@ -29,6 +29,7 @@ import com.xiaoyv.bangumi.core_resource.resources.settings_domain_resolver
 import com.xiaoyv.bangumi.core_resource.resources.settings_domain_resolver_desc
 import com.xiaoyv.bangumi.core_resource.resources.settings_dou_ban
 import com.xiaoyv.bangumi.core_resource.resources.settings_network
+import com.xiaoyv.bangumi.core_resource.resources.settings_proxy_bypass_tip
 import com.xiaoyv.bangumi.core_resource.resources.settings_timeout_request
 import com.xiaoyv.bangumi.core_resource.resources.settings_timeout_socket
 import com.xiaoyv.bangumi.core_resource.resources.settings_tls_fragment
@@ -156,6 +157,9 @@ private fun SettingsNetworkScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.global_proxy)) }) {
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_tls_fragment),
+                supportingContent = {
+                    Text(text = stringResource(Res.string.settings_proxy_bypass_tip))
+                },
                 shape = ListItemDefaults.segmentedShapes(0, 2),
                 value = settings.network.customResolve,
                 onValueChange = {

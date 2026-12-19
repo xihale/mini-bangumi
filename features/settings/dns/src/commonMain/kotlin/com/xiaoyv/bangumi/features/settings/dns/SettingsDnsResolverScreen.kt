@@ -43,7 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xiaoyv.bangumi.core_resource.resources.Res
+import com.xiaoyv.bangumi.core_resource.resources.settings_proxy_bypass_tip
 import com.xiaoyv.bangumi.core_resource.resources.splash_address_pending
+import com.xiaoyv.bangumi.core_resource.resources.splash_cf_best_node
+import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimize_btn
+import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimizing
 import com.xiaoyv.bangumi.core_resource.resources.splash_enter_home
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_queued
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_resolved
@@ -93,6 +97,7 @@ fun SettingsDnsResolverRoute(
         state = baseState.data,
         onLaunch = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnLaunch) },
         onRefresh = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnRefresh) },
+        onOptimizeCf = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnOptimizeCf) },
     )
 }
 
@@ -101,6 +106,7 @@ fun SettingsDnsResolverScreen(
     state: DnsResolverState,
     onLaunch: () -> Unit,
     onRefresh: () -> Unit,
+    onOptimizeCf: () -> Unit,
 ) {
     val transition = rememberInfiniteTransition(label = "network-scan")
     val scanProgress by transition.animateFloat(
@@ -153,7 +159,13 @@ fun SettingsDnsResolverScreen(
                 Spacer(Modifier.height(22.dp))
                 ResolverCore(progress = state.progress, pulse = pulse)
                 Spacer(Modifier.height(20.dp))
-                ResolveSummary(state = state, onLaunch = onLaunch)
+                ResolveSummary(
+                    state = state,
+                    onLaunch = onLaunch,
+                    onOptimizeCf = onOptimizeCf,
+                )
+                Spacer(Modifier.height(12.dp))
+                ProxyBypassTipCard()
                 Spacer(Modifier.height(16.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -278,8 +290,10 @@ private fun ResolverCore(progress: Float, pulse: Float) {
 private fun ResolveSummary(
     state: DnsResolverState,
     onLaunch: () -> Unit,
+    onOptimizeCf: () -> Unit,
 ) {
     val status = when {
+        state.isOptimizingCf -> stringResource(Res.string.splash_cf_optimizing)
         state.isComplete && state.failureCount > 0 -> stringResource(Res.string.splash_status_safe_cache)
         state.isComplete -> stringResource(Res.string.splash_status_route_updated)
         state.activeHostname.isNotBlank() -> stringResource(
@@ -309,6 +323,15 @@ private fun ResolveSummary(
                 fontSize = 11.sp,
             )
         }
+        if (state.cfBestSummary.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(Res.string.splash_cf_best_node, state.cfBestSummary),
+                color = SignalBlue,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+            )
+        }
         Spacer(Modifier.height(9.dp))
         LinearProgressIndicator(
             progress = { state.progress.coerceIn(0f, 1f) },
@@ -318,12 +341,79 @@ private fun ResolveSummary(
             strokeCap = StrokeCap.Round,
         )
         Spacer(Modifier.height(12.dp))
-        LaunchButton(
-            enabled = state.isComplete,
-            onClick = onLaunch,
-            modifier = Modifier.align(Alignment.End),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CfOptimizeButton(
+                enabled = !state.isResolving,
+                onClick = onOptimizeCf,
+            )
+            LaunchButton(
+                enabled = state.isComplete && !state.isOptimizingCf,
+                onClick = onLaunch,
+            )
+        }
     }
+}
+
+/**
+ * 代理/VPN 规则直连放行提示卡片。
+ */
+@Composable
+private fun ProxyBypassTipCard() {
+    Text(
+        text = stringResource(Res.string.settings_proxy_bypass_tip),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = SignalAmber.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(10.dp),
+            )
+            .background(
+                color = SignalAmber.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(10.dp),
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        color = SignalAmber.copy(alpha = 0.92f),
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+    )
+}
+
+/**
+ * 触发 Cloudflare 优选探测的操作按钮。
+ *
+ * @param enabled 是否允许点击触发探测。
+ * @param onClick 点击回调。
+ */
+@Composable
+private fun CfOptimizeButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(Res.string.splash_cf_optimize_btn),
+        modifier = modifier
+            .border(
+                width = 1.dp,
+                color = SignalBlue.copy(alpha = if (enabled) 0.55f else 0.18f),
+                shape = RoundedCornerShape(50),
+            )
+            .background(
+                color = SignalBlue.copy(alpha = if (enabled) 0.16f else 0.03f),
+                shape = RoundedCornerShape(50),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 8.dp),
+        color = if (enabled) SignalBlue else MutedText.copy(alpha = 0.55f),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.4.sp,
+    )
 }
 
 @Composable
