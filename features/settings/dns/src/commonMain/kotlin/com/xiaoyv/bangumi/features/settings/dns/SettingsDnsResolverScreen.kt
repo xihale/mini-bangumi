@@ -1,29 +1,25 @@
 package com.xiaoyv.bangumi.features.settings.dns
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,10 +37,7 @@ import com.xiaoyv.bangumi.core_resource.resources.splash_node_queued
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_resolved
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_resolving
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_safe_cache
-import com.xiaoyv.bangumi.core_resource.resources.splash_status_connecting
 import com.xiaoyv.bangumi.core_resource.resources.splash_status_resolving
-import com.xiaoyv.bangumi.core_resource.resources.splash_status_route_updated
-import com.xiaoyv.bangumi.core_resource.resources.splash_status_safe_cache
 import com.xiaoyv.bangumi.features.settings.dns.business.DnsNodeState
 import com.xiaoyv.bangumi.features.settings.dns.business.DnsNodeStatus
 import com.xiaoyv.bangumi.features.settings.dns.business.DnsResolverState
@@ -56,6 +49,8 @@ import com.xiaoyv.bangumi.shared.ui.component.bar.BgmLargeTopAppBar
 import com.xiaoyv.bangumi.shared.ui.component.layout.refresh.PullToRefreshBox
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.settings.SettingContainer
+import com.xiaoyv.bangumi.shared.ui.component.settings.SettingItem
+import com.xiaoyv.bangumi.shared.ui.component.settings.SettingItemTrailing
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
@@ -64,7 +59,7 @@ import org.orbitmvi.orbit.compose.collectAsState
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
 
 /**
- * 域名解析与更新路由入口
+ * 域名解析路由入口
  *
  * @param viewModel 域名解析 ViewModel
  * @param onNavUp 返回上一页回调
@@ -93,7 +88,7 @@ fun SettingsDnsResolverRoute(
 }
 
 /**
- * 域名解析与更新页面（原生 Material 3 设置页风格）
+ * 域名解析设置页（完全复用项目原生 SettingContainer / SegmentedListItem 风格）
  *
  * @param state 当前解析状态
  * @param onNavUp 返回上一页
@@ -110,6 +105,17 @@ fun SettingsDnsResolverScreen(
     onOptimizeCf: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val refreshDesc = when {
+        state.isResolving && !state.isOptimizingCf && state.activeHostname.isNotBlank() ->
+            stringResource(Res.string.splash_status_resolving, state.activeHostname)
+        state.lastUpdatedAt > 0L -> state.lastUpdatedAt.formatAgo()
+        else -> stringResource(Res.string.splash_node_safe_cache)
+    }
+    val cfDesc = when {
+        state.isOptimizingCf -> stringResource(Res.string.splash_cf_optimizing)
+        state.cfBestSummary.isNotBlank() -> stringResource(Res.string.splash_cf_best_node, state.cfBestSummary)
+        else -> null
+    }
 
     Scaffold(
         modifier = Modifier
@@ -120,6 +126,13 @@ fun SettingsDnsResolverScreen(
                 title = stringResource(Res.string.settings_domain_resolver),
                 scrollBehavior = scrollBehavior,
                 onNavigationClick = onNavUp,
+                actions = {
+                    if (state.isComplete && !state.isResolving) {
+                        TextButton(onClick = onLaunch) {
+                            Text(text = stringResource(Res.string.splash_enter_home))
+                        }
+                    }
+                },
             )
         },
     ) { paddingValues ->
@@ -134,21 +147,88 @@ fun SettingsDnsResolverScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = ContentMargin),
-                verticalArrangement = Arrangement.spacedBy(ContentMargin),
+                    .verticalScroll(rememberScrollState()),
             ) {
-                DnsStatusCard(
-                    state = state,
-                    onRefresh = onRefresh,
-                    onOptimizeCf = onOptimizeCf,
-                    onLaunch = onLaunch,
-                )
+                if (state.isResolving) {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (state.isOptimizingCf) 0.5f else state.progress.coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
-                DnsNodeList(nodes = state.nodes)
+                SettingContainer(modifier = Modifier.padding(top = ContentMarginHalf)) {
+                    SettingItem(
+                        title = stringResource(Res.string.global_refresh),
+                        shape = ListItemDefaults.segmentedShapes(0, 2),
+                        enabled = !state.isResolving,
+                        supportingContent = {
+                            Text(
+                                text = refreshDesc,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailingContent = {
+                            if (state.isResolving && !state.isOptimizingCf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                SettingItemTrailing()
+                            }
+                        },
+                        onClick = onRefresh,
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.splash_cf_optimize_btn),
+                        shape = ListItemDefaults.segmentedShapes(1, 2),
+                        enabled = !state.isResolving,
+                        supportingContent = cfDesc?.let { desc ->
+                            {
+                                Text(
+                                    text = desc,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        trailingContent = {
+                            if (state.isOptimizingCf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                SettingItemTrailing()
+                            }
+                        },
+                        onClick = onOptimizeCf,
+                    )
+                }
+
+                SettingContainer(
+                    label = {
+                        Text(text = stringResource(Res.string.settings_domain_resolver))
+                    },
+                ) {
+                    state.nodes.forEachIndexed { index, node ->
+                        DnsNodeRow(
+                            node = node,
+                            index = index,
+                            count = state.nodes.size,
+                        )
+                    }
+                }
 
                 Text(
-                    modifier = Modifier.padding(horizontal = ContentMarginHalf),
+                    modifier = Modifier.padding(
+                        horizontal = ContentMargin,
+                        vertical = ContentMargin,
+                    ),
                     text = stringResource(Res.string.settings_proxy_bypass_tip),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,136 +241,7 @@ fun SettingsDnsResolverScreen(
 }
 
 /**
- * 解析状态与操作区
- *
- * @param state 当前解析状态
- * @param onRefresh 重新解析回调
- * @param onOptimizeCf CF 优选回调
- * @param onLaunch 进入主页回调
- */
-@Composable
-private fun DnsStatusCard(
-    state: DnsResolverState,
-    onRefresh: () -> Unit,
-    onOptimizeCf: () -> Unit,
-    onLaunch: () -> Unit,
-) {
-    val statusText = when {
-        state.isOptimizingCf -> stringResource(Res.string.splash_cf_optimizing)
-        state.isComplete && state.failureCount > 0 -> stringResource(Res.string.splash_status_safe_cache)
-        state.isComplete -> stringResource(Res.string.splash_status_route_updated)
-        state.activeHostname.isNotBlank() -> stringResource(Res.string.splash_status_resolving, state.activeHostname)
-        else -> stringResource(Res.string.splash_status_connecting)
-    }
-
-    SettingContainer {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(ContentMargin),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = when {
-                        state.isResolving -> "${(state.progress * 100).toInt()}%"
-                        state.lastUpdatedAt > 0L -> state.lastUpdatedAt.formatAgo()
-                        else -> stringResource(Res.string.splash_node_safe_cache)
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (state.isResolving) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            if (state.cfBestSummary.isNotBlank()) {
-                Text(
-                    text = stringResource(Res.string.splash_cf_best_node, state.cfBestSummary),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (state.isResolving) {
-                LinearProgressIndicator(
-                    progress = { if (state.isOptimizingCf) 0.5f else state.progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            ) {
-                FilledTonalButton(
-                    modifier = Modifier.weight(1f),
-                    enabled = !state.isResolving,
-                    onClick = onRefresh,
-                ) {
-                    Text(text = stringResource(Res.string.global_refresh))
-                }
-                OutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    enabled = !state.isResolving,
-                    onClick = onOptimizeCf,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.isOptimizingCf) Res.string.splash_cf_optimizing
-                            else Res.string.splash_cf_optimize_btn
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (state.isComplete && !state.isResolving) {
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onLaunch,
-                ) {
-                    Text(text = stringResource(Res.string.splash_enter_home))
-                }
-            }
-        }
-    }
-}
-
-/**
- * 节点解析结果列表
- *
- * @param nodes 域名节点状态列表
- */
-@Composable
-private fun DnsNodeList(nodes: List<DnsNodeState>) {
-    SettingContainer {
-        nodes.forEachIndexed { index, node ->
-            DnsNodeRow(
-                node = node,
-                index = index,
-                count = nodes.size,
-            )
-        }
-    }
-}
-
-/**
- * 单个域名节点行
+ * 单个域名节点分段行
  *
  * @param node 节点状态
  * @param index 列表索引
@@ -319,20 +270,16 @@ private fun DnsNodeRow(
     } else {
         node.addresses.joinToString(", ")
     }
-    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
 
-    ListItem(
+    SegmentedListItem(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.shape),
-        headlineContent = {
-            Text(
-                text = node.hostname,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+            .padding(vertical = 1.dp)
+            .fillMaxWidth(),
+        onClick = {},
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
         supportingContent = {
             Text(
                 text = addressText,
@@ -350,8 +297,13 @@ private fun DnsNodeRow(
                 color = statusColor,
             )
         },
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        content = {
+            Text(
+                text = node.hostname,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
     )
 }
