@@ -50,14 +50,14 @@
 
 ### 2.2 品牌主色与语义色（融合方案）
 
-> **主色策略（待最终拍板，默认推荐方案 A）**
-> - **方案 A（默认推荐 · Calm Blue）**：采用 LitHub 克制蓝，视觉更冷静耐看，适合纯纸/黑曜石界面与长列表阅读。
-> - **方案 B（保留 Bangumi 识别色 · Refined Sakura）**：将原 `primaryLight = #E56C6C` / `primaryDark = #FF80AB` 适当降饱和度后接入相同表面阶梯，保留 Bangumi 标志性粉色记忆点。
+> **主色策略（已固化 · Refined Bangumi Sakura）**
+> - **默认主色**：采用降饱和度后的 **Bangumi Sakura**（Light `#D9626C` / Dark `#F28BA8`），接入 Pure Paper 与 Linear Obsidian 中性表面阶梯，既保留 Bangumi 标志性粉色记忆点，又避免高饱和刺眼感。
+> - **Calm Blue 语义角色**：退为辅助信息色（如已完成/链接或特定状态标签），不作为全局主按钮色。
 
 | 语义角色 | Light Ink / Container | Dark Ink / Container | `mini-bangumi` 业务映射 |
 | :--- | :--- | :--- | :--- |
-| **Primary（Calm Blue 默认）** | `#2574E8` / `#E6F0FD` *(on: `#154CA1`)* | `#58A6FF` / `#1A2F4B` *(on: `#CDE4FF`)* | 主操作按钮、当前导航胶囊、链接、未读圆点、进度条 |
-| **Primary（Sakura 备选）** | `#D9626C` / `#FDECEF` *(on: `#7A2B36`)* | `#F28BA8` / `#3A1E28` *(on: `#FFD9E4`)* | 若开启 Bangumi 品牌色模式 |
+| **Primary（Bangumi Sakura 默认）** | `#D9626C` / `#FDECEF` *(on: `#7A2B36`)* | `#F28BA8` / `#3A1E28` *(on: `#FFD9E4`)* | 主操作按钮、当前导航胶囊、选中态、未读圆点、进度条 |
+| **Info Blue（辅助信息色）** | `#2574E8` / `#E6F0FD` *(on: `#154CA1`)* | `#58A6FF` / `#1A2F4B` *(on: `#CDE4FF`)* | 看过（Done）、链接、同步信息提示 |
 | **Emerald（积极/进行中）** | `#1A8754` / `#E6F6EE` | `#3FB950` / `#122B1E` | 在看（Doing）、放送中（Airing）、成功状态 |
 | **Coral（警示/抛弃）** | `#D63E46` / `#FDECEE` | `#F85149` / `#36181C` | 抛弃（Dropped）、错误、删除操作 |
 | **Amber（搁置/高亮/评分）** | `#C97A00` / `#FEF5E4` | `#D29922` / `#302410` | 搁置（OnHold）、星级评分、搜索命中高亮 |
@@ -218,7 +218,7 @@
 
 ## 9. 落地前检查清单（后续分步重构）
 
-1. [ ] 拍板 **品牌主色**：方案 A（Calm Blue `#2574E8` / `#58A6FF`）或 方案 B（Refined Sakura `#D9626C` / `#F28BA8`），或支持设置页切换。
+1. [x] 拍板 **品牌主色**：已固化为 **Refined Bangumi Sakura**（`#D9626C` / `#F28BA8`）。
 2. [ ] 改造 `shared/ui/.../theme/Color.kt`、`Theme.kt`（加入 Obsidian 4-Tier、AMOLED 开关、`surfaceTint = Transparent`、三档对比度与扩展表面色）。
 3. [ ] 补齐 `shared/ui/.../theme/Type.kt`（完整排版阶梯、`includeFontPadding = false`、`tnum` 数字样式）。
 4. [ ] 新增 `Shape.kt`、`Motion.kt`、`Haptics.kt`（纯原生 Compose/Android API，零第三方依赖）。
