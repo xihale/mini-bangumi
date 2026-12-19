@@ -88,6 +88,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_cache_category_i
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_category_image_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_hit_rate
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_namespace_api
+import top.xihale.bangumi.mini.core_resource.resources.settings_cache_namespace_index
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_namespace_browser
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_namespace_calendar
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_namespace_default
@@ -836,6 +837,7 @@ private fun resolveCacheNamespaceLabel(namespace: String): String {
         CacheNamespace.BROWSER -> stringResource(Res.string.settings_cache_namespace_browser)
         CacheNamespace.DOUBAN -> stringResource(Res.string.settings_cache_namespace_douban)
         CacheNamespace.API -> stringResource(Res.string.settings_cache_namespace_api)
+        CacheNamespace.INDEX -> stringResource(Res.string.settings_cache_namespace_index)
         else -> namespace
     }
 }

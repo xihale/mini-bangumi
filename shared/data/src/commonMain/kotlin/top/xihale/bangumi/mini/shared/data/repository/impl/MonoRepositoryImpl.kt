@@ -4,10 +4,16 @@ import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.core.types.MonoCastType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
 import top.xihale.bangumi.mini.shared.core.utils.fetchAllPages
 import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.CacheKey
+import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchCharacterFilter
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchCharacterParam
@@ -29,6 +35,8 @@ import top.xihale.bangumi.mini.shared.data.parser.bgm.MonoParser
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
 
 /**
  * [MonoRepositoryImpl]
@@ -39,12 +47,35 @@ class MonoRepositoryImpl(
     private val client: ApiClient,
     private val pagingConfig: PagingConfig,
     private val monoParser: MonoParser,
+    private val userManager: UserManager,
+    private val multiLevelCache: MultiLevelCache,
 ) : MonoRepository {
+
+    private fun createMyMonoCacheAdapter(param: ListMonoParam): PagingCacheAdapter<ComposeMonoDisplay>? {
+        val username = param.collection.username
+        val isMyCollection = param.type == ListMonoType.USER_COLLECTION &&
+            userManager.isLogin &&
+            username.isNotBlank() &&
+            userManager.userInfo.username == username
+        if (!isMyCollection) return null
+
+        return createMultiLevelPagingCacheAdapter(
+            multiLevelCache = multiLevelCache,
+            cacheKey = CacheKey.build(CacheNamespace.MONO, "my_collection", param.uniqueKey),
+            options = CacheOptions(
+                namespace = CacheNamespace.MONO,
+                scope = CacheScope.USER,
+                tags = setOf("my_mono_collection", "collection:mono:$username"),
+            ),
+            isOffsetBased = true,
+        )
+    }
 
     override fun fetchMonoListPager(param: ListMonoParam): MemoryPagingController<ComposeMonoDisplay, String> {
         return createMemoryOffsetLimitPagingController(
             pagingConfig = pagingConfig,
             idSelector = { it.key },
+            cacheAdapter = createMyMonoCacheAdapter(param),
             onLoadData = {
                 fetchMonoListByType(param, it, pagingConfig.pageSize).getOrThrow()
             }

@@ -4,6 +4,7 @@ import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.DefaultMemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.MemoryPagingStore
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PageResult
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
 
 fun createPagingConfig(pageSize: Int): PagingConfig {
     return PagingConfig(
@@ -18,9 +19,11 @@ fun <T : Any, Id : Any> createMemoryPageLimitPagingController(
     idSelector: (T) -> Id,
     onLoadData: suspend (Int) -> List<T>,
     onlyOnePage: Boolean = false,
+    cacheAdapter: PagingCacheAdapter<T>? = null,
 ): MemoryPagingController<T, Id> {
     val store = MemoryPagingStore(
         idSelector = idSelector,
+        cacheAdapter = cacheAdapter,
         onLoadData = { page ->
             val currentPage = page ?: 1
             val data = onLoadData(currentPage)
@@ -47,9 +50,11 @@ fun <T : Any, Id : Any> createMemoryOffsetLimitPagingController(
     idSelector: (T) -> Id,
     onLoadData: suspend (Int) -> List<T>,
     transformData: (List<T>) -> List<T> = { it },
+    cacheAdapter: PagingCacheAdapter<T>? = null,
 ): MemoryPagingController<T, Id> {
     val store = MemoryPagingStore(
         idSelector = idSelector,
+        cacheAdapter = cacheAdapter,
         onLoadData = { cursor ->
             val offset = cursor ?: 0
             val data = onLoadData(offset)

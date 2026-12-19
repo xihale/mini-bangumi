@@ -86,6 +86,7 @@ annotation class CacheLayer {
     CacheNamespace.BROWSER,
     CacheNamespace.DOUBAN,
     CacheNamespace.API,
+    CacheNamespace.INDEX,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class CacheNamespace {
@@ -100,6 +101,7 @@ annotation class CacheNamespace {
         const val BROWSER = "browser"
         const val DOUBAN = "douban"
         const val API = "api"
+        const val INDEX = "index"
     }
 }
 
@@ -156,4 +158,24 @@ object CacheDefaults {
      * 单条 L2 缓存允许写入的最大字节数（4 MiB）。
      */
     const val DEFAULT_MAX_ENTRY_BYTES = 4L * 1024 * 1024
+
+    /**
+     * 列表打开时触发后台静默刷新的防抖冷却时长（60 秒，单位毫秒）。
+     */
+    const val DEFAULT_LIST_REFRESH_DEBOUNCE_MS = 60L * 1000
+
+    /**
+     * 列表后台刷新失败后的重试退避时长（10 秒，单位毫秒）。
+     */
+    const val DEFAULT_LIST_CACHE_FAILURE_BACKOFF_MS = 10L * 1000
+
+    /**
+     * 分页列表首屏快照最大缓存条目数。
+     */
+    const val DEFAULT_LIST_CACHE_MAX_ITEMS = 40
+
+    /**
+     * 好友列表快照最大缓存条目数。
+     */
+    const val DEFAULT_FRIEND_CACHE_MAX_ITEMS = 200
 }

@@ -117,8 +117,8 @@ private val repositoryModules = module {
     single<ImageRepository> { ImageRepositoryImpl(get(), get(), get()) }
     single<CacheRepository> { CacheRepositoryImpl() }
     single<UserRepository> { UserRepositoryImpl(get(), get(), get(), get()) }
-    single<SubjectRepository> { SubjectRepositoryImpl(get(), get(), get(), get(), get()) }
-    single<MonoRepository> { MonoRepositoryImpl(get(), get(), get()) }
+    single<SubjectRepository> { SubjectRepositoryImpl(get(), get(), get(), get(), get(), get()) }
+    single<MonoRepository> { MonoRepositoryImpl(get(), get(), get(), get(), get()) }
     single<BlogRepository> { BlogRepositoryImpl(get(), get(), get()) }
     single<UgcRepository> { UgcRepositoryImpl(get(), get(), get(), get(), get()) }
     single<TimelineRepository> { TimelineRepositoryImpl(get(), get(), get()) }
@@ -126,7 +126,7 @@ private val repositoryModules = module {
     single<GroupRepository> { GroupRepositoryImpl(get(), get(), get()) }
     single<TopicRepository> { TopicRepositoryImpl(get(), get()) }
     single<CollectionRepository> { CollectionRepositoryImpl(get(), get(), get(), get()) }
-    single<IndexRepository> { IndexRepositoryImpl(get(), get(), get(), get(), get()) }
+    single<IndexRepository> { IndexRepositoryImpl(get(), get(), get(), get(), get(), get(), get()) }
     single<TerminalRepository> { TerminalRepositoryImpl(get()) }
     single<AniListRepository> { AniListRepositoryImpl(get()) }
 }

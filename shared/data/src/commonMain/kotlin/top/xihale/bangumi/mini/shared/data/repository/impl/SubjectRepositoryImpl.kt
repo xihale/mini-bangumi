@@ -10,12 +10,17 @@ import top.xihale.bangumi.mini.shared.core.types.PersonType
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.SubjectWebPath
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTagType
 import top.xihale.bangumi.mini.shared.core.utils.fetchAllPages
 import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.CacheKey
+import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LikeCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
@@ -43,6 +48,8 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingCon
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPageLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -64,17 +71,42 @@ class SubjectRepositoryImpl(
     private val pagingConfig: PagingConfig,
     private val subjectParser: SubjectParser,
     private val databaseRepository: DatabaseRepository,
-    private val userManager: UserManager
+    private val userManager: UserManager,
+    private val multiLevelCache: MultiLevelCache,
 ) : SubjectRepository {
 
     private val sortedCollectionCacheMutex = Mutex()
     private val sortedCollectionCache = mutableMapOf<SortedCollectionCacheKey, List<ComposeSubjectRelation>>()
+
+    private fun createMyCollectionCacheAdapter(
+        param: ListSubjectParam,
+        isOffsetBased: Boolean,
+    ): PagingCacheAdapter<ComposeSubjectRelation>? {
+        val username = param.collection.username
+        val isMyCollection = param.type == ListSubjectType.USER_COLLECTION &&
+            userManager.isLogin &&
+            username.isNotBlank() &&
+            userManager.userInfo.username == username
+        if (!isMyCollection) return null
+
+        return createMultiLevelPagingCacheAdapter(
+            multiLevelCache = multiLevelCache,
+            cacheKey = CacheKey.build(CacheNamespace.SUBJECT, "my_collection", param.uniqueKey),
+            options = CacheOptions(
+                namespace = CacheNamespace.SUBJECT,
+                scope = CacheScope.USER,
+                tags = setOf("my_collection", "collection:subject:$username"),
+            ),
+            isOffsetBased = isOffsetBased,
+        )
+    }
 
     override fun fetchSubjectPager(param: ListSubjectParam): MemoryPagingController<ComposeSubjectRelation, Long> {
         if (param.shouldUseSortedCollectionList()) {
             return createMemoryPageLimitPagingController(
                 pagingConfig = createPagingConfig(WEB_COLLECTION_PAGE_SIZE),
                 idSelector = { it.subject.id },
+                cacheAdapter = createMyCollectionCacheAdapter(param, isOffsetBased = false),
                 onLoadData = { page ->
                     fetchSortedUserCollections(param, page).getOrThrow()
                 }
@@ -83,6 +115,7 @@ class SubjectRepositoryImpl(
         return createMemoryOffsetLimitPagingController(
             pagingConfig = pagingConfig,
             idSelector = { it.subject.id },
+            cacheAdapter = createMyCollectionCacheAdapter(param, isOffsetBased = true),
             onLoadData = {
                 fetchSubjectList(param, it, pagingConfig.pageSize).getOrThrow()
             }

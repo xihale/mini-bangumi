@@ -2,10 +2,16 @@ package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListIndexType
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.CacheKey
+import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
+import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateIndexParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
@@ -25,6 +31,8 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingCon
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPageLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
+import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
 import io.ktor.http.isSuccess
 
 class IndexRepositoryImpl(
@@ -33,7 +41,31 @@ class IndexRepositoryImpl(
     private val preferenceStore: PreferenceStore,
     private val indexParser: IndexParser,
     private val personalStateStore: PersonalStateStore,
+    private val userManager: UserManager,
+    private val multiLevelCache: MultiLevelCache,
 ) : IndexRepository {
+
+    private fun createMyIndexCacheAdapter(param: ListIndexParam): PagingCacheAdapter<ComposeIndex>? {
+        val isMyIndexType = param.type == ListIndexType.USER_CREATE ||
+            param.type == ListIndexType.USER_COLLECTION
+        val isMyIndex = isMyIndexType &&
+            userManager.isLogin &&
+            param.username.isNotBlank() &&
+            userManager.userInfo.username == param.username
+        if (!isMyIndex) return null
+
+        return createMultiLevelPagingCacheAdapter(
+            multiLevelCache = multiLevelCache,
+            cacheKey = CacheKey.build(CacheNamespace.INDEX, "my_index", param.uniqueKey),
+            options = CacheOptions(
+                namespace = CacheNamespace.INDEX,
+                scope = CacheScope.USER,
+                tags = setOf("my_index", "index:user:${param.username}"),
+            ),
+            isOffsetBased = true,
+            transformItems = { it.applyPersonalState() },
+        )
+    }
 
     private fun List<ComposeIndex>.applyPersonalState(): List<ComposeIndex> {
         val snapshot = personalStateStore.state.value
@@ -66,6 +98,7 @@ class IndexRepositoryImpl(
             pagingConfig = pageConfig,
             idSelector = { it.id },
             transformData = { it.applyPersonalState() },
+            cacheAdapter = createMyIndexCacheAdapter(param),
             onLoadData = { offset ->
                 when (param.type) {
                     ListIndexType.USER_CREATE -> client.requestNextUserApi {

@@ -1,9 +1,14 @@
 package top.xihale.bangumi.mini.shared.data.repository.datasource.store
 
 import androidx.paging.PagingSource
+import top.xihale.bangumi.mini.shared.data.cache.ListRefreshDebouncer
+import top.xihale.bangumi.mini.shared.data.cache.PagingCacheSnapshot
+import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.max
@@ -20,6 +25,9 @@ import kotlin.math.min
 internal class MemoryPagingStore<T : Any, Id : Any>(
     private val idSelector: (T) -> Id,
     private val onLoadData: suspend (PageCursor) -> PageResult<T>,
+    private val cacheAdapter: PagingCacheAdapter<T>? = null,
+    private val debouncer: ListRefreshDebouncer = ListRefreshDebouncer.shared,
+    private val nowMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     private val mutex = Mutex()
     private val items = mutableListOf<T>()
@@ -29,6 +37,9 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     private val internallyInvalidatedSourceIds = mutableSetOf<Int>()
     private val nextSourceId = atomic(0)
     private val pendingRefresh = atomic(false)
+    private var bypassCacheOnNextLoad = false
+    private var loadedMorePagesFromNetwork = false
+    private var storeGeneration = 0L
 
     private var nextCursor: PageCursor = null
     private var endReached = false
@@ -67,14 +78,15 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
      * @return 包含内存快照及下一页 offset 的加载结果。
      */
     suspend fun load(offset: Int, loadSize: Int): PagingSource.LoadResult.Page<Int, T> {
-        val snapshot = mutex.withLock {
+        val (snapshot, postAction) = mutex.withLock {
             if (pendingRefresh.value) {
-                resetLocked()
+                resetLocked(bypassCache = true)
             }
 
-            ensureLoadedLocked(offset + loadSize)
-            createPageSnapshotLocked(offset, loadSize)
+            val outcome = ensureLoadedLocked(offset + loadSize)
+            createPageSnapshotLocked(offset, loadSize) to outcome
         }
+        handlePostLoadOutcome(postAction)
 
         return PagingSource.LoadResult.Page(
             data = snapshot.data,
@@ -95,14 +107,15 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
      * @return 从 index 0 开始、覆盖当前全部已加载项的页面。
      */
     suspend fun loadRefresh(loadSize: Int): PagingSource.LoadResult.Page<Int, T> {
-        val snapshot = mutex.withLock {
+        val (snapshot, postAction) = mutex.withLock {
             if (pendingRefresh.value) {
-                resetLocked()
+                resetLocked(bypassCache = true)
             }
 
-            ensureLoadedLocked(loadSize)
-            createPageSnapshotLocked(offset = 0, loadSize = items.size)
+            val outcome = ensureLoadedLocked(loadSize)
+            createPageSnapshotLocked(offset = 0, loadSize = items.size) to outcome
         }
+        handlePostLoadOutcome(postAction)
 
         return PagingSource.LoadResult.Page(
             data = snapshot.data,
@@ -214,7 +227,9 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
 
     private suspend fun mutateLocked(block: (MutableList<T>) -> Boolean): Boolean {
         val changed = mutex.withLock {
-            block(items)
+            block(items).also { didChange ->
+                if (didChange) storeGeneration += 1L
+            }
         }
 
         if (changed) {
@@ -224,17 +239,194 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         return changed
     }
 
-    private suspend fun ensureLoadedLocked(targetSize: Int) {
+    private suspend fun ensureLoadedLocked(targetSize: Int): LoadOutcome<T> {
+        var outcome: LoadOutcome<T> = LoadOutcome.None
         if (!initialized) {
+            val adapter = cacheAdapter
+            if (adapter != null && !bypassCacheOnNextLoad) {
+                val cached = runCatching { adapter.read() }.getOrNull()
+                if (cached != null && cached.data.items.isNotEmpty()) {
+                    val transformed = adapter.transform(cached.data.items)
+                        .filterNot { idSelector(it) in deletedIds }
+                    if (transformed.isNotEmpty()) {
+                        items.clear()
+                        items.addAll(transformed)
+                        nextCursor = cached.data.nextCursor
+                        endReached = cached.data.endReached
+                        initialized = true
+                        loadedMorePagesFromNetwork = false
+                        pendingRefresh.value = false
+                        // 命中缓存立即返回首屏数据，不再同步阻塞拉取后续分页
+                        return LoadOutcome.CacheHit(cached.createdAt)
+                    }
+                }
+            }
+
+            bypassCacheOnNextLoad = false
             val firstPage = onLoadData(nextCursor)
             applyLoadedPageLocked(firstPage)
+            loadedMorePagesFromNetwork = false
+            if (adapter != null) {
+                outcome = LoadOutcome.FirstPageFetched(firstPage)
+            }
         }
 
         while (items.size < targetSize && !endReached) {
+            loadedMorePagesFromNetwork = true
             val page = onLoadData(nextCursor)
             applyLoadedPageLocked(page)
         }
+        return outcome
     }
+
+    private fun handlePostLoadOutcome(outcome: LoadOutcome<T>) {
+        val adapter = cacheAdapter ?: return
+        when (outcome) {
+            LoadOutcome.None -> Unit
+            is LoadOutcome.CacheHit -> scheduleBackgroundRefresh(adapter, outcome.cachedCreatedAt)
+            is LoadOutcome.FirstPageFetched -> persistFirstPageAsync(adapter, outcome.page)
+        }
+    }
+
+    private fun persistFirstPageAsync(adapter: PagingCacheAdapter<T>, page: PageResult<T>) {
+        debouncer.markSuccess(adapter.cacheKey, nowMillis())
+        adapter.backgroundScope.launch {
+            runCatching {
+                val filtered = dedupeItems(page.data)
+                if (filtered.isEmpty()) {
+                    adapter.remove()
+                } else {
+                    adapter.write(buildSnapshot(adapter, filtered, page.nextCursor))
+                }
+            }
+        }
+    }
+
+    private fun scheduleBackgroundRefresh(adapter: PagingCacheAdapter<T>, cachedCreatedAt: Long) {
+        val acquired = debouncer.tryAcquire(
+            key = adapter.cacheKey,
+            cachedCreatedAt = cachedCreatedAt,
+            now = nowMillis(),
+            debounceMs = adapter.debounceMs,
+            failureBackoffMs = adapter.failureBackoffMs,
+        )
+        if (!acquired) return
+
+        adapter.backgroundScope.launch {
+            val expectedGeneration = mutex.withLock { storeGeneration }
+            try {
+                val freshPage = onLoadData(null)
+                val refreshResult = mutex.withLock {
+                    if (storeGeneration != expectedGeneration) {
+                        return@withLock null
+                    }
+                    val filteredFresh = dedupeItems(freshPage.data)
+                        .filterNot { idSelector(it) in deletedIds }
+                    val nextItems: List<T>
+                    val nextNextCursor: PageCursor
+                    val nextEndReached: Boolean
+                    if (!loadedMorePagesFromNetwork) {
+                        nextItems = filteredFresh
+                        nextNextCursor = freshPage.nextCursor
+                        nextEndReached = freshPage.nextCursor == null || filteredFresh.isEmpty()
+                    } else {
+                        val freshIds = filteredFresh.mapTo(HashSet(filteredFresh.size)) { idSelector(it) }
+                        val tail = items.filter {
+                            val id = idSelector(it)
+                            id !in freshIds && id !in deletedIds
+                        }
+                        nextItems = filteredFresh + tail
+                        nextNextCursor = nextCursor
+                        nextEndReached = endReached
+                    }
+
+                    val itemsChanged = nextItems != items
+                    val metaChanged = nextNextCursor != nextCursor || nextEndReached != endReached
+                    if (itemsChanged) {
+                        items.clear()
+                        items.addAll(nextItems)
+                        storeGeneration += 1L
+                    }
+                    nextCursor = nextNextCursor
+                    endReached = nextEndReached
+                    BackgroundRefreshResult(
+                        filteredFresh = filteredFresh,
+                        freshNextCursor = freshPage.nextCursor,
+                        itemsChanged = itemsChanged,
+                        metaChanged = metaChanged,
+                    )
+                }
+
+                if (refreshResult != null) {
+                    if (refreshResult.itemsChanged || refreshResult.metaChanged) {
+                        runCatching {
+                            if (refreshResult.filteredFresh.isEmpty()) {
+                                adapter.remove()
+                            } else {
+                                adapter.write(
+                                    buildSnapshot(
+                                        adapter = adapter,
+                                        filteredFresh = refreshResult.filteredFresh,
+                                        freshNextCursor = refreshResult.freshNextCursor,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    debouncer.markSuccess(adapter.cacheKey, nowMillis())
+                    if (refreshResult.itemsChanged) {
+                        invalidateActiveSources()
+                    }
+                } else {
+                    debouncer.release(adapter.cacheKey)
+                }
+            } catch (throwable: CancellationException) {
+                debouncer.release(adapter.cacheKey)
+                throw throwable
+            } catch (_: Throwable) {
+                debouncer.markFailure(adapter.cacheKey, nowMillis())
+            }
+        }
+    }
+
+    private fun dedupeItems(raw: List<T>): List<T> {
+        if (raw.isEmpty()) return emptyList()
+        val seen = HashSet<Id>(raw.size)
+        return raw.filter { seen.add(idSelector(it)) }
+    }
+
+    private fun buildSnapshot(
+        adapter: PagingCacheAdapter<T>,
+        filteredFresh: List<T>,
+        freshNextCursor: PageCursor,
+    ): PagingCacheSnapshot<T> {
+        val maxItems = adapter.maxCachedItems.coerceAtLeast(1)
+        val saved = if (filteredFresh.size > maxItems) filteredFresh.take(maxItems) else filteredFresh
+        val truncated = saved.size < filteredFresh.size
+        val snapshotCursor = adapter.resolveNextCursor(
+            loadedCount = filteredFresh.size,
+            savedCount = saved.size,
+            originalNextCursor = freshNextCursor,
+        )
+        return PagingCacheSnapshot(
+            items = saved,
+            nextCursor = snapshotCursor,
+            endReached = if (truncated) false else snapshotCursor == null,
+        )
+    }
+
+    private sealed interface LoadOutcome<out T : Any> {
+        data object None : LoadOutcome<Nothing>
+        data class CacheHit(val cachedCreatedAt: Long) : LoadOutcome<Nothing>
+        data class FirstPageFetched<T : Any>(val page: PageResult<T>) : LoadOutcome<T>
+    }
+
+    private data class BackgroundRefreshResult<T : Any>(
+        val filteredFresh: List<T>,
+        val freshNextCursor: PageCursor,
+        val itemsChanged: Boolean,
+        val metaChanged: Boolean,
+    )
 
     private fun applyLoadedPageLocked(result: PageResult<T>) {
         initialized = true
@@ -270,12 +462,15 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         pendingRefresh.value = false
     }
 
-    private fun resetLocked() {
+    private fun resetLocked(bypassCache: Boolean = false) {
         items.clear()
         nextCursor = null
         endReached = false
         initialized = false
         pendingRefresh.value = false
+        loadedMorePagesFromNetwork = false
+        bypassCacheOnNextLoad = bypassCache
+        storeGeneration += 1L
     }
 
     private fun createPageSnapshotLocked(offset: Int, loadSize: Int): MemoryPageSnapshot<T> {

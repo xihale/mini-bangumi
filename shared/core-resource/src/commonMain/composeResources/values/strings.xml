@@ -414,6 +414,7 @@
     <string name="settings_cache_namespace_browser">浏览索引</string>
     <string name="settings_cache_namespace_douban">豆瓣关联</string>
     <string name="settings_cache_namespace_api">接口数据</string>
+    <string name="settings_cache_namespace_index">目录</string>
     <string name="settings_cache_note_keep_login">清理缓存不会清除登录状态与偏好设置</string>
     <string name="settings_relate">相关</string>
     <string name="settings_feedback">反馈 BUG</string>

@@ -78,6 +78,7 @@ class CacheInvalidationCoordinator(
      */
     suspend fun clearUserScope() = withContext(ioDispatcher) {
         personalStateStore.clear()
+        ListRefreshDebouncer.shared.clear()
         runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
             .onFailure { debugLog { it } }
         Unit
@@ -87,11 +88,15 @@ class CacheInvalidationCoordinator(
         when (event) {
             is AppEvent.SubjectUpdated -> {
                 multiLevelCache.invalidateTag("subject:${event.id}")
+                if (event.isMutation) {
+                    multiLevelCache.invalidateTag("my_collection")
+                }
                 multiLevelCache.invalidateNamespace(CacheNamespace.HOME)
             }
 
             is AppEvent.UpdateTrackingSuccess -> {
                 multiLevelCache.invalidateTag("subject:${event.id}")
+                multiLevelCache.invalidateTag("my_collection")
                 multiLevelCache.invalidateNamespace(CacheNamespace.HOME)
             }
 
@@ -101,6 +106,7 @@ class CacheInvalidationCoordinator(
 
             is AppEvent.MonoBookmarkChanged -> {
                 multiLevelCache.invalidateTag("mono:${event.id}")
+                multiLevelCache.invalidateTag("my_mono_collection")
             }
 
             is AppEvent.TimelineUpdated -> {
@@ -113,10 +119,12 @@ class CacheInvalidationCoordinator(
 
             is AppEvent.IndexUpdated -> {
                 multiLevelCache.invalidateTag("index:${event.id}")
+                multiLevelCache.invalidateTag("my_index")
             }
 
             is AppEvent.IndexDeleted -> {
                 multiLevelCache.invalidateTag("index:${event.id}")
+                multiLevelCache.invalidateTag("my_index")
             }
 
             is AppEvent.PublishSuccess -> {
