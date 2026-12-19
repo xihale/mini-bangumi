@@ -4,6 +4,6 @@ sealed interface SettingsDnsResolverEvent {
     sealed interface Action : SettingsDnsResolverEvent {
         data object OnLaunch : Action
         data object OnRefresh : Action
-        data object OnOptimizeCf : Action
+        data object OnResetToDns : Action
     }
 }

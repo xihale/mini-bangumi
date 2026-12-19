@@ -1,5 +1,14 @@
 package top.xihale.bangumi.mini.features.settings.dns.business
 
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getString
+import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_failed
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_success
@@ -14,21 +23,21 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
+import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
 import top.xihale.bangumi.mini.shared.libnative.System
-import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
-import org.jetbrains.compose.resources.getString
-import org.orbitmvi.orbit.syntax.Syntax
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * 域名解析设置页 ViewModel
+ *
+ * @param choreRepository 域名解析与 CF 优选数据源
+ * @param userManager 应用配置管理器
+ * @param cloudflareOptimizeUseCase Cloudflare 优选协调器
+ */
 class SettingsDnsResolverViewModel(
     private val choreRepository: ChoreRepository,
     private val userManager: UserManager,
+    private val cloudflareOptimizeUseCase: CloudflareOptimizeUseCase,
 ) : BaseViewModel<DnsResolverState, SettingsDnsResolverSideEffect, SettingsDnsResolverEvent.Action>() {
 
     override fun createInitialState(): DnsResolverState {
@@ -42,11 +51,8 @@ class SettingsDnsResolverViewModel(
                 DnsNodeState(
                     hostname = hostname,
                     addresses = addresses,
-                    status = when {
-                        hasCache && addresses.isNotEmpty() -> DnsNodeStatus.Resolved
-                        addresses.isNotEmpty() -> DnsNodeStatus.Fallback
-                        else -> DnsNodeStatus.Queued
-                    },
+                    isCloudflare = hostname in ComposeSetting.NetworkConfig.CloudflareDomains,
+                    status = resolveDisplayStatus(hasCache = hasCache, addresses = addresses),
                 )
             }.toPersistentList()
         return DnsResolverState(
@@ -83,83 +89,184 @@ class SettingsDnsResolverViewModel(
                 if (!state.data.isResolving) refreshSync()
             }
 
-            SettingsDnsResolverEvent.Action.OnOptimizeCf -> intent {
-                if (!state.data.isResolving) optimizeCloudflareIps()
+            SettingsDnsResolverEvent.Action.OnResetToDns -> intent {
+                if (!state.data.isResolving) refreshAllWithDns()
             }
         }
     }
 
     /**
-     * 执行 Cloudflare 优选探测，并仅将 Top 节点热更新写入 CF 白名单域名。
+     * 并发执行非 Cloudflare 域名的 DoH 解析与 Cloudflare 域名的 API 实测优选。
+     *
+     * 优选失败时保留现有 Cloudflare 节点与摘要，避免误覆盖或残留过期摘要。
      */
-    private suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.optimizeCloudflareIps() {
-        reduceData { state.copy(isOptimizingCf = true) }
-
-        val currentHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
-            .apply { putAll(userManager.settings.network.sniHosts) }
+    override suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.refreshSync() {
+        val initialNetwork = userManager.settings.network
+        val hasCache = initialNetwork.sniHostsUpdatedAt > 0L
+        val fallbackHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
+            .apply { putAll(initialNetwork.sniHosts) }
             .build()
-        val extraCandidates = ComposeSetting.NetworkConfig.CloudflareDomains
-            .flatMap { currentHosts[it].orEmpty() }
-            .distinct()
+        val nonCfHostnames = ComposeSetting.NetworkConfig.DefaultSniHosts.keys
+            .filterNot { it in ComposeSetting.NetworkConfig.CloudflareDomains }
+        val pendingNonCf = nonCfHostnames.toMutableSet()
+        val refreshedNonCfHosts = mutableMapOf<String, List<String>>()
+        var failedCount = 0
+        var cfUpdatedAt = 0L
 
-        choreRepository.optimizeCloudflareIps(extraCandidates = extraCandidates).fold(
-            onSuccess = { results ->
-                val topIps = results.take(MAX_CF_TOP_IPS).map { it.ip }
-                val best = results.first()
-                val updatedHosts = currentHosts.builder().apply {
-                    ComposeSetting.NetworkConfig.CloudflareDomains.forEach { domain ->
-                        this[domain] = topIps
+        reduceData {
+            state.copy(
+                activeHostname = nonCfHostnames.firstOrNull().orEmpty(),
+                completedCount = 0,
+                failureCount = 0,
+                isComplete = false,
+                refreshMode = DnsRefreshMode.RefreshAndOptimize,
+                nodes = state.nodes.map { node ->
+                    node.copy(
+                        status = if (node.isCloudflare) {
+                            DnsNodeStatus.Optimizing
+                        } else {
+                            DnsNodeStatus.Resolving
+                        }
+                    )
+                }.toPersistentList(),
+            )
+        }
+
+        supervisorScope {
+            launch {
+                cloudflareOptimizeUseCase.optimizeAndApply(onlyIfAutoDue = false).fold(
+                    onSuccess = { optimized ->
+                        if (optimized == null) {
+                            restoreCloudflareNodes(hasCache = hasCache, fallbackHosts = fallbackHosts)
+                            return@fold
+                        }
+                        cfUpdatedAt = optimized.updatedAt
+                        reduceData {
+                            state.copy(
+                                cfBestSummary = optimized.summary,
+                                lastUpdatedAt = maxOf(state.lastUpdatedAt, optimized.updatedAt),
+                                nodes = state.nodes.map { node ->
+                                    if (node.isCloudflare) {
+                                        node.copy(
+                                            addresses = optimized.topIps,
+                                            status = DnsNodeStatus.Resolved,
+                                        )
+                                    } else {
+                                        node
+                                    }
+                                }.toPersistentList(),
+                            )
+                        }
+                        postToast {
+                            getString(Res.string.splash_cf_optimize_success, optimized.summary)
+                        }
+                    },
+                    onFailure = { error ->
+                        failedCount++
+                        restoreCloudflareNodes(hasCache = hasCache, fallbackHosts = fallbackHosts)
+                        postToast {
+                            getString(Res.string.splash_cf_optimize_failed, error.message.orEmpty())
+                        }
                     }
-                }.build()
-
-                val summary = "${best.ip} · ${best.rttMillis}ms" +
-                    if (best.colo.isNotBlank()) " (${best.colo})" else ""
-                val updatedAt = System.currentTimeMillis()
-
-                userManager.updateSettings { settings ->
-                    settings.copy(
-                        network = settings.network.copy(
-                            sniHosts = updatedHosts,
-                            sniHostsUpdatedAt = updatedAt,
-                            cfBestSummary = summary,
-                        )
-                    )
-                }
-                System.updateSniHosts(userManager.settings.network.configHosts)
-
-                reduceData {
-                    state.copy(
-                        isOptimizingCf = false,
-                        isComplete = true,
-                        cfBestSummary = summary,
-                        lastUpdatedAt = updatedAt,
-                        nodes = state.nodes.map { node ->
-                            if (node.hostname in ComposeSetting.NetworkConfig.CloudflareDomains) {
-                                node.copy(addresses = topIps, status = DnsNodeStatus.Resolved)
-                            } else {
-                                node
-                            }
-                        }.toPersistentList(),
-                    )
-                }
-                postToast { getString(Res.string.splash_cf_optimize_success, summary) }
-            },
-            onFailure = { error ->
-                reduceData { state.copy(isOptimizingCf = false) }
-                postToast {
-                    getString(Res.string.splash_cf_optimize_failed, error.message.orEmpty())
-                }
+                )
             }
-        )
+
+            if (nonCfHostnames.isNotEmpty()) {
+                val resultChannel = Channel<DnsResolveResult>(nonCfHostnames.size)
+                val querySemaphore = Semaphore(MAX_CONCURRENT_DNS_QUERIES)
+                nonCfHostnames.forEach { hostname ->
+                    launch {
+                        val result = querySemaphore.withPermit {
+                            withTimeoutOrNull(DNS_QUERY_TIMEOUT_MILLIS.milliseconds) {
+                                choreRepository.fetchDns(hostname)
+                            } ?: Result.failure(
+                                IllegalStateException("DNS query timed out for $hostname")
+                            )
+                        }
+                        resultChannel.send(DnsResolveResult(hostname, result))
+                    }
+                }
+
+                repeat(nonCfHostnames.size) { index ->
+                    val (hostname, result) = resultChannel.receive()
+                    pendingNonCf.remove(hostname)
+                    result.fold(
+                        onSuccess = { (_, addresses) ->
+                            refreshedNonCfHosts[hostname] = addresses
+                            updateNode(hostname) {
+                                copy(addresses = addresses, status = DnsNodeStatus.Resolved)
+                            }
+                        },
+                        onFailure = {
+                            failedCount++
+                            updateNode(hostname) {
+                                copy(
+                                    addresses = fallbackHosts[hostname].orEmpty(),
+                                    status = DnsNodeStatus.Fallback,
+                                )
+                            }
+                        }
+                    )
+
+                    reduceData {
+                        state.copy(
+                            activeHostname = pendingNonCf.firstOrNull().orEmpty(),
+                            completedCount = index + 1,
+                            failureCount = failedCount,
+                        )
+                    }
+                }
+                resultChannel.close()
+            }
+        }
+
+        val finalUpdatedAt = if (refreshedNonCfHosts.isNotEmpty()) {
+            val now = maxOf(System.currentTimeMillis(), cfUpdatedAt)
+            userManager.updateSettings { settings ->
+                val mergedHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
+                    .apply {
+                        putAll(settings.network.sniHosts)
+                        putAll(refreshedNonCfHosts)
+                    }.build()
+                settings.copy(
+                    network = settings.network.copy(
+                        sniHosts = mergedHosts,
+                        sniHostsUpdatedAt = now,
+                    )
+                )
+            }
+            System.updateSniHosts(userManager.settings.network.configHosts)
+            now
+        } else {
+            maxOf(state.data.lastUpdatedAt, cfUpdatedAt)
+        }
+
+        reduceData {
+            state.copy(
+                activeHostname = "",
+                failureCount = failedCount,
+                isComplete = true,
+                refreshMode = DnsRefreshMode.None,
+                lastUpdatedAt = finalUpdatedAt,
+            )
+        }
+
+        notifyIfEmptyAddressExists()
     }
 
-    override suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.refreshSync() {
+    /**
+     * 跳过 Cloudflare 优选，仅通过 DoH 重新解析全部域名。
+     *
+     * 若有 Cloudflare 域名被 DoH 结果覆盖，则同步清空 CF 优选摘要与优选时间，保持状态一致。
+     */
+    private suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.refreshAllWithDns() {
         val fallbackHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
             .apply { putAll(userManager.settings.network.sniHosts) }
             .build()
 
         val refreshedHosts = fallbackHosts.builder()
         var failedCount = 0
+        var hasOverwrittenCfDomain = false
         val hostnames = ComposeSetting.NetworkConfig.DefaultSniHosts.keys.toList()
         val pendingHostnames = hostnames.toMutableSet()
 
@@ -169,6 +276,7 @@ class SettingsDnsResolverViewModel(
                 completedCount = 0,
                 failureCount = 0,
                 isComplete = false,
+                refreshMode = DnsRefreshMode.DnsOnly,
                 nodes = state.nodes.map { it.copy(status = DnsNodeStatus.Resolving) }.toPersistentList(),
             )
         }
@@ -195,6 +303,9 @@ class SettingsDnsResolverViewModel(
                 result.fold(
                     onSuccess = { (_, addresses) ->
                         refreshedHosts[hostname] = addresses
+                        if (hostname in ComposeSetting.NetworkConfig.CloudflareDomains) {
+                            hasOverwrittenCfDomain = true
+                        }
                         updateNode(hostname) {
                             copy(addresses = addresses, status = DnsNodeStatus.Resolved)
                         }
@@ -227,6 +338,8 @@ class SettingsDnsResolverViewModel(
                 network = settings.network.copy(
                     sniHosts = refreshedHosts.build(),
                     sniHostsUpdatedAt = updatedAt,
+                    cfBestSummary = if (hasOverwrittenCfDomain) "" else settings.network.cfBestSummary,
+                    cfOptimizedAt = if (hasOverwrittenCfDomain) 0L else settings.network.cfOptimizedAt,
                 )
             )
         }
@@ -235,10 +348,37 @@ class SettingsDnsResolverViewModel(
             state.copy(
                 activeHostname = "",
                 isComplete = true,
+                refreshMode = DnsRefreshMode.None,
+                cfBestSummary = if (hasOverwrittenCfDomain) "" else state.cfBestSummary,
                 lastUpdatedAt = updatedAt,
             )
         }
 
+        notifyIfEmptyAddressExists()
+    }
+
+    private suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.restoreCloudflareNodes(
+        hasCache: Boolean,
+        fallbackHosts: Map<String, List<String>>,
+    ) {
+        reduceData {
+            state.copy(
+                nodes = state.nodes.map { node ->
+                    if (node.isCloudflare) {
+                        val addresses = fallbackHosts[node.hostname].orEmpty()
+                        node.copy(
+                            addresses = addresses,
+                            status = resolveDisplayStatus(hasCache = hasCache, addresses = addresses),
+                        )
+                    } else {
+                        node
+                    }
+                }.toPersistentList(),
+            )
+        }
+    }
+
+    private suspend fun Syntax<UiState<DnsResolverState>, UiSideEffect<SettingsDnsResolverSideEffect>>.notifyIfEmptyAddressExists() {
         val hasEmptyAddressNode = state.data.nodes.any { node ->
             node.addresses.isEmpty() || node.addresses.all { it.isBlank() }
         }
@@ -260,10 +400,18 @@ class SettingsDnsResolverViewModel(
         }
     }
 
+    private fun resolveDisplayStatus(
+        hasCache: Boolean,
+        addresses: List<String>,
+    ): DnsNodeStatus = when {
+        hasCache && addresses.isNotEmpty() -> DnsNodeStatus.Resolved
+        addresses.isNotEmpty() -> DnsNodeStatus.Fallback
+        else -> DnsNodeStatus.Queued
+    }
+
     private companion object {
         const val MAX_CONCURRENT_DNS_QUERIES = 5
         const val DNS_QUERY_TIMEOUT_MILLIS = 20_000L
-        const val MAX_CF_TOP_IPS = 5
     }
 
     private data class DnsResolveResult(

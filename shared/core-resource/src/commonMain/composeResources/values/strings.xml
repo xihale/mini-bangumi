@@ -980,15 +980,22 @@
     <string name="splash_enter_home">进入主页</string>
     <string name="splash_node_queued">等待</string>
     <string name="splash_node_resolving">解析中</string>
+    <string name="splash_node_optimizing">测速中</string>
     <string name="splash_node_resolved">已解析</string>
     <string name="splash_node_safe_cache">缓存</string>
     <string name="splash_address_pending">暂无地址</string>
     <string name="splash_secure_dns_description">加密 DNS / TLS 分片</string>
     <string name="splash_resolve_empty_ip_tip">部分域名未获取到地址，请下拉重试</string>
     <string name="splash_resolve_finish_empty_ip_tip">部分域名未获取到地址，请下拉重试</string>
-    <string name="splash_cf_optimize_btn">CF 优选</string>
+    <string name="splash_dns_actions_section">节点更新</string>
+    <string name="splash_refresh_and_optimize">重新解析并优选</string>
+    <string name="splash_refresh_and_optimize_desc">解析 DNS 并实测优选 Cloudflare 节点</string>
+    <string name="splash_refresh_and_optimize_updated">%1$s · 解析 DNS 并优选 Cloudflare 节点</string>
+    <string name="splash_dns_only_btn">仅使用 DNS 解析</string>
+    <string name="splash_dns_only_desc">跳过测速，全部域名改用加密 DNS</string>
+    <string name="splash_cf_nodes_section">Cloudflare 节点</string>
+    <string name="splash_other_nodes_section">其他域名</string>
     <string name="splash_cf_optimizing">正在优选…</string>
-    <string name="splash_cf_best_node">优选：%1$s</string>
     <string name="splash_cf_optimize_success">已切换至 %1$s</string>
     <string name="splash_cf_optimize_failed">优选失败：%1$s</string>
 
