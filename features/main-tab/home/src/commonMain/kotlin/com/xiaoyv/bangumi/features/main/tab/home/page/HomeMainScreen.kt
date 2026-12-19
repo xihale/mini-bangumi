@@ -72,6 +72,7 @@ import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListSta
 import com.xiaoyv.bangumi.shared.ui.component.space.LayoutGridWidth
 import com.xiaoyv.bangumi.shared.ui.component.text.SectionTitle
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeActions
+import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.resolveHomeActionColumns
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
@@ -213,10 +214,9 @@ fun HomeMainAction(
 
     if (actions.isEmpty()) return
 
-    val columns = settings.homeTab.homeActionColumns.coerceIn(2, 6)
+    val columns = resolveHomeActionColumns(actions.size)
     val iconContainerSize = when {
-        columns <= 2 -> 64.dp
-        columns == 3 -> 60.dp
+        columns <= 3 -> 60.dp
         columns == 4 -> 56.dp
         else -> 48.dp
     }

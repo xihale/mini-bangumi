@@ -4,7 +4,6 @@ package com.xiaoyv.bangumi.shared.data.model.response.bgm
 
 import androidx.compose.runtime.Immutable
 import com.xiaoyv.bangumi.shared.core.types.FeatureType
-import com.xiaoyv.bangumi.shared.core.types.settings.SettingBottomBarAppearance
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingIndication
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingNavigationAnimation
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingTheme
@@ -56,8 +55,6 @@ data class ComposeSetting(
     @Serializable
     @Immutable
     data class HomeTabConfig(
-        @field:SettingBottomBarAppearance
-        @SerialName("appearance") val appearance: Int = SettingBottomBarAppearance.MATERIAL3,
         @SerialName("defaultSelected") val defaultSelected: Int = 0,
         @SerialName("tab1") @field:FeatureType val tab1: String = FeatureType.TYPE_HOME,
         @SerialName("tab2") @field:FeatureType val tab2: String = FeatureType.TYPE_TIMELINE,
@@ -65,14 +62,8 @@ data class ComposeSetting(
         @SerialName("tab4") @field:FeatureType val tab4: String = FeatureType.TYPE_UNSET,
         @SerialName("tab5") @field:FeatureType val tab5: String = FeatureType.TYPE_PROFILE,
         @SerialName("homeActions") val homeActions: SerializeList<String> = DefaultHomeActions,
-        @SerialName("homeActionColumns") val homeActionColumns: Int = DefaultHomeActionColumns,
     ) {
         companion object {
-            /**
-             * 首页快捷入口默认每行列数
-             */
-            const val DefaultHomeActionColumns: Int = 4
-
             /**
              * 首页快捷入口默认展示项
              */

@@ -127,6 +127,23 @@ fun ComposeSetting.HomeTabConfig.withBottomTabTypes(
 }
 
 /**
+ * 拖放判定结果
+ */
+enum class DropDecision {
+    /** 允许投放 */
+    ALLOW,
+
+    /** 目标区域已存在相同组件，拒绝重复投放 */
+    REJECT_DUPLICATE,
+
+    /** 底栏已达到上限（5 项） */
+    REJECT_FULL,
+
+    /** 该组件不支持放入目标区域 */
+    REJECT_UNSUPPORTED,
+}
+
+/**
  * 统一的跨区域拖拽控制器（支持 首页 ↔ 底栏 ↔ 组件池 三向任意拖拽）
  */
 class LayoutCanvasController {
@@ -134,6 +151,17 @@ class LayoutCanvasController {
         private set
 
     var containerRootOffset by mutableStateOf(Offset.Zero)
+
+    var currentHomeTypes by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    var currentBottomTypes by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun syncActiveLists(homeTypes: List<String>, bottomTypes: List<String>) {
+        currentHomeTypes = homeTypes
+        currentBottomTypes = bottomTypes
+    }
 
     private val zoneBounds = mutableStateMapOf<LayoutZone, Rect>()
     private val slotBounds = mutableStateMapOf<Pair<LayoutZone, Int>, Rect>()
@@ -158,27 +186,43 @@ class LayoutCanvasController {
     }
 
     /**
-     * 判断当前拖动组件是否允许投放到指定区域
+     * 评估指定组件是否允许投放到目标区域（含跨区重复拒收与容量检查）
      */
-    fun canDropInto(payload: DragPayload, targetZone: LayoutZone, bottomBarCount: Int): Boolean {
+    fun evaluateDrop(
+        payload: DragPayload,
+        targetZone: LayoutZone,
+        homeTypes: List<String>,
+        bottomTypes: List<String>,
+    ): DropDecision {
+        val type = payload.component.type
         return when (targetZone) {
-            LayoutZone.HOME_ACTIONS -> payload.component.allowInHomeActions
-            LayoutZone.BOTTOM_BAR -> {
-                if (!payload.component.allowInBottomBar) return false
-                if (payload.sourceZone == LayoutZone.BOTTOM_BAR) true
-                else bottomBarCount < MAX_BOTTOM_BAR_TABS
+            LayoutZone.HOME_ACTIONS -> when {
+                !payload.component.allowInHomeActions -> DropDecision.REJECT_UNSUPPORTED
+                payload.sourceZone != LayoutZone.HOME_ACTIONS && type in homeTypes -> DropDecision.REJECT_DUPLICATE
+                else -> DropDecision.ALLOW
             }
 
-            LayoutZone.POOL -> payload.sourceZone != LayoutZone.POOL
+            LayoutZone.BOTTOM_BAR -> when {
+                !payload.component.allowInBottomBar -> DropDecision.REJECT_UNSUPPORTED
+                payload.sourceZone != LayoutZone.BOTTOM_BAR && type in bottomTypes -> DropDecision.REJECT_DUPLICATE
+                payload.sourceZone != LayoutZone.BOTTOM_BAR && bottomTypes.size >= MAX_BOTTOM_BAR_TABS -> DropDecision.REJECT_FULL
+                else -> DropDecision.ALLOW
+            }
+
+            LayoutZone.POOL -> if (payload.sourceZone != LayoutZone.POOL) {
+                DropDecision.ALLOW
+            } else {
+                DropDecision.REJECT_UNSUPPORTED
+            }
         }
     }
 
     /**
-     * 计算当前指针命中的目标区域
+     * 计算指定快照指针命中的目标区域
      */
-    fun hoveredZone(): LayoutZone? {
-        val payload = dragPayload ?: return null
-        val point = payload.pointerInRoot
+    fun hoveredZone(payload: DragPayload? = dragPayload): LayoutZone? {
+        val current = payload ?: return null
+        val point = current.pointerInRoot
         // 优先匹配画布区域，避免组件池紧贴时误判
         for (zone in listOf(LayoutZone.HOME_ACTIONS, LayoutZone.BOTTOM_BAR, LayoutZone.POOL)) {
             val rect = zoneBounds[zone] ?: continue
@@ -188,11 +232,15 @@ class LayoutCanvasController {
     }
 
     /**
-     * 计算当前指针在指定画布区域内最近的槽位下标
+     * 计算指定快照指针在目标画布区域内最近的槽位下标
      */
-    fun hoveredSlotIndex(zone: LayoutZone, itemCount: Int): Int? {
-        val payload = dragPayload ?: return null
-        if (hoveredZone() != zone) return null
+    fun hoveredSlotIndex(
+        zone: LayoutZone,
+        itemCount: Int,
+        payload: DragPayload? = dragPayload,
+    ): Int? {
+        val current = payload ?: return null
+        if (hoveredZone(current) != zone) return null
         if (itemCount <= 0) return 0
 
         var bestIndex = 0
@@ -200,8 +248,8 @@ class LayoutCanvasController {
         for (i in 0 until itemCount) {
             val rect = slotBounds[zone to i] ?: continue
             val dist = hypot(
-                (payload.pointerInRoot.x - rect.center.x).toDouble(),
-                (payload.pointerInRoot.y - rect.center.y).toDouble(),
+                (current.pointerInRoot.x - rect.center.x).toDouble(),
+                (current.pointerInRoot.y - rect.center.y).toDouble(),
             ).toFloat()
             if (dist < bestDist) {
                 bestDist = dist
@@ -289,13 +337,11 @@ fun applyCanvasDrop(
                 }
 
                 LayoutZone.BOTTOM_BAR -> {
-                    // 跨区移动：若底栏超过 1 项则从底栏移出，否则保留底栏兜底项并添加到首页
+                    if (type in homeList) return config
                     if (bottomList.size > 1 && payload.fromIndex in bottomList.indices) {
                         bottomList.removeAt(payload.fromIndex)
                     }
-                    if (type !in homeList) {
-                        homeList.add(insertAt.coerceIn(0, homeList.size), type)
-                    }
+                    homeList.add(insertAt.coerceIn(0, homeList.size), type)
                     config.withBottomTabTypes(bottomList, bottomValidTypes)
                         .copy(homeActions = homeList.toPersistentList())
                 }
@@ -321,11 +367,9 @@ fun applyCanvasDrop(
                 }
 
                 LayoutZone.HOME_ACTIONS -> {
-                    if (bottomList.size >= MAX_BOTTOM_BAR_TABS && type !in bottomList) return config
+                    if (type in bottomList || bottomList.size >= MAX_BOTTOM_BAR_TABS) return config
                     if (payload.fromIndex in homeList.indices) homeList.removeAt(payload.fromIndex)
-                    if (type !in bottomList) {
-                        bottomList.add(insertAt.coerceIn(0, bottomList.size), type)
-                    }
+                    bottomList.add(insertAt.coerceIn(0, bottomList.size), type)
                     config.withBottomTabTypes(bottomList, bottomValidTypes)
                         .copy(homeActions = homeList.toPersistentList())
                 }

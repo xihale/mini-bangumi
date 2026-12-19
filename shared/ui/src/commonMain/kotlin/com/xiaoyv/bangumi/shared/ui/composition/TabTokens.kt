@@ -73,8 +73,6 @@ import com.xiaoyv.bangumi.core_resource.resources.search_sort_date
 import com.xiaoyv.bangumi.core_resource.resources.search_sort_date_create
 import com.xiaoyv.bangumi.core_resource.resources.search_sort_date_update
 import com.xiaoyv.bangumi.core_resource.resources.search_sort_relation
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_appearance_liquid_glass
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_appearance_material3
 import com.xiaoyv.bangumi.core_resource.resources.settings_indication_fade
 import com.xiaoyv.bangumi.core_resource.resources.settings_indication_none
 import com.xiaoyv.bangumi.core_resource.resources.settings_indication_ripped
@@ -120,7 +118,6 @@ import com.xiaoyv.bangumi.shared.core.types.SubjectSortBrowserType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.core.types.TimelineCat
 import com.xiaoyv.bangumi.shared.core.types.TimelineTab
-import com.xiaoyv.bangumi.shared.core.types.settings.SettingBottomBarAppearance
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingIndication
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingNavigationAnimation
 import com.xiaoyv.bangumi.shared.core.types.settings.SettingTheme
@@ -304,13 +301,22 @@ object TabTokens {
         createFeature(FeatureType.TYPE_SMS, Res.drawable.ic_nav_message),
     )
 
-    val homeActionColumnsItems = persistentListOf(
-        ComposeTextTab(2, labelText = "2"),
-        ComposeTextTab(3, labelText = "3"),
-        ComposeTextTab(4, labelText = "4"),
-        ComposeTextTab(5, labelText = "5"),
-        ComposeTextTab(6, labelText = "6"),
-    )
+    /**
+     * 计算首页快捷入口的自适应列数（范围 3~6，优先整除与大按钮，避免末行孤立项）
+     *
+     * @param count 快捷入口总数
+     */
+    fun resolveHomeActionColumns(count: Int): Int {
+        if (count <= 3) return 3
+        val candidates = 3..6
+        candidates.firstOrNull { count % it == 0 }?.let { return it }
+        val balanced = candidates.filter { count % it > 1 }.ifEmpty { candidates.toList() }
+        return balanced.firstOrNull { (count % it).toFloat() / it >= 0.75f }
+            ?: balanced.maxWith(
+                compareBy<Int> { (count % it).toFloat() / it }
+                    .thenBy { -it }
+            )
+    }
 
     val mainHomeIndexFilters = persistentListOf(
         ComposeTextTab(IndexOrderType.HOT, Res.string.global_hot),
@@ -440,11 +446,6 @@ object TabTokens {
         ComposeTextTab(SettingTheme.SYSTEM, Res.string.settings_theme_system),
         ComposeTextTab(SettingTheme.LIGHT, Res.string.settings_theme_light),
         ComposeTextTab(SettingTheme.DARK, Res.string.settings_theme_dark),
-    )
-
-    val settingBottomBarAppearanceItems = persistentListOf(
-        ComposeTextTab(SettingBottomBarAppearance.MATERIAL3, Res.string.settings_bar_appearance_material3),
-        ComposeTextTab(SettingBottomBarAppearance.LIQUID_GLASS, Res.string.settings_bar_appearance_liquid_glass),
     )
 
     val settingTimeoutItems = persistentListOf(

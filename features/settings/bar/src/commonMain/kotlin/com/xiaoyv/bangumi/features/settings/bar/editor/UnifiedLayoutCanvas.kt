@@ -11,26 +11,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -54,24 +51,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.xiaoyv.bangumi.core_resource.resources.Res
+import com.xiaoyv.bangumi.core_resource.resources.global_home
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_close
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_delete
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_undo
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_appearance
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_add_bottom
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_add_home
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_badge_both
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_badge_bottom
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_badge_home
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_drop_remove
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_empty_home
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_pool_title
+import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_reject_dup_bottom
+import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_reject_dup_home
+import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_reject_full
+import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_reject_unsupported
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_canvas_tip
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_editor_reset
-import com.xiaoyv.bangumi.core_resource.resources.settings_bar_home_action_columns
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_home_actions
 import com.xiaoyv.bangumi.core_resource.resources.settings_bar_tab
-import com.xiaoyv.bangumi.shared.core.types.settings.SettingBottomBarAppearance
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeSetting
 import com.xiaoyv.bangumi.shared.ui.component.layout.adaptive.AdaptiveGrid
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens
@@ -83,10 +77,51 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /**
+ * 首页与底栏的双色语义配色（亮/暗主题自适应，保证高区分度）
+ */
+@Immutable
+private data class LayoutZonePalette(
+    val homeAccent: Color,
+    val homeContainer: Color,
+    val homeOnContainer: Color,
+    val bottomAccent: Color,
+    val bottomContainer: Color,
+    val bottomOnContainer: Color,
+)
+
+@Composable
+private fun rememberLayoutZonePalette(): LayoutZonePalette {
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    return remember(colorScheme, isDark) {
+        if (isDark) {
+            LayoutZonePalette(
+                homeAccent = colorScheme.primary,
+                homeContainer = colorScheme.primary.copy(alpha = 0.22f),
+                homeOnContainer = colorScheme.primary,
+                bottomAccent = Color(0xFF7CC4FA),
+                bottomContainer = Color(0xFF1F425E),
+                bottomOnContainer = Color(0xFF9CD4FF),
+            )
+        } else {
+            LayoutZonePalette(
+                homeAccent = colorScheme.primary,
+                homeContainer = colorScheme.primary.copy(alpha = 0.14f),
+                homeOnContainer = colorScheme.primary,
+                bottomAccent = Color(0xFF2B7CB3),
+                bottomContainer = Color(0xFFD6ECFC),
+                bottomOnContainer = Color(0xFF0D4771),
+            )
+        }
+    }
+}
+
+/**
  * 统一的「迷你手机画布 + 组件池」自由拖拽布局编辑器
  *
  * 底栏与首页快捷入口共用同一套 [LayoutComponent] 组件目录，
- * 支持 首页 ↔ 底栏 ↔ 组件池 三向任意拖拽重排、跨区移动、添加与删除。
+ * 以双色语义（首页粉红 / 底栏天青 / 双色渐变表示两处共有）区分位置，
+ * 支持 首页 ↔ 底栏 ↔ 组件池 三向任意拖拽与跨区防重复拒收。
  *
  * @param config 当前底栏与主页配置
  * @param controller 跨区域拖拽控制器
@@ -99,6 +134,7 @@ fun UnifiedLayoutCanvas(
     onUpdate: (ComposeSetting.HomeTabConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = rememberLayoutZonePalette()
     val components = remember { buildLayoutComponents() }
     val componentMap = remember(components) { components.associateBy { it.type } }
     val bottomValidTypes = remember(components) {
@@ -115,9 +151,16 @@ fun UnifiedLayoutCanvas(
         config.activeBottomTabTypes(bottomValidTypes)
     }
     val defaultIndex = config.defaultSelected.coerceIn(0, bottomTypes.lastIndex)
-    val columns = config.homeActionColumns.coerceIn(2, 6)
+    val columns = TabTokens.resolveHomeActionColumns(homeTypes.size)
+
+    // 同步最新列表到控制器，供顶层拖拽浮层计算拒收状态
+    LaunchedEffect(homeTypes, bottomTypes) {
+        controller.syncActiveLists(homeTypes, bottomTypes)
+    }
 
     val latestConfig by rememberUpdatedState(config)
+    val latestHomeTypes by rememberUpdatedState(homeTypes)
+    val latestBottomTypes by rememberUpdatedState(bottomTypes)
     val latestOnUpdate by rememberUpdatedState(onUpdate)
 
     LaunchedEffect(homeTypes.size) {
@@ -128,23 +171,32 @@ fun UnifiedLayoutCanvas(
     }
 
     val finishDrop: (DragPayload) -> Unit = { payload ->
-        val targetZone = controller.hoveredZone()
-        if (targetZone != null && controller.canDropInto(payload, targetZone, bottomTypes.size)) {
-            val count = when (targetZone) {
-                LayoutZone.HOME_ACTIONS -> homeTypes.size
-                LayoutZone.BOTTOM_BAR -> bottomTypes.size
-                LayoutZone.POOL -> 0
-            }
-            val slotIndex = controller.hoveredSlotIndex(targetZone, count)
-            val updated = applyCanvasDrop(
-                config = latestConfig,
+        // 必须基于结束瞬间的 payload 快照判定（endDrag 已清空 dragPayload）
+        val targetZone = controller.hoveredZone(payload)
+        if (targetZone != null) {
+            val decision = controller.evaluateDrop(
                 payload = payload,
                 targetZone = targetZone,
-                targetIndex = slotIndex,
-                bottomValidTypes = bottomValidTypes,
-                homeValidTypes = homeValidTypes,
+                homeTypes = latestHomeTypes,
+                bottomTypes = latestBottomTypes,
             )
-            latestOnUpdate(updated)
+            if (decision == DropDecision.ALLOW) {
+                val count = when (targetZone) {
+                    LayoutZone.HOME_ACTIONS -> latestHomeTypes.size
+                    LayoutZone.BOTTOM_BAR -> latestBottomTypes.size
+                    LayoutZone.POOL -> 0
+                }
+                val slotIndex = controller.hoveredSlotIndex(targetZone, count, payload)
+                val updated = applyCanvasDrop(
+                    config = latestConfig,
+                    payload = payload,
+                    targetZone = targetZone,
+                    targetIndex = slotIndex,
+                    bottomValidTypes = bottomValidTypes,
+                    homeValidTypes = homeValidTypes,
+                )
+                latestOnUpdate(updated)
+            }
         }
     }
 
@@ -154,15 +206,8 @@ fun UnifiedLayoutCanvas(
             .padding(horizontal = ContentMargin),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
-        CanvasToolbar(
-            appearance = config.appearance,
-            columns = columns,
-            onAppearanceChange = { onUpdate(config.copy(appearance = it)) },
-            onColumnsChange = { onUpdate(config.copy(homeActionColumns = it)) },
-            onReset = { onUpdate(ComposeSetting.HomeTabConfig.Default) },
-        )
-
         PhonePreviewCanvas(
+            palette = palette,
             homeTypes = homeTypes,
             bottomTypes = bottomTypes,
             defaultIndex = defaultIndex,
@@ -184,6 +229,7 @@ fun UnifiedLayoutCanvas(
         )
 
         UnifiedComponentPool(
+            palette = palette,
             components = components,
             homeTypes = homeTypes,
             bottomTypes = bottomTypes,
@@ -211,107 +257,11 @@ fun UnifiedLayoutCanvas(
 }
 
 /**
- * 顶部紧凑控制条：外观切换、列数选择与恢复默认
- */
-@Composable
-private fun CanvasToolbar(
-    appearance: Int,
-    columns: Int,
-    onAppearanceChange: (Int) -> Unit,
-    onColumnsChange: (Int) -> Unit,
-    onReset: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(Res.string.settings_bar_appearance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    SingleChoiceSegmentedButtonRow {
-                        val items = TabTokens.settingBottomBarAppearanceItems
-                        items.forEachIndexed { index, item ->
-                            SegmentedButton(
-                                selected = item.type == appearance,
-                                onClick = { onAppearanceChange(item.type) },
-                                shape = SegmentedButtonDefaults.itemShape(index, items.size),
-                                icon = {},
-                            ) {
-                                Text(
-                                    text = item.displayText(),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
-                    }
-                    IconButton(
-                        onClick = onReset,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_action_undo),
-                            contentDescription = stringResource(Res.string.settings_bar_editor_reset),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(Res.string.settings_bar_home_action_columns),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                SingleChoiceSegmentedButtonRow {
-                    val options = TabTokens.homeActionColumnsItems
-                    options.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = option.type == columns,
-                            onClick = { onColumnsChange(option.type) },
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                            icon = {},
-                        ) {
-                            Text(
-                                text = option.labelText,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 迷你手机画布：同时呈现「首页快捷入口」与「底部导航栏」，两者之间可直接互拖
+ * 迷你手机画布：首页区采用首页色（粉红），底栏区采用底栏色（天青）
  */
 @Composable
 private fun PhonePreviewCanvas(
+    palette: LayoutZonePalette,
     homeTypes: List<String>,
     bottomTypes: List<String>,
     defaultIndex: Int,
@@ -324,31 +274,51 @@ private fun PhonePreviewCanvas(
     onDrop: (DragPayload) -> Unit,
 ) {
     val activePayload = controller.dragPayload
-    val hoveredZone = controller.hoveredZone()
+    val hoveredZone = controller.hoveredZone(activePayload)
 
-    val homeAccepts = activePayload != null &&
-        controller.canDropInto(activePayload, LayoutZone.HOME_ACTIONS, bottomTypes.size)
-    val bottomAccepts = activePayload != null &&
-        controller.canDropInto(activePayload, LayoutZone.BOTTOM_BAR, bottomTypes.size)
+    val homeDecision = activePayload?.let {
+        controller.evaluateDrop(it, LayoutZone.HOME_ACTIONS, homeTypes, bottomTypes)
+    }
+    val bottomDecision = activePayload?.let {
+        controller.evaluateDrop(it, LayoutZone.BOTTOM_BAR, homeTypes, bottomTypes)
+    }
+
+    val homeHovered = hoveredZone == LayoutZone.HOME_ACTIONS && activePayload != null
+    val bottomHovered = hoveredZone == LayoutZone.BOTTOM_BAR && activePayload != null
 
     val homeBorderColor by animateColorAsState(
         when {
-            hoveredZone == LayoutZone.HOME_ACTIONS && homeAccepts -> MaterialTheme.colorScheme.primary
-            homeAccepts -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            homeHovered && homeDecision == DropDecision.ALLOW -> palette.homeAccent
+            homeHovered && homeDecision != DropDecision.ALLOW -> MaterialTheme.colorScheme.error
+            homeDecision == DropDecision.ALLOW -> palette.homeAccent.copy(alpha = 0.45f)
+            else -> Color.Transparent
         }
     )
     val bottomBorderColor by animateColorAsState(
         when {
-            hoveredZone == LayoutZone.BOTTOM_BAR && bottomAccepts -> MaterialTheme.colorScheme.primary
-            bottomAccepts -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            bottomHovered && bottomDecision == DropDecision.ALLOW -> palette.bottomAccent
+            bottomHovered && bottomDecision != DropDecision.ALLOW -> MaterialTheme.colorScheme.error
+            bottomDecision == DropDecision.ALLOW -> palette.bottomAccent.copy(alpha = 0.45f)
+            else -> Color.Transparent
+        }
+    )
+    val homeBgColor by animateColorAsState(
+        when {
+            homeHovered && homeDecision == DropDecision.ALLOW -> palette.homeContainer.copy(alpha = 0.55f)
+            homeHovered && homeDecision != DropDecision.ALLOW -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        }
+    )
+    val bottomBgColor by animateColorAsState(
+        when {
+            bottomHovered && bottomDecision == DropDecision.ALLOW -> palette.bottomContainer.copy(alpha = 0.55f)
+            bottomHovered && bottomDecision != DropDecision.ALLOW -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
     )
 
     val iconContainerSize = when {
-        columns <= 2 -> 64.dp
-        columns == 3 -> 56.dp
+        columns <= 3 -> 56.dp
         columns == 4 -> 50.dp
         else -> 42.dp
     }
@@ -357,23 +327,25 @@ private fun PhonePreviewCanvas(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 1.dp,
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(26.dp),
+            ),
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(ContentMarginHalf + 2.dp),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 弱化模拟：顶部搜索栏与轮播
             SkeletonHeader()
 
-            // 首页快捷入口投放区
-            val homeHoveredSlot = if (homeAccepts) {
-                controller.hoveredSlotIndex(LayoutZone.HOME_ACTIONS, homeTypes.size)
+            // 首页快捷入口投放区（首页色）
+            val homeHoveredSlot = if (homeHovered && homeDecision == DropDecision.ALLOW) {
+                controller.hoveredSlotIndex(LayoutZone.HOME_ACTIONS, homeTypes.size, activePayload)
             } else null
 
             Surface(
@@ -387,29 +359,23 @@ private fun PhonePreviewCanvas(
                         )
                     }
                     .border(
-                        width = if (hoveredZone == LayoutZone.HOME_ACTIONS && homeAccepts) 2.dp else 1.dp,
+                        width = if (activePayload != null && (homeDecision == DropDecision.ALLOW || homeHovered)) 1.5.dp else 0.dp,
                         color = homeBorderColor,
                         shape = RoundedCornerShape(18.dp),
                     ),
                 shape = RoundedCornerShape(18.dp),
-                color = if (hoveredZone == LayoutZone.HOME_ACTIONS && homeAccepts) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
+                color = homeBgColor,
             ) {
-                Column(modifier = Modifier.padding(ContentMarginHalf)) {
-                    Text(
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                    ZoneHeaderLabel(
                         text = stringResource(Res.string.settings_bar_home_actions),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                        dotColor = palette.homeAccent,
                     )
                     if (homeTypes.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(68.dp),
+                                .height(64.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -439,33 +405,40 @@ private fun PhonePreviewCanvas(
                                     component = comp,
                                     controller = controller,
                                     isDraggingThis = isDraggingThis,
-                                    isDropTarget = isDropTarget,
-                                    canRemove = true,
-                                    onClick = {},
-                                    onRemove = { onRemoveHomeItem(index) },
+                                    dropHighlightColor = if (isDropTarget) palette.homeContainer else Color.Transparent,
+                                    onClick = null,
                                     onDrop = onDrop,
                                 ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
+                                            .padding(top = 6.dp, bottom = 4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(iconContainerSize)
-                                                .background(
-                                                    MaterialTheme.colorScheme.secondaryContainer,
-                                                    MaterialTheme.shapes.medium,
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(comp.icon),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(iconSize),
-                                                tint = MaterialTheme.colorScheme.primary,
+                                        Box {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(iconContainerSize)
+                                                    .background(
+                                                        palette.homeContainer,
+                                                        MaterialTheme.shapes.medium,
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(comp.icon),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(iconSize),
+                                                    tint = palette.homeAccent,
+                                                )
+                                            }
+                                            InlineRemoveBadge(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 5.dp, y = (-5).dp),
+                                                borderColor = homeBgColor,
+                                                onClick = { onRemoveHomeItem(index) },
                                             )
                                         }
                                         Text(
@@ -483,12 +456,11 @@ private fun PhonePreviewCanvas(
                 }
             }
 
-            // 弱化模拟：内容卡片区域
             SkeletonContentRow()
 
-            // 底部导航栏投放区
-            val bottomHoveredSlot = if (bottomAccepts) {
-                controller.hoveredSlotIndex(LayoutZone.BOTTOM_BAR, bottomTypes.size)
+            // 底部导航栏投放区（底栏色）
+            val bottomHoveredSlot = if (bottomHovered && bottomDecision == DropDecision.ALLOW) {
+                controller.hoveredSlotIndex(LayoutZone.BOTTOM_BAR, bottomTypes.size, activePayload)
             } else null
 
             Surface(
@@ -502,23 +474,18 @@ private fun PhonePreviewCanvas(
                         )
                     }
                     .border(
-                        width = if (hoveredZone == LayoutZone.BOTTOM_BAR && bottomAccepts) 2.dp else 1.dp,
+                        width = if (activePayload != null && (bottomDecision == DropDecision.ALLOW || bottomHovered)) 1.5.dp else 0.dp,
                         color = bottomBorderColor,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(20.dp),
                     ),
-                shape = RoundedCornerShape(22.dp),
-                color = if (hoveredZone == LayoutZone.BOTTOM_BAR && bottomAccepts) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+                shape = RoundedCornerShape(20.dp),
+                color = bottomBgColor,
             ) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                    Text(
+                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                    ZoneHeaderLabel(
                         text = stringResource(Res.string.settings_bar_tab) + " (${bottomTypes.size}/$MAX_BOTTOM_BAR_TABS)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
+                        dotColor = palette.bottomAccent,
+                        modifier = Modifier.padding(start = 4.dp),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -540,51 +507,51 @@ private fun PhonePreviewCanvas(
                                 component = comp,
                                 controller = controller,
                                 isDraggingThis = isDraggingThis,
-                                isDropTarget = isDropTarget,
-                                canRemove = bottomTypes.size > 1,
+                                dropHighlightColor = if (isDropTarget) palette.bottomContainer else Color.Transparent,
                                 onClick = { onSelectDefaultTab(index) },
-                                onRemove = { onRemoveBottomItem(index) },
                                 onDrop = onDrop,
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
+                                        .padding(top = 6.dp, bottom = 2.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 44.dp, height = 26.dp)
-                                            .clip(RoundedCornerShape(13.dp))
-                                            .background(
-                                                if (selected) {
-                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                                                } else {
-                                                    Color.Transparent
-                                                }
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(comp.icon),
-                                            contentDescription = stringResource(comp.label),
-                                            modifier = Modifier.size(19.dp),
-                                            tint = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
+                                    Box {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 48.dp, height = 28.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(
+                                                    if (selected) palette.bottomContainer
+                                                    else Color.Transparent
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(comp.icon),
+                                                contentDescription = stringResource(comp.label),
+                                                modifier = Modifier.size(20.dp),
+                                                tint = if (selected) palette.bottomAccent
+                                                else palette.bottomAccent.copy(alpha = 0.72f),
+                                            )
+                                        }
+                                        if (bottomTypes.size > 1) {
+                                            InlineRemoveBadge(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 5.dp, y = (-5).dp),
+                                                borderColor = bottomBgColor,
+                                                onClick = { onRemoveBottomItem(index) },
+                                            )
+                                        }
                                     }
                                     Text(
                                         text = stringResource(comp.label),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        color = if (selected) palette.bottomAccent
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -598,6 +565,58 @@ private fun PhonePreviewCanvas(
     }
 }
 
+@Composable
+private fun ZoneHeaderLabel(
+    text: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(start = 4.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 紧贴图标右上角的紧凑删除角标
+ */
+@Composable
+private fun InlineRemoveBadge(
+    borderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(16.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(1.5.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_action_close),
+            contentDescription = null,
+            modifier = Modifier.size(9.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /**
  * 画布内通用可拖拽槽位（首页与底栏共用同一套交互实现）
  */
@@ -608,10 +627,8 @@ private fun DraggableCanvasSlot(
     component: LayoutComponent,
     controller: LayoutCanvasController,
     isDraggingThis: Boolean,
-    isDropTarget: Boolean,
-    canRemove: Boolean,
-    onClick: () -> Unit,
-    onRemove: () -> Unit,
+    dropHighlightColor: Color,
+    onClick: (() -> Unit)?,
     onDrop: (DragPayload) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -633,14 +650,8 @@ private fun DraggableCanvasSlot(
                 )
             }
             .clip(MaterialTheme.shapes.medium)
-            .background(
-                if (isDropTarget) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                } else {
-                    Color.Transparent
-                }
-            )
-            .clickable(onClick = onClick)
+            .background(dropHighlightColor)
+            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
             .pointerInput(zone, component.type, index) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { localOffset ->
@@ -669,36 +680,16 @@ private fun DraggableCanvasSlot(
         contentAlignment = Alignment.Center,
     ) {
         content()
-
-        if (canRemove) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 1.dp, end = 2.dp)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_action_close),
-                    contentDescription = null,
-                    modifier = Modifier.size(10.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }
 
 /**
- * 统一组件池：既是所有可用入口的拖拽源，也是画布组件的「松手移除」回收区
+ * 统一组件池：用颜色区分所在区域（无文字角标），并将同时存在于两处的项排在最下面
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnifiedComponentPool(
+    palette: LayoutZonePalette,
     components: List<LayoutComponent>,
     homeTypes: List<String>,
     bottomTypes: List<String>,
@@ -709,7 +700,21 @@ private fun UnifiedComponentPool(
 ) {
     val activePayload = controller.dragPayload
     val draggingFromCanvas = activePayload != null && activePayload.sourceZone != LayoutZone.POOL
-    val hoveringPool = controller.hoveredZone() == LayoutZone.POOL && draggingFromCanvas
+    val hoveringPool = controller.hoveredZone(activePayload) == LayoutZone.POOL && draggingFromCanvas
+
+    // 排序：未添加(0) → 仅首页(1) → 仅底栏(2) → 两处都有(3)
+    val sortedComponents = remember(components, homeTypes, bottomTypes) {
+        components.sortedBy { comp ->
+            val inHome = comp.type in homeTypes
+            val inBottom = comp.type in bottomTypes
+            when {
+                !inHome && !inBottom -> 0
+                inHome && !inBottom -> 1
+                !inHome && inBottom -> 2
+                else -> 3
+            }
+        }
+    }
 
     val containerColor by animateColorAsState(
         when {
@@ -767,19 +772,33 @@ private fun UnifiedComponentPool(
                     )
                 }
             } else {
-                Text(
-                    text = stringResource(Res.string.settings_bar_canvas_pool_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_bar_canvas_pool_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LegendDot(color = palette.homeAccent, label = stringResource(Res.string.global_home))
+                        LegendDot(color = palette.bottomAccent, label = stringResource(Res.string.settings_bar_tab))
+                    }
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 ) {
-                    components.forEach { comp ->
+                    sortedComponents.forEach { comp ->
                         val inHome = comp.type in homeTypes
                         val inBottom = comp.type in bottomTypes
                         PoolComponentChip(
+                            palette = palette,
                             component = comp,
                             inHome = inHome,
                             inBottom = inBottom,
@@ -797,11 +816,39 @@ private fun UnifiedComponentPool(
     }
 }
 
+@Composable
+private fun LegendDot(
+    color: Color,
+    label: String,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /**
- * 组件池内的单项卡片：长按拖入首页/底栏，轻点弹出快捷添加菜单
+ * 组件池内的单项卡片：纯颜色区分状态（无文字位置角标）
+ * - 未分配：中性高亮
+ * - 仅首页：首页粉红
+ * - 仅底栏：底栏天青
+ * - 两处都有：粉红 → 天青 双色渐变
  */
 @Composable
 private fun PoolComponentChip(
+    palette: LayoutZonePalette,
     component: LayoutComponent,
     inHome: Boolean,
     inBottom: Boolean,
@@ -821,20 +868,53 @@ private fun PoolComponentChip(
         it.sourceZone == LayoutZone.POOL && it.component.type == component.type
     } == true
 
-    val badgeText = when {
-        inHome && inBottom -> stringResource(Res.string.settings_bar_canvas_badge_both)
-        inHome -> stringResource(Res.string.settings_bar_canvas_badge_home)
-        inBottom -> stringResource(Res.string.settings_bar_canvas_badge_bottom)
-        else -> null
-    }
     val hasMenu = canAddHome || canAddBottom
+    val chipShape = MaterialTheme.shapes.small
+
+    val backgroundModifier = when {
+        inHome && inBottom -> Modifier.background(
+            brush = Brush.horizontalGradient(listOf(palette.homeContainer, palette.bottomContainer)),
+            shape = chipShape,
+        )
+
+        inHome -> Modifier.background(palette.homeContainer, chipShape)
+        inBottom -> Modifier.background(palette.bottomContainer, chipShape)
+        else -> Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, chipShape)
+    }
+    val borderModifier = when {
+        inHome && inBottom -> Modifier.border(
+            width = 1.dp,
+            brush = Brush.horizontalGradient(
+                listOf(palette.homeAccent.copy(alpha = 0.45f), palette.bottomAccent.copy(alpha = 0.45f))
+            ),
+            shape = chipShape,
+        )
+
+        inHome -> Modifier.border(1.dp, palette.homeAccent.copy(alpha = 0.4f), chipShape)
+        inBottom -> Modifier.border(1.dp, palette.bottomAccent.copy(alpha = 0.4f), chipShape)
+        else -> Modifier
+    }
+    val contentTint = when {
+        inHome && inBottom -> MaterialTheme.colorScheme.onSurface
+        inHome -> palette.homeOnContainer
+        inBottom -> palette.bottomOnContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val iconTint = when {
+        inHome && inBottom -> MaterialTheme.colorScheme.onSurface
+        inHome -> palette.homeAccent
+        inBottom -> palette.bottomAccent
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 
     Box {
-        Surface(
+        Row(
             modifier = Modifier
                 .graphicsLayer { alpha = if (isDraggingThis) 0.3f else 1f }
                 .onGloballyPositioned { coords -> itemRootOffset = coords.positionInRoot() }
-                .clip(MaterialTheme.shapes.small)
+                .clip(chipShape)
+                .then(backgroundModifier)
+                .then(borderModifier)
                 .clickable(enabled = hasMenu) { menuExpanded = true }
                 .pointerInput(component.type) {
                     detectDragGesturesAfterLongPress(
@@ -860,47 +940,23 @@ private fun PoolComponentChip(
                             controller.cancelDrag()
                         },
                     )
-                },
-            shape = MaterialTheme.shapes.small,
-            color = if (badgeText != null) {
-                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
-            } else {
-                MaterialTheme.colorScheme.secondaryContainer
-            },
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(component.icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = if (badgeText != null) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                )
-                Text(
-                    text = stringResource(component.label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (badgeText != null) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    },
-                    maxLines = 1,
-                )
-                if (badgeText != null) {
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
                 }
-            }
+                .padding(horizontal = 11.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(component.icon),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = iconTint,
+            )
+            Text(
+                text = stringResource(component.label),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentTint,
+                maxLines = 1,
+            )
         }
 
         DropdownMenu(
@@ -930,22 +986,51 @@ private fun PoolComponentChip(
 }
 
 /**
- * 顶层跨区域拖拽浮层（跟随手指，不被画布或滚动容器裁剪）
+ * 顶层跨区域拖拽浮层：随目标区呈现首页色、底栏色、删除红或拒收原因提示
  */
 @Composable
 fun CanvasDragOverlay(controller: LayoutCanvasController) {
     val payload = controller.dragPayload ?: return
-    val removing = controller.hoveredZone() == LayoutZone.POOL &&
-        payload.sourceZone != LayoutZone.POOL
-    val density = LocalDensity.current
-    val halfWidthPx = with(density) { 48.dp.roundToPx() }
-    val halfHeightPx = with(density) { 26.dp.roundToPx() }
+    val palette = rememberLayoutZonePalette()
+    val hoveredZone = controller.hoveredZone(payload)
+    val decision = hoveredZone?.let {
+        controller.evaluateDrop(payload, it, controller.currentHomeTypes, controller.currentBottomTypes)
+    }
 
+    val density = LocalDensity.current
+    val halfWidthPx = with(density) { 52.dp.roundToPx() }
+    val halfHeightPx = with(density) { 26.dp.roundToPx() }
     val localX = (payload.pointerInRoot.x - controller.containerRootOffset.x).roundToInt() - halfWidthPx
     val localY = (payload.pointerInRoot.y - controller.containerRootOffset.y).roundToInt() - halfHeightPx
 
-    val bg = if (removing) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
-    val fg = if (removing) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    val removing = hoveredZone == LayoutZone.POOL && payload.sourceZone != LayoutZone.POOL
+    val rejected = hoveredZone != null && hoveredZone != LayoutZone.POOL && decision != DropDecision.ALLOW
+
+    val bg = when {
+        removing || rejected -> MaterialTheme.colorScheme.errorContainer
+        hoveredZone == LayoutZone.HOME_ACTIONS -> palette.homeContainer
+        hoveredZone == LayoutZone.BOTTOM_BAR -> palette.bottomContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val fg = when {
+        removing || rejected -> MaterialTheme.colorScheme.onErrorContainer
+        hoveredZone == LayoutZone.HOME_ACTIONS -> palette.homeAccent
+        hoveredZone == LayoutZone.BOTTOM_BAR -> palette.bottomAccent
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val rejectLabel = when {
+        !rejected -> null
+        decision == DropDecision.REJECT_DUPLICATE && hoveredZone == LayoutZone.HOME_ACTIONS ->
+            stringResource(Res.string.settings_bar_canvas_reject_dup_home)
+
+        decision == DropDecision.REJECT_DUPLICATE && hoveredZone == LayoutZone.BOTTOM_BAR ->
+            stringResource(Res.string.settings_bar_canvas_reject_dup_bottom)
+
+        decision == DropDecision.REJECT_FULL ->
+            stringResource(Res.string.settings_bar_canvas_reject_full)
+
+        else -> stringResource(Res.string.settings_bar_canvas_reject_unsupported)
+    }
 
     Surface(
         modifier = Modifier
@@ -954,7 +1039,8 @@ fun CanvasDragOverlay(controller: LayoutCanvasController) {
                 scaleX = 1.08f
                 scaleY = 1.08f
                 shadowElevation = 14f
-            },
+            }
+            .border(1.dp, fg.copy(alpha = 0.55f), MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
         color = bg,
         tonalElevation = 6.dp,
@@ -965,13 +1051,17 @@ fun CanvasDragOverlay(controller: LayoutCanvasController) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(payload.component.icon),
+                painter = painterResource(
+                    if (removing) Res.drawable.ic_action_delete
+                    else if (rejected) Res.drawable.ic_action_close
+                    else payload.component.icon
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = fg,
             )
             Text(
-                text = stringResource(payload.component.label),
+                text = rejectLabel ?: stringResource(payload.component.label),
                 style = MaterialTheme.typography.labelLarge,
                 color = fg,
                 maxLines = 1,
@@ -982,37 +1072,14 @@ fun CanvasDragOverlay(controller: LayoutCanvasController) {
 
 @Composable
 private fun SkeletonHeader() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(72.dp)
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
-    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .height(26.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+    )
 }
 
 @Composable
@@ -1025,9 +1092,9 @@ private fun SkeletonContentRow() {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)),
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f)),
             )
         }
     }
