@@ -10,4 +10,6 @@ import io.github.vinceglb.filekit.PlatformFile
  */
 sealed class PreviewMainSideEffect {
     data class OnShareMedia(val file: PlatformFile) : PreviewMainSideEffect()
+    data class OnCopyLink(val url: String) : PreviewMainSideEffect()
+    data class OnOpenInBrowser(val url: String) : PreviewMainSideEffect()
 }

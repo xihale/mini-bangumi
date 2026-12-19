@@ -30,6 +30,7 @@ fun ScreenNavHost(
 ) {
     val settings = currentSettings()
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
+    val transparentOverlayStrategy = remember { TransparentOverlaySceneStrategy<NavKey>() }
     val entryProvider = rememberKoinEntryProvider()
 
     NavDisplay(
@@ -41,7 +42,7 @@ fun ScreenNavHost(
             rememberViewModelStoreNavEntryDecorator()
         ),
         entryProvider = entryProvider,
-        sceneStrategies = listOf(listDetailStrategy),
+        sceneStrategies = listOf(transparentOverlayStrategy, listDetailStrategy),
         transitionSpec = {
             when (settings.ui.navigationAnimation) {
                 SettingNavigationAnimation.FADE -> FadeNavTransitions.transitionSpec(this)
