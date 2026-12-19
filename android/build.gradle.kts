@@ -71,13 +71,42 @@ android {
         }
     }
 
-    val releaseStoreFile = providers.environmentVariable("ANDROID_KEYSTORE_PATH")
+    val dotEnvValues = providers.fileContents(rootProject.layout.projectDirectory.file(".env"))
+        .asText
         .orNull
-        ?.let(::file)
+        .orEmpty()
+        .lineSequence()
+        .map(String::trim)
+        .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+        .associate { line ->
+            val normalized = line.removePrefix("export ").trim()
+            val key = normalized.substringBefore('=').trim()
+            val rawValue = normalized.substringAfter('=').trim()
+            val value = if (
+                rawValue.length >= 2 &&
+                ((rawValue.startsWith('"') && rawValue.endsWith('"')) ||
+                    (rawValue.startsWith('\'') && rawValue.endsWith('\'')))
+            ) {
+                rawValue.substring(1, rawValue.lastIndex)
+            } else {
+                rawValue
+            }
+            key to value
+        }
+
+    fun resolveSigningValue(key: String): String? =
+        providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?: dotEnvValues[key]?.trim()?.takeIf { it.isNotEmpty() }
+
+    val releaseStoreFile = resolveSigningValue("ANDROID_KEYSTORE_PATH")
+        ?.let { path ->
+            val candidate = file(path)
+            if (candidate.exists()) candidate else rootProject.file(path)
+        }
         ?.takeIf { it.exists() }
-    val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
-    val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
-    val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+    val releaseStorePassword = resolveSigningValue("ANDROID_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = resolveSigningValue("ANDROID_KEY_ALIAS")
+    val releaseKeyPassword = resolveSigningValue("ANDROID_KEY_PASSWORD")
     val hasReleaseSigning = releaseStoreFile != null &&
         !releaseStorePassword.isNullOrBlank() &&
         !releaseKeyAlias.isNullOrBlank() &&
@@ -110,6 +139,7 @@ android {
         }
 
         debug {
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
         }
 

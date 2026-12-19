@@ -76,9 +76,32 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      # 解码 Release 签名密钥（未配置 Secret 时自动回退至 debug 签名）
+      - name: Prepare Android Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" ]]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.jks"
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${KEYSTORE_FILE}"
+            echo "ANDROID_KEYSTORE_PATH=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
+          else
+            echo "ANDROID_KEYSTORE_BASE64 is not set; release build will fall back to debug signing."
+          fi
+
       # 构建 Android APK
       - name: Build Android Release
         id: build
+        env:
+          BGM_APP_ID: ${{ secrets.BGM_APP_ID }}
+          BGM_APP_SECRET: ${{ secrets.BGM_APP_SECRET }}
+          BGM_APP_CALLBACK: ${{ secrets.BGM_APP_CALLBACK }}
+          DOUBAN_API_KEY: ${{ secrets.DOUBAN_API_KEY }}
+          DOUBAN_KEY: ${{ secrets.DOUBAN_KEY }}
+          DOUBAN_UA: ${{ secrets.DOUBAN_UA }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           COMMIT_TIMESTAMP="$(git show -s --format=%ct HEAD)"
           VERSION_CODE="$(TZ=Asia/Shanghai date -d "@${COMMIT_TIMESTAMP}" +%Y%m%d%H)"

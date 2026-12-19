@@ -4,6 +4,19 @@ plugins {
     alias(libs.plugins.kotlinKtorfit)
 }
 
+val generateBuildSecrets = tasks.register<GenerateBuildSecretsTask>("generateBuildSecrets") {
+    envAppId.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_APP_ID))
+    envAppSecret.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_APP_SECRET))
+    envAppCallback.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_APP_CALLBACK))
+    envDouBanApiKey.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_DOUBAN_API_KEY))
+    envDouBanKey.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_DOUBAN_KEY))
+    envDouBanUa.set(providers.environmentVariable(GenerateBuildSecretsTask.KEY_DOUBAN_UA))
+    dotEnvContent.set(
+        providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText
+    )
+    outputDir.set(layout.buildDirectory.dir("generated/secrets/commonMain/kotlin"))
+}
+
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.shared.data"
@@ -13,6 +26,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir("build/generated/ksp/android/androidMain/kotlin")
+            kotlin.srcDir(generateBuildSecrets.flatMap { it.outputDir })
         }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
