@@ -46,6 +46,13 @@ interface SubjectRepository {
 
     suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo>
 
+    /**
+     * 单次拉取条目 Web 详情页并同时解析详情信息与当前用户标签，避免重复抓取 HTML。
+     *
+     * @param subjectId 条目 ID。
+     */
+    suspend fun fetchSubjectWebInfoAndTags(subjectId: Long): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>>
+
     suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade>
 
     suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode>

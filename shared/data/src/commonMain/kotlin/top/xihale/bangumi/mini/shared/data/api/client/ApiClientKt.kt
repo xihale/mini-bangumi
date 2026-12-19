@@ -50,6 +50,7 @@ private const val NETWORK_LOG_CHUNK_SIZE = 2_000
  * @param cookieStorage 当前客户端使用的 Cookie 存储；为 null 时禁用 Cookie 的读取和写入。
  * @param enableJsonContentNegotiation 是否安装 JSON 序列化支持。
  * @param enableHttpCache 是否启用 HTTP 磁盘缓存（图片客户端应保持关闭以避免与 Coil 重复缓存）。
+ * @param extraTlsFragmentationDomains 额外需要启用 TLS 分片的域名集合（不写入用户可见的 DNS 节点列表）。
  * @param block 在通用插件之后追加的业务插件配置。
  */
 fun createHttpClient(
@@ -59,10 +60,11 @@ fun createHttpClient(
     cookieStorage: CookiesStorage = EmptyCookiesStorage,
     enableJsonContentNegotiation: Boolean = true,
     enableHttpCache: Boolean = false,
+    extraTlsFragmentationDomains: Set<String> = emptySet(),
     block: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = System.createHttpClient(
     hosts = config.configHosts,
-    tlsFragmentationDomains = config.tlsFragmentationDomains,
+    tlsFragmentationDomains = config.tlsFragmentationDomains + extraTlsFragmentationDomains,
     customResolve = config.customResolve,
     enableHttpCache = enableHttpCache,
     httpCacheMaxBytes = CacheDefaults.DEFAULT_HTTP_CACHE_MAX_BYTES,
@@ -208,8 +210,6 @@ private fun HttpClientConfig<*>.installContentEncoding() {
 
 private fun HttpClientConfig<*>.installDefaultRequestHeaders() {
     defaultRequest {
-        headers.appendIfNameAbsent(HttpHeaders.Pragma, "no-cache")
-        headers.appendIfNameAbsent(HttpHeaders.CacheControl, "no-cache")
         headers.appendIfNameAbsent(HttpHeaders.TE, "trailers")
         headers.appendIfNameAbsent(HttpHeaders.AcceptLanguage, "zh-CN,zh;q=0.8,zh-TW;q=0.6,zh-HK;q=0.4,en;q=0.2")
         headers.appendIfNameAbsent(HttpHeaders.Cookie, "kira=4")

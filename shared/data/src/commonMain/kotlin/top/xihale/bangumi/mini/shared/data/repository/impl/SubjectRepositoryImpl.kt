@@ -273,10 +273,19 @@ class SubjectRepositoryImpl(
         getSubject(subjectId).normalized()
     }
 
-    override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = client.requestWebApi {
+    override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = client.requestWebScrapeApi {
         with(subjectParser) {
             fetchSubjectDetail(subjectId)
                 .fetchSubjectDetailConverted()
+        }
+    }
+
+    override suspend fun fetchSubjectWebInfoAndTags(
+        subjectId: Long,
+    ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> = client.requestWebScrapeApi {
+        val document = fetchSubjectDetail(subjectId)
+        with(subjectParser) {
+            document.fetchSubjectDetailConverted() to document.fetchMySubjectTagsCovConverted()
         }
     }
 
@@ -293,7 +302,7 @@ class SubjectRepositoryImpl(
     }
 
 
-    override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = client.requestWebApi {
+    override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = client.requestWebScrapeApi {
         with(subjectParser) {
             fetchSubjectDetail(subjectId)
                 .fetchMySubjectTagsCovConverted()

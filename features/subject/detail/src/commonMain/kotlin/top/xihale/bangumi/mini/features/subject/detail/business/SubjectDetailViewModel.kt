@@ -29,19 +29,16 @@ import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -126,62 +123,85 @@ class SubjectDetailViewModel(
     }
 
     override suspend fun Syntax<UiState<SubjectDetailState>, UiSideEffect<SubjectDetailSideEffect>>.refreshSync() {
-        awaitAll(
-            block1 = { subjectRepository.fetchSubjectDetail(args.subjectId) },
-            block2 = { subjectRepository.fetchSubjectDetailByWeb(args.subjectId).recover { ComposeSubjectWebInfo.Empty } },
-            block3 = { subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null) },
-            block4 = { subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12) },
-            block5 = { subjectRepository.fetchSubjectRelated(args.subjectId) },
-        ).onFailure {
-            reduceError { it }
-        }.onSuccess {
-            reduceData {
-                state.copy(
-                    subject = it.data1.copy(
-                        episodes = it.data3.toPersistentList(),
-                        webInfo = it.data2
-                    ),
-                    characters = it.data4.toPersistentList(),
-                    related = it.data5.toPersistentList()
-                )
+        subjectRepository.fetchSubjectDetail(args.subjectId)
+            .onFailure {
+                reduceError { it }
             }
+            .onSuccess { detail ->
+                reduceData {
+                    val isSameSubject = state.subject.id == detail.id
+                    state.copy(
+                        subject = detail.copy(
+                            episodes = if (isSameSubject) state.subject.episodes else detail.episodes,
+                            webInfo = if (isSameSubject) state.subject.webInfo else detail.webInfo,
+                        )
+                    )
+                }
 
-            onRefreshParadeAndPhoto()
-        }
+                onRefreshSecondaryData(detail)
+            }
     }
 
 
     /**
-     * 刷新豆瓣预览和巡礼图片
+     * 首屏主体渲染完成后，并发回填章节、Web 详情与我的标签、角色、关联条目、豆瓣预览和巡礼数据。
+     *
+     * @param detail 首屏已拉取的条目主体数据。
      */
-    private suspend fun onRefreshParadeAndPhoto() = subIntent {
-        val subject = state.data.subject
+    private suspend fun onRefreshSecondaryData(detail: ComposeSubject) = subIntent {
         reduceData { state.copy(previewLoading = LoadingState.Loading) }
 
-        coroutineScope {
-            val parade = async { subjectRepository.fetchSubjectParade(args.subjectId).recover { ComposeParade.Empty } }
-            val photo = async { subjectRepository.fetchSubjectPreview(subject).recover { ComposeDoubanPhoto.Empty } }
-            val myTags = async { subjectRepository.fetchMySubjectTags(args.subjectId).recover { emptyList() } }
-
-            val preview = photo.await().getOrThrow()
-            reduceData {
-                state.copy(
-                    photo = preview,
-                    previewLoading = LoadingState.NotLoading,
-                )
+        supervisorScope {
+            launch {
+                subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null)
+                    .onSuccess { episodes ->
+                        reduceData {
+                            state.copy(subject = state.subject.copy(episodes = episodes.toPersistentList()))
+                        }
+                    }
             }
-
-            val refreshedParade = parade.await().getOrThrow()
-            val refreshedTags = myTags.await().getOrThrow()
-            reduceData {
-                state.copy(
-                    parade = refreshedParade,
-                    myTags = refreshedTags.toPersistentList(),
-                )
+            launch {
+                subjectRepository.fetchSubjectWebInfoAndTags(args.subjectId)
+                    .onSuccess { (webInfo, myTags) ->
+                        reduceData {
+                            state.copy(
+                                subject = state.subject.copy(webInfo = webInfo),
+                                myTags = myTags.toPersistentList(),
+                            )
+                        }
+                    }
+            }
+            launch {
+                subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12)
+                    .onSuccess { characters ->
+                        reduceData { state.copy(characters = characters.toPersistentList()) }
+                    }
+            }
+            launch {
+                subjectRepository.fetchSubjectRelated(args.subjectId)
+                    .onSuccess { related ->
+                        reduceData { state.copy(related = related.toPersistentList()) }
+                    }
+            }
+            launch {
+                subjectRepository.fetchSubjectParade(args.subjectId)
+                    .onSuccess { parade ->
+                        reduceData { state.copy(parade = parade) }
+                    }
+            }
+            launch {
+                val preview = subjectRepository.fetchSubjectPreview(detail)
+                    .getOrDefault(ComposeDoubanPhoto.Empty)
+                reduceData {
+                    state.copy(
+                        photo = preview,
+                        previewLoading = LoadingState.NotLoading,
+                    )
+                }
             }
         }
 
-        personalStateStore.emitSubjectUpdated(args.subjectId, subject)
+        personalStateStore.emitSubjectUpdated(args.subjectId, state.data.subject)
     }
 
 

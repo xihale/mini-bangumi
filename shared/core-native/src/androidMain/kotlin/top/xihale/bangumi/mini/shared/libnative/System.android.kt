@@ -31,13 +31,25 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
+import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.ConnectionPool
 import okhttp3.Dns
+import okhttp3.EventListener
+import okhttp3.Handshake
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
 import okio.Path.Companion.toPath
 import java.io.File
+import java.io.IOException
 import java.lang.System
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.URI
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.ExperimentalTime
@@ -141,6 +153,8 @@ actual object System {
 
     private val sharedAntiSniDns = AntiSniDns()
 
+    private val sharedConnectionPool = ConnectionPool()
+
     @Volatile
     private var sharedHttpCache: Cache? = null
 
@@ -163,17 +177,19 @@ actual object System {
     ): HttpClient {
         sharedAntiSniDns.updateHosts(hosts)
         return HttpClient(OkHttp) {
-            if (customResolve || enableHttpCache) {
-                engine {
-                    config {
-                        if (enableHttpCache) {
-                            cache(getOrCreateHttpCache(httpCacheMaxBytes))
-                        }
-                        if (customResolve) {
-                            socketFactory(AntiSniSocketFactory(DomainTlsFragmentationPolicy(tlsFragmentationDomains)))
-                            dns(sharedAntiSniDns)
-                            sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
-                        }
+            engine {
+                config {
+                    connectionPool(sharedConnectionPool)
+                    if (isDebugType) {
+                        eventListenerFactory { call -> DebugNetworkEventListener(call) }
+                    }
+                    if (enableHttpCache) {
+                        cache(getOrCreateHttpCache(httpCacheMaxBytes))
+                    }
+                    if (customResolve) {
+                        socketFactory(AntiSniSocketFactory(DomainTlsFragmentationPolicy(tlsFragmentationDomains)))
+                        dns(sharedAntiSniDns)
+                        sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
                     }
                 }
             }
@@ -183,13 +199,26 @@ actual object System {
 
     actual fun updateSniHosts(hosts: Map<String, List<String>>) {
         sharedAntiSniDns.updateHosts(hosts)
+        // 清理空闲连接，确保新优选的 IP 立即生效而不继续复用旧节点长连接
+        sharedConnectionPool.evictAll()
     }
 
     actual suspend fun probeCloudflareIps(
         host: String,
         ips: List<String>,
         timeoutMillis: Long,
+        probePath: String,
+        verifyPath: String,
     ): List<CloudflareProbeResult> = withContext(Dispatchers.IO) {
+        val activeProxy = runCatching {
+            ProxySelector.getDefault()?.select(URI("https://$host/"))?.firstOrNull()
+        }.getOrNull()
+        if (activeProxy != null && activeProxy.type() != Proxy.Type.DIRECT) {
+            throw IllegalStateException(
+                "当前正通过系统代理 ${activeProxy.address()} 连接，CF 优选 IP 不会生效"
+            )
+        }
+
         val semaphore = Semaphore(MAX_CF_PROBE_CONCURRENCY)
         val socketFactory = AntiSniSocketFactory(DomainTlsFragmentationPolicy(setOf(host)))
         val baseClient = OkHttpClient.Builder()
@@ -202,7 +231,7 @@ actual object System {
             .retryOnConnectionFailure(false)
             .build()
 
-        // 第一阶段：高并发快筛所有候选 IP（单次建连 + /cdn-cgi/trace）
+        // 第一阶段：高并发用真实 API 快筛所有候选 IP（单次建连 + 完整读取响应体）
         val screened = coroutineScope {
             ips.distinct().map { ip ->
                 async {
@@ -211,6 +240,8 @@ actual object System {
                             host = host,
                             ip = ip,
                             baseClient = baseClient,
+                            probePath = probePath,
+                            verifyPath = verifyPath,
                             measureWarmTtfb = false,
                         )
                     }
@@ -223,18 +254,19 @@ actual object System {
 
         if (screened.isEmpty()) return@withContext emptyList()
 
-        // 第二阶段：对 Top 候选复测长连接稳态 TTFB，排除偶发低延迟抖动
+        // 第二阶段：对 Top 候选在长连接上复测真实 API + 中等载荷接口，失败节点直接淘汰
         coroutineScope {
             screened.map { candidate ->
                 async {
                     semaphore.withPermit {
-                        val verified = probeSingleCloudflareIp(
+                        probeSingleCloudflareIp(
                             host = host,
                             ip = candidate.ip,
                             baseClient = baseClient,
+                            probePath = probePath,
+                            verifyPath = verifyPath,
                             measureWarmTtfb = true,
                         )
-                        if (verified.success) verified else candidate
                     }
                 }
             }.awaitAll()
@@ -243,10 +275,25 @@ actual object System {
             .sortedBy { it.rttMillis }
     }
 
+    private fun extractColo(response: Response, body: String): String {
+        val fromHeader = response.header("cf-ray")
+            ?.substringAfterLast('-', missingDelimiterValue = "")
+            ?.trim()
+            .orEmpty()
+        if (fromHeader.isNotBlank()) return fromHeader
+        return body.lineSequence()
+            .firstOrNull { it.startsWith("colo=") }
+            ?.substringAfter('=')
+            ?.trim()
+            .orEmpty()
+    }
+
     private fun probeSingleCloudflareIp(
         host: String,
         ip: String,
         baseClient: OkHttpClient,
+        probePath: String,
+        verifyPath: String,
         measureWarmTtfb: Boolean,
     ): CloudflareProbeResult {
         val singleIpDns = object : Dns {
@@ -258,46 +305,162 @@ actual object System {
             .dns(singleIpDns)
             .build()
 
-        val url = "https://$host/cdn-cgi/trace"
-        val request = Request.Builder()
-            .url(url)
-            .header("Host", host)
-            .header("Connection", if (measureWarmTtfb) "keep-alive" else "close")
-            .header("User-Agent", "mini-bangumi-cf-probe/1.0")
-            .build()
+        fun buildRequest(path: String, keepAlive: Boolean): Request {
+            val normalizedPath = if (path.startsWith("/")) path else "/$path"
+            return Request.Builder()
+                .url("https://$host$normalizedPath")
+                .header("Host", host)
+                .header("Connection", if (keepAlive) "keep-alive" else "close")
+                .header("User-Agent", "mini-bangumi-cf-probe/1.0")
+                .build()
+        }
 
         return runCatching {
             if (measureWarmTtfb) {
-                // 先预热连接，再测量稳态 RTT
-                client.newCall(request).execute().use { warmResp ->
-                    if (!warmResp.isSuccessful) {
+                // 先预热长连接，再连续测真实 API 与中等载荷请求（避免只测边缘节点或单次抖动）
+                client.newCall(buildRequest(probePath, keepAlive = true)).execute().use { warmResp ->
+                    if (!warmResp.isSuccessful || warmResp.body.bytes().isEmpty()) {
                         return@runCatching CloudflareProbeResult(
                             ip = ip,
                             rttMillis = Long.MAX_VALUE,
                             success = false,
                         )
                     }
-                    warmResp.body.string()
                 }
-            }
-            val startNanos = System.nanoTime()
-            client.newCall(request).execute().use { response ->
-                val body = response.body.string()
-                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
-                val colo = body.lineSequence()
-                    .firstOrNull { it.startsWith("colo=") }
-                    ?.substringAfter('=')
-                    ?.trim()
-                    .orEmpty()
+                val samplePaths = listOf(probePath, verifyPath)
+                var totalElapsedMs = 0L
+                var lastColo = ""
+                for (samplePath in samplePaths) {
+                    val startNanos = System.nanoTime()
+                    client.newCall(buildRequest(samplePath, keepAlive = true)).execute().use { response ->
+                        val body = response.body.string()
+                        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
+                        val colo = extractColo(response, body)
+                        if (!response.isSuccessful || body.isBlank()) {
+                            return@runCatching CloudflareProbeResult(
+                                ip = ip,
+                                rttMillis = Long.MAX_VALUE,
+                                success = false,
+                            )
+                        }
+                        totalElapsedMs += elapsedMs
+                        if (colo.isNotBlank()) lastColo = colo
+                    }
+                }
                 CloudflareProbeResult(
                     ip = ip,
-                    rttMillis = elapsedMs,
-                    colo = colo,
-                    success = response.isSuccessful && colo.isNotBlank(),
+                    rttMillis = totalElapsedMs / samplePaths.size,
+                    colo = lastColo,
+                    success = true,
                 )
+            } else {
+                val startNanos = System.nanoTime()
+                client.newCall(buildRequest(probePath, keepAlive = false)).execute().use { response ->
+                    val body = response.body.string()
+                    val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
+                    val colo = extractColo(response, body)
+                    CloudflareProbeResult(
+                        ip = ip,
+                        rttMillis = elapsedMs,
+                        colo = colo,
+                        success = response.isSuccessful && body.isNotBlank(),
+                    )
+                }
             }
-        }.getOrElse {
+        }.getOrElse { error ->
+            if (isDebugType) {
+                Log.d("NetTiming", "CF_PROBE FAIL host=$host ip=$ip warm=$measureWarmTtfb err=${error.javaClass.simpleName}: ${error.message}")
+            }
             CloudflareProbeResult(ip = ip, rttMillis = Long.MAX_VALUE, success = false)
+        }.also { res ->
+            if (isDebugType && res.success) {
+                Log.d("NetTiming", "CF_PROBE OK host=$host ip=$ip warm=$measureWarmTtfb rtt=${res.rttMillis}ms colo=${res.colo}")
+            }
+        }
+    }
+
+    private class DebugNetworkEventListener(call: Call) : EventListener() {
+        private val url = call.request().url.toString()
+        private val startNanos = System.nanoTime()
+        private var dnsStart = 0L
+        private var connectStart = 0L
+        private var tlsStart = 0L
+        private var reqHeadersStart = 0L
+        private var respHeadersStart = 0L
+        private var resolvedIps = ""
+        private var remoteAddr = ""
+        private var protocol = ""
+        private var reused = false
+
+        private fun ms(since: Long) = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - since)
+
+        override fun dnsStart(call: Call, domainName: String) {
+            dnsStart = System.nanoTime()
+        }
+
+        override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
+            resolvedIps = inetAddressList.joinToString(",") { it.hostAddress.orEmpty() }
+            Log.d("NetTiming", "DNS $domainName -> [$resolvedIps] (${ms(dnsStart)}ms)")
+        }
+
+        override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
+            connectStart = System.nanoTime()
+            remoteAddr = "${inetSocketAddress.address?.hostAddress}:${inetSocketAddress.port}"
+        }
+
+        override fun secureConnectStart(call: Call) {
+            tlsStart = System.nanoTime()
+        }
+
+        override fun secureConnectEnd(call: Call, handshake: Handshake?) {
+            Log.d("NetTiming", "TLS $remoteAddr ${handshake?.tlsVersion} (${ms(tlsStart)}ms) url=$url")
+        }
+
+        override fun connectEnd(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: Protocol?) {
+            this.protocol = protocol?.toString().orEmpty()
+            Log.d("NetTiming", "CONN $remoteAddr proto=$protocol (${ms(connectStart)}ms) url=$url")
+        }
+
+        override fun connectFailed(
+            call: Call,
+            inetSocketAddress: InetSocketAddress,
+            proxy: Proxy,
+            protocol: Protocol?,
+            ioe: IOException,
+        ) {
+            Log.d("NetTiming", "CONN_FAIL $remoteAddr (${ms(connectStart)}ms) err=${ioe.javaClass.simpleName}: ${ioe.message} url=$url")
+        }
+
+        override fun connectionAcquired(call: Call, connection: Connection) {
+            reused = connectStart == 0L
+            remoteAddr = connection.route().socketAddress.address?.hostAddress.orEmpty()
+            protocol = connection.protocol().toString()
+        }
+
+        override fun requestHeadersEnd(call: Call, request: Request) {
+            reqHeadersStart = System.nanoTime()
+        }
+
+        override fun responseHeadersStart(call: Call) {
+            respHeadersStart = System.nanoTime()
+        }
+
+        override fun responseHeadersEnd(call: Call, response: Response) {
+            val ttfb = if (reqHeadersStart > 0L) ms(reqHeadersStart) else -1L
+            val fromCache = response.cacheResponse != null
+            val fromNet = response.networkResponse != null
+            Log.d(
+                "NetTiming",
+                "RESP code=${response.code} proto=$protocol ip=$remoteAddr reused=$reused cache=$fromCache net=$fromNet ttfb=${ttfb}ms total=${ms(startNanos)}ms url=$url"
+            )
+        }
+
+        override fun callEnd(call: Call) {
+            Log.d("NetTiming", "DONE total=${ms(startNanos)}ms ip=$remoteAddr reused=$reused url=$url")
+        }
+
+        override fun callFailed(call: Call, ioe: IOException) {
+            Log.d("NetTiming", "FAIL total=${ms(startNanos)}ms ip=$remoteAddr reused=$reused err=${ioe.javaClass.simpleName}: ${ioe.message} url=$url")
         }
     }
 

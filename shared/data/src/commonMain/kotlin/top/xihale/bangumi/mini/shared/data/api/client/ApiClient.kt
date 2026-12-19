@@ -60,6 +60,7 @@ import top.xihale.bangumi.mini.shared.data.marker.AppHttpDsl
 import top.xihale.bangumi.mini.shared.data.repository.impl.UserRepositoryImpl.Companion.createBgmToken
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.http.Url
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -96,6 +97,13 @@ class ApiClient(
         createBgmHttpClient(redirect = false)
     }
 
+    private val bgmWebScrapeHttpClient by lazy {
+        createBgmHttpClient(
+            connectTimeoutMillis = WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS,
+            socketTimeoutMillis = WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS,
+        )
+    }
+
     val imageHttpClient by lazy {
         createHttpClient(
             config = config,
@@ -107,9 +115,12 @@ class ApiClient(
     }
 
     val dnsHttpClient by lazy {
+        val cfBestIpHost = runCatching { Url(WebConstant.CLOUDFLARE_BEST_IP_ENDPOINT).host }
+            .getOrDefault("")
         createHttpClient(
             config = config.copy(connectTimeoutMillis = 10_000L, socketTimeoutMillis = 10_000L),
             enableJsonContentNegotiation = false,
+            extraTlsFragmentationDomains = if (cfBestIpHost.isNotBlank()) setOf(cfBestIpHost) else emptySet(),
         )
     }
 
@@ -123,6 +134,10 @@ class ApiClient(
 
     private val webKtorfitNoRedirect by lazy {
         createDocumentKtorfit(bgmHttpClientNoRedirect, config.bgmHost)
+    }
+
+    private val webScrapeKtorfit by lazy {
+        createDocumentKtorfit(bgmWebScrapeHttpClient, config.bgmHost)
     }
 
     private val nextApiKtorfit by lazy {
@@ -147,6 +162,7 @@ class ApiClient(
 
     val bgmWebApi by lazy { webKtorfit.createBgmWebApi() }
     val bgmWebApiNoRedirect by lazy { webKtorfitNoRedirect.createBgmWebApi() }
+    val bgmWebScrapeApi by lazy { webScrapeKtorfit.createBgmWebApi() }
 
     val nextRelationshipApi by lazy { nextApiKtorfit.createRelationshipApi() }
     val nextUserApi by lazy { nextApiKtorfit.createUserApi() }
@@ -214,6 +230,21 @@ class ApiClient(
         block = block,
     )
 
+    /**
+     * 使用较短超时请求非关键 Web 页面抓取接口，避免阻塞或长时间挂起。
+     *
+     * @param context 执行协程上下文。
+     * @param block 针对 [BgmWebApi] 的请求块。
+     */
+    suspend fun <R> requestWebScrapeApi(
+        context: CoroutineContext = Dispatchers.IO,
+        block: suspend BgmWebApi.() -> R,
+    ) = requestApi(
+        api = bgmWebScrapeApi,
+        context = context,
+        block = block,
+    )
+
     suspend fun <API : Any, R> requestApi(
         api: API,
         context: CoroutineContext = Dispatchers.IO,
@@ -222,10 +253,23 @@ class ApiClient(
         .onFailure { debugLog { it } }
 
 
-    private fun createBgmHttpClient(redirect: Boolean = true): HttpClient =
-        createHttpClient(
+    private fun createBgmHttpClient(
+        redirect: Boolean = true,
+        connectTimeoutMillis: Long? = null,
+        socketTimeoutMillis: Long? = null,
+    ): HttpClient {
+        val baseConfig = config
+        val effectiveConfig = if (connectTimeoutMillis != null || socketTimeoutMillis != null) {
+            baseConfig.copy(
+                connectTimeoutMillis = connectTimeoutMillis ?: baseConfig.connectTimeoutMillis,
+                socketTimeoutMillis = socketTimeoutMillis ?: baseConfig.socketTimeoutMillis,
+            )
+        } else {
+            baseConfig
+        }
+        return createHttpClient(
             redirect = redirect,
-            config = config,
+            config = effectiveConfig,
             cookieStorage = cookieStorage,
             enableHttpCache = true,
             block = {
@@ -243,4 +287,10 @@ class ApiClient(
                 )
             },
         )
+    }
+
+    private companion object {
+        const val WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS = 6_000L
+        const val WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS = 8_000L
+    }
 }

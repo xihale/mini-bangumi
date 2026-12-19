@@ -86,18 +86,29 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
     override suspend fun optimizeCloudflareIps(
         extraCandidates: List<String>,
     ): Result<List<CloudflareProbeResult>> = runResult {
-        val remoteIps = runCatching {
+        var remoteFetchError: Throwable? = null
+        val remoteIps = try {
             val response = client.dnsHttpClient.get(WebConstant.CLOUDFLARE_BEST_IP_ENDPOINT)
-            if (response.status.value in 200..299) {
-                IPV4_REGEX.findAll(response.bodyAsText())
-                    .map { it.value }
-                    .filter { it.isIpv4Address() && isOfficialCloudflareIpv4(it) }
-                    .distinct()
-                    .toList()
-            } else {
-                emptyList()
+            if (response.status.value !in 200..299) {
+                throw IllegalStateException("CF IP endpoint returned HTTP ${response.status.value}")
             }
-        }.getOrDefault(emptyList())
+            IPV4_REGEX.findAll(response.bodyAsText())
+                .map { it.value }
+                .filter { it.isIpv4Address() && isOfficialCloudflareIpv4(it) }
+                .distinct()
+                .toList()
+        } catch (e: Throwable) {
+            remoteFetchError = e
+            emptyList()
+        }
+
+        // 远端候选池拉取失败时直接返回失败，避免仅用旧默认慢 IP 探测后误标“优选成功”并锁死 7 天冷却期
+        if (remoteIps.isEmpty()) {
+            throw IllegalStateException(
+                "Failed to fetch Cloudflare candidate IPs from ${WebConstant.CLOUDFLARE_BEST_IP_ENDPOINT}",
+                remoteFetchError,
+            )
+        }
 
         val filteredExtra = extraCandidates
             .asSequence()
@@ -109,14 +120,14 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
             .distinct()
             .take(MAX_CF_CANDIDATE_COUNT)
 
-        require(candidates.isNotEmpty()) { "No valid Cloudflare official IPv4 candidates available" }
-
         val probeResults = System.probeCloudflareIps(
             host = CF_PROBE_HOST,
             ips = candidates,
             timeoutMillis = CF_PROBE_TIMEOUT_MILLIS,
+            probePath = CF_PROBE_PATH,
+            verifyPath = CF_VERIFY_PATH,
         )
-        require(probeResults.isNotEmpty()) { "No Cloudflare IP passed TLS probe for $CF_PROBE_HOST" }
+        require(probeResults.isNotEmpty()) { "No Cloudflare IP passed real API probe for $CF_PROBE_HOST" }
         probeResults
     }
 
@@ -144,8 +155,10 @@ class ChoreRepositoryImpl(private val client: ApiClient) : ChoreRepository {
     }
 
     private companion object {
-        const val CF_PROBE_HOST = "lain.bgm.tv"
-        const val CF_PROBE_TIMEOUT_MILLIS = 2_500L
+        const val CF_PROBE_HOST = "next.bgm.tv"
+        const val CF_PROBE_PATH = "/p1/subjects/1"
+        const val CF_VERIFY_PATH = "/p1/subjects/400602/characters?limit=12&offset=0"
+        const val CF_PROBE_TIMEOUT_MILLIS = 4_500L
         const val MAX_CF_CANDIDATE_COUNT = 48
         val IPV4_REGEX = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 

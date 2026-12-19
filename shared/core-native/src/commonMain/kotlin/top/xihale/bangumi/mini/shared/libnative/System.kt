@@ -88,15 +88,19 @@ expect object System {
     fun updateSniHosts(hosts: Map<String, List<String>>)
 
     /**
-     * 复用 TLS 分片策略并发探测指定 Cloudflare 候选 IP。
+     * 复用 TLS 分片策略并发探测指定 Cloudflare 候选 IP 的真实业务请求耗时。
      *
      * @param host 用于 SNI 与 `Host` 校验的目标域名。
      * @param ips 待探测的候选 IPv4 列表。
      * @param timeoutMillis 单个节点探测超时时间（毫秒）。
+     * @param probePath 第一阶段快筛及预热使用的请求路径。
+     * @param verifyPath 第二阶段稳态复测使用的中等载荷请求路径。
      */
     suspend fun probeCloudflareIps(
         host: String,
         ips: List<String>,
         timeoutMillis: Long = 3_500L,
+        probePath: String = "/cdn-cgi/trace",
+        verifyPath: String = probePath,
     ): List<CloudflareProbeResult>
 }
