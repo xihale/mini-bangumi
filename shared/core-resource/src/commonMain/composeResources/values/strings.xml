@@ -390,7 +390,7 @@
     <string name="settings_cache_sheet_title">存储与缓存</string>
     <string name="settings_cache_summary_with_count">%1$s · %2$d 项</string>
     <string name="settings_cache_total_entries">共 %1$d 项缓存条目</string>
-    <string name="settings_cache_hit_rate">命中率 %1$d%%</string>
+    <string name="settings_cache_hit_rate">命中率 %1$d%</string>
     <string name="settings_cache_category_data">页面与数据缓存</string>
     <string name="settings_cache_category_data_desc">内存 %1$s（%2$d 项） · 磁盘 %3$s（%4$d 项）</string>
     <string name="settings_cache_category_image">图片缓存</string>
