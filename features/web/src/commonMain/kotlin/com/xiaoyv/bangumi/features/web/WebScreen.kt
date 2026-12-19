@@ -9,39 +9,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
-import com.multiplatform.webview.cookie.Cookie
-import com.multiplatform.webview.request.WebRequestInterceptResult
-import com.multiplatform.webview.web.LoadingState
-import com.multiplatform.webview.web.WebView
-import com.multiplatform.webview.web.WebViewNavigator
-import com.multiplatform.webview.web.WebViewState
-import com.multiplatform.webview.web.defaultWebViewFactory
-import com.multiplatform.webview.web.rememberSaveableWebViewState
-import com.multiplatform.webview.web.rememberWebViewNavigator
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.global_loading
 import com.xiaoyv.bangumi.features.web.business.WebEvent
 import com.xiaoyv.bangumi.features.web.business.WebSideEffect
 import com.xiaoyv.bangumi.features.web.business.WebState
 import com.xiaoyv.bangumi.features.web.business.WebViewModel
-import com.xiaoyv.bangumi.features.web.internal.createWebRequestInterceptor
+import com.xiaoyv.bangumi.features.web.internal.NativeWebView
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
-import com.xiaoyv.bangumi.shared.libnative.System
 import com.xiaoyv.bangumi.shared.ui.component.action.LocalActionHandler
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLayout
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
-import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 
@@ -52,32 +40,18 @@ fun WebRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
-    val actionHandler = LocalActionHandler.current
-    val navigator = rememberWebViewNavigator(
-        requestInterceptor = createWebRequestInterceptor(
-            onHandleHttpUrl = {
-                if (actionHandler.openBgmLink(it.url, jumpWeb = false)) {
-                    WebRequestInterceptResult.Reject
-                } else {
-                    WebRequestInterceptResult.Allow
-                }
-            },
-            onHandleProtocol = {
-                viewModel.onEvent(WebEvent.Action.OnHandleProtocol(it))
-            }
-        )
-    )
+    var reloadKey by remember { mutableIntStateOf(0) }
 
     viewModel.collectBaseSideEffect {
         when (it) {
-            is WebSideEffect.OnReload -> baseState.data.run { navigator.loadUrl(url) }
+            is WebSideEffect.OnReload -> reloadKey++
             is WebSideEffect.OnNavUp -> onNavUp()
         }
     }
 
     WebScreen(
         uiState = baseState,
-        navigator = navigator,
+        reloadKey = reloadKey,
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
@@ -91,7 +65,7 @@ fun WebRoute(
 @Composable
 private fun WebScreen(
     uiState: UiState<WebState>,
-    navigator: WebViewNavigator,
+    reloadKey: Int,
     onUiEvent: (WebEvent.UI) -> Unit,
     onActionEvent: (WebEvent.Action) -> Unit,
 ) {
@@ -113,96 +87,56 @@ private fun WebScreen(
         ) { state ->
             WebScreenContent(
                 state = state,
-                navigator = navigator,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
+                reloadKey = reloadKey,
+                onActionEvent = onActionEvent,
             )
         }
     }
 }
-
 
 @Composable
 private fun WebScreenContent(
     state: WebState,
-    navigator: WebViewNavigator,
-    onUiEvent: (WebEvent.UI) -> Unit,
+    reloadKey: Int,
     onActionEvent: (WebEvent.Action) -> Unit,
 ) {
+    val actionHandler = LocalActionHandler.current
+    var progress by remember { mutableFloatStateOf(0f) }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        val webState = rememberSaveableWebViewState(url = state.url)
-        var synced by rememberSaveable { mutableStateOf(false) }
+        NativeWebView(
+            url = state.url,
+            cookies = state.cookies,
+            reloadKey = reloadKey,
+            modifier = Modifier.fillMaxSize(),
+            onTitleChange = { title ->
+                onActionEvent(WebEvent.Action.OnTitleChange(title))
+            },
+            onProgressChange = { newProgress ->
+                progress = newProgress
+            },
+            onInterceptHttpUrl = { targetUrl ->
+                actionHandler.openBgmLink(targetUrl, jumpWeb = false)
+            },
+            onHandleProtocol = { targetUrl ->
+                onActionEvent(WebEvent.Action.OnHandleProtocol(targetUrl))
+            },
+            onPageFinished = { finishedUrl ->
+                onActionEvent(WebEvent.Action.OnSyncWebCookieToApiStorge(finishedUrl))
+            },
+        )
 
-        LaunchedEffect(navigator, webState, state) {
-            if (!synced) {
-                webState.config()
-                state.cookies.forEach {
-                    webState.cookieManager.setCookie(
-                        state.url, Cookie(
-                            name = it.name,
-                            value = it.value,
-                            domain = it.domain,
-                            path = it.path,
-                            expiresDate = it.expires?.timestamp,
-                            isSecure = it.secure,
-                            isHttpOnly = it.httpOnly,
-                            maxAge = it.maxAge?.toLong(),
-                        )
-                    )
-                }
-                navigator.loadUrl(state.url)
-                synced = true
-            }
-        }
-
-        LaunchedEffect(webState) {
-            snapshotFlow { webState.pageTitle.orEmpty() }
-                .filter { it.isNotBlank() }
-                .collect {
-                    onActionEvent(WebEvent.Action.OnTitleChange(it))
-                }
-        }
-
-        if (synced) {
-            WebView(
-                modifier = Modifier.fillMaxSize(),
-                captureBackPresses = false,
-                state = webState,
-                navigator = navigator,
-                factory = { defaultWebViewFactory(it) }
+        if (progress in 0f..<1f) {
+            val animatedProgress by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = tween(),
             )
-
-            val loadingState = webState.loadingState
-            if (loadingState is LoadingState.Loading) {
-                val progress by animateFloatAsState(
-                    targetValue = loadingState.progress,
-                    animationSpec = tween(),
-                )
-
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    progress = { progress },
-                    gapSize = 0.dp,
-                    strokeCap = StrokeCap.Square,
-                    drawStopIndicator = {}
-                )
-            }
-            LaunchedEffect(loadingState) {
-                if (loadingState is LoadingState.Finished) {
-                    onActionEvent(WebEvent.Action.OnSyncWebCookieToApiStorge(webState.lastLoadedUrl.orEmpty()))
-                }
-            }
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                progress = { animatedProgress },
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+            )
         }
     }
-}
-
-private fun WebViewState.config() {
-    webSettings.supportZoom = false
-    webSettings.allowFileAccessFromFileURLs = true
-    webSettings.allowUniversalAccessFromFileURLs = true
-    webSettings.desktopWebSettings.disablePopupWindows = true
-    webSettings.androidWebSettings.allowFileAccess = true
-    webSettings.androidWebSettings.domStorageEnabled = true
-    webSettings.isJavaScriptEnabled = true
-    webSettings.customUserAgentString = System.userAgent()
 }

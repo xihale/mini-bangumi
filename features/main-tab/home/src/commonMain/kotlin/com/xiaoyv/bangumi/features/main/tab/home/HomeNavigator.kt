@@ -1,7 +1,6 @@
 package com.xiaoyv.bangumi.features.main.tab.home
 
 import com.xiaoyv.bangumi.features.main.tab.home.business.HomeViewModel
-import com.xiaoyv.bangumi.features.main.tab.home.page.group.HomeGroupViewModel
 import com.xiaoyv.bangumi.features.main.tab.home.page.mono.HomeMonoViewModel
 import org.koin.core.module.dsl.viewModelOf
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
@@ -14,7 +13,6 @@ import org.koin.dsl.navigation3.navigation
 
 val homeModule = module {
     viewModelOf(::HomeViewModel)
-    viewModelOf(::HomeGroupViewModel)
     viewModelOf(::HomeMonoViewModel)
 
     navScope {

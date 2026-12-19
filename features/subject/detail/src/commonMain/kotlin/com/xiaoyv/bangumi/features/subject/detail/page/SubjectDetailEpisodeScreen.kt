@@ -107,9 +107,7 @@ fun SubjectDetailEpisodeScreen(
                                 onEpisodeChange = { eps, type ->
                                     onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
                                 },
-                                onClickEpisode = {
-                                    onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.TopicDetail(episode.id, TopicType.TYPE_EP)))
-                                },
+                                onClickEpisode = { },
                             )
                         }
 

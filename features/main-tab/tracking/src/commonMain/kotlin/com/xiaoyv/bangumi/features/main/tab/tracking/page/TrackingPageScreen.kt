@@ -101,9 +101,7 @@ fun TrackingPageScreen(
                 onClickCreateBlog = {
                     onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.BLOG)))
                 },
-                onClickEpisode = { episode ->
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.TopicDetail(episode.id, TopicType.TYPE_EP)))
-                },
+                onClickEpisode = { },
                 onUpdateCollect = {
                     onActionEvent(TrackingEvent.Action.OnUpdateSubjectCollection(item.subject, it))
                 },

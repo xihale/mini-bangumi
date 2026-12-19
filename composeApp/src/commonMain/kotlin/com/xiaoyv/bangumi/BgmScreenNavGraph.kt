@@ -5,11 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.xiaoyv.bangumi.features.blog.page.blogPageModule
 import com.xiaoyv.bangumi.features.friend.friendModule
 import com.xiaoyv.bangumi.features.gallery.galleryModule
-import com.xiaoyv.bangumi.features.groups.detail.groupsDetailModule
-import com.xiaoyv.bangumi.features.groups.page.groupsPageModule
 import com.xiaoyv.bangumi.features.index.detail.indexDetailModule
 import com.xiaoyv.bangumi.features.index.page.indexPageModule
 import com.xiaoyv.bangumi.features.main.mainModule
@@ -17,7 +14,6 @@ import com.xiaoyv.bangumi.features.main.tab.home.calendarModule
 import com.xiaoyv.bangumi.features.main.tab.home.homeModule
 import com.xiaoyv.bangumi.features.main.tab.newest.newestModule
 import com.xiaoyv.bangumi.features.main.tab.profile.profileModule
-import com.xiaoyv.bangumi.features.main.tab.rakuen.raKuenModule
 import com.xiaoyv.bangumi.features.main.tab.timeline.timelineModule
 import com.xiaoyv.bangumi.features.main.tab.tracking.trackingModule
 import com.xiaoyv.bangumi.features.message.chat.messageChatModule
@@ -29,7 +25,6 @@ import com.xiaoyv.bangumi.features.notification.notificationModule
 import com.xiaoyv.bangumi.features.preivew.album.previewAlbumModule
 import com.xiaoyv.bangumi.features.preivew.gallery.previewTextModule
 import com.xiaoyv.bangumi.features.preivew.main.previewMainModule
-import com.xiaoyv.bangumi.features.preivew.video.previewVideoModule
 import com.xiaoyv.bangumi.features.publish.main.publishMainModule
 import com.xiaoyv.bangumi.features.report.reportModule
 import com.xiaoyv.bangumi.features.search.input.searchInputModule
@@ -51,8 +46,6 @@ import com.xiaoyv.bangumi.features.tag.detail.tagDetailModule
 import com.xiaoyv.bangumi.features.tag.page.tagPageModule
 import com.xiaoyv.bangumi.features.timeline.detail.timelineDetailModule
 import com.xiaoyv.bangumi.features.timeline.page.timelinePageModule
-import com.xiaoyv.bangumi.features.topic.detail.topicDetailModule
-import com.xiaoyv.bangumi.features.topic.page.topicPageModule
 import com.xiaoyv.bangumi.features.user.userModule
 import com.xiaoyv.bangumi.features.web.webModule
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Navigator
@@ -69,7 +62,6 @@ internal val navigationModule = module {
         mainModule,
         signInModule,
         timelineModule,
-        raKuenModule,
         trackingModule,
         profileModule,
         reportModule,
@@ -87,13 +79,9 @@ internal val navigationModule = module {
         messageChatModule,
         newestModule,
         userModule,
-        groupsDetailModule,
         indexDetailModule,
         tagDetailModule,
-        topicDetailModule,
-        blogPageModule,
         friendModule,
-        groupsPageModule,
         indexPageModule,
         monoPageModule,
         previewAlbumModule,
@@ -102,7 +90,6 @@ internal val navigationModule = module {
         timelinePageModule,
         publishMainModule,
         timelineDetailModule,
-        topicPageModule,
         searchInputModule,
         searchResultModule,
         galleryModule,
@@ -110,7 +97,6 @@ internal val navigationModule = module {
         subjectDetailModule,
         subjectBrowserModule,
         previewMainModule,
-        previewVideoModule,
         monoDetailModule,
         monoBrowserModule,
         webModule,

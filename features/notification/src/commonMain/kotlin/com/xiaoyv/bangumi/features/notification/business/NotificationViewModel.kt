@@ -55,35 +55,35 @@ class NotificationViewModel(
     private fun onClickItem(item: ComposeNotice) = intent {
         val screen = when (item.type) {
             // 小组
-            NoticeType.GROUP_TOPIC_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_GROUP)
-            NoticeType.GROUP_TOPIC_AT -> Screen.TopicDetail(item.mainID, TopicType.TYPE_GROUP)
-            NoticeType.GROUP_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_GROUP)
+            NoticeType.GROUP_TOPIC_REPLY -> Screen.Empty
+            NoticeType.GROUP_TOPIC_AT -> Screen.Empty
+            NoticeType.GROUP_POST_REPLY -> Screen.Empty
 
             // 日志
-            NoticeType.BLOG_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_BLOG)
-            NoticeType.BLOG_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_BLOG)
+            NoticeType.BLOG_REPLY -> Screen.Empty
+            NoticeType.BLOG_POST_REPLY -> Screen.Empty
 
             // 角色
-            NoticeType.CHARACTER_TOPIC_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_CRT)
-            NoticeType.CHARACTER_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_CRT)
-            NoticeType.CHARACTER_POST_AT -> Screen.TopicDetail(item.mainID, TopicType.TYPE_CRT)
+            NoticeType.CHARACTER_TOPIC_REPLY -> Screen.Empty
+            NoticeType.CHARACTER_POST_REPLY -> Screen.Empty
+            NoticeType.CHARACTER_POST_AT -> Screen.Empty
 
             // 人物
-            NoticeType.PERSON_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_PERSON)
-            NoticeType.PERSON_POST_AT -> Screen.TopicDetail(item.mainID, TopicType.TYPE_PERSON)
+            NoticeType.PERSON_POST_REPLY -> Screen.Empty
+            NoticeType.PERSON_POST_AT -> Screen.Empty
 
             // 条目
-            NoticeType.SUBJECT_TOPIC_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_SUBJECT)
-            NoticeType.SUBJECT_TOPIC_AT -> Screen.TopicDetail(item.mainID, TopicType.TYPE_SUBJECT)
-            NoticeType.SUBJECT_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_SUBJECT)
+            NoticeType.SUBJECT_TOPIC_REPLY -> Screen.Empty
+            NoticeType.SUBJECT_TOPIC_AT -> Screen.Empty
+            NoticeType.SUBJECT_POST_REPLY -> Screen.Empty
 
             // 目录
-            NoticeType.INDEX_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_INDEX)
-            NoticeType.INDEX_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_INDEX)
+            NoticeType.INDEX_REPLY -> Screen.Empty
+            NoticeType.INDEX_POST_REPLY -> Screen.Empty
 
             // 章节
-            NoticeType.EP_POST_REPLY -> Screen.TopicDetail(item.mainID, TopicType.TYPE_EP)
-            NoticeType.EP_POST_AT -> Screen.TopicDetail(item.mainID, TopicType.TYPE_EP)
+            NoticeType.EP_POST_REPLY -> Screen.Empty
+            NoticeType.EP_POST_AT -> Screen.Empty
 
             // 时间线的吐槽
             NoticeType.TIMELINE_SAY_REPLY -> Screen.Empty

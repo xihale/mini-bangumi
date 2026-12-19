@@ -1,10 +1,8 @@
 package com.xiaoyv.bangumi.features.main.tab.profile.business
 
 import com.xiaoyv.bangumi.core_resource.resources.Res
-import com.xiaoyv.bangumi.core_resource.resources.global_blog
 import com.xiaoyv.bangumi.core_resource.resources.global_collection
 import com.xiaoyv.bangumi.core_resource.resources.global_friend
-import com.xiaoyv.bangumi.core_resource.resources.global_group
 import com.xiaoyv.bangumi.core_resource.resources.global_index
 import com.xiaoyv.bangumi.core_resource.resources.global_mono
 import com.xiaoyv.bangumi.core_resource.resources.global_timeline
@@ -37,9 +35,7 @@ class ProfileViewModel :
         tabs = persistentListOf(
             ComposeTextTab(ProfileTab.COLLECTION, label = Res.string.global_collection),
             ComposeTextTab(ProfileTab.MONO, label = Res.string.global_mono),
-            ComposeTextTab(ProfileTab.BLOG, label = Res.string.global_blog),
             ComposeTextTab(ProfileTab.INDEX, label = Res.string.global_index),
-            ComposeTextTab(ProfileTab.GROUP, label = Res.string.global_group),
             ComposeTextTab(ProfileTab.FRIEND, label = Res.string.global_friend),
         ),
         topBarMenu = persistentListOf(

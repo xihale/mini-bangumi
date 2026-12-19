@@ -15,9 +15,7 @@ kotlin {
             implementation(projects.shared.ui)
             implementation(projects.features.subject.page)
             implementation(projects.features.mono.page)
-            implementation(projects.features.topic.page)
             implementation(projects.features.index.page)
-            implementation(projects.features.blog.page)
             implementation(projects.features.tag.page)
         }
     }

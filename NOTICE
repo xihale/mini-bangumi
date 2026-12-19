@@ -25,6 +25,7 @@ Upstream Project & Attribution
 
 Summary of Major Modifications in This Fork
 -------------------------------------------
+Round 1:
 1. Removed non-core third-party and extra feature modules:
    - Pixiv (`features/pixiv/*`, 8 modules)
    - Mikan & Garden (`features/mikan/*`, `features/garden`, 3 modules)
@@ -34,7 +35,15 @@ Summary of Major Modifications in This Fork
 2. Removed Desktop (JVM) and iOS targets (`iosApp/`, `build.ios.sh`, `jvmMain`/`iosMain` sources, platform CI workflows) to focus solely on Android.
 3. Removed `shared/ui-liquid` (which contained `com.kyant.backdrop` Apache-2.0 backdrop shader code by Kyant, 2025).
 4. Removed unreferenced upstream repository assets and build artifacts (`internal/`, upstream `android/keystore/`, generated `android/src/release/generated/baselineProfiles/`, `:baselineprofile`).
-5. Updated documentation (`README.md`, `docs/MODULE_DECISION.md`) and added explicit GPL-3.0 `LICENSE` and `NOTICE` files.
+
+Round 2:
+5. Removed video playback and heavy community modules:
+   - `shared/ui-video`, `features/preview/video`
+   - `features/main-tab/rakuen`, `features/topic/{detail,page}`, `features/groups/{detail,page}`, `features/blog/page`
+   - Leftover `mikan.json` and orphaned Rakuen/WebView helper files
+6. Replaced third-party `compose-webview` (`com.multiplatform.webview`) with native Android `AndroidView(WebView)` in both `features/web` and `BgmTurnstile`.
+7. Removed unused/cut third-party and non-Android dependencies (`mediamp`, `coil3-video`, `immersionbar`, `kuiver`, `confettikit`, `ksoup-html`, `cryptorandom`, `compose-webview`, `material-icons-extended`, `kmp-zip`, `ktor-client-darwin`, `conscrypt-openjdk`, `sqldelight-{native,sqlite}-driver`, `tinypinyin-jvm`, `kotlinx-coroutinesSwing`, `baselineprofile`, `uiautomator`, `benchmarkMacroJunit4`).
+8. Enabled R8 full mode, release minification/resource shrinking, log stripping, predictive back (`enableOnBackInvokedCallback="true"`), and native `enableEdgeToEdge()`.
 
 Note on Copyleft
 ----------------

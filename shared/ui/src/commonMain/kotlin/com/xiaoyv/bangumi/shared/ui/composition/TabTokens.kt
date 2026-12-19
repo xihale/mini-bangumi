@@ -303,11 +303,6 @@ object TabTokens {
             label = Res.string.type_feature_subject_browser,
             icon = Res.drawable.ic_nav_browse
         ),
-        Screen.RaKuen to ComposeNavigationTab(
-            type = FeatureType.TYPE_RAKUEN,
-            label = Res.string.type_feature_rakuen,
-            icon = Res.drawable.ic_nav_rakuen
-        ),
         Screen.Profile to ComposeNavigationTab(
             type = FeatureType.TYPE_PROFILE,
             label = Res.string.type_feature_profile,

@@ -22,7 +22,6 @@ import com.xiaoyv.bangumi.features.search.result.page.SearchResultIndex
 import com.xiaoyv.bangumi.features.search.result.page.SearchResultPerson
 import com.xiaoyv.bangumi.features.search.result.page.SearchResultSubject
 import com.xiaoyv.bangumi.features.search.result.page.SearchResultTag
-import com.xiaoyv.bangumi.features.search.result.page.SearchResultTopic
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.types.SearchType
 import com.xiaoyv.bangumi.shared.core.utils.clickWithoutRipped
@@ -104,7 +103,6 @@ private fun SearchResultScreenContent(
             SearchType.PERSON -> SearchResultPerson(state, onUiEvent, onActionEvent)
             SearchType.CHARACTER -> SearchResultCharacter(state, onUiEvent, onActionEvent)
             SearchType.INDEX -> SearchResultIndex(state, onUiEvent, onActionEvent)
-            SearchType.TOPIC -> SearchResultTopic(state, onUiEvent, onActionEvent)
             SearchType.TAG -> SearchResultTag(state, onUiEvent, onActionEvent)
         }
     }

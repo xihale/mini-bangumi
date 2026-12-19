@@ -1,10 +1,16 @@
-
 -keepattributes Signature
 -keepattributes Exceptions
 -keepattributes *Annotation*
 
 # Repackage classes to bgm
 -repackageclasses bgm
+
+# Strip verbose/debug/info logs in release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
 
 # Lists classes and members that are not confused
 -printseeds build/proguard/seeds.txt
@@ -14,7 +20,6 @@
 -printmapping build/proguard/mapping.txt
 
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
-
 
 -keep class androidx.compose.runtime.** { *; }
 -keep class androidx.collection.** { *; }
@@ -27,7 +32,9 @@
 # Kotlinx coroutines rules seems to be outdated with the latest version of Kotlin and Proguard
 -keep class kotlinx.coroutines.** { *; }
 
+# Keep DataStore Preferences classes
 -keep class androidx.datastore.preferences.** { *; }
+
 -keep class io.ktor.** { *; }
 -keep class coil3.** { *; }
 -keep class ui.navigation.** { *; }
@@ -45,16 +52,5 @@
 -dontwarn org.openjsse.**
 -keep class okio.** { *; }
 
-# Webview
--keep class org.cef.** { *; }
--keep class kotlinx.coroutines.swing.SwingDispatcherFactory
-
-# Keep DataStore Preferences classes
--keep class androidx.datastore.preferences.** { *; }
-
 # Ksoup
--keep class com.mohamedrejeb.ksoup.html.**{ *; }
--keep class com.fleeksoft.ksoup.**{ *; }
-
-# Live2D
--keep class com.live2d.sdk.cubism.core.**{ *; }
+-keep class com.fleeksoft.ksoup.** { *; }

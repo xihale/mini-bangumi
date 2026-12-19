@@ -26,9 +26,9 @@ import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.types.TimelineCat
 import com.xiaoyv.bangumi.shared.core.types.TimelineStatusAction
 import com.xiaoyv.bangumi.shared.core.types.TimelineSubjectAction
-import com.xiaoyv.bangumi.shared.core.types.TopicType
 import com.xiaoyv.bangumi.shared.core.utils.clickWithoutRipped
 import com.xiaoyv.bangumi.shared.core.utils.formatAgo
+import com.xiaoyv.bangumi.shared.data.constant.WebConstant
 import com.xiaoyv.bangumi.shared.data.manager.shared.currentUser
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeGroup
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeRating
@@ -92,10 +92,10 @@ fun TimelinePageItem(
                         modifier = Modifier.fillMaxWidth(),
                         text = item.rememberTimelineTitle(
                             onUserClickListener = { onNavigate(Screen.UserDetail(it.username)) },
-                            onGroupClickListener = { onNavigate(Screen.GroupDetail(it.name)) },
+                            onGroupClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
                             onSubjectClickListener = { onNavigate(Screen.SubjectDetail(it.id)) },
-                            onEpisodeClickListener = { onNavigate(Screen.TopicDetail(it.id, TopicType.TYPE_EP)) },
-                            onBlogClickListener = { onNavigate(Screen.TopicDetail(it.id, TopicType.TYPE_BLOG)) },
+                            onEpisodeClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}ep/${it.id}")) },
+                            onBlogClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
                             onIndexClickListener = { onNavigate(Screen.IndexDetail(it.id)) },
                             onMonoClickListener = { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) },
                         ),
@@ -124,13 +124,13 @@ fun TimelinePageItem(
                     TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) }
                     TimelineCat.DAILY -> TimelinePageItemDaily(
                         item = item,
-                        onClickGroup = { onNavigate(Screen.GroupDetail(it.name)) },
+                        onClickGroup = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
                         onClickUser = { onNavigate(Screen.UserDetail(it.username)) },
                     )
 
                     TimelineCat.BLOG -> TimelinePageItemBlog(
                         item = item,
-                        onClick = { onNavigate(Screen.TopicDetail(it.id, TopicType.TYPE_BLOG)) },
+                        onClick = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
                     )
 
                     TimelineCat.INDEX -> TimelinePageItemIndex(

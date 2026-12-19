@@ -145,21 +145,6 @@ private fun IndexDetailScreen(
                     if (uiState.data.index != ComposeIndex.Empty) {
                         val actionHandler = LocalActionHandler.current
 
-                        IconButton(
-                            onClick = {
-                                onUiEvent(
-                                    IndexDetailEvent.UI.OnNavScreen(
-                                        Screen.TopicDetail(uiState.data.index.id, TopicType.TYPE_INDEX)
-                                    )
-                                )
-                            }
-                        ) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.ic_action_create),
-                                contentDescription = stringResource(Res.string.subject_action_more)
-                            )
-                        }
-
                         IconButton(onClick = { onActionEvent(IndexDetailEvent.Action.OnToggleBookmarkIndex) }) {
                             Icon(
                                 imageVector = if (uiState.data.index.isBookmarked) vectorResource(Res.drawable.ic_action_bookmark_added) else vectorResource(Res.drawable.ic_action_bookmark_add),

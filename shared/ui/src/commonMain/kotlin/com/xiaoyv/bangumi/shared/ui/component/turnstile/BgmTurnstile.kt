@@ -10,21 +10,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.multiplatform.webview.request.RequestInterceptor
-import com.multiplatform.webview.request.WebRequest
-import com.multiplatform.webview.request.WebRequestInterceptResult
-import com.multiplatform.webview.web.WebView
-import com.multiplatform.webview.web.WebViewNavigator
-import com.multiplatform.webview.web.rememberWebViewNavigator
-import com.multiplatform.webview.web.rememberWebViewState
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.global_turnstile
 import com.xiaoyv.bangumi.shared.core.utils.debugLog
-import com.xiaoyv.bangumi.shared.core.utils.toUrl
 import com.xiaoyv.bangumi.shared.data.constant.WebConstant
 import com.xiaoyv.bangumi.shared.data.manager.shared.currentSettings
 import com.xiaoyv.bangumi.shared.libnative.sni.AntiSniWebProxy
@@ -33,6 +24,21 @@ import com.xiaoyv.bangumi.shared.ui.kts.HideInPreview
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * 原生平台 Turnstile 人机验证 WebView。
+ *
+ * @param url 验证页面地址
+ * @param callback 拦截的回调前缀，如 "bangumi://"
+ * @param onToken 提取到 token 时的回调
+ * @param modifier 修饰符
+ */
+@Composable
+expect fun TurnstileWebView(
+    url: String,
+    callback: String,
+    onToken: (String) -> Unit,
+    modifier: Modifier = Modifier,
+)
 
 @Composable
 fun BgmTurnstile(
@@ -45,24 +51,6 @@ fun BgmTurnstile(
     Column(modifier) {
         key(refreshKey) {
             val settings = currentSettings()
-            val webViewState = rememberWebViewState(url)
-
-            val requestInterceptor = remember(onToken, webViewState) {
-                object : RequestInterceptor {
-                    override fun onInterceptUrlRequest(request: WebRequest, navigator: WebViewNavigator): WebRequestInterceptResult {
-                        if (request.url.startsWith(callback)) {
-                            onToken(request.url.toUrl().parameters["token"].orEmpty())
-                            return WebRequestInterceptResult.Reject
-                        } else {
-                            return WebRequestInterceptResult.Allow
-                        }
-                    }
-                }
-            }
-
-            val webViewNavigator = rememberWebViewNavigator(
-                requestInterceptor = requestInterceptor
-            )
 
             DisposableEffect(settings) {
                 val proxy = AntiSniWebProxy(
@@ -89,13 +77,13 @@ fun BgmTurnstile(
             Box(contentAlignment = Alignment.Center) {
                 BgmProgressIndicator()
 
-
-                WebView(
+                TurnstileWebView(
+                    url = url,
+                    callback = callback,
+                    onToken = onToken,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(90.dp),
-                    state = webViewState,
-                    navigator = webViewNavigator,
                 )
             }
         }

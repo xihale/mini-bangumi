@@ -65,7 +65,7 @@ class AppActionHandler(val actionHandler: ActionHandler) {
     fun openImages(urls: List<String>, index: Int = 0) = onNavScreen.invoke(Screen.PreviewMain(index, urls))
 
     fun openVideo(url: String, headers: Map<String, String> = emptyMap()) =
-        onNavScreen.invoke(Screen.PreviewVideo(url, headers))
+        openUri(url)
 
     fun openBgmLink(titleLink: String, jumpWeb: Boolean = true): Boolean {
         debugLog { "Handle Url: $titleLink" }
@@ -89,37 +89,12 @@ class AppActionHandler(val actionHandler: ActionHandler) {
         when {
             // 话题
             titleLink.contains(BgmPathType.TYPE_TOPIC) -> {
-                when {
-                    // 虚拟人物
-                    titleLink.contains(TopicType.TYPE_CRT) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_CRT))
-                        return true
-                    }
-                    // 章节
-                    titleLink.contains(TopicType.TYPE_EP) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_EP))
-                        return true
-                    }
-                    // 小组
-                    titleLink.contains(TopicType.TYPE_GROUP) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_GROUP))
-                        return true
-                    }
-                    // 现实人物
-                    titleLink.contains(TopicType.TYPE_PERSON) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_PERSON))
-                        return true
-                    }
-                    // 条目
-                    titleLink.contains(TopicType.TYPE_SUBJECT) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_SUBJECT))
-                        return true
-                    }
-                }
+                onNavScreen(Screen.Web(url.toString()))
+                return true
             }
             // 日志
             titleLink.contains(BgmPathType.TYPE_BLOG) -> {
-                onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_BLOG))
+                onNavScreen(Screen.Web(url.toString()))
                 return true
             }
             // 标签
@@ -147,7 +122,7 @@ class AppActionHandler(val actionHandler: ActionHandler) {
                 when {
                     // 章节详情
                     titleLink.contains(TopicType.TYPE_EP) -> {
-                        onNavScreen(Screen.TopicDetail(longId, TopicType.TYPE_EP))
+                        onNavScreen(Screen.Web(url.toString()))
                     }
                     // 条目详情
                     else -> onNavScreen(Screen.SubjectDetail(longId))
@@ -156,7 +131,7 @@ class AppActionHandler(val actionHandler: ActionHandler) {
             }
             // 小组
             titleLink.contains(BgmPathType.TYPE_GROUP) -> {
-                onNavScreen(Screen.GroupDetail(id))
+                onNavScreen(Screen.Web(url.toString()))
                 return true
             }
             // 目录

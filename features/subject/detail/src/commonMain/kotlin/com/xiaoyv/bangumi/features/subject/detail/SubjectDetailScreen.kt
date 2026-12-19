@@ -51,7 +51,6 @@ import com.xiaoyv.bangumi.features.index.page.dialog.IndexDialog
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailEvent
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailState
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailViewModel
-import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailBlogScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailCharacterScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailChartScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailEpisodeScreen
@@ -61,7 +60,6 @@ import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailPersonScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailPreviewScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailRantScreen
 import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailRelatedScreen
-import com.xiaoyv.bangumi.features.subject.detail.page.SubjectDetailTopicScreen
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.rememberInterceptEvent
 import com.xiaoyv.bangumi.shared.core.types.ButtonType
@@ -447,18 +445,6 @@ fun SubjectDetailScreenContent(
             )
 
             SubjectDetailTab.PERSON -> SubjectDetailPersonScreen(
-                state = state,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
-            )
-
-            SubjectDetailTab.BLOG -> SubjectDetailBlogScreen(
-                state = state,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
-            )
-
-            SubjectDetailTab.TOPIC -> SubjectDetailTopicScreen(
                 state = state,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent

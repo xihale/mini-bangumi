@@ -38,7 +38,14 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/*.version"
+            )
         }
         jniLibs {
             useLegacyPackaging = true
@@ -121,7 +128,6 @@ dependencies {
     implementation(projects.shared.data)
 
     implementation(libs.androidx.activity.compose)
-    implementation(libs.android.immersionbar)
     implementation(libs.androidx.profileinstaller)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)

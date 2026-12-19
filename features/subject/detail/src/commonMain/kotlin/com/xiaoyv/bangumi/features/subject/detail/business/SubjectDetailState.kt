@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import com.xiaoyv.bangumi.core_resource.resources.Res
-import com.xiaoyv.bangumi.core_resource.resources.subject_tab_blog
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_character
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_chart
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_collect_comment
@@ -14,7 +13,6 @@ import com.xiaoyv.bangumi.core_resource.resources.subject_tab_overview
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_person
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_preview
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_related
-import com.xiaoyv.bangumi.core_resource.resources.subject_tab_topic
 import com.xiaoyv.bangumi.core_resource.resources.subject_tab_tracks
 import com.xiaoyv.bangumi.shared.core.types.LoadingState
 import com.xiaoyv.bangumi.shared.core.types.SubjectDetailTab
@@ -105,8 +103,6 @@ data class SubjectDetailState(
         items.add(ComposeTextTab(SubjectDetailTab.PERSON, Res.string.subject_tab_person))
         items.add(ComposeTextTab(SubjectDetailTab.RELATED, Res.string.subject_tab_related))
         items.add(ComposeTextTab(SubjectDetailTab.INDEX, Res.string.subject_tab_index))
-        items.add(ComposeTextTab(SubjectDetailTab.BLOG, Res.string.subject_tab_blog))
-        items.add(ComposeTextTab(SubjectDetailTab.TOPIC, Res.string.subject_tab_topic))
         items.add(ComposeTextTab(SubjectDetailTab.CHART, Res.string.subject_tab_chart))
         items.toImmutableList()
     }

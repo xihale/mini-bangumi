@@ -9,10 +9,8 @@ import com.xiaoyv.bangumi.shared.core.types.PublishPostType
 import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.types.SubjectDetailTab
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
-import com.xiaoyv.bangumi.shared.core.types.TopicType
 import com.xiaoyv.bangumi.shared.data.model.request.list.mono.MonoBrowserBody
 import com.xiaoyv.bangumi.shared.data.model.request.list.subject.SubjectBrowserBody
-import com.xiaoyv.bangumi.shared.data.model.request.list.topic.ListTopicParam
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.timeline.ComposeTimeline
 import kotlinx.serialization.Serializable
@@ -40,7 +38,6 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.Timeline::class, Screen.Timeline.serializer())
             subclass(Screen.PublishMain::class, Screen.PublishMain.serializer())
             subclass(Screen.TimelineDetail::class, Screen.TimelineDetail.serializer())
-            subclass(Screen.RaKuen::class, Screen.RaKuen.serializer())
             subclass(Screen.Tracking::class, Screen.Tracking.serializer())
             subclass(Screen.Profile::class, Screen.Profile.serializer())
             subclass(Screen.Home::class, Screen.Home.serializer())
@@ -56,10 +53,8 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.MessageChat::class, Screen.MessageChat.serializer())
             subclass(Screen.Newest::class, Screen.Newest.serializer())
             subclass(Screen.UserDetail::class, Screen.UserDetail.serializer())
-            subclass(Screen.GroupDetail::class, Screen.GroupDetail.serializer())
             subclass(Screen.IndexDetail::class, Screen.IndexDetail.serializer())
             subclass(Screen.TagDetail::class, Screen.TagDetail.serializer())
-            subclass(Screen.TopicDetail::class, Screen.TopicDetail.serializer())
             subclass(Screen.SearchInput::class, Screen.SearchInput.serializer())
             subclass(Screen.SearchResult::class, Screen.SearchResult.serializer())
             subclass(Screen.Gallery::class, Screen.Gallery.serializer())
@@ -118,9 +113,6 @@ sealed class Screen(
     data class TimelineDetail(val timeline: ComposeTimeline) : Screen(SCREEN_ROUTE_TIMELINE_DETAIL)
 
     @Serializable
-    data object RaKuen : Screen(SCREEN_ROUTE_TOPIC)
-
-    @Serializable
     data object Tracking : Screen(SCREEN_ROUTE_TRACKING)
 
     @Serializable
@@ -169,19 +161,10 @@ sealed class Screen(
     ) : Screen(SCREEN_ROUTE_USER_DETAIL)
 
     @Serializable
-    data class GroupDetail(val name: String) : Screen(SCREEN_ROUTE_GROUP_DETAIL)
-
-    @Serializable
     data class IndexDetail(val id: Long) : Screen(SCREEN_ROUTE_INDEX_DETAIL)
 
     @Serializable
     data class TagDetail(val type: Int = SubjectType.ANIME) : Screen(SCREEN_ROUTE_TAG_DETAIL)
-
-    @Serializable
-    data class TopicDetail(val id: Long, @field:TopicType val type: String) : Screen(SCREEN_ROUTE_TOPIC_DETAIL)
-
-    @Serializable
-    data class TopicPage(val param: ListTopicParam) : Screen(SCREEN_ROUTE_TOPIC_PAGE)
 
     @Serializable
     data class SearchInput(val query: String = "") : Screen(SCREEN_ROUTE_SEARCH_INPUT)
@@ -208,9 +191,6 @@ sealed class Screen(
     data class PreviewMain(val index: Int, val items: List<String>) : Screen(SCREEN_ROUTE_PREVIEW_MAIN) {
         constructor(url: String) : this(0, listOf(url))
     }
-
-    @Serializable
-    data class PreviewVideo(val videoUrl: String, val headers: Map<String, String> = mapOf()) : Screen(SCREEN_ROUTE_PREVIEW_VIDEO)
 
     @Serializable
     data class MonoDetail(val id: Long, @field:MonoType val type: Int) : Screen(SCREEN_ROUTE_MONO)

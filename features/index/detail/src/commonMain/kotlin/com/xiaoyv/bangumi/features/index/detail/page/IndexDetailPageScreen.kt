@@ -141,9 +141,7 @@ fun IndexPageItemContent(
                 subjectType = item.type,
                 item = item.episode,
                 contentPadding = PaddingValues(ContentMargin),
-                onClick = {
-                    onNavScreen(Screen.TopicDetail(item.episode.id, TopicType.TYPE_EP))
-                }
+                onClick = { }
             )
         }
 
@@ -154,9 +152,7 @@ fun IndexPageItemContent(
                     blog = item.blog,
                     user = item.blog.user,
                 ),
-                onClick = {
-                    onNavScreen(Screen.TopicDetail(item.blog.id, TopicType.TYPE_BLOG))
-                },
+                onClick = { },
                 onClickUser = {
                     onNavScreen(Screen.UserDetail(item.blog.user.username))
                 }
@@ -168,9 +164,7 @@ fun IndexPageItemContent(
                 modifier = Modifier.fillMaxWidth(),
                 showMenu = false,
                 item = item.groupTopic.copy(topicType = TopicType.TYPE_GROUP),
-                onClick = {
-                    onNavScreen(Screen.TopicDetail(item.groupTopic.id, TopicType.TYPE_GROUP))
-                }
+                onClick = { }
             )
         }
 
@@ -179,9 +173,7 @@ fun IndexPageItemContent(
                 modifier = Modifier.fillMaxWidth(),
                 showMenu = false,
                 item = item.subjectTopic.copy(topicType = TopicType.TYPE_SUBJECT),
-                onClick = {
-                    onNavScreen(Screen.TopicDetail(item.subjectTopic.id, TopicType.TYPE_SUBJECT))
-                }
+                onClick = { }
             )
         }
     }

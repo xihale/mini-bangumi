@@ -1,6 +1,5 @@
 package com.xiaoyv.bangumi.features.web.business
 
-import com.multiplatform.webview.request.WebRequest
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 
 /**
@@ -17,9 +16,8 @@ sealed class WebEvent {
 
     sealed class Action : WebEvent() {
         data class OnRefresh(val loading: Boolean) : Action()
-        data class OnHandleProtocol(val request: WebRequest) : Action()
+        data class OnHandleProtocol(val url: String) : Action()
         data class OnTitleChange(val title: String?) : Action()
-
         data class OnSyncWebCookieToApiStorge(val url: String) : Action()
     }
 }

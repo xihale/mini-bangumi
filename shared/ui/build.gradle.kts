@@ -14,7 +14,6 @@ kotlin {
 
             api(projects.shared.uiPlatform)
             api(projects.shared.uiMaterial3)
-            api(projects.shared.uiVideo)
         }
 
         commonTest.dependencies {

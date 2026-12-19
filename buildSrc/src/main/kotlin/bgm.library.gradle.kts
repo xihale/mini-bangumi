@@ -63,7 +63,6 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
-            implementation(libs.android.immersionbar)
 
             implementation(libs.bundles.coil3.android)
             implementation(libs.koin.android)
@@ -77,7 +76,6 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
-            implementation(libs.compose.material.icons.extended)
             implementation(libs.compose.ui)
             implementation(libs.compose.ui.graphics)
             implementation(libs.compose.ui.tooling.preview)
@@ -86,10 +84,8 @@ kotlin {
             implementation(libs.bundles.compose.common)
 
             implementation(libs.cryptohash)
-            implementation(libs.cryptorandom)
 
             implementation(libs.ksoup)
-            implementation(libs.ksoup.html)
 
             implementation(libs.tinypinyin.core)
 

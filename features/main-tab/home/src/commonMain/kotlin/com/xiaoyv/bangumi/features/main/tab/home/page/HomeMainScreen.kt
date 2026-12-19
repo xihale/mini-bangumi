@@ -213,7 +213,6 @@ fun HomeMainAction(
                         FeatureType.TYPE_TRACKING -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Tracking))
                         FeatureType.TYPE_NEWEST -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Newest))
                         FeatureType.TYPE_TIMELINE -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Timeline))
-                        FeatureType.TYPE_RAKUEN -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.RaKuen))
                         else -> Unit
                     }
                 },

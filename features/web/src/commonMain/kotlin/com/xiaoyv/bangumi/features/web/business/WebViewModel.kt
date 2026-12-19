@@ -2,10 +2,9 @@
 
 package com.xiaoyv.bangumi.features.web.business
 
-import com.multiplatform.webview.cookie.WebViewCookieManager
-import com.multiplatform.webview.request.WebRequest
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.web_unsupported_protocol
+import com.xiaoyv.bangumi.features.web.internal.getNativeWebViewCookies
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
@@ -31,7 +30,6 @@ class WebViewModel(
     private val args: Screen.Web,
     private val cookieStorage: ApiCookiesStorage,
 ) : BaseViewModel<WebState, WebSideEffect, WebEvent.Action>() {
-    private val webViewCookieManager = WebViewCookieManager()
 
     override fun initBaseState(): UiState<WebState> = initBaseLoadingState()
 
@@ -41,7 +39,7 @@ class WebViewModel(
 
     override fun onEvent(event: WebEvent.Action) {
         when (event) {
-            is WebEvent.Action.OnHandleProtocol -> onHandleProtocol(event.request)
+            is WebEvent.Action.OnHandleProtocol -> onHandleProtocol(event.url)
             is WebEvent.Action.OnTitleChange -> onTitleChange(event.title)
             is WebEvent.Action.OnSyncWebCookieToApiStorge -> onSyncWebCookieToApiStorge(event.url)
             else -> Unit
@@ -60,22 +58,25 @@ class WebViewModel(
         reduceData { state.copy(title = title) }
     }
 
-    private fun onHandleProtocol(request: WebRequest) = intent {
-        val url = request.url.toUrl()
+    private fun onHandleProtocol(rawUrl: String) = intent {
+        val url = rawUrl.toUrl()
         postToast { getString(Res.string.web_unsupported_protocol, url.protocol.name) }
     }
 
     private fun onSyncWebCookieToApiStorge(url: String) = intent {
-        val cookie = webViewCookieManager.getCookies(url).find { it.name == "cf_clearance" }
-        if (cookie != null) {
+        val webCookies = getNativeWebViewCookies(url)
+        val hasCloudFlare = webCookies.any { it.name == "cf_clearance" }
+        if (hasCloudFlare) {
             debugLog { "CloudFlare Cookie 同步" }
-            webViewCookieManager.getCookies(url).forEach { cookie ->
+            val parsedUrl = url.toUrl()
+            webCookies.forEach { cookie ->
                 cookieStorage.addCookie(
-                    url, Cookie(
+                    parsedUrl,
+                    Cookie(
                         name = cookie.name,
                         value = cookie.value,
-                        path = cookie.path,
-                        domain = cookie.domain,
+                        path = cookie.path ?: "/",
+                        domain = cookie.domain ?: parsedUrl.host,
                     )
                 )
             }

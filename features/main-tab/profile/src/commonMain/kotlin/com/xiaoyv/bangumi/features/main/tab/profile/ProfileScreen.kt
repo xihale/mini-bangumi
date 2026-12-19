@@ -49,10 +49,8 @@ import com.xiaoyv.bangumi.core_resource.resources.login_first_tip
 import com.xiaoyv.bangumi.features.main.tab.profile.business.ProfileEvent
 import com.xiaoyv.bangumi.features.main.tab.profile.business.ProfileState
 import com.xiaoyv.bangumi.features.main.tab.profile.business.ProfileViewModel
-import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileBlogScreen
 import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileCollectionScreen
 import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileFriendScreen
-import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileGroupScreen
 import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileIndexScreen
 import com.xiaoyv.bangumi.features.main.tab.profile.page.ProfileMonoScreen
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
@@ -313,9 +311,7 @@ private fun ProfileScreenContent(
             when (state.tabs[it].type) {
                 ProfileTab.COLLECTION -> ProfileCollectionScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.MONO -> ProfileMonoScreen(state, onUiEvent, onActionEvent)
-                ProfileTab.BLOG -> ProfileBlogScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.INDEX -> ProfileIndexScreen(state, onUiEvent, onActionEvent)
-                ProfileTab.GROUP -> ProfileGroupScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.FRIEND -> ProfileFriendScreen(state, onUiEvent, onActionEvent)
             }
         }

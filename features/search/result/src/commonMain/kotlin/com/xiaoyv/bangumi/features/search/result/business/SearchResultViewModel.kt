@@ -10,7 +10,6 @@ import com.xiaoyv.bangumi.core_resource.resources.global_sort_rank
 import com.xiaoyv.bangumi.core_resource.resources.global_sort_rating
 import com.xiaoyv.bangumi.core_resource.resources.global_subject
 import com.xiaoyv.bangumi.core_resource.resources.global_tag
-import com.xiaoyv.bangumi.core_resource.resources.global_topic
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
 import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.core.types.MonoType
@@ -53,7 +52,6 @@ class SearchResultViewModel(
             ComposeTextTab(SearchType.SUBJECT, Res.string.global_subject),
             ComposeTextTab(SearchType.CHARACTER, Res.string.global_character),
             ComposeTextTab(SearchType.PERSON, Res.string.global_person),
-            ComposeTextTab(SearchType.TOPIC, Res.string.global_topic),
             ComposeTextTab(SearchType.INDEX, Res.string.global_index),
             ComposeTextTab(SearchType.TAG, Res.string.global_tag),
         ),

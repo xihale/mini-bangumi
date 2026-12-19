@@ -27,10 +27,8 @@ import com.xiaoyv.bangumi.core_resource.resources.update_badge_new
 import com.xiaoyv.bangumi.features.main.tab.home.business.HomeEvent
 import com.xiaoyv.bangumi.features.main.tab.home.business.HomeState
 import com.xiaoyv.bangumi.features.main.tab.home.business.HomeViewModel
-import com.xiaoyv.bangumi.features.main.tab.home.page.HomeBlogScreen
 import com.xiaoyv.bangumi.features.main.tab.home.page.HomeIndexScreen
 import com.xiaoyv.bangumi.features.main.tab.home.page.HomeMainScreen
-import com.xiaoyv.bangumi.features.main.tab.home.page.group.HomeGroupScreen
 import com.xiaoyv.bangumi.features.main.tab.home.page.mono.HomeMonoScreen
 import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
@@ -149,16 +147,20 @@ private fun HomeScreenContent(
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
+    val tabs = androidx.compose.runtime.remember {
+        kotlinx.collections.immutable.toPersistentList(
+            mainHomeTabs.filter { it.type != HomeTab.GROUP && it.type != HomeTab.BLOG }
+        )
+    }
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
-        tabs = mainHomeTabs,
+        tabs = tabs,
     ) {
-        when (mainHomeTabs[it].type) {
+        when (tabs[it].type) {
             HomeTab.HOME -> HomeMainScreen(uiState, onUiEvent, onActionEvent)
             HomeTab.MONO -> HomeMonoScreen(onUiEvent, onActionEvent)
-            HomeTab.GROUP -> HomeGroupScreen(state, onUiEvent, onActionEvent)
             HomeTab.INDEX -> HomeIndexScreen(state, onUiEvent, onActionEvent)
-            HomeTab.BLOG -> HomeBlogScreen(state, onUiEvent, onActionEvent)
+            else -> Unit
         }
     }
 }
