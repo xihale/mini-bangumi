@@ -1,0 +1,87 @@
+-- 多级缓存 L2 磁盘索引表
+CREATE TABLE CacheEntry (
+    cacheKey TEXT NOT NULL PRIMARY KEY,
+    namespace TEXT NOT NULL,
+    scope INTEGER NOT NULL,
+    tags TEXT NOT NULL DEFAULT '',
+    schemaVersion INTEGER NOT NULL DEFAULT 1,
+    createdAt INTEGER NOT NULL,
+    staleAt INTEGER NOT NULL,
+    expiresAt INTEGER NOT NULL,
+    lastAccessAt INTEGER NOT NULL,
+    sizeBytes INTEGER NOT NULL,
+    fileName TEXT NOT NULL
+);
+
+CREATE INDEX idx_cache_entry_namespace ON CacheEntry(namespace);
+CREATE INDEX idx_cache_entry_scope ON CacheEntry(scope);
+CREATE INDEX idx_cache_entry_expires_at ON CacheEntry(expiresAt);
+CREATE INDEX idx_cache_entry_last_access_at ON CacheEntry(lastAccessAt);
+
+upsert:
+INSERT OR REPLACE INTO CacheEntry(
+    cacheKey,
+    namespace,
+    scope,
+    tags,
+    schemaVersion,
+    createdAt,
+    staleAt,
+    expiresAt,
+    lastAccessAt,
+    sizeBytes,
+    fileName
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectByKey:
+SELECT * FROM CacheEntry WHERE cacheKey = ?;
+
+touchAccess:
+UPDATE CacheEntry SET lastAccessAt = ? WHERE cacheKey = ?;
+
+deleteByKey:
+DELETE FROM CacheEntry WHERE cacheKey = ?;
+
+deleteByNamespace:
+DELETE FROM CacheEntry WHERE namespace = ?;
+
+deleteByScope:
+DELETE FROM CacheEntry WHERE scope = ?;
+
+selectByNamespace:
+SELECT * FROM CacheEntry WHERE namespace = ?;
+
+selectByScope:
+SELECT * FROM CacheEntry WHERE scope = ?;
+
+selectByPrefix:
+SELECT * FROM CacheEntry WHERE cacheKey LIKE :prefix || '%';
+
+selectByTag:
+SELECT * FROM CacheEntry WHERE tags LIKE '%|' || :tag || '|%';
+
+selectExpired:
+SELECT * FROM CacheEntry WHERE expiresAt <= ?;
+
+deleteExpired:
+DELETE FROM CacheEntry WHERE expiresAt <= ?;
+
+selectLeastRecentlyUsed:
+SELECT * FROM CacheEntry
+ORDER BY lastAccessAt ASC
+LIMIT :limit;
+
+sumSizeBytes:
+SELECT COALESCE(SUM(sizeBytes), 0) FROM CacheEntry;
+
+countEntries:
+SELECT COUNT(*) FROM CacheEntry;
+
+selectAllKeys:
+SELECT cacheKey FROM CacheEntry;
+
+selectAllFileNames:
+SELECT fileName FROM CacheEntry;
+
+deleteAll:
+DELETE FROM CacheEntry;

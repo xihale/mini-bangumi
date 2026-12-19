@@ -1,5 +1,6 @@
 package com.xiaoyv.bangumi.shared.data.repository.impl
 
+import com.xiaoyv.bangumi.shared.core.utils.debugLog
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.user.ComposeUser
 import com.xiaoyv.bangumi.shared.data.repository.DatabaseRepository
 import com.xiaoyv.bangumi.shared.libnative.System
@@ -63,7 +64,11 @@ class DatabaseRepositoryImpl(val json: Json) : DatabaseRepository {
     }
 
     override fun getString(key: String, default: String): String {
-        val serializable = database.appSerializableQueries.selectByKey(key).executeAsOneOrNull() ?: return default
+        val serializable = runCatching {
+            database.appSerializableQueries.selectByKey(key).executeAsOneOrNull()
+        }.onFailure { error ->
+            debugLog { "DatabaseRepository getString failed for $key: $error" }
+        }.getOrNull() ?: return default
         return serializable.value_
     }
 
@@ -93,6 +98,14 @@ class DatabaseRepositoryImpl(val json: Json) : DatabaseRepository {
 
     override fun clearSubjectPreviewMappings() {
         database.appSerializableQueries.deleteSubjectPreviewMappings()
+    }
+
+    override fun deleteExpiredSerializable(expireBeforeMs: Long) {
+        runCatching {
+            database.appSerializableQueries.deleteExpired(expireBeforeMs)
+        }.onFailure { error ->
+            debugLog { "DatabaseRepository deleteExpiredSerializable failed: $error" }
+        }
     }
 
     override fun put(key: String, value: String) {
@@ -126,10 +139,11 @@ class DatabaseRepositoryImpl(val json: Json) : DatabaseRepository {
     override fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T {
         val value = getString(key, "")
         if (value.isBlank()) return default
-        return try {
+        return runCatching {
             json.decodeFromString(deserializable, value)
-        } catch (_: Exception) {
-            return default
-        }
+        }.onFailure { error ->
+            debugLog { "DatabaseRepository decode failed for $key, removing corrupted row: $error" }
+            runCatching { database.appSerializableQueries.deleteByKey(key) }
+        }.getOrDefault(default)
     }
 }

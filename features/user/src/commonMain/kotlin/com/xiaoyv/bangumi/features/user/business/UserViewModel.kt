@@ -1,20 +1,27 @@
 package com.xiaoyv.bangumi.features.user.business
 
-import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.lifecycle.viewModelScope
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.user_no_collection_type
 import com.xiaoyv.bangumi.core_resource.resources.user_subject_title
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.core.mvi.reduceError
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheNamespace
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
 import com.xiaoyv.bangumi.shared.core.utils.ResultZip2
 import com.xiaoyv.bangumi.shared.core.utils.awaitAll
 import com.xiaoyv.bangumi.shared.core.utils.debugLog
+import com.xiaoyv.bangumi.shared.data.cache.CacheKey
+import com.xiaoyv.bangumi.shared.data.cache.CacheOptions
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState
+import com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache
 import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
 import com.xiaoyv.bangumi.shared.data.model.response.base.ComposeSection
@@ -22,10 +29,7 @@ import com.xiaoyv.bangumi.shared.data.model.response.base.ComposeSectionTitle
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeCollectionInfo
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.user.ComposeUser
-import com.xiaoyv.bangumi.shared.data.repository.CacheRepository
 import com.xiaoyv.bangumi.shared.data.repository.UserRepository
-import com.xiaoyv.bangumi.shared.data.repository.readViewModelCache
-import com.xiaoyv.bangumi.shared.data.repository.writeViewModelCache
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -44,14 +48,29 @@ import org.orbitmvi.orbit.syntax.Syntax
  */
 class UserViewModel(
     private val args: Screen.UserDetail,
-    private val cacheRepository: CacheRepository,
+    private val multiLevelCache: MultiLevelCache,
     private val userRepository: UserRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<UserState, UserSideEffect, UserEvent.Action>() {
-    private val cacheKey = byteArrayPreferencesKey(name = "user:${args.username}")
+    private val cacheKey = CacheKey.build(CacheNamespace.USER, args.username)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.USER,
+        scope = CacheScope.USER,
+        tags = setOf("user:${args.username}"),
+    )
 
     init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            canApply = { it.data.user == ComposeUser.Empty },
+            transform = {
+                it.copy(timeMachine = it.timeMachine.distinctBy { item -> item.key }.toPersistentList())
+            },
+        )
+
         personalStateStore.state
             .drop(1)
             .onEach {
@@ -61,22 +80,19 @@ class UserViewModel(
             .launchIn(viewModelScope)
     }
 
-    override fun initBaseState() = readViewModelCache(
-        cacheRepository = cacheRepository,
-        cacheKey = cacheKey,
-        loadWhenEmpty = true,
-        transform = {
-            it.copy(timeMachine = it.timeMachine.distinctBy { it.key }.toPersistentList())
-        }
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
     )
 
     override fun createInitialState() = UserState(
         username = args.username
     )
 
-    private fun saveCache() = writeViewModelCache(
-        cacheRepository = cacheRepository,
+    private fun saveCache() = writeMultiLevelCache(
+        multiLevelCache = multiLevelCache,
         cacheKey = cacheKey,
+        options = cacheOptions,
         saveCondition = { it.user != ComposeUser.Empty },
     )
 

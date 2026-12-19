@@ -2,8 +2,10 @@ package com.xiaoyv.bangumi.shared.data.manager.app
 
 import androidx.compose.runtime.Stable
 import com.xiaoyv.bangumi.shared.core.exception.ApiHttpException
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
 import com.xiaoyv.bangumi.shared.core.utils.debugLog
 import com.xiaoyv.bangumi.shared.data.api.client.cookie.ApiCookiesStorage
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeAuthToken
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeFriend
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeSetting
@@ -11,9 +13,12 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.user.ComposeUser
 import com.xiaoyv.bangumi.shared.data.repository.UserRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -23,6 +28,8 @@ class UserManager(
     private val userRepository: UserRepository,
     private val preferenceStore: PreferenceStore,
     private val cookieStorage: ApiCookiesStorage,
+    private val multiLevelCache: MultiLevelCache,
+    private val personalStateStore: PersonalStateStore,
 ) : CoroutineScope by MainScope() {
     private val seq: Long
         get() = Clock.System.now().let { it.nanosecondsOfSecond + it.epochSeconds }
@@ -50,7 +57,10 @@ class UserManager(
     val notification = _notification.asStateFlow()
 
     init {
-        launch {
+        launch(Dispatchers.IO) {
+            preferenceStore.preloadUser()
+            preferenceStore.isCachePreloaded.first { it }
+            notificationChanged()
             if (isLogin) updateUserInfo()
         }
     }
@@ -75,6 +85,9 @@ class UserManager(
         preferenceStore.userToken = ComposeAuthToken.Empty
         preferenceStore.userInfo = ComposeUser.Empty
         cookieStorage.removeAll()
+        personalStateStore.clear()
+        runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
+            .onFailure { debugLog { it } }
         notificationChanged()
         return Result.success(true)
     }
@@ -97,6 +110,9 @@ class UserManager(
                 if (it is ApiHttpException && it.code == 401) {
                     preferenceStore.userToken = ComposeAuthToken.Empty
                     preferenceStore.userInfo = ComposeUser.Empty
+                    personalStateStore.clear()
+                    runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
+                        .onFailure { error -> debugLog { error } }
                 }
             },
             onSuccess = {

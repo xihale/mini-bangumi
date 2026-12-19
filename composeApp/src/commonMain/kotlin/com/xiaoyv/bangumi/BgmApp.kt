@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.xiaoyv.bangumi.shared.data.api.client.ApiClient
+import com.xiaoyv.bangumi.shared.data.cache.CacheInvalidationCoordinator
 import com.xiaoyv.bangumi.shared.data.manager.app.LocalPersonalState
 import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedModelStoreOwner
@@ -30,6 +32,7 @@ import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedState
 import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedViewModel
 import com.xiaoyv.bangumi.shared.data.manager.shared.SharedEvent
 import com.xiaoyv.bangumi.shared.data.manager.shared.SharedViewModel
+import com.xiaoyv.bangumi.shared.libnative.cache.CacheStoragePaths
 import com.xiaoyv.bangumi.shared.libnative.gif.addPlatformGifSupport
 import com.xiaoyv.bangumi.shared.ui.component.action.LocalActionHandler
 import com.xiaoyv.bangumi.shared.ui.component.action.rememberAppActionHandler
@@ -46,22 +49,55 @@ import com.xiaoyv.bangumi.shared.ui.component.popup.rememberPopupTipState
 import com.xiaoyv.bangumi.shared.ui.component.scroll.LocalScrollUpState
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpState
 import com.xiaoyv.bangumi.shared.ui.theme.BgmAppTheme
-import okio.FileSystem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import okio.Path.Companion.toPath
 import org.koin.compose.KoinApplication
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.context.startKoin
 import org.koin.dsl.koinConfiguration
+import org.koin.mp.KoinPlatform
 import org.orbitmvi.orbit.compose.collectAsState
 import org.orbitmvi.orbit.compose.collectSideEffect
 
+/**
+ * 应用级 Koin 配置，避免在 [App] 重组时重复创建配置对象。
+ */
+private val appKoinConfiguration = koinConfiguration(declaration = { initializeKoin() })
+
+/**
+ * 确保全局 Koin 容器已初始化。
+ *
+ * 在 Android 的 `Application.onCreate` 中提前调用，可避免首帧组合期创建容器，
+ * 并在 Activity 重建时直接复用已有实例。
+ */
+fun ensureKoinStarted() {
+    if (KoinPlatform.getKoinOrNull() == null) {
+        startKoin {
+            initializeKoin()
+        }
+    }
+}
 
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun App() = KoinApplication(configuration = koinConfiguration(declaration = { initializeKoin() })) {
-    val apiClient: ApiClient = koinInject()
+fun App() = KoinApplication(configuration = appKoinConfiguration) {
+    val koin = getKoin()
     val personalStateStore: PersonalStateStore = koinInject()
+    val cacheInvalidationCoordinator: CacheInvalidationCoordinator = koinInject()
+
+    LaunchedEffect(cacheInvalidationCoordinator) {
+        cacheInvalidationCoordinator.start()
+        withContext(Dispatchers.IO) {
+            cacheInvalidationCoordinator.performStartupMaintenance()
+        }
+    }
 
     setSingletonImageLoaderFactory { context ->
+        val apiClient: ApiClient = koin.get()
         ImageLoader.Builder(context)
             .crossfade(true)
             .components {
@@ -78,7 +114,7 @@ fun App() = KoinApplication(configuration = koinConfiguration(declaration = { in
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache_6")
+                    .directory(CacheStoragePaths.imageCacheDir().toPath())
                     .maxSizeBytes(512L * 1024 * 1024)
                     .build()
             }

@@ -1,14 +1,18 @@
 package com.xiaoyv.bangumi.features.gallery.business
 
-import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.core.mvi.reduceError
-import com.xiaoyv.bangumi.shared.data.repository.CacheRepository
-import com.xiaoyv.bangumi.shared.data.repository.readViewModelCache
-import com.xiaoyv.bangumi.shared.data.repository.writeViewModelCache
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheNamespace
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
+import com.xiaoyv.bangumi.shared.data.cache.CacheKey
+import com.xiaoyv.bangumi.shared.data.cache.CacheOptions
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState
+import com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache
 import com.xiaoyv.bangumi.shared.data.usecase.ImageRepoUseCase
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import org.orbitmvi.orbit.syntax.Syntax
@@ -22,15 +26,27 @@ import org.orbitmvi.orbit.syntax.Syntax
 class GalleryViewModel(
     private val args: Screen.Gallery,
     private val imageRepoUseCase: ImageRepoUseCase,
-    private val cacheRepository: CacheRepository,
+    private val multiLevelCache: MultiLevelCache,
 ) : BaseViewModel<GalleryState, GallerySideEffect, GalleryEvent.Action>() {
 
-    private val cacheKey = byteArrayPreferencesKey(name = "gallery:${args.type}:${args.id}")
+    private val cacheKey = CacheKey.build(CacheNamespace.GALLERY, args.type, args.id)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.GALLERY,
+        scope = CacheScope.GLOBAL,
+    )
 
-    override fun initBaseState() = readViewModelCache(
-        cacheRepository = cacheRepository,
-        cacheKey = cacheKey,
-        loadWhenEmpty = true
+    init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            canApply = { it.data.images.isEmpty() },
+        )
+    }
+
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
     )
 
     override fun createInitialState() = GalleryState(
@@ -44,9 +60,11 @@ class GalleryViewModel(
                 reduceData { state.copy(images = it) }
             }
             .onSuccess {
-                writeViewModelCache(
-                    cacheRepository = cacheRepository,
+                writeMultiLevelCache(
+                    multiLevelCache = multiLevelCache,
                     cacheKey = cacheKey,
+                    options = cacheOptions,
+                    saveCondition = { it.images.isNotEmpty() },
                 )
             }
     }

@@ -152,7 +152,7 @@ class PersonalStateStore {
      * @param data 新的条目数据对象
      */
     fun emitSubjectUpdated(id: Long, data: ComposeSubject) {
-        _state.update { it.copy(subjects = it.subjects.plus(id to data).toPersistentMap()) }
+        _state.update { it.copy(subjects = it.subjects.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
         _events.tryEmit(AppEvent.SubjectUpdated(id, data))
     }
 
@@ -163,7 +163,7 @@ class PersonalStateStore {
      * @param data 新的角色/人物数据对象
      */
     fun emitMonoUpdated(id: Long, data: ComposeMono) {
-        _state.update { it.copy(monos = it.monos.plus(id to data).toPersistentMap()) }
+        _state.update { it.copy(monos = it.monos.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
         _events.tryEmit(AppEvent.MonoUpdated(id, data))
     }
 
@@ -174,7 +174,7 @@ class PersonalStateStore {
      * @param data 新的动态数据对象
      */
     fun emitTimelineUpdated(id: Long, data: ComposeTimeline) {
-        _state.update { it.copy(timelines = it.timelines.plus(id to data).toPersistentMap()) }
+        _state.update { it.copy(timelines = it.timelines.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
         _events.tryEmit(AppEvent.TimelineUpdated(id, data))
     }
 
@@ -187,9 +187,53 @@ class PersonalStateStore {
         _state.update {
             it.copy(
                 timelines = it.timelines.minus(id).toPersistentMap(),
-                deletedTimelineIds = (it.deletedTimelineIds + id).toPersistentSet()
+                deletedTimelineIds = it.deletedTimelineIds.addBounded(id, MAX_PERSONAL_ENTRIES).toPersistentSet()
             )
         }
         _events.tryEmit(AppEvent.TimelineDeleted(id))
     }
+
+    /**
+     * 清空内存中的个人变更状态快照（如退出登录或会话失效时调用）
+     */
+    fun clear() {
+        _state.value = PersonalState()
+    }
+
+    private companion object {
+        const val MAX_PERSONAL_ENTRIES = 500
+    }
+}
+
+private fun <K, V> Map<K, V>.putBounded(
+    key: K,
+    value: V,
+    maxEntries: Int = 500,
+): Map<K, V> {
+    val result = LinkedHashMap<K, V>(this.size + 1)
+    result.putAll(this)
+    result.remove(key)
+    result[key] = value
+    val iterator = result.entries.iterator()
+    while (result.size > maxEntries && iterator.hasNext()) {
+        iterator.next()
+        iterator.remove()
+    }
+    return result
+}
+
+private fun <T> Set<T>.addBounded(
+    element: T,
+    maxEntries: Int = 500,
+): Set<T> {
+    val result = LinkedHashSet<T>(this.size + 1)
+    result.addAll(this)
+    result.remove(element)
+    result.add(element)
+    val iterator = result.iterator()
+    while (result.size > maxEntries && iterator.hasNext()) {
+        iterator.next()
+        iterator.remove()
+    }
+    return result
 }

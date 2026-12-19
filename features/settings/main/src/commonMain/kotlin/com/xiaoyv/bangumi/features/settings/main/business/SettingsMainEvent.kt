@@ -18,6 +18,11 @@ sealed class SettingsMainEvent {
         data class OnRefresh(val loading: Boolean) : Action()
         data object OnLogout : Action()
         data object OnCleanCache : Action()
+        data class OnRefreshCacheDetail(val imageMemoryBytes: Long = 0L) : Action()
+        data object OnCleanDataCache : Action()
+        data object OnCleanHttpCache : Action()
+        data object OnCleanDatabaseCache : Action()
+        data class OnCleanNamespace(val namespace: String) : Action()
         data object OnFetchBangumiStatus : Action()
     }
 }

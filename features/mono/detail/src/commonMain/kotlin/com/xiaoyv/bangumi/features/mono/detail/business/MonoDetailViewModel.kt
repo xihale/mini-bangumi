@@ -1,6 +1,5 @@
 package com.xiaoyv.bangumi.features.mono.detail.business
 
-import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import com.xiaoyv.bangumi.core_resource.resources.Res
@@ -8,6 +7,7 @@ import com.xiaoyv.bangumi.core_resource.resources.collect_cancel_success
 import com.xiaoyv.bangumi.core_resource.resources.collect_success
 import com.xiaoyv.bangumi.core_resource.resources.mono_detail_tietie_not_available
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.postToast
@@ -16,19 +16,23 @@ import com.xiaoyv.bangumi.shared.core.mvi.reduceError
 import com.xiaoyv.bangumi.shared.core.mvi.withActionLoading
 import com.xiaoyv.bangumi.shared.core.types.MonoType
 import com.xiaoyv.bangumi.shared.core.types.PublishPostType
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheNamespace
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
 import com.xiaoyv.bangumi.shared.core.utils.awaitAll
 import com.xiaoyv.bangumi.shared.core.utils.mutableStateFlowOf
+import com.xiaoyv.bangumi.shared.data.cache.CacheKey
+import com.xiaoyv.bangumi.shared.data.cache.CacheOptions
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState
+import com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache
 import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeMono
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeReply
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.reaction.ComposeReaction
-import com.xiaoyv.bangumi.shared.data.repository.CacheRepository
 import com.xiaoyv.bangumi.shared.data.repository.CollectionRepository
 import com.xiaoyv.bangumi.shared.data.repository.ImageRepository
 import com.xiaoyv.bangumi.shared.data.repository.MonoRepository
-import com.xiaoyv.bangumi.shared.data.repository.readViewModelCache
-import com.xiaoyv.bangumi.shared.data.repository.writeViewModelCache
 import com.xiaoyv.bangumi.shared.data.usecase.MonoRepoUseCase
 import com.xiaoyv.bangumi.shared.libnative.System
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
@@ -50,7 +54,7 @@ import org.orbitmvi.orbit.syntax.Syntax
 class MonoDetailViewModel(
     private val args: Screen.MonoDetail,
     private val monoRepoUseCase: MonoRepoUseCase,
-    private val cacheRepository: CacheRepository,
+    private val multiLevelCache: MultiLevelCache,
     private val imageRepository: ImageRepository,
     private val monoRepository: MonoRepository,
     private val collectionRepository: CollectionRepository,
@@ -58,7 +62,12 @@ class MonoDetailViewModel(
     private val userManager: UserManager,
 ) : BaseViewModel<MonoDetailState, MonoDetailSideEffect, MonoDetailEvent.Action>() {
 
-    private val cacheKey = byteArrayPreferencesKey(name = "mono:${args.type}:${args.id}")
+    private val cacheKey = CacheKey.build(CacheNamespace.MONO, args.type, args.id)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.MONO,
+        scope = CacheScope.USER,
+        tags = setOf("mono:${args.type}:${args.id}"),
+    )
 
     /**
      * 来自 anime-pictures.net 的图片数据
@@ -72,6 +81,13 @@ class MonoDetailViewModel(
         .cachedIn(viewModelScope)
 
     init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            canApply = { it.data.mono == ComposeMono.Empty },
+        )
+
         viewModelScope.launch {
             personalStateStore.onMonoUpdated
                 .filter { it.id == args.id }
@@ -95,13 +111,9 @@ class MonoDetailViewModel(
         }
     }
 
-    override fun initBaseState() = readViewModelCache(
-        cacheRepository = cacheRepository,
-        cacheKey = cacheKey,
-        loadWhenEmpty = true,
-        transform = {
-            it.copy(mono = it.mono.copy(webInfo = it.mono.webInfo))
-        }
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
     )
 
     override fun createInitialState() = MonoDetailState(
@@ -109,10 +121,11 @@ class MonoDetailViewModel(
         type = args.type,
     )
 
-    private fun saveCache() = writeViewModelCache(
-        cacheRepository = cacheRepository,
+    private fun saveCache() = writeMultiLevelCache(
+        multiLevelCache = multiLevelCache,
         cacheKey = cacheKey,
-        saveCondition = { it.mono != ComposeMono.Empty }
+        options = cacheOptions,
+        saveCondition = { it.mono != ComposeMono.Empty },
     )
 
 

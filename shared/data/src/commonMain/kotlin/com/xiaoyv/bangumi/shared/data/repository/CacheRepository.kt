@@ -17,14 +17,16 @@ import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.utils.debugLog
 import com.xiaoyv.bangumi.shared.core.utils.defaultJson
 import com.xiaoyv.bangumi.shared.core.utils.defaultProtoBuf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
+import kotlin.concurrent.Volatile
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -34,12 +36,53 @@ import kotlin.reflect.KProperty
  * @since 2025/5/11
  */
 interface CacheRepository {
+    /**
+     * 缓存首次从磁盘预加载完成的状态流
+     */
+    val isPreloaded: StateFlow<Boolean>
+        get() = DefaultPreloadedFlow
+
     fun <T : Any> readSync(key: Preferences.Key<T>): T?
     fun <T : Any> readSync(key: Preferences.Key<T>, default: T): T
     suspend fun <T : Any> read(key: Preferences.Key<T>): T?
     suspend fun <T : Any> write(key: Preferences.Key<T>, value: T): Result<Unit>
+
+    /**
+     * 异步写入缓存，避免阻塞调用线程
+     *
+     * @param key 缓存键
+     * @param value 要写入的值
+     */
+    fun <T : Any> writeAsync(key: Preferences.Key<T>, value: T) {
+        // 默认空实现以兼容测试或简化实现，实际由 [CacheRepositoryImpl] 覆写
+    }
+
+    /**
+     * 移除指定缓存键
+     *
+     * @param key 要移除的缓存键
+     */
+    suspend fun <T : Any> remove(key: Preferences.Key<T>): Result<Unit> = Result.success(Unit)
+
+    /**
+     * 清空全部缓存数据
+     */
+    suspend fun clear(): Result<Unit> = Result.success(Unit)
 }
 
+private val DefaultPreloadedFlow: StateFlow<Boolean> = MutableStateFlow(true)
+
+/**
+ * 将 ViewModel 状态写入 DataStore 字节缓存。
+ *
+ * @param T 页面状态数据类型。
+ * @param cacheRepository 旧版 DataStore 缓存仓库。
+ * @param cacheKey Preferences 字节数组键。
+ * @param saveCondition 状态写入条件。
+ */
+@Deprecated(
+    message = "请改用 com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache，避免大体积状态写入 DataStore",
+)
 inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.writeViewModelCache(
     cacheRepository: CacheRepository,
     cacheKey: Preferences.Key<ByteArray>,
@@ -52,6 +95,20 @@ inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.writeViewModel
     }
 }
 
+/**
+ * 从 DataStore 字节缓存同步读取 ViewModel 状态。
+ *
+ * @param T 页面状态数据类型。
+ * @param cacheRepository 旧版 DataStore 缓存仓库。
+ * @param cacheKey Preferences 字节数组键。
+ * @param loadWhenEmpty 未命中时是否将初始状态设为 [PageStatus.Loading]。
+ * @param enable 是否启用缓存读取。
+ * @param transform 命中缓存后的状态转换函数。
+ * @return 初始页面状态 [UiState]。
+ */
+@Deprecated(
+    message = "请改用 com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState 或 readMultiLevelCache",
+)
 inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.readViewModelCache(
     cacheRepository: CacheRepository,
     cacheKey: Preferences.Key<ByteArray>,
@@ -119,6 +176,14 @@ class PreferenceDelegate<T : Any>(
     private val json: Json = defaultJson,
 ) : ReadWriteProperty<Any, T> {
 
+    private class CachedDecode<T>(
+        val raw: String,
+        val value: T,
+    )
+
+    @Volatile
+    private var cachedDecode: CachedDecode<T>? = null
+
     override fun getValue(thisRef: Any, property: KProperty<*>): T {
         return when (default) {
             is String -> prefs.readSync(stringPreferencesKey(key), default) as T
@@ -130,8 +195,14 @@ class PreferenceDelegate<T : Any>(
             else -> {
                 val string = prefs.readSync(stringPreferencesKey(key), "")
                 if (string.isNotBlank()) {
+                    val cached = cachedDecode
+                    if (cached != null && string == cached.raw) {
+                        return cached.value
+                    }
                     try {
-                        json.decodeFromString(requireNotNull(serializer), string)
+                        json.decodeFromString(requireNotNull(serializer), string).also {
+                            cachedDecode = CachedDecode(raw = string, value = it)
+                        }
                     } catch (_: Exception) {
                         default
                     }
@@ -143,18 +214,17 @@ class PreferenceDelegate<T : Any>(
     }
 
     override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
-        runBlocking {
-            when (value) {
-                is String -> prefs.write(stringPreferencesKey(key), value)
-                is Int -> prefs.write(intPreferencesKey(key), value)
-                is Long -> prefs.write(longPreferencesKey(key), value)
-                is Float -> prefs.write(floatPreferencesKey(key), value)
-                is Boolean -> prefs.write(booleanPreferencesKey(key), value)
-                is Set<*> -> prefs.write(stringSetPreferencesKey(key), value as Set<String>)
-                else -> {
-                    val jsonString = json.encodeToString(requireNotNull(serializer), value)
-                    prefs.write(stringPreferencesKey(key), jsonString)
-                }
+        when (value) {
+            is String -> prefs.writeAsync(stringPreferencesKey(key), value)
+            is Int -> prefs.writeAsync(intPreferencesKey(key), value)
+            is Long -> prefs.writeAsync(longPreferencesKey(key), value)
+            is Float -> prefs.writeAsync(floatPreferencesKey(key), value)
+            is Boolean -> prefs.writeAsync(booleanPreferencesKey(key), value)
+            is Set<*> -> prefs.writeAsync(stringSetPreferencesKey(key), value as Set<String>)
+            else -> {
+                val jsonString = json.encodeToString(requireNotNull(serializer), value)
+                cachedDecode = CachedDecode(raw = jsonString, value = value)
+                prefs.writeAsync(stringPreferencesKey(key), jsonString)
             }
         }
     }

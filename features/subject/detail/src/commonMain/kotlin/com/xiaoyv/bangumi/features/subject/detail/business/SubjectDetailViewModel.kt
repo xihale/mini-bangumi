@@ -1,11 +1,11 @@
 package com.xiaoyv.bangumi.features.subject.detail.business
 
-import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.lifecycle.viewModelScope
 import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.collect_firstly
 import com.xiaoyv.bangumi.core_resource.resources.collect_success
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.postToast
@@ -14,9 +14,16 @@ import com.xiaoyv.bangumi.shared.core.mvi.reduceError
 import com.xiaoyv.bangumi.shared.core.mvi.withActionLoading
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
 import com.xiaoyv.bangumi.shared.core.types.LoadingState
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheNamespace
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
 import com.xiaoyv.bangumi.shared.core.utils.ResultZip2
 import com.xiaoyv.bangumi.shared.core.utils.awaitAll
 import com.xiaoyv.bangumi.shared.core.utils.errMsg
+import com.xiaoyv.bangumi.shared.data.cache.CacheKey
+import com.xiaoyv.bangumi.shared.data.cache.CacheOptions
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState
+import com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache
 import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CollectionSubjectParam
@@ -26,12 +33,9 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeParade
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
 import com.xiaoyv.bangumi.shared.data.model.response.db.ComposeDoubanPhoto
-import com.xiaoyv.bangumi.shared.data.repository.CacheRepository
 import com.xiaoyv.bangumi.shared.data.repository.CollectionRepository
 import com.xiaoyv.bangumi.shared.data.repository.SubjectRepository
 import com.xiaoyv.bangumi.shared.data.repository.TopicRepository
-import com.xiaoyv.bangumi.shared.data.repository.readViewModelCache
-import com.xiaoyv.bangumi.shared.data.repository.writeViewModelCache
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.async
@@ -51,15 +55,29 @@ class SubjectDetailViewModel(
     private val args: Screen.SubjectDetail,
     private val subjectRepository: SubjectRepository,
     private val topicRepository: TopicRepository,
-    private val cacheRepository: CacheRepository,
+    private val multiLevelCache: MultiLevelCache,
     private val collectionRepository: CollectionRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<SubjectDetailState, SubjectDetailSideEffect, SubjectDetailEvent.Action>() {
 
-    private val cacheKey = byteArrayPreferencesKey(name = "subject:" + args.subjectId)
+    private val cacheKey = CacheKey.build(CacheNamespace.SUBJECT, args.subjectId)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.SUBJECT,
+        scope = CacheScope.USER,
+        tags = setOf("subject:${args.subjectId}"),
+    )
 
     init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            enable = userManager.settings.ui.cacheState,
+            canApply = { it.data.subject == ComposeSubject.Empty },
+            transform = { it.copy(selectedTab = args.selectedTab) },
+        )
+
         // 条目更新
         viewModelScope.launch {
             personalStateStore.onSubjectUpdated
@@ -74,12 +92,9 @@ class SubjectDetailViewModel(
     }
 
 
-    override fun initBaseState() = readViewModelCache(
-        cacheRepository = cacheRepository,
-        cacheKey = cacheKey,
-        loadWhenEmpty = true,
-        enable = userManager.settings.ui.cacheState,
-        transform = { it.copy(selectedTab = args.selectedTab) }
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
     )
 
     override fun createInitialState(): SubjectDetailState {
@@ -91,10 +106,12 @@ class SubjectDetailViewModel(
     }
 
     private fun saveCache() {
-        writeViewModelCache(
-            cacheRepository = cacheRepository,
+        writeMultiLevelCache(
+            multiLevelCache = multiLevelCache,
             cacheKey = cacheKey,
-            saveCondition = { it.subject != ComposeSubject.Empty }
+            options = cacheOptions,
+            enable = userManager.settings.ui.cacheState,
+            saveCondition = { it.subject != ComposeSubject.Empty },
         )
     }
 

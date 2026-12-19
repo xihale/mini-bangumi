@@ -3,9 +3,24 @@ package com.xiaoyv.bangumi.shared.data.di
 import com.xiaoyv.bangumi.shared.core.utils.defaultJson
 import com.xiaoyv.bangumi.shared.data.api.client.ApiClient
 import com.xiaoyv.bangumi.shared.data.api.client.cookie.ApiCookiesStorage
+import com.xiaoyv.bangumi.shared.data.cache.CacheIndexStore
+import com.xiaoyv.bangumi.shared.data.cache.CacheInvalidationCoordinator
+import com.xiaoyv.bangumi.shared.data.cache.DiskCacheStore
+import com.xiaoyv.bangumi.shared.data.cache.MemoryLruCache
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCacheImpl
+import com.xiaoyv.bangumi.shared.data.cache.OkioDiskCacheStore
+import com.xiaoyv.bangumi.shared.data.cache.SqlDelightCacheIndexStore
 import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.PreferenceStore
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
+import com.xiaoyv.bangumi.shared.libnative.cache.CacheStoragePaths
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import com.xiaoyv.bangumi.shared.data.parser.SignParser
 import com.xiaoyv.bangumi.shared.data.parser.bgm.BlogParser
 import com.xiaoyv.bangumi.shared.data.parser.bgm.GroupParser
@@ -68,6 +83,33 @@ private val dataModule = module {
     single { createPagingConfig(20) }
 }
 
+private val cacheModules = module {
+    single { MemoryLruCache() }
+    single<CacheIndexStore> { SqlDelightCacheIndexStore() }
+    single<DiskCacheStore> {
+        OkioDiskCacheStore(
+            fileSystem = FileSystem.SYSTEM,
+            directory = CacheStoragePaths.multiCacheDir().toPath(),
+            indexStore = get(),
+        )
+    }
+    single<MultiLevelCache> {
+        MultiLevelCacheImpl(
+            memoryCache = get(),
+            diskCache = get(),
+            backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
+    }
+    single {
+        CacheInvalidationCoordinator(
+            multiLevelCache = get(),
+            diskCacheStore = get(),
+            personalStateStore = get(),
+            databaseRepository = get(),
+        )
+    }
+}
+
 private val repositoryModules = module {
     single<SignRepository> { SignRepositoryImpl(get(), get()) }
     single<TraceRepository> { TraceRepositoryImpl(get(), get()) }
@@ -111,6 +153,7 @@ private val converterModules = module {
 
 val dataModules = arrayOf(
     dataModule,
+    cacheModules,
     repositoryModules,
     converterModules,
     useCaseModules,

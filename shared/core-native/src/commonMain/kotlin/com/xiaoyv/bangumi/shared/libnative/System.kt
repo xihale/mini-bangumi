@@ -37,6 +37,14 @@ expect object System {
 
     suspend fun cleanCache(): Result<Boolean>
 
+    /**
+     * 安全清空 HTTP 磁盘缓存。
+     *
+     * 若当前进程持有打开的 OkHttp `Cache` 单例，则通过 `evictAll()` 清理以避免破坏索引日志；
+     * 否则直接清空 HTTP 缓存目录。
+     */
+    suspend fun clearHttpCache(): Result<Boolean>
+
     suspend fun setWallpaper(file: PlatformFile)
 
     fun createClipEntry(text: String): ClipEntry
@@ -53,10 +61,22 @@ expect object System {
 
     fun finish()
 
+    /**
+     * 创建跨平台 [HttpClient] 实例。
+     *
+     * @param hosts 自定义 DNS Hosts 映射表。
+     * @param tlsFragmentationDomains 需要启用 TLS 分片的域名集合。
+     * @param customResolve 是否启用自定义 DNS 与 TLS 分片解析。
+     * @param enableHttpCache 是否启用受控的 HTTP 磁盘缓存（遵守 `Cache-Control`/`Vary` 响应头，不缓存 `POST` 请求）。
+     * @param httpCacheMaxBytes HTTP 磁盘缓存最大字节数。
+     * @param block Ktor 客户端附加插件配置。
+     */
     fun createHttpClient(
         hosts: Map<String, List<String>>,
         tlsFragmentationDomains: Set<String> = hosts.keys,
         customResolve: Boolean,
+        enableHttpCache: Boolean = false,
+        httpCacheMaxBytes: Long = 64L * 1024 * 1024,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient
 

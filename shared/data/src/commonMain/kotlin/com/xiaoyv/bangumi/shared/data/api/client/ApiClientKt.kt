@@ -2,6 +2,7 @@
 
 package com.xiaoyv.bangumi.shared.data.api.client
 
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheDefaults
 import com.xiaoyv.bangumi.shared.core.utils.debugLog
 import com.xiaoyv.bangumi.shared.core.utils.defaultJson
 import com.xiaoyv.bangumi.shared.data.api.client.converter.HttpCodeConverterFactory
@@ -48,6 +49,7 @@ private const val NETWORK_LOG_CHUNK_SIZE = 2_000
  * @param logLevel Debug 构建下的网络日志级别。
  * @param cookieStorage 当前客户端使用的 Cookie 存储；为 null 时禁用 Cookie 的读取和写入。
  * @param enableJsonContentNegotiation 是否安装 JSON 序列化支持。
+ * @param enableHttpCache 是否启用 HTTP 磁盘缓存（图片客户端应保持关闭以避免与 Coil 重复缓存）。
  * @param block 在通用插件之后追加的业务插件配置。
  */
 fun createHttpClient(
@@ -56,11 +58,14 @@ fun createHttpClient(
     logLevel: LogLevel = LogLevel.ALL,
     cookieStorage: CookiesStorage = EmptyCookiesStorage,
     enableJsonContentNegotiation: Boolean = true,
+    enableHttpCache: Boolean = false,
     block: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = System.createHttpClient(
     hosts = config.configHosts,
     tlsFragmentationDomains = config.tlsFragmentationDomains,
-    customResolve = config.customResolve
+    customResolve = config.customResolve,
+    enableHttpCache = enableHttpCache,
+    httpCacheMaxBytes = CacheDefaults.DEFAULT_HTTP_CACHE_MAX_BYTES,
 ) {
     installRedirect(redirect)
     installCookies(cookieStorage)

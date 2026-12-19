@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import com.xiaoyv.bangumi.shared.libnative.cache.CacheStoragePaths
 import com.xiaoyv.bangumi.shared.libnative.database.DatabaseDriverFactory
 import com.xiaoyv.bangumi.shared.libnative.sni.AntiSniDns
 import com.xiaoyv.bangumi.shared.libnative.sni.AntiSniSocketFactory
@@ -29,10 +30,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okio.Path.Companion.toPath
+import java.io.File
 import java.lang.System
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -112,6 +115,20 @@ actual object System {
         }
     }
 
+    actual suspend fun clearHttpCache(): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val activeCache = synchronized(this@System) { sharedHttpCache }
+                if (activeCache != null) {
+                    activeCache.evictAll()
+                } else {
+                    CacheStoragePaths.deleteDirectoryContents(CacheStoragePaths.httpCacheDir())
+                }
+                true
+            }
+        }
+    }
+
     @androidx.annotation.RequiresPermission(android.Manifest.permission.SET_WALLPAPER)
     actual suspend fun setWallpaper(file: io.github.vinceglb.filekit.PlatformFile) {
         withContext(Dispatchers.IO) {
@@ -124,20 +141,39 @@ actual object System {
 
     private val sharedAntiSniDns = AntiSniDns()
 
+    @Volatile
+    private var sharedHttpCache: Cache? = null
+
+    private fun getOrCreateHttpCache(maxBytes: Long): Cache {
+        return sharedHttpCache ?: synchronized(this) {
+            sharedHttpCache ?: Cache(
+                directory = File(CacheStoragePaths.httpCacheDir()).apply { mkdirs() },
+                maxSize = maxBytes,
+            ).also { sharedHttpCache = it }
+        }
+    }
+
     actual fun createHttpClient(
         hosts: Map<String, List<String>>,
         tlsFragmentationDomains: Set<String>,
         customResolve: Boolean,
+        enableHttpCache: Boolean,
+        httpCacheMaxBytes: Long,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient {
         sharedAntiSniDns.updateHosts(hosts)
         return HttpClient(OkHttp) {
-            if (customResolve) {
+            if (customResolve || enableHttpCache) {
                 engine {
                     config {
-                        socketFactory(AntiSniSocketFactory(DomainTlsFragmentationPolicy(tlsFragmentationDomains)))
-                        dns(sharedAntiSniDns)
-                        sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
+                        if (enableHttpCache) {
+                            cache(getOrCreateHttpCache(httpCacheMaxBytes))
+                        }
+                        if (customResolve) {
+                            socketFactory(AntiSniSocketFactory(DomainTlsFragmentationPolicy(tlsFragmentationDomains)))
+                            dns(sharedAntiSniDns)
+                            sslSocketFactory(antiSniTlsEngine.socketFactory, antiSniTlsEngine.trustManager)
+                        }
                     }
                 }
             }

@@ -35,6 +35,15 @@ interface DatabaseRepository {
     fun put(key: String, value: Float)
     fun <T> put(key: String, data: T, serializable: KSerializer<T>)
 
-    /** 清理 BGM 条目与豆瓣条目的预览关联缓存。 */
+    /**
+     * 清理 BGM 条目与豆瓣条目的预览关联缓存。
+     */
     fun clearSubjectPreviewMappings()
+
+    /**
+     * 删除早于指定时间戳的序列化缓存记录。
+     *
+     * @param expireBeforeMs 过期截止时间戳（Unix 毫秒）
+     */
+    fun deleteExpiredSerializable(expireBeforeMs: Long)
 }

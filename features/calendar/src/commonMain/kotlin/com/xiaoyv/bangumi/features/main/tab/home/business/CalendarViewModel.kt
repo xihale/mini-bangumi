@@ -1,16 +1,20 @@
 package com.xiaoyv.bangumi.features.main.tab.home.business
 
-import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.core.mvi.PageStatus
 import com.xiaoyv.bangumi.shared.core.mvi.UiSideEffect
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.mvi.reduceData
 import com.xiaoyv.bangumi.shared.core.mvi.reduceError
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheNamespace
+import com.xiaoyv.bangumi.shared.core.types.cache.CacheScope
+import com.xiaoyv.bangumi.shared.data.cache.CacheKey
+import com.xiaoyv.bangumi.shared.data.cache.CacheOptions
+import com.xiaoyv.bangumi.shared.data.cache.MultiLevelCache
+import com.xiaoyv.bangumi.shared.data.cache.loadMultiLevelCacheIntoState
+import com.xiaoyv.bangumi.shared.data.cache.writeMultiLevelCache
 import com.xiaoyv.bangumi.shared.data.repository.AniListRepository
-import com.xiaoyv.bangumi.shared.data.repository.CacheRepository
 import com.xiaoyv.bangumi.shared.data.repository.SubjectRepository
-import com.xiaoyv.bangumi.shared.data.repository.readViewModelCache
-import com.xiaoyv.bangumi.shared.data.repository.writeViewModelCache
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentMap
 import org.orbitmvi.orbit.syntax.Syntax
@@ -23,19 +27,30 @@ import org.orbitmvi.orbit.syntax.Syntax
  */
 class CalendarViewModel(
     private val args: Screen.Calendar,
-    private val cacheRepository: CacheRepository,
+    private val multiLevelCache: MultiLevelCache,
     private val subjectRepository: SubjectRepository,
     private val aniListRepository: AniListRepository
 ) : BaseViewModel<CalendarState, CalendarSideEffect, CalendarEvent.Action>() {
 
-    private val cacheKey = byteArrayPreferencesKey(name = "calendar:${args.isToday}")
+    private val cacheKey = CacheKey.build(CacheNamespace.CALENDAR, args.isToday)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.CALENDAR,
+        scope = CacheScope.GLOBAL,
+    )
 
+    init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            canApply = { it.data.calendarMap.isEmpty() },
+            transform = { it.copy(isToday = args.isToday) },
+        )
+    }
 
-    override fun initBaseState() = readViewModelCache(
-        cacheRepository = cacheRepository,
-        cacheKey = cacheKey,
-        loadWhenEmpty = true,
-        transform = { it.copy(isToday = args.isToday) }
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
     )
 
     override fun createInitialState() = CalendarState(
@@ -43,10 +58,11 @@ class CalendarViewModel(
     )
 
     private fun saveCache() {
-        writeViewModelCache(
-            cacheRepository = cacheRepository,
+        writeMultiLevelCache(
+            multiLevelCache = multiLevelCache,
             cacheKey = cacheKey,
-            saveCondition = { it.calendarMap.isNotEmpty() }
+            options = cacheOptions,
+            saveCondition = { it.calendarMap.isNotEmpty() },
         )
     }
 

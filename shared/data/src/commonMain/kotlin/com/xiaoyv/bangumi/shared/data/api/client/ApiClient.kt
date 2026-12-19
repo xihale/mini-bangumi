@@ -130,12 +130,15 @@ class ApiClient(
     }
 
     private val appApiKtorfit by lazy {
-        createDocumentKtorfit(createHttpClient(config), WebConstant.URL_BASE_APP_API)
+        createDocumentKtorfit(
+            client = createHttpClient(config, enableHttpCache = true),
+            url = WebConstant.URL_BASE_APP_API,
+        )
     }
 
     private val dbApiKtorfit by lazy {
         createApiKtorfit(
-            client = createHttpClient(config) { installDbAuth(config) },
+            client = createHttpClient(config, enableHttpCache = true) { installDbAuth(config) },
             url = WebConstant.URL_BASE_API_DOUBAN,
         )
     }
@@ -224,6 +227,7 @@ class ApiClient(
             redirect = redirect,
             config = config,
             cookieStorage = cookieStorage,
+            enableHttpCache = true,
             block = {
                 installBgmAuth(
                     preferenceStore = preferenceStore,

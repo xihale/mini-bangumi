@@ -11,16 +11,70 @@ import com.xiaoyv.bangumi.shared.data.repository.long
 import com.xiaoyv.bangumi.shared.data.repository.serializable
 import com.xiaoyv.bangumi.shared.data.repository.string
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
+
 /**
  * 本地SP数据缓存，禁止UI模块直接调用，需要在 common层委托读写
  */
 class PreferenceStore(
-    cacheRepository: CacheRepository,
+    private val cacheRepository: CacheRepository,
     private val databaseRepository: DatabaseRepository,
 ) {
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val userLock = SynchronizedObject()
+
+    @Volatile
+    private var cachedUser: ComposeUser? = null
+
+    @Volatile
+    private var userVersion: Long = 0L
+
+    /**
+     * DataStore 首次从磁盘预加载完成的状态流
+     */
+    internal val isCachePreloaded: StateFlow<Boolean>
+        get() = cacheRepository.isPreloaded
+
+    /**
+     * 当前登录用户信息，首次访问不阻塞主线程，由 [preloadUser] 在后台线程加载
+     */
     var userInfo: ComposeUser
-        get() = databaseRepository.fetchCurrentUser()
-        set(value) = databaseRepository.sendSaveUser(value)
+        get() = cachedUser ?: ComposeUser.Empty
+        set(value) {
+            synchronized(userLock) {
+                userVersion++
+                cachedUser = value
+            }
+            ioScope.launch {
+                runCatching { databaseRepository.sendSaveUser(value) }
+            }
+        }
+
+    /**
+     * 在后台线程从本地数据库预加载当前用户信息
+     */
+    internal suspend fun preloadUser() {
+        val startVersion = synchronized(userLock) {
+            if (cachedUser != null) return
+            userVersion
+        }
+        val loadedUser = runCatching { databaseRepository.fetchCurrentUser() }
+            .getOrDefault(ComposeUser.Empty)
+        synchronized(userLock) {
+            if (userVersion == startVersion && cachedUser == null) {
+                cachedUser = loadedUser
+            }
+        }
+    }
 
 
     /**
