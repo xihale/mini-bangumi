@@ -268,9 +268,12 @@ class SubjectRepositoryImpl(
         getTrends(type = type, limit = limit).result
     }
 
-    override suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode> = client.requestNextEpisodeApi {
-        getEpisode(episodeId).normalized()
-    }
+    override suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode> =
+        singleFlight.execute("subject_episode:$episodeId") {
+            client.requestNextEpisodeApi {
+                getEpisode(episodeId).normalized()
+            }
+        }
 
     override suspend fun fetchSubjectEpisodes(
         subjectId: Long,
@@ -301,8 +304,10 @@ class SubjectRepositoryImpl(
         }
 
     override suspend fun fetchSubjectEpisodeComments(episodeId: Long): Result<List<ComposeReply>> =
-        client.requestNextEpisodeApi {
-            getEpisodeComments(episodeId).normalizedRepliesAsync()
+        singleFlight.execute("subject_episode_comments:$episodeId") {
+            client.requestNextEpisodeApi {
+                getEpisodeComments(episodeId).normalizedRepliesAsync()
+            }
         }
 
 

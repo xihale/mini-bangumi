@@ -23,8 +23,10 @@ import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
+import top.xihale.bangumi.mini.shared.data.cache.MemoryLruCache
 import top.xihale.bangumi.mini.shared.data.manager.app.LocalPersonalState
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedModelStoreOwner
@@ -58,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import okio.Path.Companion.toPath
 import org.koin.compose.KoinApplication
@@ -69,6 +72,37 @@ import org.koin.dsl.koinConfiguration
 import org.koin.mp.KoinPlatform
 import org.orbitmvi.orbit.compose.collectAsState
 import org.orbitmvi.orbit.compose.collectSideEffect
+
+/**
+ * 当前已创建的全局 Coil [ImageLoader] 引用，用于响应系统内存回收而不触发懒加载初始化。
+ */
+@Volatile
+private var activeImageLoader: ImageLoader? = null
+
+/**
+ * 按内存压力等级裁剪 Coil 图片内存缓存与 L1 数据缓存。
+ *
+ * 仅在对象已初始化时生效，避免后台低内存回调反向创建网络与缓存对象。
+ *
+ * @param clearAll 是否清空全部内存缓存；为 `false` 时仅裁剪至上限的一半。
+ */
+fun trimAppMemory(clearAll: Boolean) {
+    val imageMemoryCache = activeImageLoader?.memoryCache
+    if (imageMemoryCache != null) {
+        if (clearAll) {
+            imageMemoryCache.clear()
+        } else {
+            imageMemoryCache.trimToSize(imageMemoryCache.maxSize / 2L)
+        }
+    }
+    val l1Cache = KoinPlatform.getKoinOrNull()?.getOrNull<MemoryLruCache>() ?: return
+    if (clearAll) {
+        l1Cache.clear()
+    } else {
+        l1Cache.pruneExpired()
+        l1Cache.trimToBytes(CacheDefaults.DEFAULT_L1_MAX_BYTES / 2L)
+    }
+}
 
 /**
  * 应用级 Koin 配置，避免在 [App] 重组时重复创建配置对象。
@@ -126,8 +160,9 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.3)
+                    .maxSizePercent(context, 0.15)
                     .strongReferencesEnabled(true)
+                    .weakReferencesEnabled(true)
                     .build()
             }
             .diskCache {
@@ -137,7 +172,10 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
                     .build()
             }
             .build()
-            .also { imageLoaderRef = it }
+            .also {
+                imageLoaderRef = it
+                activeImageLoader = it
+            }
     }
 
     val navigator = koinInject<Navigator>()

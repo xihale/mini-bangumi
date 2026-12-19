@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -39,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +85,14 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
 
+private val CollectionTypeOptions = listOf(
+    CollectionType.WISH,
+    CollectionType.DONE,
+    CollectionType.DOING,
+    CollectionType.ASIDE,
+    CollectionType.DROP,
+)
+
 /**
  * 更新条目收藏弹窗。
  *
@@ -108,13 +119,13 @@ fun SubjectCollectionDialog(
     onCollectionUpdate: (CollectionSubjectParam) -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    val scrollTop by remember { derivedStateOf { scrollState.value } }
+    val atTop by remember { derivedStateOf { scrollState.value == 0 } }
     var previousLoadState by remember(state.showing) { mutableStateOf(loadState) }
 
     BottomSheetDialog(
         modifier = Modifier.fillMaxWidth(),
         state = state,
-        sheetGesturesEnabled = scrollTop == 0,
+        sheetGesturesEnabled = atTop,
     ) {
 
         SubjectCollectionDialogContent(
@@ -138,6 +149,7 @@ fun SubjectCollectionDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SubjectCollectionDialogContent(
     subject: ComposeSubject,
@@ -184,7 +196,7 @@ fun SubjectCollectionDialogContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(),
+                .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ContentMargin),
         ) {
@@ -332,25 +344,21 @@ fun SubjectCollectionDialogContent(
             }
         )
 
-        val options = listOf(
-            CollectionType.WISH,
-            CollectionType.DONE,
-            CollectionType.DOING,
-            CollectionType.ASIDE,
-            CollectionType.DROP,
-        )
-
+        val haptic = LocalHapticFeedback.current
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, t ->
+            CollectionTypeOptions.forEachIndexed { index, t ->
                 SegmentedButton(
                     selected = type == t,
-                    onClick = { type = t },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        type = t
+                    },
                     icon = {},
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size, baseShape = MaterialTheme.shapes.small),
+                    shape = SegmentedButtonDefaults.itemShape(index, CollectionTypeOptions.size, baseShape = MaterialTheme.shapes.small),
                     label = {
                         Text(text = CollectionType.string(subject.type, t))
                     }
@@ -380,6 +388,7 @@ fun SubjectCollectionDialogContent(
                 shape = MaterialTheme.shapes.small,
                 enabled = loadState != LoadingState.Loading && type != CollectionType.UNKNOWN,
                 onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onCollectionUpdate(
                         CollectionSubjectParam(
                             type = type,

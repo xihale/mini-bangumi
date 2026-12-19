@@ -1,9 +1,9 @@
 package top.xihale.bangumi.mini.shared.ui.component.emoji
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -22,11 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -115,9 +116,10 @@ private fun ReactionChip(
     border: BorderStroke?,
     onClick: (ComposeReaction) -> Unit,
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
+    val scale = remember { Animatable(1f) }
     var bounceTrigger by remember { mutableIntStateOf(0) }
     var showExplosion by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     val bitmap = imageResource(image)
     val painter = remember(bitmap) {
         BitmapPainter(image = bitmap, filterQuality = FilterQuality.None)
@@ -125,12 +127,20 @@ private fun ReactionChip(
 
     LaunchedEffect(bounceTrigger) {
         if (bounceTrigger > 0) {
-            animate(1f, 1.5f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { value, _ ->
-                scale = value
-            }
-            animate(1.5f, 1f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { value, _ ->
-                scale = value
-            }
+            scale.animateTo(
+                targetValue = 1.4f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+            )
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
         }
     }
 
@@ -141,6 +151,7 @@ private fun ReactionChip(
             colors = colors,
             border = border,
             onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick(item)
                 bounceTrigger++
                 showExplosion = true
@@ -151,8 +162,8 @@ private fun ReactionChip(
                         .padding(start = 4.dp)
                         .size(20.dp)
                         .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+                            scaleX = scale.value
+                            scaleY = scale.value
                         },
                     painter = painter,
                     contentDescription = null,
@@ -198,29 +209,27 @@ private fun ParticleExplosionPopup(
                 )
             }
         }
-        var progress by remember { mutableStateOf(0f) }
+        val progress = remember { Animatable(0f) }
 
-        // 启动动画
+        // 使用 Animatable 并将 progress.value 读取下沉至 Canvas 绘制阶段，避免 600ms 持续重组。
         LaunchedEffect(Unit) {
-            animate(
-                initialValue = 0f,
+            progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(duration, easing = LinearOutSlowInEasing)
-            ) { value, _ ->
-                progress = value
-            }
+            )
             onFinished()
         }
 
         Canvas(modifier = Modifier.size(maxDistanceDp * 2)) { // 给内缩留空间
+            val t = progress.value
             translate(size.width / 2, size.height / 2) {
-                val interpolation = explosionInterpolation(progress)
+                val interpolation = explosionInterpolation(t)
                 particles.forEach { p ->
                     val x = p.start.x + (p.end.x - p.start.x) * interpolation
                     val y = p.start.y + (p.end.y - p.start.y) * interpolation
                     drawCircle(
                         color = p.color,
-                        radius = p.size * (1 - progress), // 半径还是按原始 progress 来缩小
+                        radius = p.size * (1 - t), // 半径按原始进度缩小
                         center = Offset(x, y)
                     )
                 }

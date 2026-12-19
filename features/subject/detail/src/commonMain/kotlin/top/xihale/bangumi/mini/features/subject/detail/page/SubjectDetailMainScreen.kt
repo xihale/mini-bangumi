@@ -264,8 +264,7 @@ private fun SubjectDetailEpisode(
     DetailSectionTitle(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = ContentMargin)
-            .animateContentSize(),
+            .padding(vertical = ContentMargin),
         title = stringResource(Res.string.global_episode),
         onActionClick = {}
     ) {

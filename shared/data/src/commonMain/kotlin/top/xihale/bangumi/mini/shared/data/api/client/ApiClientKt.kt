@@ -60,6 +60,7 @@ private const val NETWORK_LOG_CHUNK_SIZE = 2_000
  * @param maxRequestsPerHost OkHttp 单域名最大并发请求数。
  * @param maxIdleConnections OkHttp 连接池最大空闲连接数。
  * @param enableDebugEventListener Debug 模式下是否挂载网络耗时监听。
+ * @param enableKeepAlivePing 是否启用 HTTP/2 心跳保活。
  * @param block 在通用插件之后追加的业务插件配置。
  */
 fun createHttpClient(
@@ -75,6 +76,7 @@ fun createHttpClient(
     maxRequestsPerHost: Int = DEFAULT_HTTP_MAX_REQUESTS_PER_HOST,
     maxIdleConnections: Int = DEFAULT_HTTP_MAX_IDLE_CONNECTIONS,
     enableDebugEventListener: Boolean = true,
+    enableKeepAlivePing: Boolean = true,
     block: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = System.createHttpClient(
     hosts = config.configHosts,
@@ -87,6 +89,7 @@ fun createHttpClient(
     maxRequestsPerHost = maxRequestsPerHost,
     maxIdleConnections = maxIdleConnections,
     enableDebugEventListener = enableDebugEventListener,
+    enableKeepAlivePing = enableKeepAlivePing,
 ) {
     installRedirect(redirect)
     installCookies(cookieStorage)

@@ -22,6 +22,8 @@ actual object BmoImageCompositor {
     ): ByteArray? {
         val bitmap = createBitmap(canvasWidth, canvasHeight)
         val canvas = Canvas(bitmap)
+        val matrix = Matrix()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
         for ((item, pngBytes) in layers) {
             val srcBitmap = try {
@@ -30,38 +32,37 @@ actual object BmoImageCompositor {
                 null
             } ?: continue
 
-            val mods = item.modifiers
-            val matrix = Matrix()
+            try {
+                val mods = item.modifiers
+                matrix.reset()
 
-            // 将原点移至图片中心
-            matrix.postTranslate(-srcBitmap.width / 2f, -srcBitmap.height / 2f)
+                // 将原点移至图片中心
+                matrix.postTranslate(-srcBitmap.width / 2f, -srcBitmap.height / 2f)
 
-            // 填充画布并应用缩放与翻转
-            val scaleToFillX = canvasWidth.toFloat() / srcBitmap.width
-            val scaleToFillY = canvasHeight.toFloat() / srcBitmap.height
-            val sx = (if (mods.flipH) -1f else 1f) * mods.scaleX * scaleToFillX
-            val sy = (if (mods.flipV) -1f else 1f) * mods.scaleY * scaleToFillY
-            matrix.postScale(sx, sy)
+                // 填充画布并应用缩放与翻转
+                val scaleToFillX = canvasWidth.toFloat() / srcBitmap.width
+                val scaleToFillY = canvasHeight.toFloat() / srcBitmap.height
+                val sx = (if (mods.flipH) -1f else 1f) * mods.scaleX * scaleToFillX
+                val sy = (if (mods.flipV) -1f else 1f) * mods.scaleY * scaleToFillY
+                matrix.postScale(sx, sy)
 
-            // 应用旋转
-            if (mods.rotation != 0f) {
-                matrix.postRotate(mods.rotation)
+                // 应用旋转
+                if (mods.rotation != 0f) {
+                    matrix.postRotate(mods.rotation)
+                }
+
+                // 平移至画布目标中心
+                val cx = canvasWidth / 2f + mods.x
+                val cy = canvasHeight / 2f + mods.y
+                matrix.postTranslate(cx, cy)
+
+                // 复用画笔并更新 HSL 色彩滤镜
+                paint.colorFilter = buildHslColorFilter(mods.hue, mods.saturation, mods.lightness)
+
+                canvas.drawBitmap(srcBitmap, matrix, paint)
+            } finally {
+                srcBitmap.recycle()
             }
-
-            // 平移至画布目标中心
-            val cx = canvasWidth / 2f + mods.x
-            val cy = canvasHeight / 2f + mods.y
-            matrix.postTranslate(cx, cy)
-
-            // 设置画笔与 HSL 色彩滤镜
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val colorFilter = buildHslColorFilter(mods.hue, mods.saturation, mods.lightness)
-            if (colorFilter != null) {
-                paint.colorFilter = colorFilter
-            }
-
-            canvas.drawBitmap(srcBitmap, matrix, paint)
-            srcBitmap.recycle()
         }
 
         val outputStream = ByteArrayOutputStream()

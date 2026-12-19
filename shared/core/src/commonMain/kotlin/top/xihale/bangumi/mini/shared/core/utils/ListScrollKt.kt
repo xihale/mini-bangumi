@@ -33,7 +33,7 @@ suspend fun LazyListState.animateScrollToItem(
     index: Int,
     scrollOffset: Int = 0,
     density: Density,
-    animationSpec: AnimationSpec<Float> = tween(),
+    animationSpec: AnimationSpec<Float> = spring(),
 ) {
     scroll {
         LazyLayoutScrollScope(this@animateScrollToItem, this)

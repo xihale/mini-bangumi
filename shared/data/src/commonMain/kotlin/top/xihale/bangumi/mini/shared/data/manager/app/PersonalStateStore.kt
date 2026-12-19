@@ -206,7 +206,13 @@ class PersonalStateStore {
         data: ComposeSubject,
         isMutation: Boolean = false,
     ) {
-        _state.update { it.copy(subjects = it.subjects.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
+        _state.update { current ->
+            if (current.subjects[id] == data) {
+                current
+            } else {
+                current.copy(subjects = current.subjects.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap())
+            }
+        }
         _events.tryEmit(AppEvent.SubjectUpdated(id, data, isMutation))
     }
 
@@ -217,7 +223,13 @@ class PersonalStateStore {
      * @param data 新的角色/人物数据对象
      */
     fun emitMonoUpdated(id: Long, data: ComposeMono) {
-        _state.update { it.copy(monos = it.monos.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
+        _state.update { current ->
+            if (current.monos[id] == data) {
+                current
+            } else {
+                current.copy(monos = current.monos.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap())
+            }
+        }
         _events.tryEmit(AppEvent.MonoUpdated(id, data))
     }
 
@@ -238,7 +250,13 @@ class PersonalStateStore {
      * @param data 新的动态数据对象
      */
     fun emitTimelineUpdated(id: Long, data: ComposeTimeline) {
-        _state.update { it.copy(timelines = it.timelines.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
+        _state.update { current ->
+            if (current.timelines[id] == data) {
+                current
+            } else {
+                current.copy(timelines = current.timelines.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap())
+            }
+        }
         _events.tryEmit(AppEvent.TimelineUpdated(id, data))
     }
 
@@ -264,7 +282,13 @@ class PersonalStateStore {
      * @param data 新的目录数据对象
      */
     fun emitIndexUpdated(id: Long, data: ComposeIndex) {
-        _state.update { it.copy(indexes = it.indexes.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap()) }
+        _state.update { current ->
+            if (current.indexes[id] == data) {
+                current
+            } else {
+                current.copy(indexes = current.indexes.putBounded(id, data, MAX_PERSONAL_ENTRIES).toPersistentMap())
+            }
+        }
         _events.tryEmit(AppEvent.IndexUpdated(id, data))
     }
 
@@ -291,7 +315,7 @@ class PersonalStateStore {
     }
 
     private companion object {
-        const val MAX_PERSONAL_ENTRIES = 500
+        const val MAX_PERSONAL_ENTRIES = 128
     }
 }
 

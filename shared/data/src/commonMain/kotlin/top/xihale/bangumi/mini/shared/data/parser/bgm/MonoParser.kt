@@ -37,7 +37,7 @@ class MonoParser : BaseParser() {
         val infoHtml = infoList.toMutableList()
         val subInfoHtml = subInfoList.select("ul > li")
         infoHtml.addAll(if (infoHtml.isNotEmpty()) 1 else 0, subInfoHtml)
-        infoHtml.removeAll { it.html().contains("别名") }
+        infoHtml.removeAll { it.text().contains("别名") }
 
 
         val info = infoHtml.joinToString("<br>") { it.infoHtml() }

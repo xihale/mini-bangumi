@@ -235,7 +235,10 @@ class SubjectParser : BaseParser() {
 
         val mainWrapper = select(".mainWrapper")
         val columnInSubjectA = mainWrapper.select("#columnInSubjectA")
-        val json = CHART_SETS_REGEX.groupValueOne(mainWrapper.html())
+        val json = mainWrapper.select("script")
+            .firstNotNullOfOrNull { script ->
+                CHART_SETS_REGEX.groupValueOne(script.data()).takeIf { it.isNotBlank() }
+            }.orEmpty()
 
         val stats = json.fromJson<ComposeSubjectStats>() ?: return ComposeSubjectStats.Empty
 

@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -226,17 +229,32 @@ private fun IndexDetailScreen(
             modifier = Modifier.fillMaxSize(),
             collapsingState = collapsingState,
             topBar = { progressProvider ->
-                val progress = progressProvider()
-                val iconColor = androidx.compose.ui.graphics.lerp(
-                    imageColorState.contentColor,
-                    MaterialTheme.colorScheme.onSurface,
-                    progress
-                )
+                val surfaceColor = MaterialTheme.colorScheme.surface
+                val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+                val isCollapsed by remember(progressProvider) {
+                    derivedStateOf { progressProvider() > 0.5f }
+                }
+                val iconColor = if (isCollapsed) onSurfaceColor else imageColorState.contentColor
                 BgmTopAppBar(
-                    title = uiState.data.index.title,
+                    modifier = Modifier.drawBehind {
+                        val alpha = progressProvider().coerceIn(0f, 1f)
+                        if (alpha > 0f) {
+                            drawRect(color = surfaceColor, alpha = alpha)
+                        }
+                    },
+                    titleContent = {
+                        Text(
+                            modifier = Modifier.graphicsLayer {
+                                alpha = progressProvider().coerceIn(0f, 1f)
+                            },
+                            text = uiState.data.index.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = progress),
-                        titleContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = progress),
+                        containerColor = Color.Transparent,
+                        titleContentColor = onSurfaceColor,
                         navigationIconContentColor = iconColor,
                         actionIconContentColor = iconColor.copy(alpha = 0.75f)
                     ),

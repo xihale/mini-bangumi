@@ -24,9 +24,13 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.transformations
+import coil3.size.Precision
 import coil3.size.Scale
+import coil3.size.Size
 import kotlin.math.cos
 import kotlin.math.sin
+
+private const val BLUR_MAX_DECODE_PX = 256
 
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap? {
     if (width <= 0 || height <= 0) return null
@@ -92,18 +96,19 @@ actual fun BlurImage(
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val requestModel = remember(model, placeholderMemoryCacheKey, context) {
-            if (placeholderMemoryCacheKey.isNullOrBlank()) {
-                model
-            } else if (model is ImageRequest) {
+            val builder = if (model is ImageRequest) {
                 model.newBuilder()
-                    .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                    .build()
             } else {
-                ImageRequest.Builder(context)
-                    .data(model)
-                    .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                    .build()
+                ImageRequest.Builder(context).data(model)
             }
+            if (!placeholderMemoryCacheKey.isNullOrBlank()) {
+                builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+            }
+            // 背景模糊无需原图分辨率，限制解码尺寸可大幅降低纹理显存与亮度采样拷贝开销。
+            builder
+                .size(Size(BLUR_MAX_DECODE_PX, BLUR_MAX_DECODE_PX))
+                .precision(Precision.INEXACT)
+                .build()
         }
         AsyncImage(
             model = requestModel,

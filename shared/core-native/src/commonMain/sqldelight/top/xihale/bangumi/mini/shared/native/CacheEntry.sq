@@ -77,6 +77,9 @@ SELECT COALESCE(SUM(sizeBytes), 0) FROM CacheEntry;
 countEntries:
 SELECT COUNT(*) FROM CacheEntry;
 
+selectAll:
+SELECT * FROM CacheEntry;
+
 selectAllKeys:
 SELECT cacheKey FROM CacheEntry;
 

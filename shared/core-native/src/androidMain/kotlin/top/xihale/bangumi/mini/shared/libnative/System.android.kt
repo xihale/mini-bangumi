@@ -189,6 +189,7 @@ actual object System {
         maxRequestsPerHost: Int,
         maxIdleConnections: Int,
         enableDebugEventListener: Boolean,
+        enableKeepAlivePing: Boolean,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient {
         sharedAntiSniDns.updateHosts(hosts)
@@ -196,7 +197,9 @@ actual object System {
             engine {
                 config {
                     connectionPool(getOrCreateConnectionPool(poolKey, maxIdleConnections))
-                    pingInterval(H2_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
+                    if (enableKeepAlivePing) {
+                        pingInterval(H2_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
+                    }
                     dispatcher(
                         Dispatcher().apply {
                             this.maxRequests = maxRequests

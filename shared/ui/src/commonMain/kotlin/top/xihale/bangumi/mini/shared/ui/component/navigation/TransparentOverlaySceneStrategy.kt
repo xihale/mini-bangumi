@@ -90,6 +90,7 @@ private class TransparentOverlayScene<T : Any>(
 
     private val visibility = Animatable(0f)
     private val dismissController = OverlayDismissController()
+    @kotlin.concurrent.Volatile
     private var effectsSpec: FiniteAnimationSpec<Float> = spring()
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)

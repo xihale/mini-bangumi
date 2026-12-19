@@ -158,9 +158,7 @@ class SqlDelightCacheIndexStore(
 
     override suspend fun allEntries(): List<CacheEntryMeta> = withContext(ioDispatcher) {
         runCatching {
-            queries.selectAllKeys().executeAsList().mapNotNull { key ->
-                queries.selectByKey(key).executeAsOneOrNull()?.toMeta()
-            }
+            queries.selectAll().executeAsList().map { it.toMeta() }
         }.onFailure {
             debugLog { it }
         }.getOrDefault(emptyList())
@@ -193,9 +191,7 @@ class SqlDelightCacheIndexStore(
     override suspend fun clear(): List<CacheEntryMeta> = withContext(ioDispatcher) {
         runCatching {
             queries.transactionWithResult {
-                val all = queries.selectAllKeys().executeAsList().mapNotNull { key ->
-                    queries.selectByKey(key).executeAsOneOrNull()?.toMeta()
-                }
+                val all = queries.selectAll().executeAsList().map { it.toMeta() }
                 queries.deleteAll()
                 all
             }

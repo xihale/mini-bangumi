@@ -20,16 +20,19 @@ fun TransparentBackground(
     val tileSizePx = with(LocalDensity.current) { tileSize.toPx() }
 
     Canvas(modifier = modifier) {
+        // 先铺满底色，再仅绘制交错暗格，将 GPU drawRect 指令数量减半。
+        drawRect(color = lightColor)
         val rows = (size.height / tileSizePx).toInt() + 1
         val cols = (size.width / tileSizePx).toInt() + 1
+        val tileDrawSize = Size(tileSizePx, tileSizePx)
 
         for (row in 0 until rows) {
-            for (col in 0 until cols) {
-                val isLight = (row + col) % 2 == 0
+            val startCol = if (row % 2 == 0) 1 else 0
+            for (col in startCol until cols step 2) {
                 drawRect(
-                    color = if (isLight) lightColor else darkColor,
+                    color = darkColor,
                     topLeft = Offset(x = col * tileSizePx, y = row * tileSizePx),
-                    size = Size(tileSizePx, tileSizePx)
+                    size = tileDrawSize
                 )
             }
         }

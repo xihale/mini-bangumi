@@ -115,9 +115,9 @@ object CacheDefaults {
     const val DEFAULT_L1_MAX_ENTRIES = 128
 
     /**
-     * L1 内存 LRU 最大占用字节数（16 MiB）。
+     * L1 内存 LRU 最大占用字节数（8 MiB）。
      */
-    const val DEFAULT_L1_MAX_BYTES = 16L * 1024 * 1024
+    const val DEFAULT_L1_MAX_BYTES = 8L * 1024 * 1024
 
     /**
      * L2 磁盘缓存最大条目数。

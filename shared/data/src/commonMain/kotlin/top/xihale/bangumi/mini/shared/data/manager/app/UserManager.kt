@@ -11,18 +11,19 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
+import kotlinx.atomicfu.atomic
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 @Stable
@@ -33,8 +34,9 @@ class UserManager(
     private val multiLevelCache: MultiLevelCache,
     private val personalStateStore: PersonalStateStore,
 ) : CoroutineScope by MainScope() {
-    private val seq: Long
-        get() = Clock.System.now().let { it.nanosecondsOfSecond + it.epochSeconds }
+    private val seqCounter = atomic(0L)
+
+    private fun nextSeq(): Long = seqCounter.incrementAndGet()
 
     val isLogin get() = preferenceStore.userInfo != ComposeUser.Empty
 
@@ -55,7 +57,7 @@ class UserManager(
     val userInfo: ComposeUser get() = preferenceStore.userInfo
     val userToken: ComposeAuthToken get() = preferenceStore.userToken
 
-    private val _notification = MutableStateFlow(seq)
+    private val _notification = MutableStateFlow(nextSeq())
     val notification = _notification.asStateFlow()
 
     init {
@@ -102,36 +104,44 @@ class UserManager(
      * 更新用户信息，登录信息失效会清空
      */
     suspend fun updateUserInfo() {
-        updateUserInfoImpl()
-        notificationChanged()
+        if (updateUserInfoImpl()) {
+            notificationChanged()
+        }
     }
 
     /**
-     * 刷新用户信息
+     * 并行校验会话与拉取个人信息，减少一次串行网络往返。
+     *
+     * @return 登录状态或用户信息是否实际发生变化。
      */
-    private suspend fun updateUserInfoImpl() {
-        // 通过通知接口检测是否Web登录信息是否失效
-        userRepository.fetchUserUnreadNotification().fold(
-            onFailure = {
-                if (it is ApiHttpException && it.code == 401) {
-                    preferenceStore.userToken = ComposeAuthToken.Empty
-                    preferenceStore.userInfo = ComposeUser.Empty
-                    personalStateStore.clear()
-                    runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
-                        .onFailure { error -> debugLog { error } }
-                }
-            },
-            onSuccess = {
-                // 拉取个人信息，顺便检查 Json 授权环境是否失效
-                userRepository.fetchUserProfile()
-                    .onSuccess {
-                        debugLog { "更新用户信息: ${it.copy(formHash = userInfo.formHash)}" }
+    private suspend fun updateUserInfoImpl(): Boolean = coroutineScope {
+        val beforeUser = preferenceStore.userInfo
+        // 并行请求通知接口与个人资料；若 Web 会话 401 失效则丢弃资料结果并清理登录态。
+        val unreadDeferred = async { userRepository.fetchUserUnreadNotification() }
+        val profileDeferred = async { userRepository.fetchUserProfile() }
+        val unreadResult = unreadDeferred.await()
+        val unreadFailure = unreadResult.exceptionOrNull()
+        if (unreadFailure is ApiHttpException && unreadFailure.code == 401) {
+            profileDeferred.cancel()
+            preferenceStore.userToken = ComposeAuthToken.Empty
+            preferenceStore.userInfo = ComposeUser.Empty
+            personalStateStore.clear()
+            runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
+                .onFailure { error -> debugLog { error } }
+            return@coroutineScope beforeUser != ComposeUser.Empty
+        }
 
-                        // 这里需要保留 userInfo 登录中填充的 Hash 字段
-                        preferenceStore.userInfo = it.copy(formHash = userInfo.formHash)
-                    }
+        if (unreadResult.isSuccess) {
+            profileDeferred.await().onSuccess {
+                val updated = it.copy(formHash = userInfo.formHash)
+                debugLog { "更新用户信息: $updated" }
+                preferenceStore.userInfo = updated
+                return@coroutineScope updated != beforeUser
             }
-        )
+        } else {
+            profileDeferred.cancel()
+        }
+        false
     }
 
     /**
@@ -154,6 +164,6 @@ class UserManager(
      * 通知刷新状态
      */
     private fun notificationChanged() {
-        _notification.update { seq }
+        _notification.value = nextSeq()
     }
 }

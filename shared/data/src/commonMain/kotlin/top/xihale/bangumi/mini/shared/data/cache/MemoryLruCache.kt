@@ -192,6 +192,26 @@ class MemoryLruCache(
     }
 
     /**
+     * 将 L1 内存缓存按 LRU 顺序裁剪至目标字节上限以下。
+     *
+     * @param maxTargetBytes 目标最大占用字节数（负值将被钳制为 0）。
+     * @return 实际移除的条目数。
+     */
+    fun trimToBytes(maxTargetBytes: Long): Int = synchronized(lock) {
+        val target = maxTargetBytes.coerceAtLeast(0L)
+        val iterator = entries.entries.iterator()
+        var removedCount = 0
+        while (currentBytes > target && iterator.hasNext()) {
+            val (_, eldest) = iterator.next()
+            currentBytes -= eldest.byteSize
+            evictions += 1L
+            iterator.remove()
+            removedCount += 1
+        }
+        removedCount
+    }
+
+    /**
      * 清空全部 L1 内存缓存条目。
      *
      * @return 清空前的条目数。

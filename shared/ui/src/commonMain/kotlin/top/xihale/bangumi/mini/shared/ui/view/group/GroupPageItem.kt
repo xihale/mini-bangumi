@@ -27,7 +27,7 @@ fun GroupPageItem(
         leadingContent = {
             StateImage(
                 modifier = Modifier.size(44.dp),
-                model = item.images.displayMediumImage,
+                model = item.images.displaySmallImage,
                 shape = MaterialTheme.shapes.small,
             )
         },

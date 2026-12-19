@@ -69,7 +69,7 @@ object DefaultNavTransitions {
             ContentTransform(fadeIn(SPEC_FLOAT), fadeOut(SPEC_FLOAT))
         } else {
             ContentTransform(
-                if (targetStateIsNavKey(Screen.PreviewMain::class)) fadeIn(SPEC_FLOAT) else slideIntoContainer(
+                slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
                     animationSpec = SPEC_OFFSET
                 ),

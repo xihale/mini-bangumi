@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -124,6 +126,13 @@ fun <T> StateLayout(
     }
 }
 
+private enum class StateLayoutBucket {
+    LOADING,
+    ERROR,
+    CONTENT,
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun <T> StateLayoutImpl(
     modifier: Modifier = Modifier,
@@ -136,36 +145,51 @@ private fun <T> StateLayoutImpl(
     loadingContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.(T) -> Unit,
 ) {
-    when (val status = uiState.status) {
-        PageStatus.Loading if !isPullRefreshing -> {
-            if (loadingContent != null) {
-                Box(
-                    modifier = Modifier
-                        .background(containerColor)
-                        .then(modifier),
-                    contentAlignment = contentAlignment,
-                    propagateMinConstraints = propagateMinConstraints,
-                    content = loadingContent
-                )
-            } else {
-                StateLoadingLayout()
+    val status = uiState.status
+    val bucket = when (status) {
+        PageStatus.Loading if !isPullRefreshing -> StateLayoutBucket.LOADING
+        is PageStatus.Error -> StateLayoutBucket.ERROR
+        else -> StateLayoutBucket.CONTENT
+    }
+    Crossfade(
+        targetState = bucket,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "StateLayoutTransition",
+    ) { targetBucket ->
+        when (targetBucket) {
+            StateLayoutBucket.LOADING -> {
+                if (loadingContent != null) {
+                    Box(
+                        modifier = Modifier
+                            .background(containerColor)
+                            .then(modifier),
+                        contentAlignment = contentAlignment,
+                        propagateMinConstraints = propagateMinConstraints,
+                        content = loadingContent
+                    )
+                } else {
+                    StateLoadingLayout()
+                }
             }
-        }
-        is PageStatus.Error -> StateErrorLayout(
-            message = status.message,
-            throwable = status.throwable,
-            onRefresh = onRefresh
-        )
 
-        PageStatus.Idle,
-        PageStatus.Loading -> Box(
-            modifier = Modifier
-                .background(containerColor)
-                .then(modifier),
-            contentAlignment = contentAlignment,
-            propagateMinConstraints = propagateMinConstraints
-        ) {
-            content(uiState.data)
+            StateLayoutBucket.ERROR -> {
+                val errorStatus = status as? PageStatus.Error
+                StateErrorLayout(
+                    message = errorStatus?.message.orEmpty(),
+                    throwable = errorStatus?.throwable,
+                    onRefresh = onRefresh
+                )
+            }
+
+            StateLayoutBucket.CONTENT -> Box(
+                modifier = Modifier
+                    .background(containerColor)
+                    .then(modifier),
+                contentAlignment = contentAlignment,
+                propagateMinConstraints = propagateMinConstraints
+            ) {
+                content(uiState.data)
+            }
         }
     }
 }

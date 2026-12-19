@@ -26,9 +26,9 @@ class AntiSniDns(
     private val maxCacheEntries: Int = MAX_SYSTEM_DNS_CACHE_ENTRIES,
     private val nowNanos: () -> Long = { System.nanoTime() },
 ) : Dns {
-    private val hostsMap = ConcurrentHashMap<String, List<String>>().apply {
-        putAll(initialHosts)
-    }
+    private val writeLock = Any()
+    @Volatile
+    private var hostsSnapshot: Map<String, List<String>> = initialHosts.toMap()
     private val systemDnsCache = ConcurrentHashMap<String, CacheEntry>()
 
     /**
@@ -38,19 +38,30 @@ class AntiSniDns(
      * @param ips 绑定的 IP 地址列表。
      */
     fun setHost(hostname: String, vararg ips: String) {
-        hostsMap[hostname] = ips.toList()
+        synchronized(writeLock) {
+            hostsSnapshot = hostsSnapshot + (hostname to ips.toList())
+        }
         systemDnsCache.remove(hostname.lowercase())
     }
 
     /**
-     * 批量更新 Hosts 映射表，并清空系统 DNS 缓存以确保变更立即生效。
+     * 批量更新 Hosts 映射表；仅在映射实际变化时清空系统 DNS 缓存，避免客户端懒加载误清热缓存。
      *
      * @param newHosts 新的 Hosts 映射表。
      */
     fun updateHosts(newHosts: Map<String, List<String>>) {
-        hostsMap.clear()
-        hostsMap.putAll(newHosts)
-        systemDnsCache.clear()
+        val changed = synchronized(writeLock) {
+            val next = newHosts.toMap()
+            if (next == hostsSnapshot) {
+                false
+            } else {
+                hostsSnapshot = next
+                true
+            }
+        }
+        if (changed) {
+            systemDnsCache.clear()
+        }
     }
 
     /**
@@ -59,7 +70,11 @@ class AntiSniDns(
      * @param hostname 待移除映射的域名。
      */
     fun removeHost(hostname: String) {
-        hostsMap.remove(hostname)
+        synchronized(writeLock) {
+            if (hostname in hostsSnapshot) {
+                hostsSnapshot = hostsSnapshot - hostname
+            }
+        }
         systemDnsCache.remove(hostname.lowercase())
     }
 
@@ -71,7 +86,7 @@ class AntiSniDns(
     }
 
     override fun lookup(hostname: String): List<InetAddress> {
-        val customIps = hostsMap[hostname]
+        val customIps = hostsSnapshot[hostname]
 
         // 若命中自定义 Hosts，优先解析预置 IP 列表
         if (!customIps.isNullOrEmpty()) {

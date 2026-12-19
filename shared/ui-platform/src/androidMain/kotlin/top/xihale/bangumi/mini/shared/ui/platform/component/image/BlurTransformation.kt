@@ -3,8 +3,10 @@
 package top.xihale.bangumi.mini.shared.ui.platform.component.image
 
 import android.content.Context
+import android.graphics.Bitmap.Config
 import android.graphics.Bitmap.createBitmap
 import android.graphics.Paint
+import android.os.Build
 import android.renderscript.Allocation
 import android.renderscript.Element
 import android.renderscript.RenderScript
@@ -31,9 +33,14 @@ class BlurTransformation @JvmOverloads constructor(
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        val scaledWidth = (input.width / sampling).toInt()
-        val scaledHeight = (input.height / sampling).toInt()
-        val output = createBitmap(scaledWidth, scaledHeight, requireNotNull(input.config))
+        val scaledWidth = (input.width / sampling).toInt().coerceAtLeast(1)
+        val scaledHeight = (input.height / sampling).toInt().coerceAtLeast(1)
+        val targetConfig = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && input.config == Config.HARDWARE) {
+            Config.ARGB_8888
+        } else {
+            input.config ?: Config.ARGB_8888
+        }
+        val output = createBitmap(scaledWidth, scaledHeight, targetConfig)
         output.applyCanvas {
             scale(1 / sampling, 1 / sampling)
             drawBitmap(input, 0f, 0f, paint)

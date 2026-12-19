@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,7 +54,7 @@ fun RatingBarChart(
         ),
         verticalAlignment = Alignment.Bottom
     ) {
-        val maxCount = rating.values.maxOrNull() ?: 1
+        val maxCount = remember(rating) { (rating.values.maxOrNull() ?: 1).coerceAtLeast(1) }
         val totalCount = remember(rating) { rating.values.sum() }
         val ratingMap = remember(rating) {
             rating.entries.sortedByDescending { it.key }
@@ -118,7 +117,8 @@ fun RatingBarChart(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Bottom
                     ) {
-                        BoxWithConstraints(
+                        val ratio = (count.toFloat() / maxCount).coerceIn(0f, 1f)
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
@@ -126,7 +126,7 @@ fun RatingBarChart(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(maxHeight * count / maxCount)
+                                    .fillMaxHeight(ratio)
                                     .background(MaterialTheme.colorScheme.primary)
                                     .align(Alignment.BottomCenter)
                             )

@@ -49,9 +49,9 @@ fun BgmCharacterPlaceHolder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ContentMargin)
     ) {
-        // 无限往复动画
+        // 无限往复动画（仅在 graphicsLayer 绘制阶段读取，避免每帧触发重组）
         val infiniteTransition = rememberInfiniteTransition(label = "shake")
-        val rotation by infiniteTransition.animateFloat(
+        val rotationState = infiniteTransition.animateFloat(
             initialValue = -5f,
             targetValue = 5f,
             animationSpec = infiniteRepeatable(
@@ -66,7 +66,7 @@ fun BgmCharacterPlaceHolder(
                 .width(80.dp)
                 .aspectRatio(32 / 60f)
                 .graphicsLayer {
-                    rotationZ = rotation
+                    rotationZ = rotationState.value
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 },
             alignment = horizontalSliceAlignment(

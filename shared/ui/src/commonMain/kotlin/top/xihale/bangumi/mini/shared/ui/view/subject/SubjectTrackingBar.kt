@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.view.subject
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -13,14 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -44,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
  * @param onInputChangeConfirm 输入完成回调，为空时禁止点击输入进度
  * @param inputDisabledText 禁止手动输入进度时，点击的提示信息
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SubjectTrackingBar(
     status: Int,
@@ -64,6 +70,17 @@ fun SubjectTrackingBar(
     ) {
         val inputDialogState = rememberAlertInputDialogState()
         val popupTipState = LocalPopupTipState.current
+        val haptic = LocalHapticFeedback.current
+        val targetProgress = when {
+            total > 0 -> (status / total.toFloat()).coerceIn(0f, 1f)
+            status > 0 -> 1f
+            else -> 0f
+        }
+        val animatedProgress by animateFloatAsState(
+            targetValue = targetProgress,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "TrackingProgress",
+        )
 
         BgmAlertInputDialog(
             state = inputDialogState,
@@ -101,13 +118,7 @@ fun SubjectTrackingBar(
                 trackColor = colorCollectionDoneContainer.copy(alpha = 0.5f),
                 strokeCap = StrokeCap.Square,
                 drawStopIndicator = {},
-                progress = {
-                    when {
-                        total > 0 -> status / total.toFloat()
-                        status > 0 -> 1f
-                        else -> 0f
-                    }
-                }
+                progress = { animatedProgress }
             )
             Text(
                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -125,7 +136,10 @@ fun SubjectTrackingBar(
                 .height(strokeWidth)
                 .border(ButtonDefaults.outlinedButtonBorder(), shape = MaterialTheme.shapes.small)
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onClickIncrease)
+                .clickable(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClickIncrease()
+                })
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) {

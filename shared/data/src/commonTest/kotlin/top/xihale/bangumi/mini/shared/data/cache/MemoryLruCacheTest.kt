@@ -151,4 +151,30 @@ class MemoryLruCacheTest {
         assertEquals(1, cache.clear())
         assertEquals(0L, cache.sizeBytes)
     }
+
+    @Test
+    fun trimToBytesEvictsLeastRecentlyUsedUntilTarget() {
+        var now = 1_000L
+        val cache = MemoryLruCache(maxEntries = 10, maxBytes = 100L, nowMillis = { now })
+
+        cache.put("a", "1", CacheEntryMeta(key = "a"), byteSize = 30L)
+        now += 10L
+        cache.put("b", "2", CacheEntryMeta(key = "b"), byteSize = 30L)
+        now += 10L
+        cache.put("c", "3", CacheEntryMeta(key = "c"), byteSize = 30L)
+        now += 10L
+
+        // 访问 a，使其变为最近使用，淘汰顺序应为 b -> c -> a
+        assertNotNull(cache.get("a"))
+
+        assertEquals(1, cache.trimToBytes(60L))
+        assertEquals(60L, cache.sizeBytes)
+        assertNull(cache.get("b"))
+        assertNotNull(cache.get("a"))
+        assertNotNull(cache.get("c"))
+
+        assertEquals(2, cache.trimToBytes(-10L))
+        assertEquals(0L, cache.sizeBytes)
+        assertEquals(0, cache.entryCount)
+    }
 }

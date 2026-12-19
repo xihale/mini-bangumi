@@ -139,6 +139,7 @@ class ApiClient(
             maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST,
             maxIdleConnections = IMAGE_MAX_IDLE_CONNECTIONS,
             enableDebugEventListener = false,
+            enableKeepAlivePing = false,
             block = { install(BmoPlugin) }
         )
     }
@@ -150,6 +151,11 @@ class ApiClient(
             config = config.copy(connectTimeoutMillis = 10_000L, socketTimeoutMillis = 10_000L),
             enableJsonContentNegotiation = false,
             extraTlsFragmentationDomains = if (cfBestIpHost.isNotBlank()) setOf(cfBestIpHost) else emptySet(),
+            poolKey = POOL_API_THIRD_PARTY,
+            maxRequests = THIRD_PARTY_MAX_REQUESTS,
+            maxRequestsPerHost = THIRD_PARTY_MAX_REQUESTS_PER_HOST,
+            maxIdleConnections = THIRD_PARTY_MAX_IDLE_CONNECTIONS,
+            enableKeepAlivePing = false,
         )
     }
 
@@ -179,14 +185,30 @@ class ApiClient(
 
     private val appApiKtorfit by lazy {
         createDocumentKtorfit(
-            client = createHttpClient(config, enableHttpCache = true),
+            client = createHttpClient(
+                config = config,
+                enableHttpCache = true,
+                poolKey = POOL_API_THIRD_PARTY,
+                maxRequests = THIRD_PARTY_MAX_REQUESTS,
+                maxRequestsPerHost = THIRD_PARTY_MAX_REQUESTS_PER_HOST,
+                maxIdleConnections = THIRD_PARTY_MAX_IDLE_CONNECTIONS,
+                enableKeepAlivePing = false,
+            ),
             url = WebConstant.URL_BASE_APP_API,
         )
     }
 
     private val dbApiKtorfit by lazy {
         createApiKtorfit(
-            client = createHttpClient(config, enableHttpCache = true) { installDbAuth(config) },
+            client = createHttpClient(
+                config = config,
+                enableHttpCache = true,
+                poolKey = POOL_API_THIRD_PARTY,
+                maxRequests = THIRD_PARTY_MAX_REQUESTS,
+                maxRequestsPerHost = THIRD_PARTY_MAX_REQUESTS_PER_HOST,
+                maxIdleConnections = THIRD_PARTY_MAX_IDLE_CONNECTIONS,
+                enableKeepAlivePing = false,
+            ) { installDbAuth(config) },
             url = WebConstant.URL_BASE_API_DOUBAN,
         )
     }
@@ -340,10 +362,14 @@ class ApiClient(
         const val WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS = 6_000L
         const val WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS = 8_000L
         const val POOL_API_CRITICAL = "api_critical"
+        const val POOL_API_THIRD_PARTY = "api_third_party"
         const val POOL_IMAGE = "image"
         const val CRITICAL_MAX_REQUESTS = 32
         const val CRITICAL_MAX_REQUESTS_PER_HOST = 12
         const val CRITICAL_MAX_IDLE_CONNECTIONS = 8
+        const val THIRD_PARTY_MAX_REQUESTS = 12
+        const val THIRD_PARTY_MAX_REQUESTS_PER_HOST = 4
+        const val THIRD_PARTY_MAX_IDLE_CONNECTIONS = 4
         const val BACKGROUND_MAX_REQUESTS = 16
         const val BACKGROUND_MAX_REQUESTS_PER_HOST = 4
         const val IMAGE_MAX_REQUESTS = 16
