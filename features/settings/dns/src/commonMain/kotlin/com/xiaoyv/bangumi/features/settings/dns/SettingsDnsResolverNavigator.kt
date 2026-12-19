@@ -16,6 +16,7 @@ val settingsDnsResolverModule = module {
         navigation<Screen.DnsResolver> { key ->
             SettingsDnsResolverRoute(
                 viewModel = koinViewModel(),
+                onNavUp = { navigator.navigateUp() },
                 onNavScreen = { navigator.navigate(it) },
             )
         }
