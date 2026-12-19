@@ -1,11 +1,12 @@
 package top.xihale.bangumi.mini.shared.ui.component.navigation
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -19,12 +20,8 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 
-private const val OVERLAY_ENTER_DURATION = 220
-private const val OVERLAY_EXIT_DURATION = 180
-private val OverlayEnterEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
-
 /**
- * 透明覆盖层关闭控制器，允许覆盖页在手势拖拽完成退出动画后跳过场景默认的淡出动画。
+ * 透明覆盖层关闭控制器，允许覆盖页在原生手势完成退出后跳过场景默认的淡出动画。
  */
 @Stable
 class OverlayDismissController {
@@ -32,7 +29,7 @@ class OverlayDismissController {
         private set
 
     /**
-     * 标记当前覆盖层已通过交互手势完成退出动画，导航退栈时无需重复执行退场动画。
+     * 标记当前覆盖层已通过交互手势完成退场，导航退栈时无需重复执行淡出动画。
      */
     fun skipExitAnimation() {
         alreadyDismissed = true
@@ -46,7 +43,7 @@ val LocalOverlayDismissController = staticCompositionLocalOf<OverlayDismissContr
 
 /**
  * 透明覆盖层场景策略：让标记了 [overlay] 元数据的页面直接叠加渲染在底层页面之上，
- * 且不创建独立的 Android Dialog 窗口，从而在拖拽返回时实时透出底层页面并保持系统栏与手势一致。
+ * 以便 Material 3 滑动返回和系统预测性返回手势实时透出底层页面。
  *
  * @param T 导航路由键类型。
  */
@@ -76,7 +73,7 @@ class TransparentOverlaySceneStrategy<T : Any> : SceneStrategy<T> {
 }
 
 /**
- * 透明覆盖层 [OverlayScene] 实现。
+ * 透明覆盖层 [OverlayScene] 实现，进退场曲线直接使用 [MaterialTheme.motionScheme]。
  *
  * @param key 场景唯一标识。
  * @param entry 当前覆盖层页面条目。
@@ -93,16 +90,13 @@ private class TransparentOverlayScene<T : Any>(
 
     private val visibility = Animatable(0f)
     private val dismissController = OverlayDismissController()
+    private var effectsSpec: FiniteAnimationSpec<Float> = spring()
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override val content: @Composable () -> Unit = {
+        effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         LaunchedEffect(Unit) {
-            visibility.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = OVERLAY_ENTER_DURATION,
-                    easing = OverlayEnterEasing,
-                ),
-            )
+            visibility.animateTo(targetValue = 1f, animationSpec = effectsSpec)
         }
 
         CompositionLocalProvider(LocalOverlayDismissController provides dismissController) {
@@ -118,13 +112,7 @@ private class TransparentOverlayScene<T : Any>(
 
     override suspend fun onRemove() {
         if (!dismissController.alreadyDismissed) {
-            visibility.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = OVERLAY_EXIT_DURATION,
-                    easing = FastOutLinearInEasing,
-                ),
-            )
+            visibility.animateTo(targetValue = 0f, animationSpec = effectsSpec)
         }
     }
 

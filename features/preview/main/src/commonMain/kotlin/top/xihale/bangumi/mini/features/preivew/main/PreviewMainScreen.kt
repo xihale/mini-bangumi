@@ -1,20 +1,13 @@
 package top.xihale.bangumi.mini.features.preivew.main
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,14 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -59,10 +58,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImagePainter
 import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.CoilZoomState
 import com.github.panpf.zoomimage.rememberCoilZoomState
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -99,29 +104,21 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.sign
+import kotlin.math.hypot
+import kotlin.math.min
 
-private const val DISMISS_DURATION_MS = 200
-private const val DISMISS_SCALE_TARGET = 0.80f
-private const val DISMISS_DRAG_FRACTION_DIVISOR = 0.45f
-private const val DISMISS_SECONDARY_FOLLOW = 0.15f
-private const val DISMISS_FLING_DISTANCE_RATIO = 0.65f
-private const val DISMISS_TOP_BAR_FADE_FACTOR = 3f
 private const val ZOOM_SCALE_EPSILON = 1.02f
-private const val AXIS_LOCK_RATIO = 1.1f
+private const val DISMISS_PROGRESS_DIVISOR = 0.55f
+private const val DISMISS_MIN_SCALE = 0.80f
+private const val DISMISS_FLING_DIRECTION_BLEND = 0.12f
+private const val DISMISS_EXIT_TRAVEL_RATIO = 0.65f
+private const val PREDICTIVE_BACK_MIN_SCALE = 0.90f
+private const val TOP_BAR_FADE_FACTOR = 2.8f
+private const val TOP_BAR_SCRIM_ALPHA = 0.45f
+private const val VERTICAL_ENTRY_LOCK_RATIO = 1.05f
 
-private val DismissDistanceThreshold = 110.dp
-private val DismissVelocityThreshold = 850.dp
-private val DismissEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
-
-/**
- * 拖拽返回手势轴向。
- */
-private enum class DismissAxis {
-    Horizontal,
-    Vertical,
-}
+private val DismissDistanceThreshold = 96.dp
+private val DismissVelocityThreshold = 680.dp
 
 /**
  * 图片预览路由入口。
@@ -160,15 +157,19 @@ fun PreviewMainRoute(
 }
 
 /**
- * 图片预览主界面，支持：
- * - 单图左右滑动返回，多图（带左右翻页）上下滑动返回；
- * - 拖拽过程实时缩放图片并淡出黑色背景，透出底层页面；
- * - 长按弹出底部操作面板（保存、分享、设置壁纸、复制链接、在浏览器中打开）。
+ * 图片预览主界面：
+ * - 单图支持 **360° 自由二维拖拽**返回（任意斜向/上下/左右均可），同步缩放与淡出背景透出底层页面；
+ * - 多图保留 [HorizontalPager] 左右翻页，纵向起手后同样进入自由二维拖拽返回；
+ * - 拖拽位移直接写入同步状态并仅在 `graphicsLayer` 读取（零逐帧重组、零逐帧协程）；
+ * - 释放回弹与飞出使用 Material 3 [MaterialTheme.motionScheme]；
+ * - 系统边缘返回接入 [NavigationBackHandler] 无缝衔接进度动画，消除闪屏；
+ * - 长按弹出无顶部拖拽条的 Material 3 原生 [BottomSheetDialog]（`ModalBottomSheet`）与 [ListItem]。
  *
  * @param uiState 页面 UI 状态。
  * @param onUiEvent 导航类 UI 事件回调。
  * @param onActionEvent 业务动作事件回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PreviewMainScreen(
     uiState: UiState<PreviewMainState>,
@@ -177,202 +178,123 @@ private fun PreviewMainScreen(
 ) {
     val overlayDismissController = LocalOverlayDismissController.current
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val actionSheetState = rememberSheetDialogState()
+    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
-    val isPagerMode = uiState.data.items.size > 1
-    val dismissAxis = if (isPagerMode) DismissAxis.Vertical else DismissAxis.Horizontal
-    val currentZoomStateProvider = remember { mutableStateOf<() -> CoilZoomState?>({ null }) }
+    val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
+    val backExitAnim = remember { Animatable(0f) }
+    var isBackAnimating by remember { mutableStateOf(false) }
+    var lastBackProgress by remember { mutableFloatStateOf(0f) }
+    var lastBackEdge by remember { mutableIntStateOf(NavigationEvent.EDGE_NONE) }
 
-    var containerWidthPx by remember { mutableIntStateOf(0) }
-    var containerHeightPx by remember { mutableIntStateOf(0) }
-    var isDragging by remember { mutableStateOf(false) }
-    var isDismissing by remember { mutableStateOf(false) }
-
-    val dragOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    val dismissProgress = remember { Animatable(0f) }
-    val contentAlpha = remember { Animatable(1f) }
-
-    val distanceThresholdPx = with(density) { DismissDistanceThreshold.toPx() }
-    val velocityThresholdPx = with(density) { DismissVelocityThreshold.toPx() }
-
-    val currentOnUiEvent by rememberUpdatedState(onUiEvent)
-    val currentDismissAxis by rememberUpdatedState(dismissAxis)
-
-    val containerDimPx = if (dismissAxis == DismissAxis.Horizontal) {
-        containerWidthPx.toFloat()
-    } else {
-        containerHeightPx.toFloat()
-    }
-    val primaryOffset = if (dismissAxis == DismissAxis.Horizontal) {
-        dragOffset.value.x
-    } else {
-        dragOffset.value.y
-    }
-    val dragFraction = if (containerDimPx > 0f) {
-        (abs(primaryOffset) / (containerDimPx * DISMISS_DRAG_FRACTION_DIVISOR)).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val effectiveProgress = max(dragFraction, dismissProgress.value)
-    val backdropAlpha = (1f - effectiveProgress).coerceIn(0f, 1f)
-    val imageScale = lerp(1f, DISMISS_SCALE_TARGET, effectiveProgress)
-    val topBarAlpha = if (isDragging || isDismissing) {
-        (1f - effectiveProgress * DISMISS_TOP_BAR_FADE_FACTOR).coerceIn(0f, 1f)
-    } else {
-        1f
+    val inProgressTransition = backEventState.transitionState as? NavigationEventTransitionState.InProgress
+    if (inProgressTransition != null) {
+        lastBackProgress = inProgressTransition.latestEvent.progress.coerceIn(0f, 1f)
+        lastBackEdge = inProgressTransition.latestEvent.swipeEdge
     }
 
-    fun triggerDismiss(velocity: Float) {
-        if (isDismissing) return
-        isDismissing = true
-        isDragging = false
-        scope.launch {
-            val currentOffset = dragOffset.value
-            val primary = if (currentDismissAxis == DismissAxis.Horizontal) currentOffset.x else currentOffset.y
-            val direction = when {
-                primary != 0f -> sign(primary)
-                velocity != 0f -> sign(velocity)
-                else -> 1f
-            }
-            val dim = if (currentDismissAxis == DismissAxis.Horizontal) {
-                containerWidthPx.toFloat()
+    val effectiveBackProgress: () -> Float = remember(backEventState) {
+        {
+            if (isBackAnimating) {
+                backExitAnim.value
             } else {
-                containerHeightPx.toFloat()
-            }.coerceAtLeast(distanceThresholdPx * 2f)
-            val targetPrimary = direction * max(abs(primary), dim * DISMISS_FLING_DISTANCE_RATIO)
-            val targetOffset = if (currentDismissAxis == DismissAxis.Horizontal) {
-                Offset(targetPrimary, currentOffset.y)
-            } else {
-                Offset(currentOffset.x, targetPrimary)
+                (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
+                    ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: 0f
             }
-
-            dismissProgress.snapTo(dragFraction)
-            coroutineScope {
-                launch {
-                    dragOffset.animateTo(
-                        targetValue = targetOffset,
-                        animationSpec = tween(DISMISS_DURATION_MS, easing = DismissEasing),
-                    )
-                }
-                launch {
-                    dismissProgress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(DISMISS_DURATION_MS, easing = FastOutLinearInEasing),
-                    )
-                }
-                launch {
-                    contentAlpha.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(DISMISS_DURATION_MS, easing = FastOutLinearInEasing),
-                    )
-                }
-            }
-            overlayDismissController?.skipExitAnimation()
-            currentOnUiEvent(PreviewMainEvent.UI.OnNavUp)
         }
     }
 
-    fun snapBack() {
-        isDragging = false
-        scope.launch {
-            dragOffset.animateTo(
-                targetValue = Offset.Zero,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-        }
+    NavigationBackHandler(
+        state = backEventState,
+        isBackEnabled = !actionSheetState.showing && !isBackAnimating,
+        onBackCancelled = {
+            if (lastBackProgress > 0f) {
+                isBackAnimating = true
+                scope.launch {
+                    backExitAnim.snapTo(lastBackProgress)
+                    backExitAnim.animateTo(targetValue = 0f, animationSpec = defaultSpatialSpec)
+                    lastBackProgress = 0f
+                    isBackAnimating = false
+                }
+            }
+        },
+        onBackCompleted = {
+            isBackAnimating = true
+            val startProgress = lastBackProgress
+            scope.launch {
+                backExitAnim.snapTo(startProgress)
+                backExitAnim.animateTo(targetValue = 1f, animationSpec = fastEffectsSpec)
+                overlayDismissController?.skipExitAnimation()
+                onUiEvent(PreviewMainEvent.UI.OnNavUp)
+            }
+        },
+    )
+
+    val dismissByGesture = {
+        overlayDismissController?.skipExitAnimation()
+        onUiEvent(PreviewMainEvent.UI.OnNavUp)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged {
-                containerWidthPx = it.width
-                containerHeightPx = it.height
-            },
-    ) {
+    val openActionSheet = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        actionSheetState.show()
+    }
+
+    val dragProgressRef = remember { mutableStateOf<() -> Float>({ 0f }) }
+    val currentProgress: () -> Float = remember(effectiveBackProgress) {
+        { maxOf(dragProgressRef.value(), effectiveBackProgress()) }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 黑色背景层：随拖拽/边缘返回进度实时淡出，透出底层真实页面
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = backdropAlpha }
+                .graphicsLayer { alpha = (1f - currentProgress()).coerceIn(0f, 1f) }
                 .background(Color.Black),
         )
 
-        Box(
+        // 内容层：显式透明容器色，避免遮挡底层页面
+        StateLayout(
             modifier = Modifier
                 .fillMaxSize()
-                .swipeToDismiss(
-                    axis = dismissAxis,
-                    enabled = !isDismissing && !actionSheetState.showing,
-                    isZoomed = { currentZoomStateProvider.value().isZoomed() },
-                    onDragStart = { initialOffset ->
-                        isDragging = true
-                        scope.launch {
-                            dragOffset.snapTo(initialOffset)
-                        }
-                    },
-                    onDrag = { totalOffset ->
-                        scope.launch {
-                            dragOffset.snapTo(totalOffset)
-                        }
-                    },
-                    onDragCancel = ::snapBack,
-                    onDragEnd = { primaryVelocity ->
-                        val offset = if (currentDismissAxis == DismissAxis.Horizontal) {
-                            dragOffset.value.x
-                        } else {
-                            dragOffset.value.y
-                        }
-                        val shouldDismiss = abs(offset) > distanceThresholdPx ||
-                            (abs(primaryVelocity) > velocityThresholdPx && sign(primaryVelocity) == sign(offset))
-                        if (shouldDismiss) {
-                            triggerDismiss(primaryVelocity)
-                        } else {
-                            snapBack()
-                        }
-                    },
-                )
                 .graphicsLayer {
-                    val offset = dragOffset.value
-                    if (currentDismissAxis == DismissAxis.Horizontal) {
-                        translationX = offset.x
-                        translationY = offset.y * DISMISS_SECONDARY_FOLLOW
-                    } else {
-                        translationY = offset.y
-                        translationX = offset.x * DISMISS_SECONDARY_FOLLOW
+                    val backProgress = effectiveBackProgress()
+                    if (backProgress > 0f) {
+                        val pivotX = when (lastBackEdge) {
+                            NavigationEvent.EDGE_LEFT -> 0.85f
+                            NavigationEvent.EDGE_RIGHT -> 0.15f
+                            else -> 0.5f
+                        }
+                        val scale = lerp(1f, PREDICTIVE_BACK_MIN_SCALE, backProgress)
+                        transformOrigin = TransformOrigin(pivotX, 0.5f)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = (1f - backProgress).coerceIn(0f, 1f)
                     }
-                    scaleX = imageScale
-                    scaleY = imageScale
-                    alpha = contentAlpha.value
                 },
-        ) {
-            StateLayout(
-                modifier = Modifier.fillMaxSize(),
-                onRefresh = { onActionEvent(PreviewMainEvent.Action.OnRefresh(it)) },
-                uiState = uiState,
-                loadingContent = { PreviewLoadingSkeleton() },
-            ) { state ->
-                PreviewMainScreenContent(
-                    state = state,
-                    onRegisterZoomStateProvider = { currentZoomStateProvider.value = it },
-                    onLongPress = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        actionSheetState.show()
-                    },
-                    onUiEvent = onUiEvent,
-                    onActionEvent = onActionEvent,
-                )
-            }
+            containerColor = Color.Transparent,
+            onRefresh = { onActionEvent(PreviewMainEvent.Action.OnRefresh(it)) },
+            uiState = uiState,
+            loadingContent = { PreviewLoadingSkeleton() },
+        ) { state ->
+            PreviewMainScreenContent(
+                state = state,
+                gesturesEnabled = !actionSheetState.showing && !isBackAnimating,
+                onRegisterProgressProvider = { dragProgressRef.value = it },
+                onLongPress = openActionSheet,
+                onDismissByGesture = dismissByGesture,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
+            )
         }
 
         PreviewTopBarOverlay(
             title = uiState.data.title,
             contextMenus = uiState.data.contextMenus,
-            alpha = topBarAlpha,
+            progressProvider = currentProgress,
             onOptionClick = { tab -> dispatchPreviewMenuAction(tab.type, onActionEvent) },
             onNavigationClick = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
         )
@@ -389,29 +311,321 @@ private fun PreviewMainScreen(
 }
 
 /**
- * 顶部透明操作栏及渐变遮罩，保证浅色图片上图标与页码清晰可见，拖拽时同步淡出。
+ * 预览内容区：
+ * - 单图无横向翻页绑定，启用全向自由二维拖拽返回；
+ * - 多图使用 [HorizontalPager] 横向翻页，纵向起手后进入自由二维拖拽返回。
+ *
+ * @param state 预览状态数据。
+ * @param gesturesEnabled 是否允许拖拽返回手势。
+ * @param onRegisterProgressProvider 注册当前拖拽进度读取器（0f..1f）。
+ * @param onLongPress 长按图片回调。
+ * @param onDismissByGesture 拖拽返回触发回调。
+ * @param onUiEvent 导航类 UI 事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
+@Composable
+private fun PreviewMainScreenContent(
+    state: PreviewMainState,
+    gesturesEnabled: Boolean,
+    onRegisterProgressProvider: (() -> Float) -> Unit,
+    onLongPress: () -> Unit,
+    onDismissByGesture: () -> Unit,
+    onUiEvent: (PreviewMainEvent.UI) -> Unit,
+    onActionEvent: (PreviewMainEvent.Action) -> Unit,
+) {
+    if (state.items.isEmpty()) return
+
+    if (state.items.size == 1) {
+        val zoomState = rememberCoilZoomState()
+        val isZoomed by remember { derivedStateOf { zoomState.isZoomed() } }
+
+        Free2dDismissContainer(
+            requireVerticalStart = false,
+            enabled = gesturesEnabled && !isZoomed,
+            onRegisterProgressProvider = onRegisterProgressProvider,
+            onDismiss = onDismissByGesture,
+        ) {
+            PreviewImagePage(
+                model = state.items.first(),
+                zoomState = zoomState,
+                onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
+                onLongPress = onLongPress,
+            )
+        }
+        return
+    }
+
+    val initialPage = state.index.coerceIn(0, state.items.lastIndex)
+    val pagerState = rememberPagerState(initialPage = initialPage) { state.items.size }
+    val zoomStates = remember { mutableStateMapOf<Int, CoilZoomState>() }
+    val isCurrentPageZoomed by remember {
+        derivedStateOf { zoomStates[pagerState.currentPage].isZoomed() }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect {
+            onActionEvent(PreviewMainEvent.Action.OnPageSelected(it))
+        }
+    }
+
+    Free2dDismissContainer(
+        requireVerticalStart = true,
+        enabled = gesturesEnabled && !isCurrentPageZoomed,
+        onRegisterProgressProvider = onRegisterProgressProvider,
+        onDismiss = onDismissByGesture,
+    ) {
+        HorizontalPager(
+            modifier = Modifier.fillMaxSize(),
+            state = pagerState,
+        ) { page ->
+            val zoomState = rememberCoilZoomState()
+            DisposableEffect(page, zoomState) {
+                zoomStates[page] = zoomState
+                onDispose { zoomStates.remove(page) }
+            }
+            PreviewImagePage(
+                model = state.items[page],
+                zoomState = zoomState,
+                onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
+                onLongPress = onLongPress,
+            )
+        }
+    }
+}
+
+/**
+ * 360° 自由二维拖拽返回容器（类似 Telegram / Google 相册 / Android 原生相片查看器）：
+ * - 拖拽时同步写入 `rawDragOffset`（零逐帧协程），仅在 `graphicsLayer` 阶段读取（零逐帧重组）；
+ * - 释放后使用 Material 3 [MaterialTheme.motionScheme] 执行平滑飞出淡出或无抖动弹簧复位；
+ * - 多指触控、已放大平移、点击与长按均不会被抢占。
+ *
+ * @param requireVerticalStart 是否要求纵向起手才进入自由二维拖拽（多图翻页模式设为 `true`）。
+ * @param enabled 是否启用拖拽返回手势。
+ * @param onRegisterProgressProvider 注册当前拖拽进度读取器（0f..1f）。
+ * @param onDismiss 退出动画完成回调。
+ * @param content 预览内容。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Free2dDismissContainer(
+    requireVerticalStart: Boolean,
+    enabled: Boolean,
+    onRegisterProgressProvider: (() -> Float) -> Unit,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val distanceThresholdPx = with(density) { DismissDistanceThreshold.toPx() }
+    val velocityThresholdPx = with(density) { DismissVelocityThreshold.toPx() }
+    val defaultSpatialOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Offset>()
+    val fastSpatialOffsetSpec = MaterialTheme.motionScheme.fastSpatialSpec<Offset>()
+    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
+    var containerMinDimPx by remember { mutableFloatStateOf(0f) }
+    var rawDragOffset by remember { mutableStateOf(Offset.Zero) }
+    var isDragging by remember { mutableStateOf(false) }
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val animOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val exitFadeAnim = remember { Animatable(0f) }
+
+    val currentOffset: () -> Offset = remember {
+        { if (isDragging) rawDragOffset else animOffset.value }
+    }
+
+    val currentProgress: () -> Float = remember {
+        {
+            if (isDismissing) {
+                exitFadeAnim.value
+            } else if (containerMinDimPx <= 0f) {
+                0f
+            } else {
+                val offset = currentOffset()
+                val dist = hypot(offset.x, offset.y)
+                (dist / (containerMinDimPx * DISMISS_PROGRESS_DIVISOR)).coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    DisposableEffect(currentProgress) {
+        onRegisterProgressProvider(currentProgress)
+        onDispose { onRegisterProgressProvider { 0f } }
+    }
+
+    val currentEnabled by rememberUpdatedState(enabled && !isDismissing)
+    val currentRequireVertical by rememberUpdatedState(requireVerticalStart)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    fun animateReset(from: Offset) {
+        isDragging = false
+        scope.launch {
+            animOffset.snapTo(from)
+            animOffset.animateTo(Offset.Zero, animationSpec = defaultSpatialOffsetSpec)
+            rawDragOffset = Offset.Zero
+        }
+    }
+
+    fun animateDismiss(from: Offset, velocity: Offset) {
+        isDragging = false
+        isDismissing = true
+        val startProgress = if (containerMinDimPx > 0f) {
+            (hypot(from.x, from.y) / (containerMinDimPx * DISMISS_PROGRESS_DIVISOR)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val blendedDir = Offset(
+            x = from.x + velocity.x * DISMISS_FLING_DIRECTION_BLEND,
+            y = from.y + velocity.y * DISMISS_FLING_DIRECTION_BLEND,
+        )
+        val dirLen = hypot(blendedDir.x, blendedDir.y)
+        val unitX = if (dirLen > 1f) blendedDir.x / dirLen else 0f
+        val unitY = if (dirLen > 1f) blendedDir.y / dirLen else 1f
+        val travel = containerMinDimPx.coerceAtLeast(distanceThresholdPx * 3f) * DISMISS_EXIT_TRAVEL_RATIO
+        val targetOffset = Offset(from.x + unitX * travel, from.y + unitY * travel)
+
+        scope.launch {
+            animOffset.snapTo(from)
+            exitFadeAnim.snapTo(startProgress)
+            coroutineScope {
+                launch { animOffset.animateTo(targetOffset, animationSpec = fastSpatialOffsetSpec) }
+                launch { exitFadeAnim.animateTo(1f, animationSpec = fastEffectsSpec) }
+            }
+            currentOnDismiss()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { size ->
+                containerMinDimPx = min(size.width, size.height).toFloat()
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!currentEnabled) return@awaitEachGesture
+
+                    val pointerId = down.id
+                    val velocityTracker = VelocityTracker()
+                    velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                    var totalDrag = Offset.Zero
+                    var locked = false
+                    var cancelled = false
+                    val touchSlop = viewConfiguration.touchSlop
+
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        if (event.changes.count { it.pressed } > 1) {
+                            cancelled = true
+                            break
+                        }
+
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) {
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            break
+                        }
+
+                        if (!locked) {
+                            if (!currentEnabled || change.isConsumed) {
+                                cancelled = true
+                                break
+                            }
+                            val delta = change.positionChange()
+                            totalDrag += delta
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+
+                            if (currentRequireVertical) {
+                                if (abs(totalDrag.y) > touchSlop && abs(totalDrag.y) > abs(totalDrag.x) * VERTICAL_ENTRY_LOCK_RATIO) {
+                                    locked = true
+                                    isDragging = true
+                                    rawDragOffset = totalDrag
+                                    change.consume()
+                                } else if (abs(totalDrag.x) > touchSlop && abs(totalDrag.x) > abs(totalDrag.y) * VERTICAL_ENTRY_LOCK_RATIO) {
+                                    cancelled = true
+                                    break
+                                }
+                            } else if (hypot(totalDrag.x, totalDrag.y) > touchSlop) {
+                                locked = true
+                                isDragging = true
+                                rawDragOffset = totalDrag
+                                change.consume()
+                            }
+                        } else {
+                            val delta = change.positionChange()
+                            totalDrag += delta
+                            rawDragOffset = totalDrag
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            change.consume()
+                        }
+                    }
+
+                    if (locked) {
+                        if (cancelled) {
+                            animateReset(totalDrag)
+                        } else {
+                            val vel = velocityTracker.calculateVelocity()
+                            val velocity = Offset(vel.x, vel.y)
+                            val dist = hypot(totalDrag.x, totalDrag.y)
+                            val velMag = hypot(velocity.x, velocity.y)
+                            val dot = totalDrag.x * velocity.x + totalDrag.y * velocity.y
+                            val radialVel = if (dist > 1f) dot / dist else velMag
+                            val pullingBack = radialVel < -velocityThresholdPx * 0.5f
+                            val shouldDismiss = !pullingBack && (dist > distanceThresholdPx || velMag > velocityThresholdPx)
+                            if (shouldDismiss) {
+                                animateDismiss(totalDrag, velocity)
+                            } else {
+                                animateReset(totalDrag)
+                            }
+                        }
+                    }
+                }
+            }
+            .graphicsLayer {
+                val offset = currentOffset()
+                val progress = currentProgress()
+                val scale = lerp(1f, DISMISS_MIN_SCALE, progress)
+                translationX = offset.x
+                translationY = offset.y
+                scaleX = scale
+                scaleY = scale
+                if (isDismissing) {
+                    alpha = (1f - progress).coerceIn(0f, 1f)
+                }
+            },
+    ) {
+        content()
+    }
+}
+
+/**
+ * 顶部透明操作栏及渐变遮罩，随滑返进度在 `graphicsLayer` 内实时淡出。
  *
  * @param title 标题文本（多图模式下显示页码）。
  * @param contextMenus 右上角下拉菜单项。
- * @param alpha 当前透明度。
+ * @param progressProvider 当前滑动返回进度（0f..1f）。
  * @param onOptionClick 菜单点击回调。
  * @param onNavigationClick 返回按钮点击回调。
  */
 @Composable
 private fun PreviewTopBarOverlay(
     title: String,
-    contextMenus: kotlinx.collections.immutable.PersistentList<ComposeTextTab<Int>>,
-    alpha: Float,
+    contextMenus: PersistentList<ComposeTextTab<Int>>,
+    progressProvider: () -> Float,
     onOptionClick: (ComposeTextTab<Int>) -> Unit,
     onNavigationClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { this.alpha = alpha }
+            .graphicsLayer {
+                alpha = (1f - progressProvider() * TOP_BAR_FADE_FACTOR).coerceIn(0f, 1f)
+            }
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                    colors = listOf(Color.Black.copy(alpha = TOP_BAR_SCRIM_ALPHA), Color.Transparent),
                 ),
             ),
     ) {
@@ -449,76 +663,6 @@ private fun PreviewLoadingSkeleton() {
                 .aspectRatio(4f / 3f),
             shape = MaterialTheme.shapes.extraSmall,
             color = Color.White.copy(alpha = 0.08f),
-        )
-    }
-}
-
-/**
- * 图片预览内容区：单图直接渲染以支持横向拖拽返回，多图使用 [HorizontalPager] 以支持左右翻页和纵向拖拽返回。
- *
- * @param state 预览状态数据。
- * @param onRegisterZoomStateProvider 注册获取当前显示页 [CoilZoomState] 的回调。
- * @param onLongPress 长按图片回调。
- * @param onUiEvent 导航类 UI 事件回调。
- * @param onActionEvent 业务动作事件回调。
- */
-@Composable
-private fun PreviewMainScreenContent(
-    state: PreviewMainState,
-    onRegisterZoomStateProvider: (() -> CoilZoomState?) -> Unit,
-    onLongPress: () -> Unit,
-    onUiEvent: (PreviewMainEvent.UI) -> Unit,
-    onActionEvent: (PreviewMainEvent.Action) -> Unit,
-) {
-    if (state.items.isEmpty()) return
-
-    if (state.items.size == 1) {
-        val zoomState = rememberCoilZoomState()
-        DisposableEffect(zoomState) {
-            onRegisterZoomStateProvider { zoomState }
-            onDispose { onRegisterZoomStateProvider { null } }
-        }
-        PreviewImagePage(
-            model = state.items.first(),
-            zoomState = zoomState,
-            onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
-            onLongPress = onLongPress,
-        )
-        return
-    }
-
-    val initialPage = state.index.coerceIn(0, state.items.lastIndex)
-    val pagerState = rememberPagerState(initialPage = initialPage) {
-        state.items.size
-    }
-    val zoomStates = remember { mutableStateMapOf<Int, CoilZoomState>() }
-
-    DisposableEffect(pagerState) {
-        onRegisterZoomStateProvider { zoomStates[pagerState.currentPage] }
-        onDispose { onRegisterZoomStateProvider { null } }
-    }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
-            .collect {
-                onActionEvent(PreviewMainEvent.Action.OnPageSelected(it))
-            }
-    }
-
-    HorizontalPager(
-        modifier = Modifier.fillMaxSize(),
-        state = pagerState,
-    ) { page ->
-        val zoomState = rememberCoilZoomState()
-        DisposableEffect(page, zoomState) {
-            zoomStates[page] = zoomState
-            onDispose { zoomStates.remove(page) }
-        }
-        PreviewImagePage(
-            model = state.items[page],
-            zoomState = zoomState,
-            onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
-            onLongPress = onLongPress,
         )
     }
 }
@@ -568,7 +712,7 @@ private fun PreviewImagePage(
 }
 
 /**
- * 长按图片弹出的底部操作菜单。
+ * 长按图片弹出的 Material 3 原生底部操作菜单（无顶部拖拽条，`ModalBottomSheet` + [ListItem]）。
  *
  * @param state 底部弹窗状态。
  * @param options 菜单选项列表。
@@ -577,62 +721,36 @@ private fun PreviewImagePage(
 @Composable
 private fun PreviewActionBottomSheet(
     state: BottomSheetDialogState,
-    options: kotlinx.collections.immutable.PersistentList<ComposeTextTab<Int>>,
+    options: PersistentList<ComposeTextTab<Int>>,
     onOptionClick: (ComposeTextTab<Int>) -> Unit,
 ) {
     BottomSheetDialog(
         state = state,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = null,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = ContentMargin),
+                .padding(top = ContentMarginHalf, bottom = ContentMargin),
         ) {
             options.fastForEach { option ->
-                PreviewActionSheetItem(
-                    icon = previewMenuIcon(option.type),
-                    label = option.displayText(),
-                    onClick = { onOptionClick(option) },
-                )
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOptionClick(option) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        Icon(
+                            imageVector = vectorResource(previewMenuIcon(option.type)),
+                            contentDescription = null,
+                        )
+                    },
+                ) {
+                    Text(text = option.displayText())
+                }
             }
         }
-    }
-}
-
-/**
- * 底部操作菜单单行项。
- *
- * @param icon 选项图标资源。
- * @param label 选项文案。
- * @param onClick 点击回调。
- */
-@Composable
-private fun PreviewActionSheetItem(
-    icon: DrawableResource,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = ContentMargin, vertical = ContentMargin - ContentMarginHalf / 2),
-        horizontalArrangement = Arrangement.spacedBy(ContentMargin),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            modifier = Modifier.size(22.dp),
-            imageVector = vectorResource(icon),
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
 
@@ -670,112 +788,12 @@ private fun dispatchPreviewMenuAction(
 }
 
 /**
- * 判断当前图片是否已被用户放大（仅在未放大状态下允许拖拽返回，避免与缩放平移手势冲突）。
+ * 判断当前图片是否已被用户放大（仅在未放大状态下启用拖拽返回手势）。
  */
 private fun CoilZoomState?.isZoomed(): Boolean {
     val state = this ?: return false
     return state.zoomable.userTransform.scaleX > ZOOM_SCALE_EPSILON ||
         state.zoomable.userTransform.scaleY > ZOOM_SCALE_EPSILON
-}
-
-/**
- * 为图片预览容器添加指定轴向的拖拽返回手势识别：
- * 在 `PointerEventPass.Main` 阶段运行，不抢占子节点的双指缩放、已放大平移、点击、长按及非返回轴向的翻页手势。
- *
- * @param axis 触发返回的拖拽轴向。
- * @param enabled 是否启用拖拽返回。
- * @param isZoomed 当前图片是否处于放大状态。
- * @param onDragStart 开始锁定返回手势回调，传入初始位移。
- * @param onDrag 拖拽增量回调。
- * @param onDragCancel 拖拽被中断（如多指缩放）回调。
- * @param onDragEnd 拖拽结束回调，传入返回轴向速度。
- */
-@Composable
-private fun Modifier.swipeToDismiss(
-    axis: DismissAxis,
-    enabled: Boolean,
-    isZoomed: () -> Boolean,
-    onDragStart: (Offset) -> Unit,
-    onDrag: (Offset) -> Unit,
-    onDragCancel: () -> Unit,
-    onDragEnd: (Float) -> Unit,
-): Modifier {
-    val currentAxis by rememberUpdatedState(axis)
-    val currentEnabled by rememberUpdatedState(enabled)
-    val currentIsZoomed by rememberUpdatedState(isZoomed)
-    val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
-    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
-
-    return pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (!currentEnabled || currentIsZoomed()) return@awaitEachGesture
-
-            val pointerId = down.id
-            val velocityTracker = VelocityTracker()
-            velocityTracker.addPosition(down.uptimeMillis, down.position)
-
-            var totalDrag = Offset.Zero
-            var locked = false
-            var cancelled = false
-            val touchSlop = viewConfiguration.touchSlop
-
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
-                val pressedCount = event.changes.count { it.pressed }
-                if (pressedCount > 1) {
-                    cancelled = true
-                    break
-                }
-
-                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                if (!change.pressed) {
-                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                    break
-                }
-
-                if (!locked) {
-                    if (!currentEnabled || change.isConsumed || currentIsZoomed()) {
-                        cancelled = true
-                        break
-                    }
-                    val delta = change.positionChange()
-                    totalDrag += delta
-                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-
-                    val primary = if (currentAxis == DismissAxis.Horizontal) abs(totalDrag.x) else abs(totalDrag.y)
-                    val secondary = if (currentAxis == DismissAxis.Horizontal) abs(totalDrag.y) else abs(totalDrag.x)
-
-                    if (primary > touchSlop && primary > secondary * AXIS_LOCK_RATIO) {
-                        locked = true
-                        change.consume()
-                        currentOnDragStart(totalDrag)
-                    } else if (secondary > touchSlop && secondary > primary * AXIS_LOCK_RATIO) {
-                        cancelled = true
-                        break
-                    }
-                } else {
-                    val delta = change.positionChange()
-                    totalDrag += delta
-                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                    change.consume()
-                    currentOnDrag(totalDrag)
-                }
-            }
-
-            if (locked) {
-                if (cancelled) {
-                    currentOnDragCancel()
-                } else {
-                    val velocity = velocityTracker.calculateVelocity()
-                    val primaryVelocity = if (currentAxis == DismissAxis.Horizontal) velocity.x else velocity.y
-                    currentOnDragEnd(primaryVelocity)
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -784,7 +802,7 @@ private fun PreviewMainScreen() {
     PreviewColumn(modifier = Modifier.fillMaxSize()) {
         PreviewMainScreen(
             uiState = UiState(PreviewMainState(0, title = "1/1")),
-            onUiEvent = { },
+            onUiEvent = {},
             onActionEvent = {},
         )
     }
