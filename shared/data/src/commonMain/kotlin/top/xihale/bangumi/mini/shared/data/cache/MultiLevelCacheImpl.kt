@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 多级缓存核心实现。
@@ -71,7 +72,7 @@ class MultiLevelCacheImpl(
         serializer: (T) -> ByteArray,
     ) {
         bumpKeyGeneration(key)
-        val bytes = serializer(value)
+        val bytes = withContext(Dispatchers.Default) { serializer(value) }
         val now = nowMillis()
         val meta = buildMeta(
             key = key,
@@ -305,7 +306,7 @@ class MultiLevelCacheImpl(
         }
 
         val decoded = try {
-            deserializer(diskEntry.bytes)
+            withContext(Dispatchers.Default) { deserializer(diskEntry.bytes) }
         } catch (throwable: Throwable) {
             if (throwable is CancellationException) throw throwable
             memoryCache.remove(key)
@@ -416,7 +417,7 @@ class MultiLevelCacheImpl(
         serializer: (T) -> ByteArray,
         now: Long,
     ): CacheEntryMeta {
-        val bytes = serializer(value)
+        val bytes = withContext(Dispatchers.Default) { serializer(value) }
         val meta = buildMeta(
             key = key,
             options = options,

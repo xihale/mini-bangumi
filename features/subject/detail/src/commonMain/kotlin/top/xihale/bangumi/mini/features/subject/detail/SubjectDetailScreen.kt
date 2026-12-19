@@ -267,7 +267,7 @@ private fun SubjectDetailScreenHeader(
     Box(modifier = modifier) {
         BlurImage(
             modifier = Modifier.matchParentSize(),
-            model = state.subject.images.displayGridImage,
+            model = state.subject.images.displayMediumImage,
             contentScale = ContentScale.FillBounds,
             filterQuality = FilterQuality.High,
             contentDescription = state.subject.displayName,

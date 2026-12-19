@@ -81,7 +81,7 @@ data class SubjectDetailState(
     }
 
     @Composable
-    fun rememberTabs() = remember(photo, subject.type) {
+    fun rememberTabs() = remember(subject.type) {
         val items = mutableListOf<ComposeTextTab<Int>>()
         items.add(ComposeTextTab(SubjectDetailTab.OVERVIEW, Res.string.subject_tab_overview))
         // 动画和三次元和音乐 才显示章节 TAB

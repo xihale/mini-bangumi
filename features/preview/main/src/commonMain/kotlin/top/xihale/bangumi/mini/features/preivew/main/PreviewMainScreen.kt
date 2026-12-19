@@ -64,6 +64,8 @@ import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.CoilZoomState
 import com.github.panpf.zoomimage.rememberCoilZoomState
@@ -93,6 +95,7 @@ import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
+import top.xihale.bangumi.mini.shared.ui.component.image.bypassImagePriorityGate
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
@@ -683,11 +686,18 @@ private fun PreviewImagePage(
     onLongPress: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
+        val context = LocalPlatformContext.current
+        val request = remember(context, model) {
+            ImageRequest.Builder(context)
+                .data(model)
+                .bypassImagePriorityGate()
+                .build()
+        }
         var isLoading by remember { mutableStateOf(true) }
 
         CoilZoomAsyncImage(
             modifier = Modifier.fillMaxSize(),
-            model = model,
+            model = request,
             zoomState = zoomState,
             contentDescription = stringResource(Res.string.global_image),
             onState = { painterState ->

@@ -94,13 +94,36 @@ class ApiClient(
     }
 
     private val bgmHttpClientNoRedirect by lazy {
-        createBgmHttpClient(redirect = false)
+        createBgmHttpClient(
+            redirect = false,
+            poolKey = POOL_API_CRITICAL,
+            maxRequests = CRITICAL_MAX_REQUESTS,
+            maxRequestsPerHost = CRITICAL_MAX_REQUESTS_PER_HOST,
+            maxIdleConnections = CRITICAL_MAX_IDLE_CONNECTIONS,
+        )
+    }
+
+    /**
+     * 后台列表预取与批量任务专用客户端，使用独立连接池与较低并发上限，避免挤占关键详情/收藏请求。
+     */
+    val bgmBackgroundHttpClient by lazy {
+        createBgmHttpClient(
+            redirect = false,
+            poolKey = POOL_API_BACKGROUND,
+            maxRequests = BACKGROUND_MAX_REQUESTS,
+            maxRequestsPerHost = BACKGROUND_MAX_REQUESTS_PER_HOST,
+            maxIdleConnections = BACKGROUND_MAX_IDLE_CONNECTIONS,
+        )
     }
 
     private val bgmWebScrapeHttpClient by lazy {
         createBgmHttpClient(
             connectTimeoutMillis = WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS,
             socketTimeoutMillis = WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS,
+            poolKey = POOL_API_BACKGROUND,
+            maxRequests = BACKGROUND_MAX_REQUESTS,
+            maxRequestsPerHost = BACKGROUND_MAX_REQUESTS_PER_HOST,
+            maxIdleConnections = BACKGROUND_MAX_IDLE_CONNECTIONS,
         )
     }
 
@@ -108,8 +131,13 @@ class ApiClient(
         createHttpClient(
             config = config,
             cookieStorage = cookieStorage,
-            logLevel = LogLevel.HEADERS,
+            logLevel = LogLevel.NONE,
             enableJsonContentNegotiation = false,
+            poolKey = POOL_IMAGE,
+            maxRequests = IMAGE_MAX_REQUESTS,
+            maxRequestsPerHost = IMAGE_MAX_REQUESTS_PER_HOST,
+            maxIdleConnections = IMAGE_MAX_IDLE_CONNECTIONS,
+            enableDebugEventListener = false,
             block = { install(BmoPlugin) }
         )
     }
@@ -144,6 +172,10 @@ class ApiClient(
         createApiKtorfit(bgmHttpClientNoRedirect, WebConstant.URL_BASE_NEXT_API)
     }
 
+    private val nextBackgroundApiKtorfit by lazy {
+        createApiKtorfit(bgmBackgroundHttpClient, WebConstant.URL_BASE_NEXT_API)
+    }
+
     private val appApiKtorfit by lazy {
         createDocumentKtorfit(
             client = createHttpClient(config, enableHttpCache = true),
@@ -171,6 +203,9 @@ class ApiClient(
     val nextHomeApi by lazy { nextApiKtorfit.createHomeApi() }
     val nextCharacterApi by lazy { nextApiKtorfit.createCharacterApi() }
     val nextSubjectApi by lazy { nextApiKtorfit.createSubjectApi() }
+    val nextBackgroundSubjectApi by lazy { nextBackgroundApiKtorfit.createSubjectApi() }
+    val nextBackgroundCollectionApi by lazy { nextBackgroundApiKtorfit.createCollectionApi() }
+    val nextBackgroundUserApi by lazy { nextBackgroundApiKtorfit.createUserApi() }
     val nextPersonApi by lazy { nextApiKtorfit.createPersonApi() }
     val nextEpisodeApi by lazy { nextApiKtorfit.createEpisodeApi() }
     val nextCollectionApi by lazy { nextApiKtorfit.createCollectionApi() }
@@ -206,6 +241,9 @@ class ApiClient(
     suspend fun <R> requestNextRelationshipApi(block: suspend RelationshipApi.() -> R) = requestApi(nextRelationshipApi, block = block)
     suspend fun <R> requestNextCharacterApi(block: suspend CharacterApi.() -> R) = requestApi(nextCharacterApi, block = block)
     suspend fun <R> requestNextSubjectApi(block: suspend SubjectApi.() -> R) = requestApi(nextSubjectApi, block = block)
+    suspend fun <R> requestNextBackgroundSubjectApi(block: suspend SubjectApi.() -> R) = requestApi(nextBackgroundSubjectApi, block = block)
+    suspend fun <R> requestNextBackgroundCollectionApi(block: suspend CollectionApi.() -> R) = requestApi(nextBackgroundCollectionApi, block = block)
+    suspend fun <R> requestNextBackgroundUserApi(block: suspend UserApi.() -> R) = requestApi(nextBackgroundUserApi, block = block)
     suspend fun <R> requestNextSearchApi(block: suspend SearchApi.() -> R) = requestApi(nextSearchApi, block = block)
     suspend fun <R> requestNextPersonApi(block: suspend PersonApi.() -> R) = requestApi(nextPersonApi, block = block)
     suspend fun <R> requestNextEpisodeApi(block: suspend EpisodeApi.() -> R) = requestApi(nextEpisodeApi, block = block)
@@ -257,6 +295,10 @@ class ApiClient(
         redirect: Boolean = true,
         connectTimeoutMillis: Long? = null,
         socketTimeoutMillis: Long? = null,
+        poolKey: String = POOL_API_CRITICAL,
+        maxRequests: Int = CRITICAL_MAX_REQUESTS,
+        maxRequestsPerHost: Int = CRITICAL_MAX_REQUESTS_PER_HOST,
+        maxIdleConnections: Int = CRITICAL_MAX_IDLE_CONNECTIONS,
     ): HttpClient {
         val baseConfig = config
         val effectiveConfig = if (connectTimeoutMillis != null || socketTimeoutMillis != null) {
@@ -272,6 +314,10 @@ class ApiClient(
             config = effectiveConfig,
             cookieStorage = cookieStorage,
             enableHttpCache = true,
+            poolKey = poolKey,
+            maxRequests = maxRequests,
+            maxRequestsPerHost = maxRequestsPerHost,
+            maxIdleConnections = maxIdleConnections,
             block = {
                 installBgmAuth(
                     preferenceStore = preferenceStore,
@@ -292,5 +338,17 @@ class ApiClient(
     private companion object {
         const val WEB_SCRAPE_CONNECT_TIMEOUT_MILLIS = 6_000L
         const val WEB_SCRAPE_SOCKET_TIMEOUT_MILLIS = 8_000L
+        const val POOL_API_CRITICAL = "api_critical"
+        const val POOL_API_BACKGROUND = "api_background"
+        const val POOL_IMAGE = "image"
+        const val CRITICAL_MAX_REQUESTS = 32
+        const val CRITICAL_MAX_REQUESTS_PER_HOST = 12
+        const val CRITICAL_MAX_IDLE_CONNECTIONS = 8
+        const val BACKGROUND_MAX_REQUESTS = 16
+        const val BACKGROUND_MAX_REQUESTS_PER_HOST = 4
+        const val BACKGROUND_MAX_IDLE_CONNECTIONS = 4
+        const val IMAGE_MAX_REQUESTS = 16
+        const val IMAGE_MAX_REQUESTS_PER_HOST = 4
+        const val IMAGE_MAX_IDLE_CONNECTIONS = 6
     }
 }

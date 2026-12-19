@@ -86,10 +86,27 @@ actual fun BlurImage(
     radius: Dp,
     @IntRange(0, 25) androidRadius: Int,
     androidSampling: Float,
+    placeholderMemoryCacheKey: String?,
 ) {
+    val context = LocalContext.current
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val requestModel = remember(model, placeholderMemoryCacheKey, context) {
+            if (placeholderMemoryCacheKey.isNullOrBlank()) {
+                model
+            } else if (model is ImageRequest) {
+                model.newBuilder()
+                    .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                    .build()
+            } else {
+                ImageRequest.Builder(context)
+                    .data(model)
+                    .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                    .build()
+            }
+        }
         AsyncImage(
-            model = model,
+            model = requestModel,
             contentDescription = contentDescription,
             modifier = modifier.then(Modifier.blur(radius)),
             transform = transform,
@@ -102,12 +119,15 @@ actual fun BlurImage(
             clipToBounds = clipToBounds
         )
     } else {
-        val context = LocalContext.current
-
         AsyncImage(
-            model = remember(model) {
+            model = remember(model, placeholderMemoryCacheKey, androidRadius, androidSampling, context) {
                 ImageRequest.Builder(context)
                     .data(model)
+                    .apply {
+                        if (!placeholderMemoryCacheKey.isNullOrBlank()) {
+                            placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                        }
+                    }
                     .scale(Scale.FIT)
                     .transformations(
                         BlurTransformation(

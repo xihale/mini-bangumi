@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter.Companion.DefaultTransform
 import coil3.compose.AsyncImagePainter.State
+import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
+import coil3.request.ImageRequest
 import top.xihale.bangumi.mini.shared.core.utils.KotlinThumbHash
 import top.xihale.bangumi.mini.shared.core.utils.noNull
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
@@ -96,6 +98,7 @@ fun produceThumbHashImage(key: Any?): ImageBitmap? {
  * @param filterQuality 采样过滤质量，默认使用性能更佳的 [FilterQuality.Low]
  * @param clipToBounds 是否裁剪到边界
  * @param containerColor 占位与背景色
+ * @param placeholderMemoryCacheKey 可选的占位内存缓存 Key（用于从列表缩略图无缝过渡到大图）
  */
 @Composable
 fun StateImage(
@@ -112,8 +115,24 @@ fun StateImage(
     border: BorderStroke? = null,
     filterQuality: FilterQuality = FilterQuality.Low,
     clipToBounds: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    placeholderMemoryCacheKey: String? = null,
 ) {
+    val platformContext = LocalPlatformContext.current
+    val requestModel = remember(model, placeholderMemoryCacheKey, platformContext) {
+        if (placeholderMemoryCacheKey.isNullOrBlank()) {
+            model
+        } else if (model is ImageRequest) {
+            model.newBuilder()
+                .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                .build()
+        } else {
+            ImageRequest.Builder(platformContext)
+                .data(model)
+                .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                .build()
+        }
+    }
     val imageModifier = modifier
         .fillMaxSize()
         .clip(shape)
@@ -125,7 +144,7 @@ fun StateImage(
         if (transform === DefaultTransform) {
             AsyncImage(
                 modifier = imageModifier,
-                model = model,
+                model = requestModel,
                 contentDescription = contentDescription,
                 placeholder = placeholderPainter,
                 error = placeholderPainter,
@@ -139,7 +158,7 @@ fun StateImage(
         } else {
             AsyncImage(
                 modifier = imageModifier,
-                model = model,
+                model = requestModel,
                 contentDescription = contentDescription,
                 transform = transform,
                 alignment = alignment,
@@ -155,7 +174,7 @@ fun StateImage(
 
     SubcomposeAsyncImage(
         modifier = imageModifier,
-        model = model,
+        model = requestModel,
         contentDescription = contentDescription,
         transform = transform,
         alignment = alignment,

@@ -6,10 +6,16 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
@@ -319,7 +325,8 @@ interface DiskCacheStore {
  * 基于 Okio [FileSystem] 与 [CacheIndexStore] 实现的 L2 磁盘缓存存储。
  *
  * 采用「写临时文件再原子重命名」避免半截文件损坏，使用 SHA-256 将缓存键映射为安全文件名，
- * 并通过实例级 [Mutex] 保护磁盘读写与索引状态一致性。
+ * 并通过按键分片锁（Striped Mutex）与独立维护锁分离并发读写与后台维护。
+ * 访问时间更新 [touch] 通过异步批量通道合并写入，避免 L2 命中路径二次抢占写锁。
  *
  * @param fileSystem Okio 文件系统抽象。
  * @param directory 缓存文件存放目录。
@@ -329,6 +336,7 @@ interface DiskCacheStore {
  * @param maxEntryBytes 单条最大字节数，默认取 [CacheDefaults.DEFAULT_MAX_ENTRY_BYTES]。
  * @param ioDispatcher 磁盘 I/O 调度器，默认取 [Dispatchers.IO]。
  * @param nowMillis 可注入的时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param touchScope 用于托管异步批量 `touch` 刷新协程的作用域，默认使用独立 [SupervisorJob] + [ioDispatcher]。
  */
 class OkioDiskCacheStore(
     private val fileSystem: FileSystem,
@@ -339,11 +347,59 @@ class OkioDiskCacheStore(
     override val maxEntryBytes: Long = CacheDefaults.DEFAULT_MAX_ENTRY_BYTES,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val touchScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) : DiskCacheStore {
-    private val mutex = Mutex()
+    private val stripeMutexes = Array(STRIPE_COUNT) { Mutex() }
+    private val maintenanceMutex = Mutex()
     private val tempCounter = atomic(0L)
+    private val touchFlusherStarted = atomic(false)
+    private val touchChannel = Channel<Pair<String, Long>>(
+        capacity = TOUCH_CHANNEL_CAPACITY,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
-    override suspend fun read(key: String): DiskCacheReadResult? = mutex.withLock {
+    private fun stripeMutex(key: String): Mutex =
+        stripeMutexes[key.hashCode() and (STRIPE_COUNT - 1)]
+
+    private fun ensureTouchFlusherStarted() {
+        if (!touchFlusherStarted.compareAndSet(expect = false, update = true)) return
+        touchScope.launch(ioDispatcher) {
+            val pending = LinkedHashMap<String, Long>()
+            while (true) {
+                val first = if (pending.isEmpty()) {
+                    touchChannel.receive()
+                } else {
+                    withTimeoutOrNull(TOUCH_FLUSH_INTERVAL_MS) {
+                        touchChannel.receive()
+                    }
+                }
+                if (first != null) {
+                    pending[first.first] = first.second
+                    // 尽力排空当前已缓冲的更新，按 key 合并只保留最新时间戳
+                    while (pending.size < TOUCH_BATCH_SIZE) {
+                        val next = touchChannel.tryReceive().getOrNull() ?: break
+                        pending[next.first] = next.second
+                    }
+                }
+                if (pending.isNotEmpty() && (first == null || pending.size >= TOUCH_BATCH_SIZE)) {
+                    flushPendingTouches(pending)
+                }
+            }
+        }
+    }
+
+    private suspend fun flushPendingTouches(pending: LinkedHashMap<String, Long>) {
+        val snapshot = ArrayList<Pair<String, Long>>(pending.size)
+        for ((k, ts) in pending) {
+            snapshot.add(k to ts)
+        }
+        pending.clear()
+        for ((k, ts) in snapshot) {
+            runCatching { indexStore.touchAccess(k, ts) }
+        }
+    }
+
+    override suspend fun read(key: String): DiskCacheReadResult? = stripeMutex(key).withLock {
         withContext(ioDispatcher) {
             val meta = indexStore.get(key) ?: return@withContext null
             val path = directory / meta.fileName
@@ -367,7 +423,7 @@ class OkioDiskCacheStore(
         if (maxBytes <= 0L || maxEntries <= 0 || byteSize > maxEntryBytes || byteSize > maxBytes) {
             return false
         }
-        return mutex.withLock {
+        val written = stripeMutex(meta.key).withLock {
             withContext(ioDispatcher) {
                 ensureDirectoryExists()
                 val fileName = meta.fileName.ifBlank { hashKeyToFileName(meta.key) }
@@ -383,7 +439,6 @@ class OkioDiskCacheStore(
                         lastAccessAt = if (meta.lastAccessAt > 0L) meta.lastAccessAt else now,
                     )
                     indexStore.upsert(normalizedMeta)
-                    trimLocked(maxBytes = maxBytes, maxEntries = maxEntries)
                     true
                 } catch (_: IOException) {
                     runCatching { fileSystem.delete(tempPath) }
@@ -391,22 +446,31 @@ class OkioDiskCacheStore(
                 }
             }
         }
-    }
-
-    override suspend fun touch(key: String, accessTime: Long) = mutex.withLock {
-        withContext(ioDispatcher) {
-            indexStore.touchAccess(key, accessTime)
+        if (written && maintenanceMutex.tryLock()) {
+            try {
+                withContext(ioDispatcher) {
+                    trimLocked(maxBytes = maxBytes, maxEntries = maxEntries)
+                }
+            } finally {
+                maintenanceMutex.unlock()
+            }
         }
+        return written
     }
 
-    override suspend fun remove(key: String): Long = mutex.withLock {
+    override suspend fun touch(key: String, accessTime: Long) {
+        ensureTouchFlusherStarted()
+        touchChannel.trySend(key to accessTime)
+    }
+
+    override suspend fun remove(key: String): Long = stripeMutex(key).withLock {
         withContext(ioDispatcher) {
             removeEntryLocked(key)
         }
     }
 
     override suspend fun invalidateNamespace(@CacheNamespace namespace: String): Int =
-        mutex.withLock {
+        maintenanceMutex.withLock {
             withContext(ioDispatcher) {
                 val removed = indexStore.removeByNamespace(namespace)
                 for (meta in removed) {
@@ -416,7 +480,7 @@ class OkioDiskCacheStore(
             }
         }
 
-    override suspend fun invalidateScope(@CacheScope scope: Int): Int = mutex.withLock {
+    override suspend fun invalidateScope(@CacheScope scope: Int): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             val removed = indexStore.removeByScope(scope)
             for (meta in removed) {
@@ -426,7 +490,7 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun invalidateTag(tag: String): Int = mutex.withLock {
+    override suspend fun invalidateTag(tag: String): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             val keys = indexStore.keysByTag(tag)
             var count = 0
@@ -439,7 +503,7 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun invalidatePrefix(prefix: String): Int = mutex.withLock {
+    override suspend fun invalidatePrefix(prefix: String): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             val keys = indexStore.keysByPrefix(prefix)
             var count = 0
@@ -452,7 +516,7 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun pruneExpired(now: Long): Int = mutex.withLock {
+    override suspend fun pruneExpired(now: Long): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             val keys = indexStore.expiredKeys(now)
             var count = 0
@@ -465,13 +529,13 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun trimToLimit(maxBytes: Long, maxEntries: Int): Int = mutex.withLock {
+    override suspend fun trimToLimit(maxBytes: Long, maxEntries: Int): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             trimLocked(maxBytes = maxBytes, maxEntries = maxEntries)
         }
     }
 
-    override suspend fun clear(): Long = mutex.withLock {
+    override suspend fun clear(): Long = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             val removed = indexStore.clear()
             var freedBytes = 0L
@@ -491,19 +555,15 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun sizeBytes(): Long = mutex.withLock {
-        withContext(ioDispatcher) {
-            indexStore.totalBytes()
-        }
+    override suspend fun sizeBytes(): Long = withContext(ioDispatcher) {
+        indexStore.totalBytes()
     }
 
-    override suspend fun entryCount(): Int = mutex.withLock {
-        withContext(ioDispatcher) {
-            indexStore.entryCount()
-        }
+    override suspend fun entryCount(): Int = withContext(ioDispatcher) {
+        indexStore.entryCount()
     }
 
-    override suspend fun cleanupOrphanFiles(): Int = mutex.withLock {
+    override suspend fun cleanupOrphanFiles(): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
             if (!fileSystem.exists(directory)) return@withContext 0
             val trackedFiles = indexStore.allFileNames()
@@ -521,26 +581,24 @@ class OkioDiskCacheStore(
         }
     }
 
-    override suspend fun namespaceBreakdown(): List<CacheNamespaceSummary> = mutex.withLock {
-        withContext(ioDispatcher) {
-            val now = nowMillis()
-            indexStore.allEntries()
-                .asSequence()
-                .filterNot { it.isExpired(now) }
-                .groupBy { it.namespace }
-                .map { (namespace, metas) ->
-                    CacheNamespaceSummary(
-                        namespace = namespace,
-                        entries = metas.size,
-                        sizeBytes = metas.sumOf { it.sizeBytes },
-                    )
-                }
-                .sortedWith(
-                    compareByDescending<CacheNamespaceSummary> { it.sizeBytes }
-                        .thenByDescending { it.entries }
-                        .thenBy { it.namespace },
+    override suspend fun namespaceBreakdown(): List<CacheNamespaceSummary> = withContext(ioDispatcher) {
+        val now = nowMillis()
+        indexStore.allEntries()
+            .asSequence()
+            .filterNot { it.isExpired(now) }
+            .groupBy { it.namespace }
+            .map { (namespace, metas) ->
+                CacheNamespaceSummary(
+                    namespace = namespace,
+                    entries = metas.size,
+                    sizeBytes = metas.sumOf { it.sizeBytes },
                 )
-        }
+            }
+            .sortedWith(
+                compareByDescending<CacheNamespaceSummary> { it.sizeBytes }
+                    .thenByDescending { it.entries }
+                    .thenBy { it.namespace },
+            )
     }
 
     private suspend fun trimLocked(maxBytes: Long, maxEntries: Int): Int {
@@ -603,6 +661,10 @@ class OkioDiskCacheStore(
     companion object {
         private const val FILE_EXTENSION = ".cache"
         private const val TEMP_SUFFIX = ".tmp."
+        private const val STRIPE_COUNT = 8
+        private const val TOUCH_CHANNEL_CAPACITY = 256
+        private const val TOUCH_BATCH_SIZE = 32
+        private const val TOUCH_FLUSH_INTERVAL_MS = 2_000L
         private const val TRIM_BATCH_PADDING = 16
         private const val TRIM_MIN_BATCH = 32
 

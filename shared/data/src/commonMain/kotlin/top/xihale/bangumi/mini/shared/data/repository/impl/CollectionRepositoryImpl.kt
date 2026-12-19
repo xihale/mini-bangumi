@@ -23,6 +23,9 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 
 class CollectionRepositoryImpl(
     private val client: ApiClient,
@@ -30,6 +33,8 @@ class CollectionRepositoryImpl(
     private val subjectRepository: SubjectRepository,
     private val preferenceStore: PreferenceStore,
 ) : CollectionRepository {
+
+    private val episodeSingleFlight = SingleFlight()
 
     override fun fetchMyCollectionSubjectPager(
         @SubjectType subjectType: Int,
@@ -117,20 +122,29 @@ class CollectionRepositoryImpl(
         if (!fetchEpisode) return@requestNextCollectionApi page
         if (subjectType != SubjectType.ANIME && subjectType != SubjectType.REAL) return@requestNextCollectionApi page
 
-        // 动画和三次元，请求章节数据，这里收藏 Api 未直接提供详细格子数据，直接并发暴力获取来渲染格子（Sai 不会骂我吧，狗头保命）
+        // 动画和三次元，请求章节数据；使用背景通道 + 信号量限流 + SingleFlight 去重，避免占满关键 API 通道
+        val semaphore = Semaphore(MAX_CONCURRENT_EPISODE_PREFETCH)
         val results = coroutineScope {
             val tasks = page.result
-                .map {
+                .map { subject ->
                     async {
-                        it.id to subjectRepository.fetchSubjectEpisodes(
-                            subjectId = it.id,
-                            type = EpisodeType.TYPE_MAIN,
-                            offset = it.interest.epStatus.let { ep ->
-                                // 这里进度列表填充的格子，总共不超过24是直接拿全部，负责以当前进度往前偏移3格
-                                if (it.eps in 1..24) 0 else (ep - 3).coerceAtLeast(0)
-                            },
-                            limit = 40
-                        ).getOrNull().orEmpty()
+                        val epOffset = subject.interest.epStatus.let { ep ->
+                            // 这里进度列表填充的格子，总共不超过24是直接拿全部，否则以当前进度往前偏移3格
+                            if (subject.eps in 1..24) 0 else (ep - 3).coerceAtLeast(0)
+                        }
+                        semaphore.withPermit {
+                            val episodes = episodeSingleFlight.execute("episode_prefetch:${subject.id}:$epOffset") {
+                                client.requestNextBackgroundSubjectApi {
+                                    getSubjectEpisodes(
+                                        subjectID = subject.id,
+                                        type = EpisodeType.TYPE_MAIN,
+                                        offset = epOffset,
+                                        limit = EPISODE_PREFETCH_LIMIT,
+                                    ).result
+                                }.getOrNull().orEmpty()
+                            }
+                            subject.id to episodes
+                        }
                     }
                 }
                 .toTypedArray()
@@ -141,5 +155,10 @@ class CollectionRepositoryImpl(
                 collection.copy(episodes = results[collection.id].orEmpty().toImmutableList())
             }
         )
+    }
+
+    private companion object {
+        const val MAX_CONCURRENT_EPISODE_PREFETCH = 3
+        const val EPISODE_PREFETCH_LIMIT = 40
     }
 }

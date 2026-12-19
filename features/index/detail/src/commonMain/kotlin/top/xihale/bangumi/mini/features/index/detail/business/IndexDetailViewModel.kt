@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.index.detail.business
 
+import androidx.lifecycle.viewModelScope
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_success
 import top.xihale.bangumi.mini.core_resource.resources.collect_success
@@ -20,13 +21,16 @@ import top.xihale.bangumi.mini.core_resource.resources.index_detail_tab_comments
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_update_success
 import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.mvi.reduceStatus
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.IndexCatWebTabType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -40,8 +44,8 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -59,6 +63,8 @@ class IndexDetailViewModel(
 ) : BaseViewModel<IndexDetailState, IndexDetailSideEffect, IndexDetailEvent.Action>() {
 
     private var pendingBroadcastUpdate = false
+    private var secondaryJob: Job? = null
+    private var refreshGeneration: Long = 0L
 
     override fun initBaseState(): UiState<IndexDetailState> = initBaseLoadingState()
 
@@ -84,18 +90,46 @@ class IndexDetailViewModel(
     }
 
     override suspend fun Syntax<UiState<IndexDetailState>, UiSideEffect<IndexDetailSideEffect>>.refreshSync() {
-        val (detailResult, commentsResult) = coroutineScope {
-            val detailDeferred = async { indexRepository.fetchIndexDetail(args.id) }
-            val commentsDeferred = async { indexRepository.fetchIndexComments(args.id) }
-            detailDeferred.await() to commentsDeferred.await()
+        val generation = ++refreshGeneration
+        secondaryJob?.cancel()
+
+        secondaryJob = viewModelScope.launch {
+            indexRepository.fetchIndexComments(args.id)
+                .onSuccess { comments ->
+                    intent {
+                        if (generation != refreshGeneration) return@intent
+                        val replies = comments.toPersistentList()
+                        val index = state.data.index
+                        val tabs = if (index.id > 0L) createTabs(index, replies.size) else state.data.tabs
+                        reduceData(forceRefresh = true) {
+                            state.copy(
+                                replies = replies,
+                                tabs = tabs,
+                            )
+                        }
+                        if (pendingBroadcastUpdate && index.id > 0L) {
+                            pendingBroadcastUpdate = false
+                            personalStateStore.emitIndexUpdated(index.id, index.copy(replies = replies.size))
+                        }
+                    }
+                }
         }
 
-        detailResult
+        ResourcePriorityCoordinator.withCriticalTask {
+            indexRepository.fetchIndexDetail(args.id)
+        }
             .onFailure {
-                reduceError { it }
-            }.onSuccess { index ->
-                val replies = commentsResult.getOrNull()?.toPersistentList() ?: state.data.replies
-                val commentsCount = if (commentsResult.isSuccess) replies.size else index.replies
+                if (generation != refreshGeneration) return@onFailure
+                if (state.data.index.id == 0L) {
+                    reduceError { it }
+                } else {
+                    postToast { it.errMsg }
+                }
+            }
+            .onSuccess { index ->
+                if (generation != refreshGeneration) return@onSuccess
+                val replies = state.data.replies
+                val commentsCount = if (replies.isNotEmpty()) replies.size else index.replies
                 val tabs = createTabs(index, commentsCount)
                 val currentUsername = userManager.userInfo.username
                 val isOwner = currentUsername.isNotBlank() && currentUsername == index.creator.username
@@ -104,16 +138,22 @@ class IndexDetailViewModel(
                     state.copy(
                         index = index,
                         tabs = tabs,
-                        replies = replies,
                         isOwner = isOwner,
                     )
                 }
-
+                if (state.status == PageStatus.Loading) {
+                    reduceStatus { PageStatus.Idle }
+                }
                 if (pendingBroadcastUpdate) {
                     pendingBroadcastUpdate = false
                     personalStateStore.emitIndexUpdated(index.id, index.copy(replies = commentsCount))
                 }
             }
+    }
+
+    override fun onCleared() {
+        secondaryJob?.cancel()
+        super.onCleared()
     }
 
     private fun onToggleBookmarkIndex() = intent {

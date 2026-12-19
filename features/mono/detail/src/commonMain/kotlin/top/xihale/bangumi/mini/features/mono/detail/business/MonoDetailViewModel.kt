@@ -13,12 +13,14 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.mvi.reduceStatus
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.core.utils.awaitAll
+import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.core.utils.mutableStateFlowOf
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
@@ -37,11 +39,14 @@ import top.xihale.bangumi.mini.shared.data.usecase.MonoRepoUseCase
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -111,6 +116,9 @@ class MonoDetailViewModel(
         }
     }
 
+    private var secondaryJob: Job? = null
+    private var refreshGeneration: Long = 0L
+
     override fun initBaseState() = UiState(
         data = createInitialState(),
         status = PageStatus.Loading,
@@ -138,48 +146,88 @@ class MonoDetailViewModel(
     }
 
     override suspend fun Syntax<UiState<MonoDetailState>, UiSideEffect<MonoDetailSideEffect>>.refreshSync() {
-        if (args.type == MonoType.CHARACTER) {
-            awaitAll(
-                block1 = { monoRepoUseCase.fetchMonoDetail(args.id, args.type) },
-                block2 = { monoRepository.fetchCharacterCasts(args.id) },
-                block3 = { monoRepository.fetchMonoComments(args.id, MonoType.CHARACTER) },
-            ).onFailure {
-                reduceError { it }
-            }.onSuccess {
-                reduceData {
-                    state.copy(
-                        mono = it.data1,
-                        casts = it.data2.toPersistentList(),
-                        comments = it.data3.toPersistentList()
-                    )
+        val generation = ++refreshGeneration
+        secondaryJob?.cancel()
+        val detailDeferred = CompletableDeferred<ComposeMono?>()
+
+        secondaryJob = viewModelScope.launch {
+            supervisorScope {
+                launch {
+                    val castsResult = if (args.type == MonoType.CHARACTER) {
+                        monoRepository.fetchCharacterCasts(args.id)
+                    } else {
+                        monoRepository.fetchPersonCast(args.id, limit = 5)
+                    }
+                    castsResult.onSuccess { casts ->
+                        intent {
+                            if (generation != refreshGeneration) return@intent
+                            reduceData { state.copy(casts = casts.toPersistentList()) }
+                        }
+                    }
                 }
-            }
-        } else {
-            awaitAll(
-                block1 = { monoRepoUseCase.fetchMonoDetail(args.id, args.type) },
-                block2 = { monoRepository.fetchPersonCast(args.id, limit = 5) },
-                block3 = { monoRepository.fetchMonoComments(args.id, MonoType.PERSON) },
-                block4 = { monoRepository.fetchPersonWorks(args.id, limit = 5) },
-            ).onFailure {
-                reduceError { it }
-            }.onSuccess {
-                reduceData {
-                    state.copy(
-                        mono = it.data1,
-                        casts = it.data2.toPersistentList(),
-                        comments = it.data3.toPersistentList(),
-                        works = it.data4.toPersistentList()
-                    )
+                launch {
+                    monoRepository.fetchMonoComments(args.id, args.type)
+                        .onSuccess { comments ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData { state.copy(comments = comments.toPersistentList()) }
+                            }
+                        }
+                }
+                if (args.type == MonoType.PERSON) {
+                    launch {
+                        monoRepository.fetchPersonWorks(args.id, limit = 5)
+                            .onSuccess { works ->
+                                intent {
+                                    if (generation != refreshGeneration) return@intent
+                                    reduceData { state.copy(works = works.toPersistentList()) }
+                                }
+                            }
+                    }
+                    launch {
+                        monoRepository.fetchPersonWorkPosition(args.id)
+                            .onSuccess { positions ->
+                                intent {
+                                    if (generation != refreshGeneration) return@intent
+                                    reduceData { state.copy(positions = positions.toPersistentList()) }
+                                }
+                            }
+                    }
+                }
+                launch {
+                    val detail = detailDeferred.await() ?: return@launch
+                    if (generation != refreshGeneration) return@launch
+                    fetchSearchImageTags(detail)
                 }
             }
         }
 
-        personalStateStore.emitMonoUpdated(args.id, state.data.mono)
+        ResourcePriorityCoordinator.withCriticalTask {
+            monoRepoUseCase.fetchMonoDetail(args.id, args.type)
+        }
+            .onFailure { error ->
+                detailDeferred.complete(null)
+                if (generation != refreshGeneration) return@onFailure
+                if (state.data.mono == ComposeMono.Empty) {
+                    reduceError { error }
+                } else {
+                    postToast { error.errMsg }
+                }
+            }
+            .onSuccess { detail ->
+                detailDeferred.complete(detail)
+                if (generation != refreshGeneration) return@onSuccess
+                reduceData { state.copy(mono = detail) }
+                if (state.status == PageStatus.Loading) {
+                    reduceStatus { PageStatus.Idle }
+                }
+                saveCache()
+            }
+    }
 
-        fetchSearchImageTags(state.data.mono)
-
-        // 获取作品 TAB 下的职位过滤选项的菜单
-        if (args.type == MonoType.PERSON) fetchPersonWorkPosition()
+    override fun onCleared() {
+        secondaryJob?.cancel()
+        super.onCleared()
     }
 
     private fun onToggleBookmarkMono() = intent {

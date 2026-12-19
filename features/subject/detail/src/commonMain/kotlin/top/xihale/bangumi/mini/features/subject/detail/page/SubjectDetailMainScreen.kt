@@ -455,13 +455,17 @@ private fun SubjectDetailPreview(
         ) {
             itemsIndexed(
                 items = state.photo.photos,
-                key = { index, item -> item.displayNormalImage.url?.ifBlank { "photo_$index" } ?: "photo_$index" },
+                key = { index, item ->
+                    val thumbImage = item.image.small ?: item.displayNormalImage
+                    thumbImage.url?.ifBlank { "photo_$index" } ?: "photo_$index"
+                },
                 contentType = { _, _ -> "Photo" },
             ) { index, item ->
+                val thumbImage = item.image.small ?: item.displayNormalImage
                 StateImage(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .aspectRatio(item.displayNormalImage.displayAspect)
+                        .aspectRatio(thumbImage.displayAspect)
                         .clip(MaterialTheme.shapes.small)
                         .clickable {
                             onUiEvent(
@@ -473,7 +477,7 @@ private fun SubjectDetailPreview(
                                 )
                             )
                         },
-                    model = item.displayNormalImage.url,
+                    model = thumbImage.url,
                     shape = MaterialTheme.shapes.small,
                 )
             }
@@ -519,7 +523,7 @@ private fun SubjectDetailParade(
                 ) {
                     StateImage(
                         modifier = Modifier.matchParentSize(),
-                        model = item.image?.substringBefore("?"),
+                        model = item.image,
                     )
 
                     Text(

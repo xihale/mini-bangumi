@@ -34,6 +34,7 @@ import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.Dns
 import okhttp3.EventListener
 import okhttp3.Handshake
@@ -50,6 +51,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.ExperimentalTime
@@ -153,7 +155,16 @@ actual object System {
 
     private val sharedAntiSniDns = AntiSniDns()
 
-    private val sharedConnectionPool = ConnectionPool()
+    private val connectionPools = ConcurrentHashMap<String, ConnectionPool>()
+
+    private fun getOrCreateConnectionPool(
+        poolKey: String,
+        maxIdleConnections: Int,
+    ): ConnectionPool {
+        return connectionPools.computeIfAbsent(poolKey) {
+            ConnectionPool(maxIdleConnections, CONNECTION_KEEP_ALIVE_MINUTES, TimeUnit.MINUTES)
+        }
+    }
 
     @Volatile
     private var sharedHttpCache: Cache? = null
@@ -173,14 +184,25 @@ actual object System {
         customResolve: Boolean,
         enableHttpCache: Boolean,
         httpCacheMaxBytes: Long,
+        poolKey: String,
+        maxRequests: Int,
+        maxRequestsPerHost: Int,
+        maxIdleConnections: Int,
+        enableDebugEventListener: Boolean,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient {
         sharedAntiSniDns.updateHosts(hosts)
         return HttpClient(OkHttp) {
             engine {
                 config {
-                    connectionPool(sharedConnectionPool)
-                    if (isDebugType) {
+                    connectionPool(getOrCreateConnectionPool(poolKey, maxIdleConnections))
+                    dispatcher(
+                        Dispatcher().apply {
+                            this.maxRequests = maxRequests
+                            this.maxRequestsPerHost = maxRequestsPerHost
+                        }
+                    )
+                    if (isDebugType && enableDebugEventListener) {
                         eventListenerFactory { call -> DebugNetworkEventListener(call) }
                     }
                     if (enableHttpCache) {
@@ -199,8 +221,8 @@ actual object System {
 
     actual fun updateSniHosts(hosts: Map<String, List<String>>) {
         sharedAntiSniDns.updateHosts(hosts)
-        // 清理空闲连接，确保新优选的 IP 立即生效而不继续复用旧节点长连接
-        sharedConnectionPool.evictAll()
+        // 清理所有连接池的空闲连接，确保新优选的 IP 立即生效而不继续复用旧节点长连接
+        connectionPools.values.forEach { it.evictAll() }
     }
 
     actual suspend fun probeCloudflareIps(
@@ -466,4 +488,5 @@ actual object System {
 
     private const val MAX_CF_PROBE_CONCURRENCY = 12
     private const val CF_WARM_VERIFY_COUNT = 8
+    private const val CONNECTION_KEEP_ALIVE_MINUTES = 5L
 }

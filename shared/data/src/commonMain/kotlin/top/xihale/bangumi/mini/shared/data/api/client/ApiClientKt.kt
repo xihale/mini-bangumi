@@ -16,6 +16,10 @@ import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
+import top.xihale.bangumi.mini.shared.libnative.DEFAULT_HTTP_MAX_IDLE_CONNECTIONS
+import top.xihale.bangumi.mini.shared.libnative.DEFAULT_HTTP_MAX_REQUESTS
+import top.xihale.bangumi.mini.shared.libnative.DEFAULT_HTTP_MAX_REQUESTS_PER_HOST
+import top.xihale.bangumi.mini.shared.libnative.DEFAULT_HTTP_POOL_KEY
 import top.xihale.bangumi.mini.shared.libnative.System
 import de.jensklingenberg.ktorfit.Ktorfit
 import de.jensklingenberg.ktorfit.ktorfit
@@ -51,6 +55,11 @@ private const val NETWORK_LOG_CHUNK_SIZE = 2_000
  * @param enableJsonContentNegotiation 是否安装 JSON 序列化支持。
  * @param enableHttpCache 是否启用 HTTP 磁盘缓存（图片客户端应保持关闭以避免与 Coil 重复缓存）。
  * @param extraTlsFragmentationDomains 额外需要启用 TLS 分片的域名集合（不写入用户可见的 DNS 节点列表）。
+ * @param poolKey OkHttp 连接池分组键，用于隔离关键 API、后台任务与图片通道。
+ * @param maxRequests OkHttp 全局最大并发请求数。
+ * @param maxRequestsPerHost OkHttp 单域名最大并发请求数。
+ * @param maxIdleConnections OkHttp 连接池最大空闲连接数。
+ * @param enableDebugEventListener Debug 模式下是否挂载网络耗时监听。
  * @param block 在通用插件之后追加的业务插件配置。
  */
 fun createHttpClient(
@@ -61,6 +70,11 @@ fun createHttpClient(
     enableJsonContentNegotiation: Boolean = true,
     enableHttpCache: Boolean = false,
     extraTlsFragmentationDomains: Set<String> = emptySet(),
+    poolKey: String = DEFAULT_HTTP_POOL_KEY,
+    maxRequests: Int = DEFAULT_HTTP_MAX_REQUESTS,
+    maxRequestsPerHost: Int = DEFAULT_HTTP_MAX_REQUESTS_PER_HOST,
+    maxIdleConnections: Int = DEFAULT_HTTP_MAX_IDLE_CONNECTIONS,
+    enableDebugEventListener: Boolean = true,
     block: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = System.createHttpClient(
     hosts = config.configHosts,
@@ -68,6 +82,11 @@ fun createHttpClient(
     customResolve = config.customResolve,
     enableHttpCache = enableHttpCache,
     httpCacheMaxBytes = CacheDefaults.DEFAULT_HTTP_CACHE_MAX_BYTES,
+    poolKey = poolKey,
+    maxRequests = maxRequests,
+    maxRequestsPerHost = maxRequestsPerHost,
+    maxIdleConnections = maxIdleConnections,
+    enableDebugEventListener = enableDebugEventListener,
 ) {
     installRedirect(redirect)
     installCookies(cookieStorage)

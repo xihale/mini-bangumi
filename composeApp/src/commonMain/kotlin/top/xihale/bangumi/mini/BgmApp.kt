@@ -39,6 +39,7 @@ import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.action.rememberAppActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageInterceptor
+import top.xihale.bangumi.mini.shared.ui.component.image.ImagePriorityGateInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupLoadingState
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
@@ -106,11 +107,20 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
 
     setSingletonImageLoaderFactory { context ->
         val apiClient: ApiClient = koin.get()
+        var imageLoaderRef: ImageLoader? = null
         ImageLoader.Builder(context)
             .crossfade(false)
+            .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(6))
+            .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
             .components {
                 add(KtorNetworkFetcherFactory(apiClient.imageHttpClient))
                 add(ImageInterceptor)
+                add(
+                    ImagePriorityGateInterceptor(
+                        memoryCacheProvider = { imageLoaderRef?.memoryCache },
+                        diskCacheProvider = { imageLoaderRef?.diskCache },
+                    )
+                )
                 addPlatformGifSupport()
             }
             .memoryCachePolicy(CachePolicy.ENABLED)
@@ -127,6 +137,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
                     .build()
             }
             .build()
+            .also { imageLoaderRef = it }
     }
 
     val navigator = koinInject<Navigator>()

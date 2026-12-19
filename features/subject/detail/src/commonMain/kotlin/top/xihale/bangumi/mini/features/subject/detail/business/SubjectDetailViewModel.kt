@@ -11,9 +11,12 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.mvi.reduceStatus
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
@@ -30,12 +33,15 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectPa
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -65,6 +71,9 @@ class SubjectDetailViewModel(
         tags = setOf("subject:${args.subjectId}"),
     )
 
+    private var secondaryJob: Job? = null
+    private var refreshGeneration: Long = 0L
+
     init {
         loadMultiLevelCacheIntoState(
             multiLevelCache = multiLevelCache,
@@ -75,13 +84,25 @@ class SubjectDetailViewModel(
             transform = { it.copy(selectedTab = args.selectedTab) },
         )
 
-        // 条目更新
+        // 条目更新：安全合并，避免外部事件携带空的 episodes/webInfo 覆盖本地已加载的数据
         viewModelScope.launch {
             personalStateStore.onSubjectUpdated
                 .filter { it.id == args.subjectId }
                 .collect { event ->
                     intent {
-                        reduceData { state.copy(subject = event.data) }
+                        reduceData {
+                            val incoming = event.data
+                            val current = state.subject
+                            val merged = if (current.id == incoming.id) {
+                                incoming.copy(
+                                    episodes = incoming.episodes.ifEmpty { current.episodes },
+                                    webInfo = if (incoming.webInfo == ComposeSubjectWebInfo.Empty) current.webInfo else incoming.webInfo,
+                                )
+                            } else {
+                                incoming
+                            }
+                            state.copy(subject = merged)
+                        }
                         saveCache()
                     }
                 }
@@ -122,12 +143,46 @@ class SubjectDetailViewModel(
         }
     }
 
+    /**
+     * 并行触发条目主体与不依赖主体字段的次要请求。
+     *
+     * 主体接口成功后立即切换页面状态为 [PageStatus.Idle] 并落盘缓存，确保收藏信息与骨架屏退出
+     * 不被任何次要接口或图片加载阻塞；章节列表在缓存未知类型或属于动画/三次元/音乐时直接并行拉取，
+     * 避免首屏多等一个往返，巡礼与豆瓣预览则等待主体结果以确认条目类型与检索标题。
+     */
     override suspend fun Syntax<UiState<SubjectDetailState>, UiSideEffect<SubjectDetailSideEffect>>.refreshSync() {
-        subjectRepository.fetchSubjectDetail(args.subjectId)
-            .onFailure {
-                reduceError { it }
+        val generation = ++refreshGeneration
+        secondaryJob?.cancel()
+
+        val detailDeferred = CompletableDeferred<ComposeSubject?>()
+        val knownSubject = state.data.subject.takeIf { it.id == args.subjectId && it != ComposeSubject.Empty }
+        val knownType = knownSubject?.type
+        val shouldFetchEpisodes = knownType == null ||
+            knownType == SubjectType.ANIME ||
+            knownType == SubjectType.REAL ||
+            knownType == SubjectType.MUSIC
+
+        launchSecondaryData(
+            generation = generation,
+            detailDeferred = detailDeferred,
+            shouldFetchEpisodes = shouldFetchEpisodes,
+        )
+
+        ResourcePriorityCoordinator.withCriticalTask {
+            subjectRepository.fetchSubjectDetail(args.subjectId)
+        }
+            .onFailure { error ->
+                detailDeferred.complete(null)
+                if (generation != refreshGeneration) return@onFailure
+                if (state.data.subject == ComposeSubject.Empty) {
+                    reduceError { error }
+                } else {
+                    postToast { error.errMsg }
+                }
             }
             .onSuccess { detail ->
+                detailDeferred.complete(detail)
+                if (generation != refreshGeneration) return@onSuccess
                 reduceData {
                     val isSameSubject = state.subject.id == detail.id
                     state.copy(
@@ -137,71 +192,127 @@ class SubjectDetailViewModel(
                         )
                     )
                 }
-
-                onRefreshSecondaryData(detail)
+                if (state.status == PageStatus.Loading) {
+                    reduceStatus { PageStatus.Idle }
+                }
+                saveCache()
             }
     }
 
-
     /**
-     * 首屏主体渲染完成后，并发回填章节、Web 详情与我的标签、角色、关联条目、豆瓣预览和巡礼数据。
+     * 在独立协程中并发加载次要区块数据，并在全部结束后刷新缓存；不阻塞首屏主体与收藏信息渲染。
      *
-     * @param detail 首屏已拉取的条目主体数据。
+     * @param generation 本次刷新代次，用于丢弃过期响应。
+     * @param detailDeferred 主体接口结果，供依赖条目类型与标题的巡礼/预览请求等待。
+     * @param shouldFetchEpisodes 是否立即并行拉取章节列表。
      */
-    private suspend fun onRefreshSecondaryData(detail: ComposeSubject) = subIntent {
-        reduceData { state.copy(previewLoading = LoadingState.Loading) }
+    private fun launchSecondaryData(
+        generation: Long,
+        detailDeferred: CompletableDeferred<ComposeSubject?>,
+        shouldFetchEpisodes: Boolean,
+    ) {
+        secondaryJob = viewModelScope.launch {
+            intent {
+                if (generation != refreshGeneration) return@intent
+                reduceData { state.copy(previewLoading = LoadingState.Loading) }
+            }
 
-        supervisorScope {
-            launch {
-                subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null)
-                    .onSuccess { episodes ->
-                        reduceData {
-                            state.copy(subject = state.subject.copy(episodes = episodes.toPersistentList()))
+            supervisorScope {
+                if (shouldFetchEpisodes) {
+                    launch {
+                        subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null)
+                            .onSuccess { episodes ->
+                                intent {
+                                    if (generation != refreshGeneration) return@intent
+                                    reduceData {
+                                        state.copy(subject = state.subject.copy(episodes = episodes.toPersistentList()))
+                                    }
+                                }
+                            }
+                    }
+                }
+                launch {
+                    subjectRepository.fetchSubjectWebInfoAndTags(args.subjectId)
+                        .onSuccess { (webInfo, myTags) ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData {
+                                    state.copy(
+                                        subject = state.subject.copy(webInfo = webInfo),
+                                        myTags = myTags.toPersistentList(),
+                                    )
+                                }
+                            }
+                        }
+                }
+                launch {
+                    subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12)
+                        .onSuccess { characters ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData { state.copy(characters = characters.toPersistentList()) }
+                            }
+                        }
+                }
+                launch {
+                    subjectRepository.fetchSubjectRelated(args.subjectId)
+                        .onSuccess { related ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData { state.copy(related = related.toPersistentList()) }
+                            }
+                        }
+                }
+                launch {
+                    val detail = detailDeferred.await() ?: return@launch
+                    if (generation != refreshGeneration) return@launch
+                    if (detail.type != SubjectType.ANIME && detail.type != SubjectType.REAL) return@launch
+                    subjectRepository.fetchSubjectParade(args.subjectId)
+                        .onSuccess { parade ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData { state.copy(parade = parade) }
+                            }
+                        }
+                }
+                launch {
+                    val detail = detailDeferred.await()
+                    if (generation != refreshGeneration) return@launch
+                    if (detail == null || (detail.type != SubjectType.ANIME && detail.type != SubjectType.REAL)) {
+                        intent {
+                            if (generation != refreshGeneration) return@intent
+                            reduceData { state.copy(previewLoading = LoadingState.NotLoading) }
+                        }
+                        return@launch
+                    }
+                    val result = subjectRepository.fetchSubjectPreview(detail)
+                    intent {
+                        if (generation != refreshGeneration) return@intent
+                        result.onSuccess { preview ->
+                            reduceData {
+                                state.copy(
+                                    photo = preview,
+                                    previewLoading = LoadingState.NotLoading,
+                                )
+                            }
+                        }.onFailure { error ->
+                            reduceData {
+                                state.copy(previewLoading = LoadingState.Error(error))
+                            }
                         }
                     }
-            }
-            launch {
-                subjectRepository.fetchSubjectWebInfoAndTags(args.subjectId)
-                    .onSuccess { (webInfo, myTags) ->
-                        reduceData {
-                            state.copy(
-                                subject = state.subject.copy(webInfo = webInfo),
-                                myTags = myTags.toPersistentList(),
-                            )
-                        }
-                    }
-            }
-            launch {
-                subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12)
-                    .onSuccess { characters ->
-                        reduceData { state.copy(characters = characters.toPersistentList()) }
-                    }
-            }
-            launch {
-                subjectRepository.fetchSubjectRelated(args.subjectId)
-                    .onSuccess { related ->
-                        reduceData { state.copy(related = related.toPersistentList()) }
-                    }
-            }
-            launch {
-                subjectRepository.fetchSubjectParade(args.subjectId)
-                    .onSuccess { parade ->
-                        reduceData { state.copy(parade = parade) }
-                    }
-            }
-            launch {
-                val preview = subjectRepository.fetchSubjectPreview(detail)
-                    .getOrDefault(ComposeDoubanPhoto.Empty)
-                reduceData {
-                    state.copy(
-                        photo = preview,
-                        previewLoading = LoadingState.NotLoading,
-                    )
                 }
             }
-        }
 
-        personalStateStore.emitSubjectUpdated(args.subjectId, state.data.subject)
+            if (generation == refreshGeneration) {
+                saveCache()
+            }
+        }
+    }
+
+    override fun onCleared() {
+        secondaryJob?.cancel()
+        super.onCleared()
     }
 
 

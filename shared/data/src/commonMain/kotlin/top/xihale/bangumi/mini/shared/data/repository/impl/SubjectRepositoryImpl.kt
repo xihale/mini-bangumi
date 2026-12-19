@@ -21,6 +21,7 @@ import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LikeCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
@@ -57,7 +58,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
 
 /**
@@ -75,6 +78,7 @@ class SubjectRepositoryImpl(
     private val multiLevelCache: MultiLevelCache,
 ) : SubjectRepository {
 
+    private val singleFlight = SingleFlight()
     private val sortedCollectionCacheMutex = Mutex()
     private val sortedCollectionCache = mutableMapOf<SortedCollectionCacheKey, List<ComposeSubjectRelation>>()
 
@@ -245,14 +249,16 @@ class SubjectRepositoryImpl(
     }
 
     override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> =
-        client.requestNextSubjectApi {
-            fetchAllPages(1000) { offset, limit ->
-                getSubjectEpisodes(
-                    subjectID = subjectId,
-                    type = type,
-                    offset = offset,
-                    limit = limit
-                ).result
+        singleFlight.execute("subject_all_episodes:$subjectId:$type") {
+            client.requestNextSubjectApi {
+                fetchAllPages(1000) { offset, limit ->
+                    getSubjectEpisodes(
+                        subjectID = subjectId,
+                        type = type,
+                        offset = offset,
+                        limit = limit
+                    ).result
+                }
             }
         }
 
@@ -269,9 +275,12 @@ class SubjectRepositoryImpl(
         }
     }
 
-    override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> = client.requestNextSubjectApi {
-        getSubject(subjectId).normalized()
-    }
+    override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> =
+        singleFlight.execute("subject_detail:$subjectId") {
+            client.requestNextSubjectApi {
+                getSubject(subjectId).normalized()
+            }
+        }
 
     override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = client.requestWebScrapeApi {
         with(subjectParser) {
@@ -282,18 +291,24 @@ class SubjectRepositoryImpl(
 
     override suspend fun fetchSubjectWebInfoAndTags(
         subjectId: Long,
-    ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> = client.requestWebScrapeApi {
-        val document = fetchSubjectDetail(subjectId)
-        with(subjectParser) {
-            document.fetchSubjectDetailConverted() to document.fetchMySubjectTagsCovConverted()
+    ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> =
+        singleFlight.execute("subject_web_info_tags:$subjectId") {
+            client.requestWebScrapeApi {
+                val document = fetchSubjectDetail(subjectId)
+                with(subjectParser) {
+                    document.fetchSubjectDetailConverted() to document.fetchMySubjectTagsCovConverted()
+                }
+            }
         }
-    }
 
-    override suspend fun fetchSubjectCharacter(subjectId: Long, type: Int?, offset: Int, limit: Int) = client.requestNextSubjectApi {
-        getSubjectCharacters(subjectID = subjectId, type = null, limit = limit).result.map {
-            ComposeMonoDisplay(type = MonoType.CHARACTER, info = it)
+    override suspend fun fetchSubjectCharacter(subjectId: Long, type: Int?, offset: Int, limit: Int) =
+        singleFlight.execute("subject_characters:$subjectId:$type:$offset:$limit") {
+            client.requestNextSubjectApi {
+                getSubjectCharacters(subjectID = subjectId, type = null, limit = limit).result.map {
+                    ComposeMonoDisplay(type = MonoType.CHARACTER, info = it)
+                }
+            }
         }
-    }
 
     override suspend fun fetchSubjectPerson(subjectId: Long, position: Int?, offset: Int, limit: Int) = client.requestNextSubjectApi {
         getSubjectStaffPersons(subjectID = subjectId, position = position, limit = limit).result.map {
@@ -309,11 +324,14 @@ class SubjectRepositoryImpl(
         }
     }
 
-    override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> = client.requestNextSubjectApi {
-        getSubjectRelations(subjectID = subjectId).result.map {
-            it.copy(subject = it.subject.normalized())
+    override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> =
+        singleFlight.execute("subject_related:$subjectId") {
+            client.requestNextSubjectApi {
+                getSubjectRelations(subjectID = subjectId).result.map {
+                    it.copy(subject = it.subject.normalized())
+                }
+            }
         }
-    }
 
     override suspend fun fetchSubjectList(param: ListSubjectParam, offset: Int, pageSize: Int) =
         when (param.type) {
@@ -413,9 +431,12 @@ class SubjectRepositoryImpl(
             else -> error("不支持的列表类型: ${param.type}")
         }
 
-    override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> = client.requestChoreApi {
-        fetchSubjectParade(subjectId)
-    }
+    override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> =
+        singleFlight.execute("subject_parade:$subjectId") {
+            client.requestChoreApi {
+                fetchSubjectParade(subjectId)
+            }
+        }
 
     override suspend fun submitEpisodeCommentReaction(commentId: Long, value: String?): Result<Unit> = client.requestNextEpisodeApi {
         if (value.isNullOrBlank()) {
@@ -477,13 +498,16 @@ class SubjectRepositoryImpl(
             val offsets = generateSequence(NEXT_MAX_PAGE_SIZE) { it + NEXT_MAX_PAGE_SIZE }
                 .takeWhile { it < firstPage.total }
                 .toList()
+            val semaphore = Semaphore(MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH)
             val restResult = runResult {
                 coroutineScope {
                     offsets.map { nextOffset ->
                         async {
-                            fetchUserCollectionPageByNext(param, offset = nextOffset, limit = NEXT_MAX_PAGE_SIZE)
-                                .getOrThrow()
-                                .result
+                            semaphore.withPermit {
+                                fetchUserCollectionPageByNext(param, offset = nextOffset, limit = NEXT_MAX_PAGE_SIZE)
+                                    .getOrThrow()
+                                    .result
+                            }
                         }
                     }.awaitAll().flatten()
                 }
@@ -515,7 +539,7 @@ class SubjectRepositoryImpl(
         limit: Int,
     ): Result<ComposePage<ComposeSubject>> {
         return if (userManager.isLogin && userManager.userInfo.username == param.collection.username) {
-            client.requestNextCollectionApi {
+            client.requestNextBackgroundCollectionApi {
                 getMySubjectCollections(
                     subjectType = param.collection.subjectType,
                     type = param.collection.collectionType,
@@ -524,7 +548,7 @@ class SubjectRepositoryImpl(
                 )
             }
         } else {
-            client.requestNextUserApi {
+            client.requestNextBackgroundUserApi {
                 getUserSubjectCollections(
                     username = param.collection.username,
                     subjectType = param.collection.subjectType,
@@ -602,5 +626,6 @@ class SubjectRepositoryImpl(
         const val WEB_COLLECTION_PAGE_SIZE = 24
         const val NEXT_MAX_PAGE_SIZE = 100
         const val MAX_LOCAL_SORT_COUNT = 1000
+        const val MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH = 3
     }
 }

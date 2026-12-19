@@ -26,6 +26,11 @@ data class CloudflareProbeResult(
     val success: Boolean = false,
 )
 
+const val DEFAULT_HTTP_POOL_KEY = "api_critical"
+const val DEFAULT_HTTP_MAX_REQUESTS = 32
+const val DEFAULT_HTTP_MAX_REQUESTS_PER_HOST = 12
+const val DEFAULT_HTTP_MAX_IDLE_CONNECTIONS = 8
+
 val systemDevice by lazy { SystemDevice() }
 expect val platformContext: coil3.PlatformContext
 
@@ -69,6 +74,11 @@ expect object System {
      * @param customResolve 是否启用自定义 DNS 与 TLS 分片解析。
      * @param enableHttpCache 是否启用受控的 HTTP 磁盘缓存（遵守 `Cache-Control`/`Vary` 响应头，不缓存 `POST` 请求）。
      * @param httpCacheMaxBytes HTTP 磁盘缓存最大字节数。
+     * @param poolKey 连接池隔离键名，不同键名的客户端拥有独立的连接池，默认使用 [DEFAULT_HTTP_POOL_KEY]。
+     * @param maxRequests 调度器全局最大并发请求数，默认使用 [DEFAULT_HTTP_MAX_REQUESTS]。
+     * @param maxRequestsPerHost 调度器单域名最大并发请求数，默认使用 [DEFAULT_HTTP_MAX_REQUESTS_PER_HOST]。
+     * @param maxIdleConnections 连接池最大空闲连接数，默认使用 [DEFAULT_HTTP_MAX_IDLE_CONNECTIONS]。
+     * @param enableDebugEventListener Debug 构建下是否挂载网络耗时事件监听器。
      * @param block Ktor 客户端附加插件配置。
      */
     fun createHttpClient(
@@ -77,6 +87,11 @@ expect object System {
         customResolve: Boolean,
         enableHttpCache: Boolean = false,
         httpCacheMaxBytes: Long = 64L * 1024 * 1024,
+        poolKey: String = DEFAULT_HTTP_POOL_KEY,
+        maxRequests: Int = DEFAULT_HTTP_MAX_REQUESTS,
+        maxRequestsPerHost: Int = DEFAULT_HTTP_MAX_REQUESTS_PER_HOST,
+        maxIdleConnections: Int = DEFAULT_HTTP_MAX_IDLE_CONNECTIONS,
+        enableDebugEventListener: Boolean = true,
         block: HttpClientConfig<*>.() -> Unit
     ): HttpClient
 

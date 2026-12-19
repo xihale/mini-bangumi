@@ -46,6 +46,7 @@ expect fun Modifier.fastBlur(radius: Dp): Modifier
  * @param radius 模糊半径。
  * @param androidRadius 仅 Android API < 32 生效。
  * @param androidSampling 仅 Android API < 32 生效。
+ * @param placeholderMemoryCacheKey 可选的占位内存缓存 Key（用于复用已缓存的封面缩略图）。
  */
 @Composable
 expect fun BlurImage(
@@ -63,4 +64,5 @@ expect fun BlurImage(
     radius: Dp = 50.dp,
     @IntRange(0, 25) androidRadius: Int = 5,
     androidSampling: Float = 5f,
+    placeholderMemoryCacheKey: String? = null,
 )

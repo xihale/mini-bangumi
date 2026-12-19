@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.data.cache
 
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
@@ -62,10 +63,14 @@ class CacheInvalidationCoordinator(
      * 执行启动期轻量缓存维护任务：清理过期条目、回收无索引孤儿文件及清理旧序列化记录。
      */
     suspend fun performStartupMaintenance() = withContext(ioDispatcher) {
+        // 避开关键请求（P0）窗口，避免磁盘清理与详情首屏争抢 IO
+        ResourcePriorityCoordinator.awaitCriticalIdle(MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS)
         runCatching { multiLevelCache.pruneExpired() }
             .onFailure { debugLog { it } }
+        ResourcePriorityCoordinator.awaitCriticalIdle(MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS)
         runCatching { diskCacheStore.cleanupOrphanFiles() }
             .onFailure { debugLog { it } }
+        ResourcePriorityCoordinator.awaitCriticalIdle(MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS)
         runCatching {
             val expireBefore = nowMillis() - CacheDefaults.DEFAULT_TTL_MS
             databaseRepository.deleteExpiredSerializable(expireBefore)
@@ -85,6 +90,7 @@ class CacheInvalidationCoordinator(
     }
 
     private suspend fun handleEvent(event: AppEvent) {
+        ResourcePriorityCoordinator.awaitCriticalIdle(MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS)
         when (event) {
             is AppEvent.SubjectUpdated -> {
                 multiLevelCache.invalidateTag("subject:${event.id}")
@@ -135,5 +141,9 @@ class CacheInvalidationCoordinator(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS = 2_000L
     }
 }
