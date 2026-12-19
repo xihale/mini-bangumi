@@ -405,7 +405,7 @@ private fun <T : Any> LazyStaggeredGridScope.gridStateLayout(
             )
         }
         // Refresh failed
-        lazyRefreshState is LoadState.Error -> item(
+        lazyRefreshState is LoadState.Error && pagingItems.itemCount == 0 -> item(
             key = REFRESH_ERROR,
             contentType = REFRESH_ERROR,
             span = StaggeredGridItemSpan.FullLine,
@@ -418,15 +418,18 @@ private fun <T : Any> LazyStaggeredGridScope.gridStateLayout(
             span = StaggeredGridItemSpan.FullLine,
             content = { emptyLayout() }
         )
+    }
+
+    when (lazyAppendState) {
         // Loading more
-        lazyAppendState is LoadState.Loading -> item(
+        is LoadState.Loading -> item(
             key = LOAD_MORE,
             contentType = LOAD_MORE,
             span = StaggeredGridItemSpan.FullLine,
             content = { loadingFooter() }
         )
         // Load more failed
-        lazyAppendState is LoadState.Error -> item(
+        is LoadState.Error -> item(
             key = LOAD_MORE,
             contentType = LOAD_MORE,
             span = StaggeredGridItemSpan.FullLine,
@@ -437,6 +440,8 @@ private fun <T : Any> LazyStaggeredGridScope.gridStateLayout(
                 )
             }
         )
+
+        else -> Unit
     }
 }
 

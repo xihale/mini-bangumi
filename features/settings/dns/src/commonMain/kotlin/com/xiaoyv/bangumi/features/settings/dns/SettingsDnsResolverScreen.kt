@@ -199,11 +199,7 @@ fun SettingsDnsResolverScreen(
                     )
                 }
 
-                SettingContainer(
-                    label = {
-                        Text(text = stringResource(Res.string.settings_domain_resolver))
-                    },
-                ) {
+                SettingContainer {
                     state.nodes.forEachIndexed { index, node ->
                         DnsNodeRow(
                             node = node,

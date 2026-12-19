@@ -144,7 +144,7 @@ private fun SettingsUiScreenContent(
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_top_app_bar_scroll_up),
-                shape = ListItemDefaults.segmentedShapes(3, 3),
+                shape = ListItemDefaults.segmentedShapes(2, 3),
                 description = stringResource(Res.string.settings_top_app_bar_scroll_up_desc),
                 value = settings.ui.topAppBarScrollUp,
                 onValueChange = {

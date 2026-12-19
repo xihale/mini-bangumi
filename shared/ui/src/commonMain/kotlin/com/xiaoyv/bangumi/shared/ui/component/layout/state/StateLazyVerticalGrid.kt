@@ -178,7 +178,7 @@ private fun <T : Any> LazyGridScope.gridStateLayout(
             )
         }
         // Refresh failed
-        lazyRefreshState is LoadState.Error -> item(
+        lazyRefreshState is LoadState.Error && pagingItems.itemCount == 0 -> item(
             key = REFRESH_ERROR,
             contentType = REFRESH_ERROR,
             span = { GridItemSpan(maxLineSpan) },
@@ -191,15 +191,18 @@ private fun <T : Any> LazyGridScope.gridStateLayout(
             span = { GridItemSpan(maxLineSpan) },
             content = { emptyLayout() }
         )
+    }
+
+    when (lazyAppendState) {
         // Loading more
-        lazyAppendState is LoadState.Loading -> item(
+        is LoadState.Loading -> item(
             key = LOAD_MORE,
             contentType = LOAD_MORE,
             span = { GridItemSpan(maxLineSpan) },
             content = { loadingFooter() }
         )
         // Load more failed
-        lazyAppendState is LoadState.Error -> item(
+        is LoadState.Error -> item(
             key = LOAD_MORE,
             contentType = LOAD_MORE,
             span = { GridItemSpan(maxLineSpan) },
@@ -210,5 +213,7 @@ private fun <T : Any> LazyGridScope.gridStateLayout(
                 )
             }
         )
+
+        else -> Unit
     }
 }

@@ -98,6 +98,7 @@ fun <T> StateLayout(
             StateLayoutImpl(
                 modifier = Modifier.fillMaxSize(),
                 uiState = uiState,
+                isPullRefreshing = isRefreshing,
                 containerColor = containerColor,
                 contentAlignment = contentAlignment,
                 propagateMinConstraints = propagateMinConstraints,
@@ -122,6 +123,7 @@ fun <T> StateLayout(
 private fun <T> StateLayoutImpl(
     modifier: Modifier = Modifier,
     uiState: UiState<T>,
+    isPullRefreshing: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentAlignment: Alignment = Alignment.TopStart,
     propagateMinConstraints: Boolean = false,
@@ -129,14 +131,15 @@ private fun <T> StateLayoutImpl(
     content: @Composable BoxScope.(T) -> Unit,
 ) {
     when (val status = uiState.status) {
-        PageStatus.Loading -> StateLoadingLayout()
+        PageStatus.Loading if !isPullRefreshing -> StateLoadingLayout()
         is PageStatus.Error -> StateErrorLayout(
             message = status.message,
             throwable = status.throwable,
             onRefresh = onRefresh
         )
 
-        PageStatus.Idle -> Box(
+        PageStatus.Idle,
+        PageStatus.Loading -> Box(
             modifier = Modifier
                 .background(containerColor)
                 .then(modifier),
