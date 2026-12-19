@@ -9,7 +9,7 @@
 * 如果要编写可复用的公共组件放 `shared` 模块的 `…/ui/view` 下；
 * 如果需要编写页面参考项目的其它页面的代码，保持结构一致性，使用MVI架构，VM以及Repo 也需要保持一致；
 * 所有状态类和可序列化的类标记不变性注解，如果是需要在UI中使用的数据模型类，统一以 `Compose` 为前缀；
-* 文本需要抽取到 `shared/core-resource/src/androidMain/res/values/strings.xml`；
+* 文本需要抽取到 `shared/core-resource/src/commonMain/composeResources/values/strings.xml`；
 * Api 使用的 Ktorfit，定义在 `shared/data/src/commonMain/kotlin/com/xiaoyv/bangumi/shared/data/api` 内，请求和响应在
   `shared/data/src/commonMain/kotlin/com/xiaoyv/bangumi/shared/data/model`；
 * Api 的请求类型有枚举的，需要在 `shared/core/src/commonMain/kotlin/com/xiaoyv/bangumi/shared/core/types` 下定义，如果和项目主业务数据，则尽量创建子文件夹归纳，尽量用 google
