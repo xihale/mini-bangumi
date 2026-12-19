@@ -34,7 +34,6 @@ import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimize_btn
 import com.xiaoyv.bangumi.core_resource.resources.splash_cf_optimizing
 import com.xiaoyv.bangumi.core_resource.resources.splash_enter_home
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_queued
-import com.xiaoyv.bangumi.core_resource.resources.splash_node_resolved
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_resolving
 import com.xiaoyv.bangumi.core_resource.resources.splash_node_safe_cache
 import com.xiaoyv.bangumi.core_resource.resources.splash_status_resolving
@@ -256,11 +255,11 @@ private fun DnsNodeRow(
     val statusLabel = when (node.status) {
         DnsNodeStatus.Queued -> stringResource(Res.string.splash_node_queued)
         DnsNodeStatus.Resolving -> stringResource(Res.string.splash_node_resolving)
-        DnsNodeStatus.Resolved -> stringResource(Res.string.splash_node_resolved)
+        DnsNodeStatus.Resolved -> null
         DnsNodeStatus.Fallback -> stringResource(Res.string.splash_node_safe_cache)
     }
     val statusColor = when (node.status) {
-        DnsNodeStatus.Resolved -> MaterialTheme.colorScheme.primary
+        DnsNodeStatus.Resolved -> MaterialTheme.colorScheme.onSurfaceVariant
         DnsNodeStatus.Resolving -> MaterialTheme.colorScheme.tertiary
         DnsNodeStatus.Fallback -> MaterialTheme.colorScheme.error
         DnsNodeStatus.Queued -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -290,12 +289,14 @@ private fun DnsNodeRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = {
-            Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = statusColor,
-            )
+        trailingContent = statusLabel?.let { label ->
+            {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = statusColor,
+                )
+            }
         },
         content = {
             Text(
