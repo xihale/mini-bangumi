@@ -1,14 +1,16 @@
 mini-bangumi — Notice & Attribution
 ==================================
 
-This project (`mini-bangumi`) is a slimmed-down, Android-focused fork of
-**Bangumi Multiplatform** (`https://github.com/xiaoyvyv/bangumi`), originally
-distributed under the GNU General Public License v3.0 (GPL-3.0).
+This project (`mini-bangumi`, https://github.com/xihale/mini-bangumi) is a
+slimmed-down, Android-focused personal fork of **Bangumi Multiplatform**
+(`https://github.com/xiaoyvyv/bangumi`), originally distributed under the GNU
+General Public License v3.0 (GPL-3.0).
 
 See [LICENSE](LICENSE) for the full text of the GNU General Public License v3.0.
 
-Upstream Project & Attribution
-------------------------------
+Fork & Upstream Attribution
+---------------------------
+- Fork repository: https://github.com/xihale/mini-bangumi
 - Upstream repository: https://github.com/xiaoyvyv/bangumi
 - Upstream license: GNU General Public License v3.0 (GPL-3.0)
 - Base upstream commit (at fork/squash point):
@@ -42,8 +44,12 @@ Round 2:
    - `features/main-tab/rakuen`, `features/topic/{detail,page}`, `features/groups/{detail,page}`, `features/blog/page`
    - Leftover `mikan.json` and orphaned Rakuen/WebView helper files
 6. Replaced third-party `compose-webview` (`com.multiplatform.webview`) with native Android `AndroidView(WebView)` in both `features/web` and `BgmTurnstile`.
-7. Removed unused/cut third-party and non-Android dependencies (`mediamp`, `coil3-video`, `immersionbar`, `kuiver`, `confettikit`, `ksoup-html`, `cryptorandom`, `compose-webview`, `material-icons-extended`, `kmp-zip`, `ktor-client-darwin`, `conscrypt-openjdk`, `sqldelight-{native,sqlite}-driver`, `tinypinyin-jvm`, `kotlinx-coroutinesSwing`, `baselineprofile`, `uiautomator`, `benchmarkMacroJunit4`).
+7. Removed unused/cut third-party and non-Android dependencies (`mediamp`, `coil3-video`, `immersionbar`, `kuiver`, `confettikit`, `cryptorandom`, `compose-webview`, `material-icons-extended`, `kmp-zip`, `ktor-client-darwin`, `conscrypt-openjdk`, `sqldelight-{native,sqlite}-driver`, `tinypinyin-jvm`, `kotlinx-coroutinesSwing`, `baselineprofile`, `uiautomator`, `benchmarkMacroJunit4`). Note: `io.github.xiaoyvyv:compose-html` (`ksoup-html`) remains in use for BBCode/HTML rendering.
 8. Enabled R8 full mode, release minification/resource shrinking, log stripping, predictive back (`enableOnBackInvokedCallback="true"`), and native `enableEdgeToEdge()`.
+
+Round 3 (Fork Refactoring):
+9. Renamed Android `applicationId`, Gradle namespaces, Kotlin source packages, SQLDelight `packageName`, and Compose resource class packages from `com.xiaoyv.bangumi` to `top.xihale.bangumi.mini` (leaving third-party `com.xiaoyv.library` and `androidx.compose.material3` namespaces untouched).
+10. Scoped Gradle dependencies to consuming modules, fixed default build/test configuration, and pointed repository/feedback/about links to `https://github.com/xihale/mini-bangumi` with explicit fork notice and attribution to `xiaoyvyv/bangumi`.
 
 Note on Copyleft
 ----------------

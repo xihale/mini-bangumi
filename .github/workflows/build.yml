@@ -1,4 +1,4 @@
-name: Compose Multiplatform CI
+name: mini-bangumi Android CI
 
 on:
   push:

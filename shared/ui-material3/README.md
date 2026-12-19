@@ -1,5 +1,7 @@
 # 自定义 Material 3 组件
 
+> 本模块随 `mini-bangumi`（[xihale/mini-bangumi](https://github.com/xihale/mini-bangumi)，派生自 [xiaoyvyv/bangumi](https://github.com/xiaoyvyv/bangumi)）维护，遵循仓库根目录的 **[GPL-3.0](../../LICENSE)** 协议（见 [NOTICE](../../NOTICE)）。
+
 该模块包含 Material 3 组件的自定义版本，以满足官方库尚不支持的特定设计要求。
 
 ## 概述
