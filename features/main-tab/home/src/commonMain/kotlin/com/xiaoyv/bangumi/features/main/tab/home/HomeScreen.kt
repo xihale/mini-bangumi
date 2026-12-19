@@ -43,6 +43,7 @@ import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.pager.BgmTabHorizontalPager
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeTabs
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
+import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -108,10 +109,10 @@ private fun HomeScreen(
                             modifier = Modifier
                                 .align(Alignment.BottomStart),
                             text = "Online: " + uiState.data.onlineCount.toString(),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 6.sp,
-                                lineHeight = 6.sp
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = BgmTextStyles.metaTabular.copy(
+                                fontSize = 8.sp,
+                                lineHeight = 8.sp
                             ),
                         )
                     }

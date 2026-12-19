@@ -60,6 +60,7 @@ import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListSta
 import com.xiaoyv.bangumi.shared.ui.component.space.LayoutGridWidth
 import com.xiaoyv.bangumi.shared.ui.component.text.SectionTitle
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeActions
+import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectCardItem
@@ -211,7 +212,6 @@ fun HomeMainAction(
                         }
 
                         FeatureType.TYPE_TRACKING -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Tracking))
-                        FeatureType.TYPE_NEWEST -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Newest))
                         FeatureType.TYPE_TIMELINE -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Timeline))
                         else -> Unit
                     }
@@ -284,7 +284,7 @@ fun HomeMainCalendar(
                 state.todayCalendar.size,
                 state.todayTotal
             ),
-            style = MaterialTheme.typography.bodyMedium,
+            style = BgmTextStyles.metaTabular,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 

@@ -27,7 +27,6 @@ import com.xiaoyv.bangumi.features.timeline.detail.business.TimelineDetailSideEf
 import com.xiaoyv.bangumi.features.timeline.detail.business.TimelineDetailState
 import com.xiaoyv.bangumi.features.timeline.detail.business.TimelineDetailViewModel
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
-import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.utils.nodesIndexed
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeReply
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar
@@ -201,13 +200,7 @@ private fun TimelineDetailScreenContent(
                     onClickUser = { username ->
                         onUiEvent(TimelineDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
                     },
-                    onClickReport = {
-                        onUiEvent(
-                            TimelineDetailEvent.UI.OnNavScreen(
-                                Screen.Report(ReportType.USER, reply.user.id)
-                            )
-                        )
-                    },
+                    onClickReport = { },
                     onClick = { onReplyClick(reply) },
                 )
             }

@@ -1,5 +1,6 @@
 package com.xiaoyv.bangumi.features.subject.detail.page
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -30,20 +31,16 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailEvent
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailState
-import com.xiaoyv.bangumi.shared.core.types.TopicType
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.grouped
-import com.xiaoyv.bangumi.shared.ui.component.divider.BgmHorizontalDivider
-import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState
 import com.xiaoyv.bangumi.shared.ui.component.tab.DetailSectionTitle
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
+import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.episode.EpisodeDropMenu
 import com.xiaoyv.bangumi.shared.ui.view.episode.EpisodeItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 
 /**
  * [SubjectDetailEpisodeScreen]
@@ -111,7 +108,11 @@ fun SubjectDetailEpisodeScreen(
                             )
                         }
 
-                        BgmHorizontalDivider()
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = ContentMargin),
+                            thickness = 0.5.dp,
+                            color = bgmColors.hairline,
+                        )
                     }
                 }
             }
@@ -148,13 +149,16 @@ private fun BoxScope.EpisodeBottomSlider(
         }
     }
 
-    Card(
+    Surface(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth(0.9f)
             .padding(bottom = 40.dp),
         shape = RoundedCornerShape(50),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        color = bgmColors.cardSurface,
+        border = BorderStroke(0.5.dp, bgmColors.cardBorder),
+        tonalElevation = 0.dp,
+        shadowElevation = 1.dp,
     ) {
         val coroutineScope = rememberCoroutineScope()
 

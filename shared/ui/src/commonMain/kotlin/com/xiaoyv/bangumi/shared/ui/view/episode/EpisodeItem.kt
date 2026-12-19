@@ -28,9 +28,10 @@ import com.xiaoyv.bangumi.shared.core.types.CollectionEpisodeType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeEpisode
 import com.xiaoyv.bangumi.shared.ui.component.button.episodeCollectionButtonColors
+import com.xiaoyv.bangumi.shared.ui.component.design.BgmStatusPill
+import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
-import com.xiaoyv.bangumi.shared.ui.theme.colorStateAiredContainer
-import com.xiaoyv.bangumi.shared.ui.theme.colorStateAiredText
+import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -57,7 +58,7 @@ fun EpisodeItem(
                 modifier = Modifier.weight(1f),
                 text = item.displayTitle,
                 color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyLarge,
+                style = BgmTextStyles.numericTabular,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -66,38 +67,26 @@ fun EpisodeItem(
             when {
                 item.collection.status != CollectionEpisodeType.UNKNOWN -> {
                     val colors = episodeCollectionButtonColors(item.collection.status, item.isAiring, item.isAired)
-                    Text(
-                        modifier = Modifier
-                            .background(color = colors.containerColor, shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    BgmStatusPill(
                         text = CollectionEpisodeType.string(subjectType, item.collection.status),
-                        color = colors.contentColor,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = colors.containerColor,
+                        contentColor = colors.contentColor,
                     )
                 }
                 // 已放送
                 item.isAired -> {
-                    Text(
-                        modifier = Modifier
-                            .background(color = colorStateAiredContainer, shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    BgmStatusPill(
                         text = stringResource(Res.string.global_aired),
-                        color = colorStateAiredText,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = bgmColors.infoContainer,
+                        contentColor = bgmColors.infoInk,
                     )
                 }
                 // 未放送
                 item.airdate.isNotBlank() -> {
-                    Text(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                shape = MaterialTheme.shapes.small
-                            )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    BgmStatusPill(
                         text = stringResource(Res.string.global_not_aired),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = bgmColors.subtlePill,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -132,7 +121,7 @@ fun EpisodeItem(
                     modifier = Modifier.padding(start = 4.dp),
                     text = stringResource(Res.string.parse_search_comment, item.commentCount),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = BgmTextStyles.metaTabular,
                 )
             }
         }

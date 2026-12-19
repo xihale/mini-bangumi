@@ -22,7 +22,6 @@ import com.xiaoyv.bangumi.core_resource.resources.Res
 import com.xiaoyv.bangumi.core_resource.resources.ic_action_more_horiz
 import com.xiaoyv.bangumi.core_resource.resources.timeline_reply_cnt
 import com.xiaoyv.bangumi.shared.core.types.ButtonType
-import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.types.TimelineCat
 import com.xiaoyv.bangumi.shared.core.types.TimelineStatusAction
 import com.xiaoyv.bangumi.shared.core.types.TimelineSubjectAction
@@ -186,13 +185,11 @@ fun TimelinePageItem(
                             options = rememberButtonTypeMenu {
                                 if (item.cat == TimelineCat.STATUS) add(ButtonType.Reaction)
                                 if (selfTimeline) add(ButtonType.Delete)
-                                add(ButtonType.Report)
                             },
                             onOptionClick = {
                                 when (it.type) {
                                     ButtonType.Reaction -> reactionState.show()
                                     ButtonType.Delete -> onDeleteClick(item)
-                                    ButtonType.Report -> onNavigate(Screen.Report(ReportType.TIMELINE, item.id))
                                     else -> Unit
                                 }
                             },

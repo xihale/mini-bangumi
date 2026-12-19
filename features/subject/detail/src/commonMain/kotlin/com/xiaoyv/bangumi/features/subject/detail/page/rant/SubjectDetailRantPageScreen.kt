@@ -6,10 +6,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import com.xiaoyv.bangumi.features.subject.detail.business.SubjectDetailEvent
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
-import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.data.model.PreviewComposeReply
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeReply
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLazyColumn
@@ -19,6 +19,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
+import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.comment.CommentReplyItem
 import kotlinx.coroutines.flow.flowOf
 
@@ -68,14 +69,15 @@ fun SubjectDetailRantPageScreen(
                 level = 0,
                 isLikeable = true,
                 onClickUser = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.UserDetail(it))) },
-                onClickReport = {
-                    onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Report(ReportType.USER, item.user.id)))
-                },
+                onClickReport = {},
                 onClickReaction = {
                     onActionEvent(SubjectDetailRantEvent.OnReactionClick(item, it))
                 }
             )
-            HorizontalDivider()
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = bgmColors.hairline,
+            )
         }
     )
 }

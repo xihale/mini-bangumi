@@ -12,7 +12,6 @@ import com.xiaoyv.bangumi.features.index.page.indexPageModule
 import com.xiaoyv.bangumi.features.main.mainModule
 import com.xiaoyv.bangumi.features.main.tab.home.calendarModule
 import com.xiaoyv.bangumi.features.main.tab.home.homeModule
-import com.xiaoyv.bangumi.features.main.tab.newest.newestModule
 import com.xiaoyv.bangumi.features.main.tab.profile.profileModule
 import com.xiaoyv.bangumi.features.main.tab.timeline.timelineModule
 import com.xiaoyv.bangumi.features.main.tab.tracking.trackingModule
@@ -26,7 +25,6 @@ import com.xiaoyv.bangumi.features.preivew.album.previewAlbumModule
 import com.xiaoyv.bangumi.features.preivew.gallery.previewTextModule
 import com.xiaoyv.bangumi.features.preivew.main.previewMainModule
 import com.xiaoyv.bangumi.features.publish.main.publishMainModule
-import com.xiaoyv.bangumi.features.report.reportModule
 import com.xiaoyv.bangumi.features.search.input.searchInputModule
 import com.xiaoyv.bangumi.features.search.result.searchResultModule
 import com.xiaoyv.bangumi.features.settings.account.settingsAccountModule
@@ -64,7 +62,6 @@ internal val navigationModule = module {
         timelineModule,
         trackingModule,
         profileModule,
-        reportModule,
         homeModule,
         settingsMainModule,
         settingsAccountModule,
@@ -77,7 +74,6 @@ internal val navigationModule = module {
         notificationModule,
         messageMainModule,
         messageChatModule,
-        newestModule,
         userModule,
         indexDetailModule,
         tagDetailModule,

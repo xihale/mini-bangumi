@@ -1,5 +1,6 @@
 package com.xiaoyv.bangumi.shared.ui.view.subject
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -30,12 +31,11 @@ import com.xiaoyv.bangumi.core_resource.resources.subject_track_input_disable_ti
 import com.xiaoyv.bangumi.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import com.xiaoyv.bangumi.shared.ui.component.dialog.alert.rememberAlertInputDialogState
 import com.xiaoyv.bangumi.shared.ui.component.popup.LocalPopupTipState
+import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import com.xiaoyv.bangumi.shared.ui.theme.ThinBorderStrokeVariant
-import com.xiaoyv.bangumi.shared.ui.theme.colorCollectionDoneContainer
-import com.xiaoyv.bangumi.shared.ui.theme.colorCollectionDoneText
+import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -76,7 +76,7 @@ fun SubjectTrackingBar(
             modifier = Modifier
                 .wrapContentWidth()
                 .height(strokeWidth)
-                .border(ThinBorderStrokeVariant, shape = MaterialTheme.shapes.small)
+                .border(BorderStroke(0.5.dp, bgmColors.cardBorder), shape = MaterialTheme.shapes.small)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = {
                     if (onInputChangeConfirm != null) inputDialogState.show {
@@ -97,8 +97,8 @@ fun SubjectTrackingBar(
                     .width(width)
                     .fillMaxHeight(),
                 gapSize = 0.dp,
-                color = colorCollectionDoneContainer,
-                trackColor = colorCollectionDoneContainer.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                trackColor = bgmColors.subtlePill,
                 strokeCap = StrokeCap.Square,
                 drawStopIndicator = {},
                 progress = {
@@ -112,9 +112,9 @@ fun SubjectTrackingBar(
             Text(
                 modifier = Modifier.padding(horizontal = 12.dp),
                 text = "${status}/${if (total == 0) "*" else total}",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = colorCollectionDoneText,
-                    fontWeight = FontWeight.Medium
+                style = BgmTextStyles.numericTabular.copy(
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold,
                 )
             )
         }
@@ -123,7 +123,7 @@ fun SubjectTrackingBar(
             modifier = Modifier
                 .padding(start = ContentMargin)
                 .height(strokeWidth)
-                .border(ButtonDefaults.outlinedButtonBorder(), shape = MaterialTheme.shapes.small)
+                .border(BorderStroke(0.5.dp, bgmColors.cardBorder), shape = MaterialTheme.shapes.small)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = onClickIncrease)
                 .padding(horizontal = 12.dp),

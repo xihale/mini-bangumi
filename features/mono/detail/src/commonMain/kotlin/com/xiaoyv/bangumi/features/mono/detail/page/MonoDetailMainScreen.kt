@@ -36,7 +36,6 @@ import com.xiaoyv.bangumi.features.mono.detail.business.MonoDetailEvent
 import com.xiaoyv.bangumi.features.mono.detail.business.MonoDetailState
 import com.xiaoyv.bangumi.shared.core.types.MonoDetailTab
 import com.xiaoyv.bangumi.shared.core.types.MonoType
-import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.utils.clickWithoutRipped
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeMonoCollab
 import com.xiaoyv.bangumi.shared.ui.component.image.InfoImage
@@ -207,9 +206,7 @@ fun MonoDetailMainScreen(
                     level = 0,
                     isLikeable = true,
                     onClickUser = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.UserDetail(it))) },
-                    onClickReport = {
-                        onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.Report(ReportType.USER, item.user.id)))
-                    },
+                    onClickReport = { },
                     onClickReaction = {
                         onActionEvent(MonoDetailEvent.Action.OnReactionClick(item, it))
                     }

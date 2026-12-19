@@ -1,5 +1,6 @@
 package com.xiaoyv.bangumi.shared.ui.view.subject
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,10 +60,12 @@ import com.xiaoyv.bangumi.shared.ui.component.bar.RatingBar
 import com.xiaoyv.bangumi.shared.ui.component.button.collectionButtonColors
 import com.xiaoyv.bangumi.shared.ui.component.image.InfoImage
 import com.xiaoyv.bangumi.shared.ui.component.text.StarColor
+import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentCoverWidth
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
+import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.tag.TagItems
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -112,7 +115,7 @@ fun SubjectCardItem(
                         )
                         .padding(8.dp, 4.dp),
                     text = stringResource(Res.string.global_rank_no) + " " + subject.rating.rank,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = BgmTextStyles.metaTabular,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onPrimary
                 )
@@ -257,9 +260,9 @@ fun SubjectLineItem(
 
                             Text(
                                 text = display.subject.rating.score.toTrimString(),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = BgmTextStyles.numericTabular,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFFAA00)
+                                color = bgmColors.amberInk
                             )
 
                             Spacer(modifier = Modifier.width(ContentMarginHalf))
@@ -271,7 +274,7 @@ fun SubjectLineItem(
                                         Res.string.subject_rate_count,
                                         display.subject.displayRateTotalCount
                                     ),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = BgmTextStyles.metaTabular,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -290,7 +293,11 @@ private fun SubjectLineCollectionItem(
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(0.5.dp, bgmColors.cardBorder),
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = bgmColors.cardSurface,
+        ),
         onClick = onClick
     ) {
         Column(
@@ -324,7 +331,7 @@ private fun SubjectLineCollectionItem(
                 )
                 Text(
                     text = collection.updatedAt.formatDate("yyyy/MM/dd"),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = BgmTextStyles.metaTabular,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -344,8 +351,8 @@ private fun SubjectLineCollectionItem(
                         )
                         Text(
                             text = "(${collection.rate})",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = StarColor,
+                            style = BgmTextStyles.metaTabular.copy(
+                                color = bgmColors.amberInk,
                                 fontWeight = FontWeight.SemiBold
                             )
                         )

@@ -6,7 +6,6 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.xiaoyv.bangumi.shared.core.types.MonoType
 import com.xiaoyv.bangumi.shared.core.types.ProfileMenu
 import com.xiaoyv.bangumi.shared.core.types.PublishPostType
-import com.xiaoyv.bangumi.shared.core.types.ReportType
 import com.xiaoyv.bangumi.shared.core.types.SubjectDetailTab
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.data.model.request.list.mono.MonoBrowserBody
@@ -51,7 +50,6 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.Notification::class, Screen.Notification.serializer())
             subclass(Screen.MessageMain::class, Screen.MessageMain.serializer())
             subclass(Screen.MessageChat::class, Screen.MessageChat.serializer())
-            subclass(Screen.Newest::class, Screen.Newest.serializer())
             subclass(Screen.UserDetail::class, Screen.UserDetail.serializer())
             subclass(Screen.IndexDetail::class, Screen.IndexDetail.serializer())
             subclass(Screen.TagDetail::class, Screen.TagDetail.serializer())
@@ -67,7 +65,6 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.Web::class, Screen.Web.serializer())
             subclass(Screen.Calendar::class, Screen.Calendar.serializer())
             subclass(Screen.DnsResolver::class, Screen.DnsResolver.serializer())
-            subclass(Screen.Report::class, Screen.Report.serializer())
         }
     }
 }
@@ -88,9 +85,6 @@ sealed class Screen(
 
     @Serializable
     data object DnsResolver : Screen(SCREEN_ROUTE_DNS)
-
-    @Serializable
-    data class Report(@ReportType val type: Int, val targetId: Long) : Screen(SCREEN_ROUTE_REPORT)
 
     @Serializable
     data object Main : Screen(SCREEN_ROUTE_MAIN, LaunchMode.SINGLE_TASK, StackAction.ClearAll)
@@ -150,9 +144,6 @@ sealed class Screen(
 
     @Serializable
     data class MessageChat(val conversationId: Long, val nickname: String) : Screen(SCREEN_ROUTE_MESSAGE_CHAT)
-
-    @Serializable
-    data object Newest : Screen(SCREEN_ROUTE_NEWEST)
 
     @Serializable
     data class UserDetail(
