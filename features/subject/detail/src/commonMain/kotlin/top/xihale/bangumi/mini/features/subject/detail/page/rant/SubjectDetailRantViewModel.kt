@@ -5,16 +5,25 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
-import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.toggleReaction
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -37,6 +46,11 @@ class SubjectDetailRantViewModel(
 
     internal val subjectComments = subjectCommentController.flow.cachedIn(viewModelScope)
 
+    private val _pendingReactions = MutableStateFlow<Map<Long, SerializeList<ComposeReaction>>>(emptyMap())
+    internal val pendingReactions: StateFlow<Map<Long, SerializeList<ComposeReaction>>> = _pendingReactions.asStateFlow()
+
+    private val reactionJobs = mutableMapOf<Long, Job>()
+
     override fun createInitialState() = Unit
 
     override fun onEvent(event: SubjectDetailRantEvent) {
@@ -45,46 +59,41 @@ class SubjectDetailRantViewModel(
         }
     }
 
-    private fun onReactionClick(comment: ComposeReply, reaction: ComposeReaction) = intent {
-        val isLiked = reaction.users.any { it.username == userManager.userInfo.username }
-        val self = userManager.userInfo.username
+    /**
+     * 执行贴贴乐观更新：立即写入 [_pendingReactions] 叠加层响应 UI（0ms，不阻塞、不触发整表 diff），
+     * 同评论连点自动取消前序在途请求；成功时固化进分页 Store，失败时回滚叠加层并提示。
+     *
+     * @param comment 目标评论。
+     * @param reaction 用户点击的目标表情。
+     */
+    private fun onReactionClick(comment: ComposeReply, reaction: ComposeReaction) {
+        val currentReactions = _pendingReactions.value[comment.id] ?: comment.reactions
+        val (nextReactions, apiValue) = currentReactions.toggleReaction(reaction, userManager.userInfo)
 
-        withActionLoading {
-            topicRepository.submitSubjectCommentReaction(comment.id, if (isLiked) null else reaction.value)
-        }.onFailure {
-            postToast { it.errMsg }
-        }.onSuccess {
-            // 先从全部的贴贴移除自己
-            val reactions = comment.reactions
-                .map { it.copy(users = it.users.filter { user -> user.username != self }.toImmutableList()) }
-                .toMutableList()
+        _pendingReactions.update { it + (comment.id to nextReactions) }
+        reactionJobs[comment.id]?.cancel()
 
-            // 评论没有该贴贴直接添加一个
-            val newReactions = if (reactions.find { it.value == reaction.value } == null) {
-                reactions.add(reaction.copy(users = persistentListOf(userManager.userInfo)))
-                reactions
-            } else {
-                // 添加
-                if (!isLiked) {
-                    reactions.map {
-                        if (it.value == reaction.value) {
-                            val users = it.users.toMutableList()
-                            users.add(userManager.userInfo)
-                            it.copy(users = users.toImmutableList())
-                        } else {
-                            it
-                        }
-                    }
-                } else {
-                    reactions
+        val job = viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    topicRepository.submitSubjectCommentReaction(comment.id, apiValue)
+                }
+                if (reactionJobs[comment.id] !== coroutineContext[Job]) return@launch
+                result.onSuccess {
+                    subjectCommentController.replaceById(comment.id, comment.copy(reactions = nextReactions))
+                    _pendingReactions.update { it - comment.id }
+                }.onFailure { error ->
+                    _pendingReactions.update { it - comment.id }
+                    intent { postToast { error.errMsg } }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                if (reactionJobs[comment.id] === coroutineContext[Job]) {
+                    reactionJobs.remove(comment.id)
                 }
             }
-
-            val updatedComment = comment.copy(
-                reactions = newReactions.filter { it.users.isNotEmpty() }.toImmutableList()
-            )
-
-            subjectCommentController.replaceById(comment.id, updatedComment)
         }
+        reactionJobs[comment.id] = job
     }
 }

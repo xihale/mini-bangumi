@@ -4,13 +4,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.PagingData
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
@@ -31,13 +34,19 @@ private const val ItemCommentItem = "KeyCommentTip"
 fun SubjectDetailRantPageRoute(
     subjectId: Long,
     @CollectionType type: Int,
+    isActivated: Boolean = true,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit
 ) {
+    if (!isActivated) {
+        SubjectDetailRantSkeleton()
+        return
+    }
     val viewModel = koinSubjectDetailRantViewModel(
         subjectId = subjectId,
         type = type
     )
     val commentPagingItems = viewModel.subjectComments.collectAsLazyPagingItems()
+    val pendingReactions by viewModel.pendingReactions.collectAsStateWithLifecycle()
 
     viewModel.collectBaseSideEffect {
 
@@ -45,6 +54,7 @@ fun SubjectDetailRantPageRoute(
 
     SubjectDetailRantPageScreen(
         commentPagingItems = commentPagingItems,
+        pendingReactions = pendingReactions,
         onUiEvent = onUiEvent,
         onActionEvent = viewModel::onEvent
     )
@@ -54,6 +64,7 @@ fun SubjectDetailRantPageRoute(
 @Composable
 fun SubjectDetailRantPageScreen(
     commentPagingItems: LazyPagingItems<ComposeReply>,
+    pendingReactions: Map<Long, SerializeList<ComposeReaction>> = emptyMap(),
     onActionEvent: (SubjectDetailRantEvent) -> Unit,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit
 ) {
@@ -69,22 +80,18 @@ fun SubjectDetailRantPageScreen(
         userScrollEnabled = true,
         key = { item, _ -> item.id },
         contentType = { _ -> ItemCommentItem },
-        loadLayout = {
-            SkeletonList(
-                count = 8,
-                showDivider = true,
-                showMedia = true,
-                mediaSize = 40.dp,
-                lineCount = 3,
-            )
-        },
+        loadLayout = { SubjectDetailRantSkeleton() },
         itemContent = { item, _ ->
-            val onClickReaction = remember(item.id, onActionEvent) {
-                { reaction: ComposeReaction -> onActionEvent(SubjectDetailRantEvent.OnReactionClick(item, reaction)) }
+            val pending = pendingReactions[item.id]
+            val displayItem = remember(item, pending) {
+                if (pending != null) item.copy(reactions = pending) else item
+            }
+            val onClickReaction = remember(displayItem.id, displayItem.reactions, onActionEvent) {
+                { reaction: ComposeReaction -> onActionEvent(SubjectDetailRantEvent.OnReactionClick(displayItem, reaction)) }
             }
             CommentReplyItem(
                 modifier = Modifier.fillMaxWidth(),
-                item = item,
+                item = displayItem,
                 level = 0,
                 isLikeable = true,
                 onClickUser = onClickUser,
@@ -93,6 +100,20 @@ fun SubjectDetailRantPageScreen(
             )
             HorizontalDivider(thickness = 0.5.dp)
         }
+    )
+}
+
+/**
+ * 吐槽墙首屏及未激活 Tab 的静态骨架占位。
+ */
+@Composable
+private fun SubjectDetailRantSkeleton() {
+    SkeletonList(
+        count = 8,
+        showDivider = true,
+        showMedia = true,
+        mediaSize = 40.dp,
+        lineCount = 3,
     )
 }
 

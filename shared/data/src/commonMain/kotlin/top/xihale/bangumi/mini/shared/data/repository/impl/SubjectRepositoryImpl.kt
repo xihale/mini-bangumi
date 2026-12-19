@@ -133,10 +133,36 @@ class SubjectRepositoryImpl(
         )
     }
 
+    /**
+     * 为条目吐槽列表创建 SWR 首屏缓存适配器，重进同一条目时立即渲染缓存并后台静默刷新。
+     *
+     * @param subjectId 条目 ID。
+     * @param collectionType 收藏筛选类型。
+     */
+    private fun createSubjectCommentCacheAdapter(
+        subjectId: Long,
+        @CollectionType collectionType: Int,
+    ): PagingCacheAdapter<ComposeReply> {
+        return createMultiLevelPagingCacheAdapter(
+            multiLevelCache = multiLevelCache,
+            cacheKey = CacheKey.build(CacheNamespace.SUBJECT, "comments", "$subjectId:$collectionType"),
+            options = CacheOptions(
+                namespace = CacheNamespace.SUBJECT,
+                scope = CacheScope.GLOBAL,
+                ttlMs = COMMENT_CACHE_TTL_MS,
+                tags = setOf("subject_comments:$subjectId"),
+            ),
+            maxCachedItems = pagingConfig.pageSize,
+            debounceMs = COMMENT_REFRESH_DEBOUNCE_MS,
+            isOffsetBased = true,
+        )
+    }
+
     override fun fetchSubjectCommentPager(subjectId: Long, collectionType: Int): MemoryPagingController<ComposeReply, Long> {
         return createMemoryOffsetLimitPagingController(
             idSelector = { it.id },
             pagingConfig = pagingConfig,
+            cacheAdapter = createSubjectCommentCacheAdapter(subjectId, collectionType),
             onLoadData = {
                 val rawReplies = client.requestNextBackgroundSubjectApi {
                     getSubjectComments(
@@ -695,5 +721,7 @@ class SubjectRepositoryImpl(
         const val PARADE_MISSING_CACHE_TTL_MS = 24L * 60 * 60 * 1000
         const val PARADE_MISSING_CACHE_KEY_PREFIX = "PARADE_MISS_"
         const val MAX_PARADE_MISSING_MEMORY_ENTRIES = 500
+        const val COMMENT_CACHE_TTL_MS = 10L * 60 * 1000
+        const val COMMENT_REFRESH_DEBOUNCE_MS = 2L * 60 * 1000
     }
 }

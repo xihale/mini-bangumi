@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.data.repository.datasource.store
 
 import androidx.paging.PagingSource
+import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.data.cache.ListRefreshDebouncer
 import top.xihale.bangumi.mini.shared.data.cache.PagingCacheSnapshot
 import top.xihale.bangumi.mini.shared.libnative.System
@@ -313,6 +314,10 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         if (!acquired) return
 
         adapter.backgroundScope.launch {
+            // 礼让正在执行的关键任务（如打开详情/提交收藏），避免背景 SWR 刷新抢占带宽与连接。
+            ResourcePriorityCoordinator.awaitCriticalIdle(
+                timeoutMs = ResourcePriorityCoordinator.DEFAULT_CRITICAL_WAIT_TIMEOUT_MS
+            )
             val expectedGeneration = mutex.withLock { storeGeneration }
             try {
                 val freshPage = onLoadData(null)

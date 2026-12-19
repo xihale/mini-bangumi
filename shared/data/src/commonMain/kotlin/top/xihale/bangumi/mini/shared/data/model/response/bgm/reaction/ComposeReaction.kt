@@ -72,6 +72,49 @@ data class ComposeReaction(
 }
 
 
+/**
+ * 计算当前用户点击某条贴贴后的目标列表与接口参数（用于乐观更新与状态回滚）。
+ *
+ * 规则与 Bangumi 服务端一致：同一用户在同一条评论下最多保留一个贴贴；
+ * - 若当前已点中同一表情，则取消点赞（返回 `null`）；
+ * - 若未点中或点中了其他表情，则移除原记录并将当前用户添加到目标表情。
+ *
+ * @param reaction 用户点击的目标表情。
+ * @param selfUser 当前登录用户。
+ * @return  pair.first 为更新后的贴贴列表，pair.second 为需要提交给服务端的表情 value（`null` 表示取消）。
+ */
+fun Iterable<ComposeReaction>.toggleReaction(
+    reaction: ComposeReaction,
+    selfUser: ComposeUser,
+): Pair<SerializeList<ComposeReaction>, String?> {
+    val selfUsername = selfUser.username
+    val isCurrentlySelected = any { it.value == reaction.value && it.users.any { user -> user.username == selfUsername } }
+    val stripped = map { item ->
+        val filteredUsers = item.users.filter { user -> user.username != selfUsername }
+        if (filteredUsers.size == item.users.size) {
+            item
+        } else {
+            item.copy(users = filteredUsers.toImmutableList())
+        }
+    }.toMutableList()
+
+    val apiValue = if (isCurrentlySelected) null else reaction.value
+    if (!isCurrentlySelected) {
+        val targetIndex = stripped.indexOfFirst { it.value == reaction.value }
+        if (targetIndex < 0) {
+            stripped.add(reaction.copy(users = persistentListOf(selfUser)))
+        } else {
+            val target = stripped[targetIndex]
+            stripped[targetIndex] = target.copy(users = (target.users + selfUser).toImmutableList())
+        }
+    }
+
+    val nextList = stripped
+        .filter { it.users.isNotEmpty() }
+        .toImmutableList()
+    return nextList to apiValue
+}
+
 fun ComposeReply.refreshReaction(
     userManager: UserManager,
     commentId: Long,
