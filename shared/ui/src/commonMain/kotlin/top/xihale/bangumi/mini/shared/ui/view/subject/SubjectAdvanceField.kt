@@ -66,8 +66,10 @@ fun SubjectAdvanceFilterTextField(
     }
 }
 
+private val whitespaceSplitRegex = Regex("\\s+")
+
 fun String.splitValue(): SerializeList<String>? {
-    return split("\\s+".toRegex())
+    return split(whitespaceSplitRegex)
         .filter { it.isNotBlank() }
         .toPersistentList()
         .takeIf { it.isNotEmpty() }

@@ -89,39 +89,55 @@ fun TrackingPageScreen(
             key = { it.subject.id },
             contentType = { CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
         ) { item ->
-            TrackingPageItem(
-                item = item,
-                subjectType = subjectType,
-                onClickSubject = {
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
-                },
-                onLongClickSubject = {
+            val onClickSubject = remember(item.subject.id, onUiEvent) {
+                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+            }
+            val onLongClickSubjectItem = remember(item, onLongClickSubject) {
+                {
                     onLongClickSubject(
                         item.subject.copy(
                             interest = item.interest,
                             episodes = item.eps,
                         )
                     )
-                },
-                onClickSubjectComments = {
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.RANT)))
-                },
-                onClickCreateTopic = {
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.TOPIC)))
-                },
-                onClickCreateBlog = {
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.BLOG)))
-                },
-                onClickEpisode = { },
-                onUpdateCollect = {
-                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectCollection(item.subject, it))
-                },
-                onUpdateProgress = {
-                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectProgress(item.subject, it))
-                },
-                onUpdateEpisode = { eps, type ->
+                }
+            }
+            val onClickSubjectComments = remember(item.subject.id, onUiEvent) {
+                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.RANT))) }
+            }
+            val onClickCreateTopic = remember(item.subject.id, onUiEvent) {
+                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.TOPIC))) }
+            }
+            val onClickCreateBlog = remember(item.subject.id, onUiEvent) {
+                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.BLOG))) }
+            }
+            val onUpdateCollect = remember(item.subject, onActionEvent) {
+                { param: CollectionSubjectParam ->
+                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectCollection(item.subject, param))
+                }
+            }
+            val onUpdateProgress = remember(item.subject, onActionEvent) {
+                { param: CollectionSubjectProgressParam ->
+                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectProgress(item.subject, param))
+                }
+            }
+            val onUpdateEpisode = remember(item.subject, onActionEvent) {
+                { eps: List<ComposeEpisode>, type: Int ->
                     onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
                 }
+            }
+            TrackingPageItem(
+                item = item,
+                subjectType = subjectType,
+                onClickSubject = onClickSubject,
+                onLongClickSubject = onLongClickSubjectItem,
+                onClickSubjectComments = onClickSubjectComments,
+                onClickCreateTopic = onClickCreateTopic,
+                onClickCreateBlog = onClickCreateBlog,
+                onClickEpisode = {},
+                onUpdateCollect = onUpdateCollect,
+                onUpdateProgress = onUpdateProgress,
+                onUpdateEpisode = onUpdateEpisode,
             )
         }
     }
@@ -169,24 +185,26 @@ private fun TrackingPageItem(
                         model = subject.images.displayMediumImage,
                     )
 
-                    if (subject.rating.rank != 0) Text(
-                        modifier = Modifier
-                            .padding(top = ContentMarginHalf)
-                            .align(Alignment.TopStart)
-                            .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
-                            )
-                            .padding(ContentMarginHalf, 4.dp),
-                        text = buildString {
-                            append(stringResource(Res.string.global_rank_no))
-                            append(" ")
-                            append(subject.rating.rank)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                    if (subject.rating.rank != 0) {
+                        val rankNoPrefix = stringResource(Res.string.global_rank_no)
+                        val rankBadgeText = remember(rankNoPrefix, subject.rating.rank) {
+                            "$rankNoPrefix ${subject.rating.rank}"
+                        }
+                        Text(
+                            modifier = Modifier
+                                .padding(top = ContentMarginHalf)
+                                .align(Alignment.TopStart)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                    RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
+                                )
+                                .padding(ContentMarginHalf, 4.dp),
+                            text = rankBadgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
                 }
             },
             overlineContent = {
@@ -232,20 +250,19 @@ private fun TrackingPageItem(
 
                     // 动画或三次元
                     if (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL) {
+                        val allWatchedText = stringResource(Res.string.tracking_ep_all_watched)
+                        val epButtonText = remember(item.lastUnwatchedEp, allWatchedText, doneActionText) {
+                            if (item.lastUnwatchedEp == ComposeEpisode.Empty) {
+                                allWatchedText
+                            } else {
+                                "Ep.${item.lastUnwatchedEp.sortOrder.toTrimString()}$doneActionText"
+                            }
+                        }
                         SubjectTrackingBar(
                             modifier = Modifier.fillMaxWidth(),
                             status = item.interest.epStatus,
                             total = subject.eps,
-                            button = buildString {
-                                when {
-                                    item.lastUnwatchedEp == ComposeEpisode.Empty -> append(stringResource(Res.string.tracking_ep_all_watched))
-                                    else -> {
-                                        append("Ep.")
-                                        append(item.lastUnwatchedEp.sortOrder.toTrimString())
-                                        append(doneActionText)
-                                    }
-                                }
-                            },
+                            button = epButtonText,
                             onClickIncrease = {
                                 if (item.lastUnwatchedEp == ComposeEpisode.Empty) {
                                     onUpdateCollect(CollectionSubjectParam(type = CollectionType.DONE))
@@ -255,20 +272,19 @@ private fun TrackingPageItem(
                             }
                         )
                     } else {
+                        val allChapCompletedText = stringResource(Res.string.tracking_chap_all_completed)
+                        val chapButtonText = remember(isEpCompleted, nextEp, allChapCompletedText, doneActionText) {
+                            if (isEpCompleted) allChapCompletedText else "Chp.$nextEp$doneActionText"
+                        }
+                        val allVolReadText = stringResource(Res.string.tracking_vol_all_read)
+                        val volButtonText = remember(isVolCompleted, nextVol, allVolReadText, doneActionText) {
+                            if (isVolCompleted) allVolReadText else "Vol.$nextVol$doneActionText"
+                        }
                         SubjectTrackingBar(
                             modifier = Modifier.fillMaxWidth(),
                             status = item.interest.epStatus,
                             total = subject.eps,
-                            button = buildString {
-                                when {
-                                    isEpCompleted -> append(stringResource(Res.string.tracking_chap_all_completed))
-                                    else -> {
-                                        append("Chp.")
-                                        append(nextEp)
-                                        append(doneActionText)
-                                    }
-                                }
-                            },
+                            button = chapButtonText,
                             onInputChangeConfirm = {
                                 onUpdateProgress(CollectionSubjectProgressParam(epStatus = it))
                             },
@@ -284,16 +300,7 @@ private fun TrackingPageItem(
                             modifier = Modifier.fillMaxWidth(),
                             status = item.interest.volStatus,
                             total = subject.volumes,
-                            button = buildString {
-                                when {
-                                    isVolCompleted -> append(stringResource(Res.string.tracking_vol_all_read))
-                                    else -> {
-                                        append("Vol.")
-                                        append(nextVol)
-                                        append(doneActionText)
-                                    }
-                                }
-                            },
+                            button = volButtonText,
                             onInputChangeConfirm = {
                                 onUpdateProgress(CollectionSubjectProgressParam(volStatus = it))
                             },

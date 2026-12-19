@@ -4,6 +4,7 @@ import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.core.types.list.ListGroupType
 import top.xihale.bangumi.mini.shared.core.utils.requireNoError
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
 import top.xihale.bangumi.mini.shared.data.model.request.list.group.ListGroupParam
@@ -18,6 +19,8 @@ class GroupRepositoryImpl(
     private val pagingConfig: PagingConfig,
     private val preferenceStore: PreferenceStore,
 ) : GroupRepository {
+
+    private val singleFlight = SingleFlight()
 
     override fun fetchGroupPager(param: ListGroupParam): MemoryPagingController<ComposeGroup, String> {
         return createMemoryOffsetLimitPagingController(
@@ -44,9 +47,12 @@ class GroupRepositoryImpl(
         )
     }
 
-    override suspend fun fetchGroupDetail(name: String): Result<ComposeGroup> = client.requestNextGroupApi {
-        getGroup(name)
-    }
+    override suspend fun fetchGroupDetail(name: String): Result<ComposeGroup> =
+        singleFlight.execute("group_detail:$name") {
+            client.requestNextGroupApi {
+                getGroup(name)
+            }
+        }
 
     override suspend fun submitJoinOrExitGroup(
         name: String,

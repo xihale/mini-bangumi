@@ -36,11 +36,13 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.syntax.Syntax
 
 /**
@@ -193,8 +195,9 @@ class TrackingViewModel(
         data: Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>,
         fallback: ComposeSubject,
     ): ComposeSubject? {
-        val progress = (data.first + data.second + data.third)
-            .firstOrNull { it.subject.id == fallback.id }
+        val progress = data.first.firstOrNull { it.subject.id == fallback.id }
+            ?: data.second.firstOrNull { it.subject.id == fallback.id }
+            ?: data.third.firstOrNull { it.subject.id == fallback.id }
             ?: return null
         return progress.subject.copy(
             interest = progress.interest,
@@ -251,44 +254,46 @@ class TrackingViewModel(
     }
 
     private suspend fun queryTrackingData(): Result<Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>> {
-        return userRepository.fetchUserHomeInfo().map {
-            val trackingDesc = userManager.settings.ui.trackingDesc
-            val progresses = if (trackingDesc) it.progress.reversed() else it.progress
-            val nowMillis = System.currentTimeMillis()
-            val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
-            val subjectProgress = progresses.sortedBy { progress ->
-                if (!progress.todayOnAir) return@sortedBy 3
-                val airingTodayEp = progress.eps.find { episode ->
-                    val airdate = episode.airdate
-                    if (airdate.isBlank()) {
-                        false
-                    } else if (airdate.startsWith(todayPrefix)) {
-                        true
-                    } else {
-                        airdate.length != todayPrefix.length && airdate.formatMills().isToday()
+        return userRepository.fetchUserHomeInfo().map { homeInfo ->
+            withContext(Dispatchers.Default) {
+                val trackingDesc = userManager.settings.ui.trackingDesc
+                val progresses = if (trackingDesc) homeInfo.progress.reversed() else homeInfo.progress
+                val nowMillis = System.currentTimeMillis()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                val subjectProgress = progresses.sortedBy { progress ->
+                    if (!progress.todayOnAir) return@sortedBy 3
+                    val airingTodayEp = progress.eps.find { episode ->
+                        val airdate = episode.airdate
+                        if (airdate.isBlank()) {
+                            false
+                        } else if (airdate.startsWith(todayPrefix)) {
+                            true
+                        } else {
+                            airdate.length != todayPrefix.length && airdate.formatMills().isToday()
+                        }
+                    }
+
+                    when {
+                        // 今日放送放、且还没有点的格子放在最前面
+                        airingTodayEp != null && airingTodayEp.collection.status == CollectionEpisodeType.UNKNOWN -> 0
+                        // 今日放送放、点过格子的其次
+                        airingTodayEp != null -> 1
+                        // 今日放送放但未匹配到对应的 EP
+                        else -> 2
                     }
                 }
 
-                when {
-                    // 今日放送放、且还没有点的格子放在最前面
-                    airingTodayEp != null && airingTodayEp.collection.status == CollectionEpisodeType.UNKNOWN -> 0
-                    // 今日放送放、点过格子的其次
-                    airingTodayEp != null -> 1
-                    // 今日放送放但未匹配到对应的 EP
-                    else -> 2
-                }
+                val progressAnime = subjectProgress
+                    .filter { progress -> progress.subject.type == SubjectType.ANIME }
+                    .toImmutableList()
+                val progressBook = subjectProgress
+                    .filter { progress -> progress.subject.type == SubjectType.BOOK }
+                    .toImmutableList()
+                val progressReal = subjectProgress
+                    .filter { progress -> progress.subject.type == SubjectType.REAL }
+                    .toImmutableList()
+                Triple(progressAnime, progressBook, progressReal)
             }
-
-            val progressAnime = subjectProgress
-                .filter { progress -> progress.subject.type == SubjectType.ANIME }
-                .toImmutableList()
-            val progressBook = subjectProgress
-                .filter { progress -> progress.subject.type == SubjectType.BOOK }
-                .toImmutableList()
-            val progressReal = subjectProgress
-                .filter { progress -> progress.subject.type == SubjectType.REAL }
-                .toImmutableList()
-            Triple(progressAnime, progressBook, progressReal)
         }
     }
 }

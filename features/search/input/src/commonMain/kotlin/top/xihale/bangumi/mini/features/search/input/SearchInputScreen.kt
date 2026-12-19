@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -186,16 +186,17 @@ private fun SearchInputScreenContent(
     onActionEvent: (SearchInputEvent.Action) -> Unit,
 ) {
     when {
-        state.suggestions.isNotEmpty() ->
+        state.suggestions.isNotEmpty() -> {
+            val distinctSuggestions = remember(state.suggestions) { state.suggestions.distinct() }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = rememberScrollUpLazyListState()
             ) {
-                itemsIndexed(
-                    items = state.suggestions,
-                    key = { index, item -> "$item-$index" },
-                    contentType = { _, _ -> CONTENT_TYPE_SUGGESTION },
-                ) { _, suggestion ->
+                items(
+                    items = distinctSuggestions,
+                    key = { it },
+                    contentType = { CONTENT_TYPE_SUGGESTION },
+                ) { suggestion ->
                     Text(
                         modifier = Modifier
                             .clickable {
@@ -211,6 +212,7 @@ private fun SearchInputScreenContent(
                     )
                 }
             }
+        }
 
         state.histories.isNotEmpty() && state.query.text.isBlank() -> SearchInputHistory(
             state = state,

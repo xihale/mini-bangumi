@@ -35,7 +35,9 @@ import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
@@ -47,7 +49,9 @@ fun UserBioScreen(
     onActionEvent: (UserEvent.Action) -> Unit,
 ) {
     val summary by produceState(stringResource(Res.string.user_bio_title), state.user.bio) {
-        value = state.user.bio.bbcodeToHtml()
+        value = withContext(Dispatchers.Default) {
+            state.user.bio.bbcodeToHtml()
+        }
     }
     Column(
         modifier = Modifier

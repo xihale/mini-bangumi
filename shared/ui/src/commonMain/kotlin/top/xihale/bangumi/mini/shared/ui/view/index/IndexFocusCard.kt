@@ -47,7 +47,7 @@ fun IndexFocusCard(
 //        if (payload.isNullOrEmpty()) {
             BlurImage(
                 modifier = Modifier.matchParentSize(),
-                model = item.creator.avatar.displayMediumImage,
+                model = item.creator.avatar.displaySmallImage,
                 contentDescription = null
             )
 //        } else {

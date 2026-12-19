@@ -11,6 +11,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopic
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -95,3 +97,13 @@ fun Iterable<ComposeReply>.normalizedReplies(): SerializeList<ComposeReply> {
         }
     }.toImmutableList()
 }
+
+/**
+ * 在 [Dispatchers.Default] 计算线程池上异步执行评论树标准化（含 BBCode 正则转换），避免阻塞主线程或 IO 线程。
+ *
+ * @return 已转换内容且不包含删除状态节点的评论列表。
+ */
+suspend fun Iterable<ComposeReply>.normalizedRepliesAsync(): SerializeList<ComposeReply> =
+    withContext(Dispatchers.Default) {
+        normalizedReplies()
+    }

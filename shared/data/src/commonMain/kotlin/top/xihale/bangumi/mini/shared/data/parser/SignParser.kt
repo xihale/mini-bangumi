@@ -3,7 +3,6 @@
 package top.xihale.bangumi.mini.shared.data.parser
 
 import com.fleeksoft.ksoup.nodes.Element
-import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.hrefId
 import top.xihale.bangumi.mini.shared.core.utils.parserFormHash
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
@@ -23,7 +22,6 @@ class SignParser : BaseParser() {
      * 在线人数
      */
     fun Element.fetchMainConverted(): Int {
-        debugLog { "onlineCount ${text()}" }
         return select("#header small").text().parseCount()
     }
 

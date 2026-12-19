@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -150,6 +150,7 @@ private fun CalendarScreenPage(
     onUiEvent: (CalendarEvent.UI) -> Unit,
     onActionEvent: (CalendarEvent.Action) -> Unit,
 ) {
+    val distinctSections = remember(sections) { sections.distinctBy { it.subject.id } }
     if (state.isGrid) {
         val gridCells = if (isExtraSmallScreen) GridCells.Fixed(3) else GridCells.Adaptive(100.dp)
         val lazyGridState = rememberScrollUpLazyGridState()
@@ -162,11 +163,11 @@ private fun CalendarScreenPage(
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             contentPadding = PaddingValues(ContentMarginGrid)
         ) {
-            itemsIndexed(
-                items = sections,
-                key = { index, item -> "${item.subject.id}-$index" },
-                contentType = { _, _ -> CONTENT_TYPE_SUBJECT_CARD },
-            ) { _, item ->
+            items(
+                items = distinctSections,
+                key = { it.subject.id },
+                contentType = { CONTENT_TYPE_SUBJECT_CARD },
+            ) { item ->
                 SubjectCardItem(
                     modifier = Modifier.fillMaxWidth(),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
@@ -184,11 +185,11 @@ private fun CalendarScreenPage(
             state = lazyListState,
             modifier = Modifier.fillMaxSize()
         ) {
-            itemsIndexed(
-                items = sections,
-                key = { index, item -> "${item.subject.id}-$index" },
-                contentType = { _, _ -> CONTENT_TYPE_SUBJECT_LINE },
-            ) { _, item ->
+            items(
+                items = distinctSections,
+                key = { it.subject.id },
+                contentType = { CONTENT_TYPE_SUBJECT_LINE },
+            ) { item ->
                 SubjectLineItem(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),

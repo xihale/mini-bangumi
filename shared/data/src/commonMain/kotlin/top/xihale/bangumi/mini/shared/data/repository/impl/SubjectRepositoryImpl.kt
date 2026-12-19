@@ -37,7 +37,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedReplies
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
@@ -59,13 +59,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -146,9 +146,7 @@ class SubjectRepositoryImpl(
                         offset = it
                     ).result
                 }.getOrThrow()
-                withContext(Dispatchers.Default) {
-                    rawReplies.normalizedReplies()
-                }
+                rawReplies.normalizedRepliesAsync()
             }
         )
     }
@@ -197,36 +195,41 @@ class SubjectRepositoryImpl(
         }
     }
 
-    override suspend fun fetchSubjectPreview(subject: ComposeSubject): Result<ComposeDoubanPhoto> = runResult {
-        val key = "DB6-${subject.id}"
-        var suggestCard = databaseRepository.get(key, ComposeDoubanSuggestCard.Empty, ComposeDoubanSuggestCard.serializer())
+    override suspend fun fetchSubjectPreview(subject: ComposeSubject): Result<ComposeDoubanPhoto> =
+        singleFlight.execute("subject_preview:${subject.id}") {
+            runResult {
+                withContext(Dispatchers.IO) {
+                    val key = "DB6-${subject.id}"
+                    var suggestCard = databaseRepository.get(key, ComposeDoubanSuggestCard.Empty, ComposeDoubanSuggestCard.serializer())
 
-        if (suggestCard == ComposeDoubanSuggestCard.Empty) {
-            val subjectYear = subject.airtime.year
-            val searchItems = coroutineScope {
-                awaitAll(
-                    async { client.dbApi.queryDouBanSubjects(q = subject.nameCn) },
-                    async { client.dbApi.queryDouBanSubjects(q = subject.name) },
-                ).flatMap { searchResponse ->
-                    searchResponse.items.ifEmpty { searchResponse.subjects.items }
-                }.distinctBy { it.targetType to it.targetId }
+                    if (suggestCard == ComposeDoubanSuggestCard.Empty) {
+                        val subjectYear = subject.airtime.year
+                        val searchItems = coroutineScope {
+                            awaitAll(
+                                async { client.dbApi.queryDouBanSubjects(q = subject.nameCn) },
+                                async { client.dbApi.queryDouBanSubjects(q = subject.name) },
+                            ).flatMap { searchResponse ->
+                                searchResponse.items.ifEmpty { searchResponse.subjects.items }
+                            }.distinctBy { it.targetType to it.targetId }
+                        }
+                        val mediaCards = searchItems.filter { it.targetType == "tv" || it.targetType == "movie" }
+                        val card = mediaCards.firstOrNull { it.target.year.toIntOrNull() == subjectYear }
+                            ?: mediaCards.minByOrNull { abs((it.target.year.toIntOrNull() ?: Int.MAX_VALUE) - subjectYear) }
+
+                        if (card != null) databaseRepository.put(key, card, ComposeDoubanSuggestCard.serializer())
+                        suggestCard = card ?: ComposeDoubanSuggestCard.Empty
+                    }
+
+                    if (suggestCard == ComposeDoubanSuggestCard.Empty) {
+                        ComposeDoubanPhoto.Empty
+                    } else {
+                        client.dbApi
+                            .queryDouBanPhotoList(suggestCard.targetId, suggestCard.targetType)
+                            .copy(doubanMediaId = suggestCard.targetId, doubanMediaType = suggestCard.targetType)
+                    }
+                }
             }
-            val mediaCards = searchItems.filter { it.targetType == "tv" || it.targetType == "movie" }
-            val card = mediaCards.firstOrNull { it.target.year.toIntOrNull() == subjectYear }
-                ?: mediaCards.minByOrNull { abs((it.target.year.toIntOrNull() ?: Int.MAX_VALUE) - subjectYear) }
-
-            if (card != null) databaseRepository.put(key, card, ComposeDoubanSuggestCard.serializer())
-            suggestCard = card ?: ComposeDoubanSuggestCard.Empty
         }
-
-        if (suggestCard == ComposeDoubanSuggestCard.Empty) {
-            ComposeDoubanPhoto.Empty
-        } else {
-            client.dbApi
-                .queryDouBanPhotoList(suggestCard.targetId, suggestCard.targetType)
-                .copy(doubanMediaId = suggestCard.targetId, doubanMediaType = suggestCard.targetType)
-        }
-    }
 
     override suspend fun fetchCalendar(): Result<Map<String, List<ComposeHomeSection>>> = client.requestNextSubjectApi {
         getCalendar()
@@ -273,16 +276,19 @@ class SubjectRepositoryImpl(
 
     override suspend fun fetchSubjectEpisodeComments(episodeId: Long): Result<List<ComposeReply>> =
         client.requestNextEpisodeApi {
-            getEpisodeComments(episodeId).normalizedReplies()
+            getEpisodeComments(episodeId).normalizedRepliesAsync()
         }
 
 
-    override suspend fun fetchSubjectStats(id: Long): Result<ComposeSubjectStats> = client.requestWebApi {
-        with(subjectParser) {
-            fetchSubjectStats(subjectId = id)
-                .fetchSubjectStatsConverted()
+    override suspend fun fetchSubjectStats(id: Long): Result<ComposeSubjectStats> =
+        singleFlight.execute("subject_stats:$id") {
+            client.requestWebApi {
+                with(subjectParser) {
+                    fetchSubjectStats(subjectId = id)
+                        .fetchSubjectStatsConverted()
+                }
+            }
         }
-    }
 
     override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> =
         singleFlight.execute("subject_detail:$subjectId") {
@@ -319,11 +325,14 @@ class SubjectRepositoryImpl(
             }
         }
 
-    override suspend fun fetchSubjectPerson(subjectId: Long, position: Int?, offset: Int, limit: Int) = client.requestNextSubjectApi {
-        getSubjectStaffPersons(subjectID = subjectId, position = position, limit = limit).result.map {
-            ComposeMonoDisplay(type = MonoType.PERSON, info = it)
+    override suspend fun fetchSubjectPerson(subjectId: Long, position: Int?, offset: Int, limit: Int) =
+        singleFlight.execute("subject_persons:$subjectId:$position:$offset:$limit") {
+            client.requestNextSubjectApi {
+                getSubjectStaffPersons(subjectID = subjectId, position = position, limit = limit).result.map {
+                    ComposeMonoDisplay(type = MonoType.PERSON, info = it)
+                }
+            }
         }
-    }
 
 
     override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = client.requestWebScrapeApi {

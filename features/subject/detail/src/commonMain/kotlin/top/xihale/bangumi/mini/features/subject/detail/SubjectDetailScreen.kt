@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.features.subject.detail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -175,7 +173,7 @@ private fun SubjectDetailScreen(
 
                         IndexDialog(
                             state = sheetDialogState,
-                            target = remember(subject) {
+                            target = remember(subject.id, subject.displayName) {
                                 IndexCreateParam(
                                     cat = IndexCatType.SUBJECT,
                                     displayName = subject.displayName,
@@ -269,7 +267,7 @@ private fun SubjectDetailScreenHeader(
             modifier = Modifier.matchParentSize(),
             model = state.subject.images.displayMediumImage,
             contentScale = ContentScale.FillBounds,
-            filterQuality = FilterQuality.High,
+            filterQuality = FilterQuality.Low,
             contentDescription = state.subject.displayName,
             androidSampling = 2f,
             onState = imageColorState.onImageState
@@ -390,21 +388,14 @@ private fun SubjectDetailScreenHeader(
                         Spacer(modifier = Modifier.weight(1f))
 
                         // 评分
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (state.subject.rating.score > 0) {
-                                Text(
-                                    modifier = Modifier.align(Alignment.Bottom),
-                                    text = state.subject.rememberDisplayScoreText(StarColor),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = StarColor
-                                )
-                            }
+                        if (state.subject.rating.score > 0) {
+                            Text(
+                                text = state.subject.rememberDisplayScoreText(StarColor),
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StarColor,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }

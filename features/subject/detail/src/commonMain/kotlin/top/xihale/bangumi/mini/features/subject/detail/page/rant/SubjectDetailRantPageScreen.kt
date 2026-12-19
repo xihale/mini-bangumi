@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -12,6 +13,7 @@ import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEve
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -55,6 +57,11 @@ fun SubjectDetailRantPageScreen(
     onActionEvent: (SubjectDetailRantEvent) -> Unit,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit
 ) {
+    val onClickUser = remember(onUiEvent) {
+        { user: String -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.UserDetail(user))) }
+    }
+    val onClickReport = remember { {} }
+
     StateLazyColumn(
         modifier = Modifier.fillMaxSize(),
         pagingItems = commentPagingItems,
@@ -72,16 +79,17 @@ fun SubjectDetailRantPageScreen(
             )
         },
         itemContent = { item, _ ->
+            val onClickReaction = remember(item.id, onActionEvent) {
+                { reaction: ComposeReaction -> onActionEvent(SubjectDetailRantEvent.OnReactionClick(item, reaction)) }
+            }
             CommentReplyItem(
                 modifier = Modifier.fillMaxWidth(),
                 item = item,
                 level = 0,
                 isLikeable = true,
-                onClickUser = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.UserDetail(it))) },
-                onClickReport = {},
-                onClickReaction = {
-                    onActionEvent(SubjectDetailRantEvent.OnReactionClick(item, it))
-                }
+                onClickUser = onClickUser,
+                onClickReport = onClickReport,
+                onClickReaction = onClickReaction,
             )
             HorizontalDivider(thickness = 0.5.dp)
         }

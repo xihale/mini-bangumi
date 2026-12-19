@@ -9,6 +9,7 @@ import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -23,7 +24,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndexRelated
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedReplies
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.parser.bgm.IndexParser
 import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
@@ -34,6 +35,8 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingCon
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 class IndexRepositoryImpl(
     private val client: ApiClient,
@@ -44,6 +47,8 @@ class IndexRepositoryImpl(
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,
 ) : IndexRepository {
+
+    private val singleFlight = SingleFlight()
 
     private fun createMyIndexCacheAdapter(param: ListIndexParam): PagingCacheAdapter<ComposeIndex>? {
         val isMyIndexType = param.type == ListIndexType.USER_CREATE ||
@@ -102,15 +107,31 @@ class IndexRepositoryImpl(
             onLoadData = { offset ->
                 when (param.type) {
                     ListIndexType.USER_CREATE -> client.requestNextUserApi {
-                        val user = cachedCreator ?: client.nextUserApi.getUser(param.username).also {
-                            cachedCreator = it
-                        }
-                        getUserIndexes(
-                            username = param.username,
-                            limit = pageConfig.pageSize,
-                            offset = offset
-                        ).result.map {
-                            if (it.creator == ComposeUser.Empty) it.copy(creator = user) else it
+                        val existingCreator = cachedCreator
+                        if (existingCreator != null) {
+                            getUserIndexes(
+                                username = param.username,
+                                limit = pageConfig.pageSize,
+                                offset = offset
+                            ).result.map {
+                                if (it.creator == ComposeUser.Empty) it.copy(creator = existingCreator) else it
+                            }
+                        } else {
+                            // 首次加载并行请求用户信息与目录列表，避免串行等待一次完整 RTT
+                            coroutineScope {
+                                val userDeferred = async { client.nextUserApi.getUser(param.username) }
+                                val indexesDeferred = async {
+                                    getUserIndexes(
+                                        username = param.username,
+                                        limit = pageConfig.pageSize,
+                                        offset = offset
+                                    ).result
+                                }
+                                val user = userDeferred.await().also { cachedCreator = it }
+                                indexesDeferred.await().map {
+                                    if (it.creator == ComposeUser.Empty) it.copy(creator = user) else it
+                                }
+                            }
                         }
                     }.getOrThrow()
 
@@ -183,13 +204,19 @@ class IndexRepositoryImpl(
         }.applyPersonalState()
     }
 
-    override suspend fun fetchIndexDetail(indexId: Long): Result<ComposeIndex> = client.requestNextIndexApi {
-        getIndex(indexId)
-    }
+    override suspend fun fetchIndexDetail(indexId: Long): Result<ComposeIndex> =
+        singleFlight.execute("index_detail:$indexId") {
+            client.requestNextIndexApi {
+                getIndex(indexId)
+            }
+        }
 
-    override suspend fun fetchIndexComments(indexId: Long): Result<List<ComposeReply>> = client.requestNextIndexApi {
-        getIndexComments(indexId).normalizedReplies()
-    }
+    override suspend fun fetchIndexComments(indexId: Long): Result<List<ComposeReply>> =
+        singleFlight.execute("index_comments:$indexId") {
+            client.requestNextIndexApi {
+                getIndexComments(indexId).normalizedRepliesAsync()
+            }
+        }
 
 
     override suspend fun submitBookmarkOrCancelIndex(indexId: Long, bookmarked: Boolean): Result<Boolean> = client.requestNextCollectionApi {

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -291,9 +292,11 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
         mutableStateListOf(*stats.seriesSet.values.toTypedArray())
     }
 
-    val showSeriesSet = remember(stats.seriesSet, showSeriesKeys.size) {
-        stats.seriesSet.filter {
-            showSeriesKeys.contains(it.value)
+    val showSeriesSet by remember(stats.seriesSet, showSeriesKeys) {
+        derivedStateOf {
+            stats.seriesSet.filter {
+                showSeriesKeys.contains(it.value)
+            }
         }
     }
 
@@ -314,22 +317,26 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
         }
     }
 
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val averageText = remember(averageInfo, primaryColor) {
+        buildAnnotatedString {
+            withSpanStyle(
+                color = primaryColor,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp
+            ) {
+                append(averageInfo.second.toFixed(2).toString())
+            }
+            append(" ${averageInfo.first} votes")
+        }
+    }
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
     ) {
         Text(
-            buildAnnotatedString {
-                withSpanStyle(
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 24.sp
-                ) {
-                    append(averageInfo.second.toFixed(2).toString())
-                }
-                append(" ${averageInfo.first} votes")
-            },
+            text = averageText,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

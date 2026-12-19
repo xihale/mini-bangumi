@@ -70,7 +70,7 @@ fun MonoDetailWorksScreen(
             )
 
             DropMenuChip(
-                options = remember(state.positions.size) {
+                options = remember(state.positions) {
                     state.positions
                         .map { ComposeTextTab(type = it.type.id.toInt(), labelText = it.type.displayName) }
                         .toPersistentList()

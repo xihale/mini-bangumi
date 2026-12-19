@@ -324,7 +324,7 @@ fun InfoImage(
             contentDescription = contentDescription,
             contentScale = contentScale,
             alignment = alignment,
-            shape = shape
+            shape = RectangleShape,
         )
 
         if (!text.isNullOrBlank()) Text(

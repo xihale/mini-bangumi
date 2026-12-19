@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
@@ -12,6 +13,7 @@ import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageEvent
 import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageViewModel
 import top.xihale.bangumi.mini.features.timeline.page.business.koinTimelinePageViewModel
 import top.xihale.bangumi.mini.shared.data.model.request.list.timeline.ListTimelineParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
@@ -66,14 +68,25 @@ private fun TimelinePageScreen(
             )
         },
     ) { item, _ ->
+        val onNavigate = remember(onUiEvent) {
+            { screen: Screen -> onUiEvent(TimelinePageEvent.UI.OnNavScreen(screen)) }
+        }
+        val onReactionClick = remember(onActionEvent) {
+            { timeline: ComposeTimeline, reaction: ComposeReaction ->
+                onActionEvent(TimelinePageEvent.Action.OnClickRecation(timeline, reaction))
+            }
+        }
+        val onDeleteClick = remember(onActionEvent) {
+            { timeline: ComposeTimeline ->
+                onActionEvent(TimelinePageEvent.Action.OnDeleteTimeline(timeline))
+            }
+        }
         TimelinePageItem(
             modifier = Modifier.fillMaxWidth(),
             item = item,
-            onNavigate = { onUiEvent(TimelinePageEvent.UI.OnNavScreen(it)) },
-            onReactionClick = { timeline, reaction ->
-                onActionEvent(TimelinePageEvent.Action.OnClickRecation(timeline, reaction))
-            },
-            onDeleteClick = { onActionEvent(TimelinePageEvent.Action.OnDeleteTimeline(it)) },
+            onNavigate = onNavigate,
+            onReactionClick = onReactionClick,
+            onDeleteClick = onDeleteClick,
         )
         HorizontalDivider()
     }

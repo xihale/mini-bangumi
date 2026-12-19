@@ -46,7 +46,7 @@ open class BaseParser {
     fun String?.parseCount(): Int {
         val orNull = this?.toIntOrNull()
         if (orNull != null) return orNull
-        return "(\\d+)".toRegex().find(this ?: return 0)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        return COUNT_REGEX.find(this ?: return 0)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
     }
 
     fun Elements.text(index: Int): String {
@@ -107,12 +107,17 @@ open class BaseParser {
 
     fun Element.infoHtml(): String {
         return html()
-            .replace(":\\s+".toRegex(), "：")
+            .replace(COLON_SPACE_REGEX, "：")
             .replace("英文名", "英文名：")
             .replace("纯假名", "纯假名：")
             .replace("日文名", "日文名：")
             .replace("罗马字", "罗马字：")
             .replace("昵称", "昵称：")
             .replace("其他名义", "其他名义：")
+    }
+
+    protected companion object {
+        val COUNT_REGEX = Regex("(\\d+)")
+        val COLON_SPACE_REGEX = Regex(":\\s+")
     }
 }

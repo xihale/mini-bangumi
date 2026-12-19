@@ -90,10 +90,12 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val CONTENT_TYPE_BANNER = "CONTENT_TYPE_BANNER"
 private const val CONTENT_TYPE_ACTION = "CONTENT_TYPE_ACTION"
-private const val CONTENT_TYPE_CALENDAR = "CONTENT_TYPE_CALENDAR"
+private const val CONTENT_TYPE_CALENDAR_TODAY = "CONTENT_TYPE_CALENDAR_TODAY"
+private const val CONTENT_TYPE_CALENDAR_TOMORROW = "CONTENT_TYPE_CALENDAR_TOMORROW"
 private const val CONTENT_TYPE_CALENDAR_ITEM = "CONTENT_TYPE_CALENDAR_ITEM"
 private const val CONTENT_TYPE_OVERVIEW = "CONTENT_TYPE_OVERVIEW"
 private const val CONTENT_TYPE_OVERVIEW_ITEM = "CONTENT_TYPE_OVERVIEW_ITEM"
+private val BannerSkeletonWeights = listOf(0.55f, 1f, 1f, 0.55f)
 
 
 @Composable
@@ -141,11 +143,18 @@ fun HomeMainScreen(
             item(key = CONTENT_TYPE_ACTION, contentType = CONTENT_TYPE_ACTION) {
                 HomeMainAction(onUiEvent = onUiEvent)
             }
-            item(key = CONTENT_TYPE_CALENDAR, contentType = CONTENT_TYPE_CALENDAR) {
-                HomeMainCalendar(
+            item(key = CONTENT_TYPE_CALENDAR_TODAY, contentType = CONTENT_TYPE_CALENDAR_TODAY) {
+                HomeMainCalendarToday(
                     todayCalendar = state.todayCalendar,
                     todayTotal = state.todayTotal,
+                    isEmpty = state.todayCalendar.isEmpty() && state.tomorrowCalendar.isEmpty(),
+                    onUiEvent = onUiEvent,
+                )
+            }
+            item(key = CONTENT_TYPE_CALENDAR_TOMORROW, contentType = CONTENT_TYPE_CALENDAR_TOMORROW) {
+                HomeMainCalendarTomorrow(
                     tomorrowCalendar = state.tomorrowCalendar,
+                    isEmpty = state.todayCalendar.isEmpty() && state.tomorrowCalendar.isEmpty(),
                     onUiEvent = onUiEvent,
                 )
             }
@@ -174,6 +183,7 @@ fun HomeMainBanner(
         return
     }
     val carouselState = rememberCarouselState { hotSubjects.size }
+    val quickCollect = LocalSubjectQuickCollect.current
     HorizontalCenteredHeroCarousel(
         modifier = Modifier.fillMaxWidth()
             .padding(top = ContentMarginHalf)
@@ -188,7 +198,6 @@ fun HomeMainBanner(
         contentPadding = PaddingValues(horizontal = ContentMargin),
     ) { index ->
         val subject = hotSubjects[index].subject
-        val quickCollect = LocalSubjectQuickCollect.current
         InfoImage(
             modifier = Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.medium),
             model = subject.images.displayMediumImage,
@@ -201,10 +210,12 @@ fun HomeMainBanner(
             textAutoSize = null,
             shape = MaterialTheme.shapes.medium,
             contentScale = ContentScale.Crop,
-            onClick = {
-                onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
+            onClick = remember(subject.id, onUiEvent) {
+                { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id))) }
             },
-            onLongClick = { quickCollect(subject) },
+            onLongClick = remember(subject, quickCollect) {
+                { quickCollect(subject) }
+            },
         )
     }
 }
@@ -327,26 +338,44 @@ private fun HomeActionItem(
     }
 }
 
+/**
+ * 首页今日放送区块。与明日放送拆分为独立的 `LazyColumn` 项，避免滚动时在同一帧测量两个横向列表。
+ *
+ * @param todayCalendar 今日放送条目列表。
+ * @param todayTotal 今日放送关注总人数。
+ * @param isEmpty 今日与明日数据是否均为空（用于决定是否展示骨架占位）。
+ * @param onUiEvent 首页界面事件回调。
+ */
 @Composable
-fun HomeMainCalendar(
+private fun HomeMainCalendarToday(
     todayCalendar: SerializeList<ComposeHomeSection>,
     todayTotal: Int,
-    tomorrowCalendar: SerializeList<ComposeHomeSection>,
+    isEmpty: Boolean,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
-    if (todayCalendar.isEmpty() && tomorrowCalendar.isEmpty()) {
-        HomeMainCalendarSkeleton(onUiEvent = onUiEvent)
-        return
-    }
-
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
             modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
             text = stringResource(Res.string.calendar_today_title),
-            onClick = {
-                onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(true)))
-            }
+            onClick = remember(onUiEvent) {
+                { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(true))) }
+            },
         )
+
+        if (isEmpty) {
+            SkeletonBox(
+                modifier = Modifier
+                    .padding(horizontal = ContentMargin)
+                    .width(168.dp)
+                    .height(12.dp),
+                shape = MaterialTheme.shapes.extraSmall,
+            )
+            SkeletonSubjectCardRow(
+                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                spacing = ContentMargin,
+            )
+            return@Column
+        }
 
         Text(
             modifier = Modifier.padding(horizontal = ContentMargin),
@@ -373,20 +402,44 @@ fun HomeMainCalendar(
                     modifier = Modifier.width(LayoutGridWidth),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
-                    onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
+                    onClick = remember(it.subject.id, onUiEvent) {
+                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                    },
                 )
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(ContentMarginHalf))
-
+/**
+ * 首页明日放送区块。作为独立的 `LazyColumn` 项按需组合与回收，降低首页滑动首帧开销。
+ *
+ * @param tomorrowCalendar 明日放送条目列表。
+ * @param isEmpty 今日与明日数据是否均为空（用于决定是否展示骨架占位）。
+ * @param onUiEvent 首页界面事件回调。
+ */
+@Composable
+private fun HomeMainCalendarTomorrow(
+    tomorrowCalendar: SerializeList<ComposeHomeSection>,
+    isEmpty: Boolean,
+    onUiEvent: (HomeEvent.UI) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
             modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
             text = stringResource(Res.string.calendar_tomorrow_title),
-            onClick = {
-                onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(false)))
-            }
+            onClick = remember(onUiEvent) {
+                { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(false))) }
+            },
         )
+
+        if (isEmpty) {
+            SkeletonSubjectCardRow(
+                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                spacing = ContentMargin,
+            )
+            return@Column
+        }
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -402,7 +455,9 @@ fun HomeMainCalendar(
                     modifier = Modifier.width(LayoutGridWidth),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
-                    onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
+                    onClick = remember(it.subject.id, onUiEvent) {
+                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                    },
                 )
             }
         }
@@ -422,8 +477,7 @@ private fun HomeMainBannerSkeleton() {
             .height(176.dp),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        val weights = listOf(0.55f, 1f, 1f, 0.55f)
-        weights.forEachIndexed { index, weight ->
+        BannerSkeletonWeights.forEachIndexed { index, weight ->
             Box(
                 modifier = Modifier
                     .weight(weight)
@@ -445,51 +499,6 @@ private fun HomeMainBannerSkeleton() {
                 }
             }
         }
-    }
-}
-
-/**
- * 首页每日放送区域的静态骨架占位，逐块对齐 [HomeMainCalendar] 的标题、副标题及横向卡片排布。
- *
- * @param onUiEvent 首页界面事件回调。
- */
-@Composable
-private fun HomeMainCalendarSkeleton(
-    onUiEvent: (HomeEvent.UI) -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(
-            modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = stringResource(Res.string.calendar_today_title),
-            onClick = {
-                onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(true)))
-            }
-        )
-        SkeletonBox(
-            modifier = Modifier
-                .padding(horizontal = ContentMargin)
-                .width(168.dp)
-                .height(12.dp),
-            shape = MaterialTheme.shapes.extraSmall,
-        )
-        SkeletonSubjectCardRow(
-            contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            spacing = ContentMargin,
-        )
-
-        Spacer(modifier = Modifier.height(ContentMarginHalf))
-
-        SectionTitle(
-            modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = stringResource(Res.string.calendar_tomorrow_title),
-            onClick = {
-                onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(false)))
-            }
-        )
-        SkeletonSubjectCardRow(
-            contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            spacing = ContentMargin,
-        )
     }
 }
 
@@ -532,7 +541,9 @@ fun HomeMainOverview(
                     modifier = Modifier.width(LayoutGridWidth),
                     display = remember(it) { ComposeSubjectRelation(it) },
                     maxLine = 1,
-                    onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id))) },
+                    onClick = remember(it.id, onUiEvent) {
+                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id))) }
+                    },
                 )
             }
         }

@@ -13,6 +13,7 @@ import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchCharacterFilter
@@ -29,7 +30,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoInfo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoWebInfo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePersonPosition
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedReplies
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.parser.bgm.MonoParser
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
@@ -50,6 +51,8 @@ class MonoRepositoryImpl(
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,
 ) : MonoRepository {
+
+    private val singleFlight = SingleFlight()
 
     private fun createMyMonoCacheAdapter(param: ListMonoParam): PagingCacheAdapter<ComposeMonoDisplay>? {
         val username = param.collection.username
@@ -112,15 +115,18 @@ class MonoRepositoryImpl(
         getPersonWorks(monoId, limit = limit).result
     }
 
-    override suspend fun fetchCharacterCasts(monoId: Long): Result<List<ComposeMonoInfo>> = client.requestNextCharacterApi {
-        fetchAllPages(100) { offset, limit ->
-            getCharacterCasts(
-                characterID = monoId,
-                offset = offset,
-                limit = limit
-            ).result
+    override suspend fun fetchCharacterCasts(monoId: Long): Result<List<ComposeMonoInfo>> =
+        singleFlight.execute("character_casts:$monoId") {
+            client.requestNextCharacterApi {
+                fetchAllPages(100) { offset, limit ->
+                    getCharacterCasts(
+                        characterID = monoId,
+                        offset = offset,
+                        limit = limit
+                    ).result
+                }
+            }
         }
-    }
 
     override suspend fun fetchPersonCast(
         monoId: Long,
@@ -244,29 +250,34 @@ class MonoRepositoryImpl(
     }
 
     override suspend fun fetchMonoDetail(monoId: Long, type: Int): Result<ComposeMono> =
-        if (type == MonoType.CHARACTER) {
-            client.requestNextCharacterApi { getCharacter(monoId).normalized() }
-        } else {
-            client.requestNextPersonApi { getPerson(monoId).normalized() }
-        }
-
-    override suspend fun fetchMonoDetailByWeb(monoId: Long, type: Int): Result<ComposeMonoWebInfo> = client.requestWebApi {
-        with(monoParser) {
+        singleFlight.execute("mono_detail:$type:$monoId") {
             if (type == MonoType.CHARACTER) {
-                fetchCharacterDetail(monoId)
-                    .fetchMonoDetailConverted()
+                client.requestNextCharacterApi { getCharacter(monoId).normalized() }
             } else {
-                fetchPersonDetail(monoId)
-                    .fetchMonoDetailConverted()
+                client.requestNextPersonApi { getPerson(monoId).normalized() }
             }
         }
-    }
+
+    override suspend fun fetchMonoDetailByWeb(monoId: Long, type: Int): Result<ComposeMonoWebInfo> =
+        singleFlight.execute("mono_web:$type:$monoId") {
+            client.requestWebApi {
+                with(monoParser) {
+                    if (type == MonoType.CHARACTER) {
+                        fetchCharacterDetail(monoId)
+                            .fetchMonoDetailConverted()
+                    } else {
+                        fetchPersonDetail(monoId)
+                            .fetchMonoDetailConverted()
+                    }
+                }
+            }
+        }
 
     override suspend fun fetchMonoComments(monoId: Long, @MonoType type: Int): Result<List<ComposeReply>> =
         if (type == MonoType.CHARACTER) {
-            client.requestNextCharacterApi { getCharacterComments(monoId).normalizedReplies() }
+            client.requestNextCharacterApi { getCharacterComments(monoId).normalizedRepliesAsync() }
         } else {
-            client.requestNextPersonApi { getPersonComments(monoId).normalizedReplies() }
+            client.requestNextPersonApi { getPersonComments(monoId).normalizedRepliesAsync() }
         }
 
     override suspend fun fetchMonoHomepage(): Result<List<ComposeSection<ComposeMonoDisplay>>> = client.requestNextHomeApi {

@@ -283,9 +283,13 @@ fun <Key : Any> BgmChipHorizontalPager(
             state = listState,
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
         ) {
-            itemsIndexed(tabs) { index, tab ->
+            itemsIndexed(
+                items = tabs,
+                key = { _, tab -> tab.type },
+                contentType = { _, _ -> "chip_tab" },
+            ) { index, tab ->
                 FilterChip(
-                    selected = index == pagerState.currentPage,
+                    selected = index == currentPage,
                     label = { Text(text = tab.displayText()) },
                     onClick = {
                         onTabSelected(index)

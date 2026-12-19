@@ -160,15 +160,18 @@ private fun MessageMainScreenContent(
             )
         },
     ) { item, _ ->
-        MessageMainConversationItem(
-            item = item,
-            onClick = {
+        val onClick = remember(item.id, item.user.nickname, onUiEvent) {
+            {
                 onUiEvent(
                     MessageMainEvent.UI.OnNavScreen(
                         Screen.MessageChat(item.id, item.user.nickname)
                     )
                 )
             }
+        }
+        MessageMainConversationItem(
+            item = item,
+            onClick = onClick,
         )
         BgmHorizontalDivider(Modifier.padding(start = ContentMargin + 60.dp))
     }

@@ -13,6 +13,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,12 +142,15 @@ fun TimelinePageItem(
         },
         supportingContent = {
             Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = buildString {
+                val subtitleText = remember(item.createdAt, item.source.name) {
+                    buildString {
                         append(item.createdAt.formatAgo())
                         if (item.source.name.isNotBlank()) append(" · ").append(item.source.name)
-                    },
+                    }
+                }
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = subtitleText,
                     style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

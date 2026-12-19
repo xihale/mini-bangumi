@@ -65,7 +65,7 @@ private const val NETWORK_LOG_CHUNK_SIZE = 2_000
 fun createHttpClient(
     config: ComposeSetting.NetworkConfig,
     redirect: Boolean = true,
-    logLevel: LogLevel = LogLevel.ALL,
+    logLevel: LogLevel = LogLevel.INFO,
     cookieStorage: CookiesStorage = EmptyCookiesStorage,
     enableJsonContentNegotiation: Boolean = true,
     enableHttpCache: Boolean = false,

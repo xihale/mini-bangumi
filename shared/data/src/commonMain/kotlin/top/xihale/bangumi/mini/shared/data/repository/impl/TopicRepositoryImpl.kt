@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
 import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LikeCommentParam
@@ -19,6 +20,8 @@ class TopicRepositoryImpl(
     private val client: ApiClient,
     private val pagingConfig: PagingConfig,
 ) : TopicRepository {
+
+    private val singleFlight = SingleFlight()
 
     override fun fetchTopicPager(param: ListTopicParam): MemoryPagingController<ComposeTopicDetail, Long> {
         return createMemoryOffsetLimitPagingController(
@@ -67,13 +70,15 @@ class TopicRepositoryImpl(
     override suspend fun fetchTopicDetail(
         topicId: Long,
         @TopicType type: String
-    ): Result<ComposeTopicDetail> = client.requestNextTopicApi {
-        when (type) {
-            TopicType.TYPE_SUBJECT -> getSubjectTopic(topicId)
-            TopicType.TYPE_GROUP -> getGroupTopic(topicId)
-            else -> error("unknown type")
-        }
-    }.map { it.normalized(type) }
+    ): Result<ComposeTopicDetail> = singleFlight.execute("topic_detail:$type:$topicId") {
+        client.requestNextTopicApi {
+            when (type) {
+                TopicType.TYPE_SUBJECT -> getSubjectTopic(topicId)
+                TopicType.TYPE_GROUP -> getGroupTopic(topicId)
+                else -> error("unknown type")
+            }
+        }.map { it.normalized(type) }
+    }
 
     override suspend fun deleteComment(
         type: String,

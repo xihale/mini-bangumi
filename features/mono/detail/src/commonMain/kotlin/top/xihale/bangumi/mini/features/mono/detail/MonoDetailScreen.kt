@@ -279,7 +279,7 @@ private fun MonoDetailScreenHeader(
         BlurImage(
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.FillBounds,
-            model = state.mono.images.displayGridImage,
+            model = state.mono.images.displayMediumImage,
             contentDescription = state.mono.displayName,
             onState = imageColorState.onImageState
         )

@@ -9,6 +9,8 @@ import de.jensklingenberg.ktorfit.converter.KtorfitResult
 import de.jensklingenberg.ktorfit.converter.TypeData
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * [HttpDocumentConverterFactory]
@@ -27,8 +29,11 @@ class HttpDocumentConverterFactory : Converter.Factory {
                 override suspend fun convert(result: KtorfitResult): Any {
                     return when (result) {
                         is KtorfitResult.Failure -> throw ApiException(cause = result.throwable)
-                        is KtorfitResult.Success -> result.response.bodyAsText().let {
-                            Ksoup.parse(it, ktorfit.baseUrl)
+                        is KtorfitResult.Success -> {
+                            val html = result.response.bodyAsText()
+                            withContext(Dispatchers.Default) {
+                                Ksoup.parse(html, ktorfit.baseUrl)
+                            }
                         }
                     }
                 }

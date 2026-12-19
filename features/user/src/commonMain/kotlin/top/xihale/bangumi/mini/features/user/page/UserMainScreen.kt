@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.buildAnnotatedString
@@ -110,29 +111,38 @@ private fun UserMainScreenSection(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .combinedClickable(
-                            onClick = { onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id))) },
-                            onLongClick = { quickCollect(item.item) },
+                            onClick = remember(item.item.id, onUiEvent) {
+                                { onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id))) }
+                            },
+                            onLongClick = remember(item.item, quickCollect) {
+                                { quickCollect(item.item) }
+                            },
                         ),
                     model = item.item.images.displayMediumImage,
                     shape = MaterialTheme.shapes.small,
                 )
                 val colors = collectionButtonColors(item.item.interest.type)
+                val collectionLabel = CollectionType.string(item.item.type, item.item.interest.type)
+                val scoreUnit = stringResource(Res.string.user_score_unit)
+                val badgeText = remember(collectionLabel, item.item.interest.rate, scoreUnit) {
+                    buildAnnotatedString {
+                        append(collectionLabel)
+                        append(" ")
+                        if (item.item.interest.rate > 0) {
+                            withSpanStyle(color = StarColor, fontWeight = FontWeight.SemiBold) {
+                                append(item.item.interest.rate.toString())
+                                append(scoreUnit)
+                            }
+                        }
+                    }
+                }
                 Text(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(colors.containerColor, MaterialTheme.shapes.extraSmall)
                         .padding(horizontal = 4.dp, vertical = 2.dp),
-                    text = buildAnnotatedString {
-                        append(CollectionType.string(item.item.type, item.item.interest.type))
-                        append(" ")
-                        if (item.item.interest.rate > 0) {
-                            withSpanStyle(color = StarColor, fontWeight = FontWeight.SemiBold) {
-                                append(item.item.interest.rate.toString())
-                                append(stringResource(Res.string.user_score_unit))
-                            }
-                        }
-                    },
+                    text = badgeText,
                     fontSize = 8.sp,
                     lineHeight = 8.sp,
                     color = colors.contentColor

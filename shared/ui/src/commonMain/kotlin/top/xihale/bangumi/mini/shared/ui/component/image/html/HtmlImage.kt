@@ -52,8 +52,8 @@ fun BgmInlineHtmlImage(image: HtmlImageData) {
             model = image.source,
             contentDescription = image.alt,
             containerColor = if (isSmile) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-            filterQuality = if (isSmallSmile) FilterQuality.None else FilterQuality.High,
-            blurLoading = !isSmile
+            filterQuality = if (isSmallSmile) FilterQuality.None else FilterQuality.Low,
+            blurLoading = false,
         )
     }
 }

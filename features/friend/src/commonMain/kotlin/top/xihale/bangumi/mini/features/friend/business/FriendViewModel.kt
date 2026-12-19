@@ -182,7 +182,9 @@ class FriendViewModel(
                     val uiChanged = freshUsers != lastDisplayedUsers
                     val snapshotChanged = freshSnapshot != lastCachedUsers
                     if (uiChanged) {
-                        val (keys, items) = freshUsers.grouped()
+                        val (keys, items) = withContext(Dispatchers.Default) {
+                            freshUsers.grouped()
+                        }
                         intent {
                             if (refreshGeneration.value == expectedGeneration) {
                                 lastDisplayedUsers = freshUsers

@@ -103,12 +103,11 @@ class SubjectParser : BaseParser() {
         val subInfoHtml = subInfoList.select("ul > li")
         infoHtml.addAll(subInfoHtml)
 
-        val info = infoHtml.joinToString("<br>") {
-            it.html().replace(":\\s+".toRegex(), "：")
+        val infoLines = infoHtml.map {
+            it.html().replace(COLON_SPACE_REGEX, "：")
         }
-        val shortInfo = infoHtml.take(10).joinToString("<br>") {
-            it.html().replace(":\\s+".toRegex(), "：")
-        }
+        val info = infoLines.joinToString("<br>")
+        val shortInfo = infoLines.take(10).joinToString("<br>")
 
         val indexList = columns.select("#subjectPanelIndex ul > li").map {
             val username = it.attr("data-item-user")
@@ -236,7 +235,7 @@ class SubjectParser : BaseParser() {
 
         val mainWrapper = select(".mainWrapper")
         val columnInSubjectA = mainWrapper.select("#columnInSubjectA")
-        val json = "CHART_SETS\\s*=\\s*([\\s\\S]+?);".toRegex().groupValueOne(mainWrapper.html())
+        val json = CHART_SETS_REGEX.groupValueOne(mainWrapper.html())
 
         val stats = json.fromJson<ComposeSubjectStats>() ?: return ComposeSubjectStats.Empty
 
@@ -282,5 +281,9 @@ class SubjectParser : BaseParser() {
                 ComposeTag(name = it.text(), count = 0)
             }
             .orEmpty()
+    }
+
+    private companion object {
+        val CHART_SETS_REGEX = Regex("CHART_SETS\\s*=\\s*([\\s\\S]+?);")
     }
 }

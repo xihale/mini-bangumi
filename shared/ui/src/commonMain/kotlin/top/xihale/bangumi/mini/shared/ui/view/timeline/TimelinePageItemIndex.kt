@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,11 +41,14 @@ internal fun TimelinePageItemIndex(
                     fontWeight = FontWeight.SemiBold
                 )
             )
+            val updatedAgo = remember(item.memo.index.updatedAt) {
+                item.memo.index.updatedAt.formatAgo()
+            }
             Text(
                 text = stringResource(
                     Res.string.timeline_index_content_update,
                     item.memo.index.total,
-                    item.memo.index.updatedAt.formatAgo()
+                    updatedAgo
                 ),
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant

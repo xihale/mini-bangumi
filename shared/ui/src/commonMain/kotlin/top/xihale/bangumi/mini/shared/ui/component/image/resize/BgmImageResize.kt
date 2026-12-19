@@ -24,6 +24,9 @@ enum class BgmImageVariant {
 }
 
 
+private val bgmResizeRegex = Regex("lain.bgm.tv/r/\\d+")
+private val bgmSizeModeRegex = Regex("/[gcsml]/")
+
 /**
  * 图片连接变体
  *
@@ -32,11 +35,13 @@ enum class BgmImageVariant {
  * - https://lain.bgm.tv/pic/cover/l/3f/22/523141_ifKkU.jpg
  * - https://lain.bgm.tv/pic/crt/l/28/e5/181459_crt_a8ITi.jpg
  * - https://lain.bgm.tv/pic/crt/g/28/e5/181459_crt_a8ITi.jpg
+ *
+ * @param variant 目标图片尺寸变体
  */
 fun String.bgmImageUrl(variant: BgmImageVariant = BgmImageVariant.S): String {
     if (!contains("lain.bgm.tv")) return this
-    val url = replace("lain.bgm.tv/r/\\d+".toRegex(), "lain.bgm.tv")
-        .replace("/[gcsml]/".toRegex(), "/l/")
+    val url = replace(bgmResizeRegex, "lain.bgm.tv")
+        .replace(bgmSizeModeRegex, "/l/")
         .replace("http://", "https://")
         .substringBeforeLast("?")
 

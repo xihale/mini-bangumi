@@ -108,6 +108,8 @@ fun SubjectCardSkeletonItem(
     }
 }
 
+private val RankBadgeShape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+
 @Composable
 fun SubjectCardItem(
     display: ComposeSubjectRelation,
@@ -119,7 +121,22 @@ fun SubjectCardItem(
 ) {
     val subject = display.subject
     val quickCollect = LocalSubjectQuickCollect.current
-    val resolvedLongClick = onLongClick ?: if (subject.id > 0L) ({ quickCollect(subject) }) else null
+    val resolvedLongClick = onLongClick ?: remember(quickCollect, subject) {
+        if (subject.id > 0L) ({ quickCollect(subject) }) else null
+    }
+    val hasScore = subject.rating.score > 0
+    val baseScoreStyle = MaterialTheme.typography.bodyLarge
+    val scoreTextStyle = remember(baseScoreStyle, hasScore) {
+        baseScoreStyle.copy(
+            color = if (hasScore) StarColor else Color.White,
+            fontWeight = if (hasScore) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+    val scoreLabel = if (hasScore) {
+        remember(subject.rating.score) { subject.rating.score.toFixed(1).toString() }
+    } else {
+        stringResource(SubjectType.string(subject.type))
+    }
 
     Column(
         modifier = modifier,
@@ -137,16 +154,9 @@ fun SubjectCardItem(
                 modifier = Modifier.fillMaxWidth(),
                 model = subject.images.displayMediumImage,
                 shape = MaterialTheme.shapes.small,
-                text = if (subject.rating.score > 0) {
-                    subject.rating.score.toFixed(1).toString()
-                } else {
-                    stringResource(SubjectType.string(subject.type))
-                },
+                text = scoreLabel,
                 textAutoSize = null,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = if (subject.rating.score > 0) StarColor else Color.White,
-                    fontWeight = if (subject.rating.score > 0) FontWeight.SemiBold else FontWeight.Normal,
-                )
+                textStyle = scoreTextStyle,
             )
 
             if (subject.rating.rank > 0) {
@@ -156,7 +166,7 @@ fun SubjectCardItem(
                         .padding(top = 8.dp)
                         .background(
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+                            RankBadgeShape,
                         )
                         .padding(8.dp, 4.dp),
                     text = stringResource(Res.string.global_rank_no) + " " + subject.rating.rank,
@@ -173,7 +183,7 @@ fun SubjectCardItem(
                         .align(Alignment.TopEnd)
                         .background(
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+                            RankBadgeShape,
                         )
                         .padding(8.dp, 4.dp),
                     text = subject.relation,
@@ -556,7 +566,9 @@ fun SubjectWorkItem(
     onClick: () -> Unit,
 ) {
     val quickCollect = LocalSubjectQuickCollect.current
-    val resolvedLongClick = onLongClick ?: if (display.subject.id > 0L) ({ quickCollect(display.subject) }) else null
+    val resolvedLongClick = onLongClick ?: remember(quickCollect, display.subject) {
+        if (display.subject.id > 0L) ({ quickCollect(display.subject) }) else null
+    }
 
     Row(
         modifier = Modifier
@@ -673,7 +685,7 @@ fun SubjectInfoCover(
                     .align(Alignment.TopEnd)
                     .background(
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                        RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+                        RankBadgeShape,
                     )
                     .padding(8.dp, 4.dp),
                 text = badgeText,

@@ -99,7 +99,7 @@ fun MonoDetailCastsScreen(
         }
     } else {
         // 人物类型：使用分页加载
-        val viewModel = koinMonoDetailCastsViewModel(param = remember {
+        val viewModel = koinMonoDetailCastsViewModel(param = remember(state.id) {
             ListPersonCastParam(
                 personId = state.id,
             )

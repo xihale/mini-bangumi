@@ -59,12 +59,13 @@ fun UserCollectionHighlightCard(
                     contentDescription = title,
                 )
 
+                val badgeColors = collectionButtonColors(badgeType)
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(ContentMarginHalf)
                         .background(
-                            color = collectionButtonColors(badgeType).containerColor,
+                            color = badgeColors.containerColor,
                             shape = MaterialTheme.shapes.extraSmall
                         )
                         .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
@@ -74,13 +75,13 @@ fun UserCollectionHighlightCard(
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.labelMedium,
-                        color = collectionButtonColors(badgeType).contentColor
+                        color = badgeColors.contentColor
                     )
                     if (score.isNotBlank()) {
                         Text(
                             text = score,
                             style = MaterialTheme.typography.labelMedium,
-                            color = collectionButtonColors(badgeType).contentColor,
+                            color = badgeColors.contentColor,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

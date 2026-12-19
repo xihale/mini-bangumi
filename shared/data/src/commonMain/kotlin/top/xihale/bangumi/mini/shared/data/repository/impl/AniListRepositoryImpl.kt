@@ -9,6 +9,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.anilist.ComposeAniList
 import top.xihale.bangumi.mini.shared.data.model.response.anilist.ComposeAniListSearchResponse
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.AniListRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
@@ -37,16 +39,18 @@ class AniListRepositoryImpl(
         val response = client.aniListApi.queryGraphQL(request)
         val dataObject = response.data ?: return@runResult subjects.associate { it.id to ComposeAniListMedia.Empty }
 
-        // 3. 解析并映射返回结果
-        subjects.associate { subject ->
-            val subjectKey = "s_${subject.id}"
-            val pageElement = dataObject[subjectKey]
-            val media = runCatching {
-                val pageData = pageElement?.let { defaultJson.decodeFromJsonElement<ComposeAniListPage>(it) }
-                pageData?.media?.firstOrNull()
-            }.getOrNull() ?: ComposeAniListMedia.Empty
+        // 3. 解析并映射返回结果（CPU 解析切到 Dispatchers.Default）
+        withContext(Dispatchers.Default) {
+            subjects.associate { subject ->
+                val subjectKey = "s_${subject.id}"
+                val pageElement = dataObject[subjectKey]
+                val media = runCatching {
+                    val pageData = pageElement?.let { defaultJson.decodeFromJsonElement<ComposeAniListPage>(it) }
+                    pageData?.media?.firstOrNull()
+                }.getOrNull() ?: ComposeAniListMedia.Empty
 
-            subject.id to media
+                subject.id to media
+            }
         }
     }
 }

@@ -81,8 +81,9 @@ fun TopicPageItem(
             TopicPageItemHeadline(item = item)
         },
         supportingContent = {
+            val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
             Text(
-                text = item.updatedAt.formatAgo(),
+                text = updatedAgo,
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,20 +125,24 @@ fun TopicPageItemHeadline(item: ComposeTopicDetail) {
         val param = LocalListTopicParam.current
         val keyword = param.search.keyword
 
-        HighlightedText(
-            modifier = Modifier.fillMaxWidth(),
-            text = buildAnnotatedString {
+        val replyFontSize = MaterialTheme.typography.bodyMedium.fontSize
+        val headlineText = remember(title, item.replyCount, replyFontSize) {
+            buildAnnotatedString {
                 append(title)
                 if (item.replyCount > 0) {
                     withSpanStyle(
                         color = StarColor,
                         fontWeight = FontWeight.Normal,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                        fontSize = replyFontSize
                     ) {
                         append(" (+${item.replyCount})")
                     }
                 }
-            },
+            }
+        }
+        HighlightedText(
+            modifier = Modifier.fillMaxWidth(),
+            text = headlineText,
             highlights = remember(keyword) { persistentListOf(keyword) },
             highlightColor = Color.Green.copy(green = 0.8f)
         )

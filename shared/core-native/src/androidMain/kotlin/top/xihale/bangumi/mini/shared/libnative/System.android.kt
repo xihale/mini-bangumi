@@ -406,10 +406,13 @@ actual object System {
         private val url = call.request().url.toString()
         private val startNanos = System.nanoTime()
         private var dnsStart = 0L
+        private var dnsDurationMs = -1L
         private var connectStart = 0L
         private var tlsStart = 0L
         private var reqHeadersStart = 0L
         private var respHeadersStart = 0L
+        private var respHeadersEndNanos = 0L
+        private var preTcpMs = -1L
         private var resolvedIps = ""
         private var remoteAddr = ""
         private var protocol = ""
@@ -422,12 +425,14 @@ actual object System {
         }
 
         override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
+            dnsDurationMs = ms(dnsStart)
             resolvedIps = inetAddressList.joinToString(",") { it.hostAddress.orEmpty() }
-            Log.d("NetTiming", "DNS $domainName -> [$resolvedIps] (${ms(dnsStart)}ms)")
+            Log.d("NetTiming", "DNS $domainName -> [$resolvedIps] (${dnsDurationMs}ms)")
         }
 
         override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
             connectStart = System.nanoTime()
+            preTcpMs = ms(startNanos)
             remoteAddr = "${inetSocketAddress.address?.hostAddress}:${inetSocketAddress.port}"
         }
 
@@ -469,17 +474,19 @@ actual object System {
         }
 
         override fun responseHeadersEnd(call: Call, response: Response) {
+            respHeadersEndNanos = System.nanoTime()
             val ttfb = if (reqHeadersStart > 0L) ms(reqHeadersStart) else -1L
             val fromCache = response.cacheResponse != null
             val fromNet = response.networkResponse != null
             Log.d(
                 "NetTiming",
-                "RESP code=${response.code} proto=$protocol ip=$remoteAddr reused=$reused cache=$fromCache net=$fromNet ttfb=${ttfb}ms total=${ms(startNanos)}ms url=$url"
+                "RESP code=${response.code} proto=$protocol ip=$remoteAddr reused=$reused cache=$fromCache net=$fromNet dns=${dnsDurationMs}ms preTcp=${preTcpMs}ms ttfb=${ttfb}ms total=${ms(startNanos)}ms url=$url"
             )
         }
 
         override fun callEnd(call: Call) {
-            Log.d("NetTiming", "DONE total=${ms(startNanos)}ms ip=$remoteAddr reused=$reused url=$url")
+            val bodyMs = if (respHeadersEndNanos > 0L) ms(respHeadersEndNanos) else -1L
+            Log.d("NetTiming", "DONE total=${ms(startNanos)}ms dns=${dnsDurationMs}ms preTcp=${preTcpMs}ms body=${bodyMs}ms ip=$remoteAddr reused=$reused url=$url")
         }
 
         override fun callFailed(call: Call, ioe: IOException) {

@@ -10,6 +10,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.parser.bgm.BlogParser
 import top.xihale.bangumi.mini.shared.data.parser.bgm.GroupParser
 import top.xihale.bangumi.mini.shared.data.repository.UgcRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class UgcRepositoryImpl(
     private val client: ApiClient,
@@ -20,11 +22,14 @@ class UgcRepositoryImpl(
 ) : UgcRepository {
 
     override suspend fun fetchDollarsChat(): Result<List<ComposeDollarItem>> = client.requestWebApi {
-        fetchDollarChat().map {
-            it.copy(
-                content = it.msg.bbcodeToHtml(),
-                avatar = "https://bgm.tv/pic/user/l/" + it.avatar
-            )
+        val rawItems = fetchDollarChat()
+        withContext(Dispatchers.Default) {
+            rawItems.map {
+                it.copy(
+                    content = it.msg.bbcodeToHtml(),
+                    avatar = "https://bgm.tv/pic/user/l/" + it.avatar
+                )
+            }
         }
     }
 

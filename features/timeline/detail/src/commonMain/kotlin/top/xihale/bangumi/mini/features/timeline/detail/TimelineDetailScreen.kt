@@ -203,11 +203,15 @@ private fun TimelineDetailScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                     item = reply,
                     level = level,
-                    onClickUser = { username ->
-                        onUiEvent(TimelineDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+                    onClickUser = remember(onUiEvent) {
+                        { username: String ->
+                            onUiEvent(TimelineDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+                        }
                     },
-                    onClickReport = { },
-                    onClick = { onReplyClick(reply) },
+                    onClickReport = {},
+                    onClick = remember(reply, onReplyClick) {
+                        { onReplyClick(reply) }
+                    },
                 )
             }
 

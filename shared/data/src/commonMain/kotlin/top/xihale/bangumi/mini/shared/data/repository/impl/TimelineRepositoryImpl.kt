@@ -10,7 +10,7 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateTimelineSayRe
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LikeCommentParam
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedReplies
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.repository.TimelineRepository
@@ -102,7 +102,7 @@ class TimelineRepositoryImpl(
     }
 
     override suspend fun fetchTimelineReplies(timelineId: Long): Result<List<ComposeReply>> = client.requestNextTimelineApi {
-        getTimelineReplies(timelineId).normalizedReplies()
+        getTimelineReplies(timelineId).normalizedRepliesAsync()
     }
 
     override suspend fun submitCreateTimeline(

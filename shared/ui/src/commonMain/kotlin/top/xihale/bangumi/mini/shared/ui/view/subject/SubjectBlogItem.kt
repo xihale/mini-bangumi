@@ -75,7 +75,7 @@ fun SubjectBlogItem(
                 ) {
                     StateImage(
                         modifier = Modifier.size(24.dp),
-                        model = item.user.avatar.displayMediumImage,
+                        model = item.user.avatar.displaySmallImage,
                         shape = MaterialTheme.shapes.extraSmall,
                     )
                     Text(

@@ -41,7 +41,10 @@ import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeDropMenu
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -61,7 +64,9 @@ fun SubjectDetailEpisodeScreen(
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val items by produceState(persistentListOf(), state.subject.episodes) {
-        value = state.subject.episodes.grouped().toPersistentList()
+        value = withContext(Dispatchers.Default) {
+            state.subject.episodes.grouped().toPersistentList()
+        }
     }
 
     val listState = rememberScrollUpLazyListState()
@@ -168,6 +173,7 @@ private fun BoxScope.EpisodeBottomSlider(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         val coroutineScope = rememberCoroutineScope()
+        var scrollJob by remember { mutableStateOf<Job?>(null) }
 
         Slider(
             modifier = Modifier.padding(horizontal = ContentMargin),
@@ -177,7 +183,8 @@ private fun BoxScope.EpisodeBottomSlider(
                 val targetIndex = newValue.toInt().coerceIn(0, totalCount - 1)
                 sliderValue = targetIndex
                 if (listState.firstVisibleItemIndex != targetIndex) {
-                    coroutineScope.launch { listState.scrollToItem(targetIndex) }
+                    scrollJob?.cancel()
+                    scrollJob = coroutineScope.launch { listState.scrollToItem(targetIndex) }
                 }
             },
             onValueChangeFinished = { isUserDragging = false },

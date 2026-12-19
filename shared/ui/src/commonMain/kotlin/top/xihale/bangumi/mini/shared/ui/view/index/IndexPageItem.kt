@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -177,7 +178,7 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
     ) {
         StateImage(
             modifier = Modifier.size(ContentMargin + ContentMarginHalf),
-            model = item.creator.avatar.displayMediumImage,
+            model = item.creator.avatar.displaySmallImage,
             shape = MaterialTheme.shapes.medium,
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -192,8 +193,9 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
                 )
             }
             if (item.updatedAt > 0L) {
+                val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
                 Text(
-                    text = stringResource(Res.string.index_page_item_updated, item.updatedAt.formatAgo()),
+                    text = stringResource(Res.string.index_page_item_updated, updatedAgo),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.shared.core.types.list.ListBlogType
 import top.xihale.bangumi.mini.shared.core.utils.awaitAll
 import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateBlogEntryRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateCommentParam
@@ -14,7 +15,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry.Companion.optImageUrl
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedReplies
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.BlogRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
@@ -25,6 +26,8 @@ class BlogRepositoryImpl(
     private val pagingConfig: PagingConfig,
     private val userManager: UserManager,
 ) : BlogRepository {
+    private val singleFlight = SingleFlight()
+
     override fun fetchBlogPager(param: ListBlogParam): MemoryPagingController<ComposeBlogDisplay, Long> {
         return createMemoryOffsetLimitPagingController(
             pagingConfig = pagingConfig,
@@ -76,17 +79,26 @@ class BlogRepositoryImpl(
         )
     }
 
-    override suspend fun fetchBlogDetail(blogId: Long): Result<ComposeBlogEntry> = client.requestNextBlogApi {
-        getBlogEntry(blogId).normalized()
-    }
+    override suspend fun fetchBlogDetail(blogId: Long): Result<ComposeBlogEntry> =
+        singleFlight.execute("blog_detail:$blogId") {
+            client.requestNextBlogApi {
+                getBlogEntry(blogId).normalized()
+            }
+        }
 
-    override suspend fun fetchBlogComments(blogId: Long): Result<List<ComposeReply>> = client.requestNextBlogApi {
-        getBlogComments(blogId).normalizedReplies()
-    }
+    override suspend fun fetchBlogComments(blogId: Long): Result<List<ComposeReply>> =
+        singleFlight.execute("blog_comments:$blogId") {
+            client.requestNextBlogApi {
+                getBlogComments(blogId).normalizedRepliesAsync()
+            }
+        }
 
-    override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> = client.requestNextBlogApi {
-        getBlogRelatedSubjects(blogId)
-    }
+    override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> =
+        singleFlight.execute("blog_related_subjects:$blogId") {
+            client.requestNextBlogApi {
+                getBlogRelatedSubjects(blogId)
+            }
+        }
 
     override suspend fun submitBlogReaction(
         commentId: Long,

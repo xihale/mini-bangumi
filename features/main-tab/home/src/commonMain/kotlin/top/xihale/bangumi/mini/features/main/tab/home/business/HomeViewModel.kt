@@ -157,7 +157,7 @@ class HomeViewModel(
             val todayItems = it.data2[weekDay].orEmpty()
             val tomorrowItems = it.data2[tomorrowWeekDay].orEmpty()
 
-            reduceData(forceRefresh = true) {
+            reduceData {
                 state.copy(
                     hotSubjects = it.data1.toPersistentList(),
                     todayCalendar = todayItems.toPersistentList(),
