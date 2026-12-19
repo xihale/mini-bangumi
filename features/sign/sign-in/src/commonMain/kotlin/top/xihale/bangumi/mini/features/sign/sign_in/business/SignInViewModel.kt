@@ -194,7 +194,7 @@ class SignInViewModel(
 
             postEffect { SignInSideEffect.OnLoginResult(loginInfo) }
 
-            debugLog { "登录用户: $userInfo, token: $userToken" }
+            debugLog { "登录用户: id=${userInfo.id}, username=${userInfo.username}, hasToken=${userToken.accessToken.isNotBlank()}" }
         }
     }
 }

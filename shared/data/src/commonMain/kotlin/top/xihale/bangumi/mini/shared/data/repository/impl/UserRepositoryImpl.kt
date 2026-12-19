@@ -15,6 +15,7 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
+import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateReportParam
@@ -350,6 +351,9 @@ class UserRepositoryImpl(
 
     companion object {
         suspend fun ApiClient.createBgmToken(formHash: String) = runResult {
+            require(WebConstant.APP_ID.isNotBlank() && WebConstant.APP_SECRET.isNotBlank()) {
+                "未配置 Bangumi OAuth 凭据，请在 .env 或构建环境变量中设置 BGM_APP_ID 与 BGM_APP_SECRET"
+            }
             val response = bgmWebApiNoRedirect.sendAuthJsonApi(formhash = formHash)
             if (response.status.value == 200) {
                 Ksoup.parse(response.bodyAsText()).requireNoError()
@@ -371,7 +375,11 @@ class UserRepositoryImpl(
             require(tokenEntity.accessToken.isNotBlank())
             require(tokenEntity.refreshToken.isNotBlank())
 
-            debugLog { "AuthToken ：${tokenEntity}" }
+            debugLog {
+                "AuthToken: userId=${tokenEntity.userId}, tokenType=${tokenEntity.tokenType}, " +
+                    "expiresIn=${tokenEntity.expiresIn}, hasAccessToken=${tokenEntity.accessToken.isNotBlank()}, " +
+                    "hasRefreshToken=${tokenEntity.refreshToken.isNotBlank()}"
+            }
 
             tokenEntity
         }

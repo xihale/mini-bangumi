@@ -246,7 +246,11 @@ private fun HttpClientConfig<*>.installNetworkLogging(logLevel: LogLevel) {
     install(Logging) {
         format = LoggingFormat.OkHttp
         level = logLevel
-        sanitizeHeader { false }
+        sanitizeHeader { header ->
+            header.equals(HttpHeaders.Authorization, ignoreCase = true) ||
+                header.equals(HttpHeaders.Cookie, ignoreCase = true) ||
+                header.equals(HttpHeaders.SetCookie, ignoreCase = true)
+        }
         logger = NetworkLogger
     }
 }

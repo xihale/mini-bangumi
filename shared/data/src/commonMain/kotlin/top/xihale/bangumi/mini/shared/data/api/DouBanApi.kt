@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.data.api
 
+import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.marker.AppApiDsl
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanSearch
@@ -20,7 +21,7 @@ interface DouBanApi {
     @GET("https://frodo.douban.com/api/v2/search/suggestion")
     suspend fun queryDouBanSuggestion(
         @Query("q") q: String,
-        @Query("apikey") apikey: String = "0dad551ec0f84ed02907ff5c42e8ec70",
+        @Query("apikey") apikey: String = WebConstant.DOUBAN_API_KEY,
     ): ComposeDoubanSuggest
 
     @GET("https://frodo.douban.com/api/v2/search/subjects")
@@ -29,7 +30,7 @@ interface DouBanApi {
         @Query("sort") sort: String = "relevance",
         @Query("need_types") needTypes: Int = 0,
         @Query("count") count: Int = 20,
-        @Query("apikey") apikey: String = "0dad551ec0f84ed02907ff5c42e8ec70",
+        @Query("apikey") apikey: String = WebConstant.DOUBAN_API_KEY,
     ): ComposeDoubanSearch
 
     @GET("https://frodo.douban.com/api/v2/{type}/{mediaId}/photos")
@@ -38,6 +39,6 @@ interface DouBanApi {
         @Path("type") type: String,
         @Query("start") start: Int = 0,
         @Query("count") count: Int = 10,
-        @Query("apikey") apikey: String = "0dad551ec0f84ed02907ff5c42e8ec70",
+        @Query("apikey") apikey: String = WebConstant.DOUBAN_API_KEY,
     ): ComposeDoubanPhoto
 }

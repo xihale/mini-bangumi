@@ -7,7 +7,12 @@ import top.xihale.bangumi.mini.shared.core.types.MagnetGardenType
 import kotlinx.serialization.Serializable
 
 /**
- * https://share.dmhy.org/topics/list?keyword=%E8%8A%99%E8%8E%89%E8%8E%B2&sort_id=17&team_id=303&order=date-asc
+ * 磁力资源搜索请求参数。
+ *
+ * @param keyword 搜索关键词
+ * @param typeId 资源分类 ID
+ * @param teamId 字幕组 ID
+ * @param order 排序方式
  */
 @Serializable
 @Immutable

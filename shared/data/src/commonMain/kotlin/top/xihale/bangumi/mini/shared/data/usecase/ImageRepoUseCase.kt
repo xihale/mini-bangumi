@@ -18,7 +18,6 @@ class ImageRepoUseCase(
         @ListAlbumType type: Int,
     ): Result<List<ComposeGallery>> {
         return when (type) {
-            ListAlbumType.PIVIX -> imageRepository.fetchPixivPictureDetail(id)
             else -> Result.success(emptyList())
         }
     }

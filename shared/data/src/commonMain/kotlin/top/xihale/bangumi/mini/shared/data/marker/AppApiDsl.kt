@@ -7,9 +7,6 @@ annotation class AppHttpDsl
 annotation class AppApiDsl
 
 @DslMarker
-annotation class AppPixivApiDsl
-
-@DslMarker
 annotation class AppParserDsl
 
 @DslMarker

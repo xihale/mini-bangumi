@@ -254,7 +254,6 @@ class ApiClient(
     suspend fun <R> requestChoreApi(block: suspend ChoreApi.() -> R) = requestApi(choreApi, block = block)
     suspend fun <R> requestAniListApi(block: suspend AniListApi.() -> R) = requestApi(aniListApi, block = block)
     suspend fun <R> requestTraceApi(block: suspend TraceApi.() -> R) = requestApi(traceApi, block = block)
-    suspend fun <R> requestImageApi(block: suspend ImageApi.() -> R) = requestApi(imageApi, block = block)
     suspend fun <R> requestDouBanApi(block: suspend DouBanApi.() -> R) = requestApi(dbApi, block = block)
 
     suspend fun <R> requestNextHomeApi(block: suspend HomeApi.() -> R) = requestApi(nextHomeApi, block = block)

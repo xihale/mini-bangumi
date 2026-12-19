@@ -1,7 +1,9 @@
 package top.xihale.bangumi.mini.features.preivew.main
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,6 +117,9 @@ private const val DISMISS_MIN_SCALE = 0.80f
 private const val DISMISS_FLING_DIRECTION_BLEND = 0.12f
 private const val DISMISS_EXIT_TRAVEL_RATIO = 0.65f
 private const val PREDICTIVE_BACK_MIN_SCALE = 0.90f
+private const val PREDICTIVE_BACK_EXIT_DURATION_MS = 140
+private const val PREDICTIVE_BACK_CANCEL_DURATION_MS = 160
+private const val PREDICTIVE_BACK_MIN_SETTLE_MS = 50
 private const val TOP_BAR_FADE_FACTOR = 2.8f
 private const val TOP_BAR_SCRIM_ALPHA = 0.45f
 private const val VERTICAL_ENTRY_LOCK_RATIO = 1.05f
@@ -160,6 +164,15 @@ fun PreviewMainRoute(
 }
 
 /**
+ * 非响应式预测性返回进度缓存，仅在 Draw 阶段（`graphicsLayer`）写入与手势回调中读取，
+ * 避免系统返回进度更新时触发整页重组。
+ */
+private class PredictiveBackProgressCache {
+    var progress: Float = 0f
+    var edge: Int = NavigationEvent.EDGE_NONE
+}
+
+/**
  * 图片预览主界面：
  * - 单图支持 **360° 自由二维拖拽**返回（任意斜向/上下/左右均可），同步缩放与淡出背景透出底层页面；
  * - 多图保留 [HorizontalPager] 左右翻页，纵向起手后同样进入自由二维拖拽返回；
@@ -183,28 +196,26 @@ private fun PreviewMainScreen(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val actionSheetState = rememberSheetDialogState()
-    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
     val backExitAnim = remember { Animatable(0f) }
+    val backCache = remember { PredictiveBackProgressCache() }
     var isBackAnimating by remember { mutableStateOf(false) }
-    var lastBackProgress by remember { mutableFloatStateOf(0f) }
-    var lastBackEdge by remember { mutableIntStateOf(NavigationEvent.EDGE_NONE) }
 
-    val inProgressTransition = backEventState.transitionState as? NavigationEventTransitionState.InProgress
-    if (inProgressTransition != null) {
-        lastBackProgress = inProgressTransition.latestEvent.progress.coerceIn(0f, 1f)
-        lastBackEdge = inProgressTransition.latestEvent.swipeEdge
-    }
-
-    val effectiveBackProgress: () -> Float = remember(backEventState) {
+    val effectiveBackProgress: () -> Float = remember(backEventState, backCache) {
         {
             if (isBackAnimating) {
                 backExitAnim.value
             } else {
-                (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
-                    ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: 0f
+                val inProgress = backEventState.transitionState as? NavigationEventTransitionState.InProgress
+                if (inProgress != null) {
+                    val progress = inProgress.latestEvent.progress.coerceIn(0f, 1f)
+                    backCache.progress = progress
+                    backCache.edge = inProgress.latestEvent.swipeEdge
+                    progress
+                } else {
+                    0f
+                }
             }
         }
     }
@@ -213,22 +224,44 @@ private fun PreviewMainScreen(
         state = backEventState,
         isBackEnabled = !actionSheetState.showing && !isBackAnimating,
         onBackCancelled = {
-            if (lastBackProgress > 0f) {
+            val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
+                ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
+            if (startProgress > 0f) {
                 isBackAnimating = true
+                val durationMs = (startProgress * PREDICTIVE_BACK_CANCEL_DURATION_MS)
+                    .toInt()
+                    .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
                 scope.launch {
-                    backExitAnim.snapTo(lastBackProgress)
-                    backExitAnim.animateTo(targetValue = 0f, animationSpec = defaultSpatialSpec)
-                    lastBackProgress = 0f
+                    backExitAnim.snapTo(startProgress)
+                    backExitAnim.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+                    )
+                    backCache.progress = 0f
                     isBackAnimating = false
                 }
+            } else {
+                backCache.progress = 0f
             }
         },
         onBackCompleted = {
+            val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
+                ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
+            if (startProgress >= 0.99f) {
+                overlayDismissController?.skipExitAnimation()
+                onUiEvent(PreviewMainEvent.UI.OnNavUp)
+                return@NavigationBackHandler
+            }
             isBackAnimating = true
-            val startProgress = lastBackProgress
+            val durationMs = ((1f - startProgress) * PREDICTIVE_BACK_EXIT_DURATION_MS)
+                .toInt()
+                .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
             scope.launch {
                 backExitAnim.snapTo(startProgress)
-                backExitAnim.animateTo(targetValue = 1f, animationSpec = fastEffectsSpec)
+                backExitAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+                )
                 overlayDismissController?.skipExitAnimation()
                 onUiEvent(PreviewMainEvent.UI.OnNavUp)
             }
@@ -266,7 +299,7 @@ private fun PreviewMainScreen(
                 .graphicsLayer {
                     val backProgress = effectiveBackProgress()
                     if (backProgress > 0f) {
-                        val pivotX = when (lastBackEdge) {
+                        val pivotX = when (backCache.edge) {
                             NavigationEvent.EDGE_LEFT -> 0.85f
                             NavigationEvent.EDGE_RIGHT -> 0.15f
                             else -> 0.5f
@@ -276,6 +309,10 @@ private fun PreviewMainScreen(
                         scaleX = scale
                         scaleY = scale
                         alpha = (1f - backProgress).coerceIn(0f, 1f)
+                    } else {
+                        scaleX = 1f
+                        scaleY = 1f
+                        alpha = 1f
                     }
                 },
             containerColor = Color.Transparent,

@@ -45,7 +45,6 @@ import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.data.repository.TerminalRepository
 import top.xihale.bangumi.mini.shared.data.repository.TimelineRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
-import top.xihale.bangumi.mini.shared.data.repository.TraceRepository
 import top.xihale.bangumi.mini.shared.data.repository.UgcRepository
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
@@ -64,7 +63,6 @@ import top.xihale.bangumi.mini.shared.data.repository.impl.SubjectRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.TerminalRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.TimelineRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.TopicRepositoryImpl
-import top.xihale.bangumi.mini.shared.data.repository.impl.TraceRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.UgcRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.repository.impl.UserRepositoryImpl
 import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
@@ -113,7 +111,6 @@ private val cacheModules = module {
 
 private val repositoryModules = module {
     single<SignRepository> { SignRepositoryImpl(get(), get()) }
-    single<TraceRepository> { TraceRepositoryImpl(get(), get()) }
     single<DatabaseRepository> { DatabaseRepositoryImpl(get()) }
     single<ImageRepository> { ImageRepositoryImpl(get(), get(), get()) }
     single<CacheRepository> { CacheRepositoryImpl() }

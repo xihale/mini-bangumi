@@ -65,8 +65,6 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_nav_tracking
 import top.xihale.bangumi.mini.core_resource.resources.ic_process
 import top.xihale.bangumi.mini.core_resource.resources.ic_show
 import top.xihale.bangumi.mini.core_resource.resources.ic_tag
-import top.xihale.bangumi.mini.core_resource.resources.pixiv_tab_manga
-import top.xihale.bangumi.mini.core_resource.resources.pixiv_tag_tab_illustrations
 import top.xihale.bangumi.mini.core_resource.resources.search_match_e
 import top.xihale.bangumi.mini.core_resource.resources.search_match_m
 import top.xihale.bangumi.mini.core_resource.resources.search_sort_date
@@ -426,15 +424,6 @@ object TabTokens {
     val settingBangumiHosts = persistentListOf(
         ComposeTextTab("https://bgm.tv/", labelText = "bgm.tv"),
         ComposeTextTab("https://bangumi.tv/", labelText = "bangumi.tv"),
-    )
-
-    val settingPixivImgHosts = persistentListOf(
-        ComposeTextTab("https://xget.xiaoyv.com.cn/pximg/", labelText = "xget.xiaoyv.com.cn"),
-        ComposeTextTab("https://imp.pximg.net/", labelText = "imp.pximg.net"),
-        ComposeTextTab("https://source.pximg.net/", labelText = "source.pximg.net"),
-        ComposeTextTab("https://i-f.pximg.net/", labelText = "i-f.pximg.net"),
-        ComposeTextTab("https://i.pixiv.re/", labelText = "i.pixiv.re"),
-        ComposeTextTab("https://i.pixiv.ln/", labelText = "i.pixiv.ln"),
     )
 
     val settingUpdateChannels = persistentListOf(

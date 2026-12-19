@@ -10,6 +10,7 @@ import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
+import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.SerialName
@@ -29,9 +30,6 @@ data class ComposeSetting(
         @field:SettingTheme
         @SerialName("theme") val theme: Int = SettingTheme.SYSTEM,
 
-        @SerialName("filterDeleteComment") val filterDeleteComment: Boolean = false,
-        @SerialName("filterBlockUserComment") val filterBlockUserComment: Boolean = false,
-        @SerialName("forceOpenUrlInBrowser") val forceOpenUrlInBrowser: Boolean = false,
         @SerialName("cacheState") val cacheState: Boolean = true,
         @SerialName("topAppBarScrollUp") val topAppBarScrollUp: Boolean = true,
 
@@ -45,7 +43,6 @@ data class ComposeSetting(
         @SerialName("navigationAnimation") val navigationAnimation: Int = SettingNavigationAnimation.SLIDE,
 
         @SerialName("timeMachineGridLimit") val timeMachineGridLimit: Int = 10,
-        @SerialName("trackingGridLineLimit") val trackingGridLineLimit: Int = 4,
     ) {
         companion object {
             val Default = UIConfig()
@@ -94,14 +91,8 @@ data class ComposeSetting(
         @SerialName("cfBestSummary") val cfBestSummary: String = "",
         @SerialName("customResolve") val customResolve: Boolean = true,
 
-        @SerialName("pixivImageHost") val pixivImageHost: String = "https://xget.xiaoyv.com.cn/pximg/",
-        @SerialName("pixivClientId") val pixivClientId: String = "MOBrBDS8blbauoSck0ZfDbtuzpyT",
-        @SerialName("pixivClientSecret") val pixivClientSecret: String = "lsACyCD94FhDUtGTXi3QzcFE2uU1hqtDaKeqrdwj",
-        @SerialName("pixivVersion") val pixivVersion: String = "6.141.1",
-        @SerialName("pixivTimeHashSecret") val pixivTimeHashSecret: String = "28c1fdd170a5204386cb1313c7077b34f83e4aaf4aa829ce78c231e05b0bae2c",
-
-        @SerialName("douBanUA") val douBanUA: String = "api-client/1 com.douban.frodo/7.65.0(277) Android/33 product/coral vendor/Google model/Pixel 4 XL brand/google  rom/android  network/wifi  udid/0643fa6abfd3eaff076ff3ee603211ded11fc344  platform/mobile nd/1",
-        @SerialName("douBanKey") val douBanKey: String = "bf7dddc7c9cfe6f7",
+        @SerialName("douBanUA") val douBanUA: String = WebConstant.DOUBAN_UA,
+        @SerialName("douBanKey") val douBanKey: String = WebConstant.DOUBAN_KEY,
     ) {
         val configHosts get() = hosts + sniHosts
         val tlsFragmentationDomains get() = sniHosts.keys
@@ -123,30 +114,17 @@ data class ComposeSetting(
                 "api.bgm.tv" to listOf("104.26.8.23", "104.26.9.23", "172.67.73.67"),
                 "next.bgm.tv" to listOf("104.26.8.23", "104.26.9.23", "172.67.73.67"),
                 "lain.bgm.tv" to listOf("104.26.8.23", "104.26.9.23", "172.67.73.67"),
-                "share.dmhy.org" to listOf("104.25.61.106", "104.25.62.106", "172.67.98.15"),
-                "www.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
-                "app-api.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
-                "oauth.secure.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
-                "accounts.pixiv.net" to listOf("172.64.145.17", "104.18.42.239"),
-                "imgur.la" to listOf("104.21.90.143", "172.67.157.192"),
-                "www.recaptcha.net" to listOf("120.253.255.98")
             )
 
             /**
              * 确认托管在 Cloudflare CDN 上的域名白名单。
-             * 仅对白名单域名应用 CF 优选 IP，避免影响非 CF 域名（如 bangumi.tv、www.recaptcha.net）。
+             * 仅对白名单域名应用 CF 优选 IP，避免影响非 CF 域名（如 bangumi.tv）。
              */
             val CloudflareDomains = setOf(
                 "bgm.tv",
                 "api.bgm.tv",
                 "next.bgm.tv",
                 "lain.bgm.tv",
-                "share.dmhy.org",
-                "www.pixiv.net",
-                "app-api.pixiv.net",
-                "oauth.secure.pixiv.net",
-                "accounts.pixiv.net",
-                "imgur.la",
             )
             val Default = NetworkConfig()
         }

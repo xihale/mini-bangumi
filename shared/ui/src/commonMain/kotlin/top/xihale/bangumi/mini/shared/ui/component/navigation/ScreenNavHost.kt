@@ -3,7 +3,9 @@ package top.xihale.bangumi.mini.shared.ui.component.navigation
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
@@ -18,6 +20,12 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import org.koin.compose.currentKoinScope
 
 /**
+ * 在顶层 [ScreenNavHost] 与嵌套 [PagerNavHost] 之间共享已构建的路由表，
+ * 避免预测性返回重建主页面时再次遍历并构建全部 Koin 路由定义。
+ */
+private val LocalKoinEntryProvider = staticCompositionLocalOf<((NavKey) -> NavEntry<NavKey>)? > { null }
+
+/**
  * 应用顶层页面导航宿主。
  *
  * @param navigator 全局导航控制器。
@@ -28,43 +36,54 @@ fun ScreenNavHost(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
-    val settings = currentSettings()
+    val navigationAnimation = currentSettings().ui.navigationAnimation
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
     val transparentOverlayStrategy = remember { TransparentOverlaySceneStrategy<NavKey>() }
+    val sceneStrategies = remember(transparentOverlayStrategy, listDetailStrategy) {
+        listOf(transparentOverlayStrategy, listDetailStrategy)
+    }
+    val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+    val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val entryDecorators = remember(saveableDecorator, viewModelDecorator) {
+        listOf(saveableDecorator, viewModelDecorator)
+    }
     val entryProvider = rememberKoinEntryProvider()
-
-    NavDisplay(
-        modifier = modifier,
-        onBack = { navigator.goBack() },
-        backStack = navigator.backStack,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator()
-        ),
-        entryProvider = entryProvider,
-        sceneStrategies = listOf(transparentOverlayStrategy, listDetailStrategy),
-        transitionSpec = {
-            when (settings.ui.navigationAnimation) {
-                SettingNavigationAnimation.FADE -> FadeNavTransitions.transitionSpec(this)
-                SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.transitionSpec(this)
-                else -> EmptyNavTransitions.transitionSpec(this)
-            }
-        },
-        popTransitionSpec = {
-            when (settings.ui.navigationAnimation) {
-                SettingNavigationAnimation.FADE -> FadeNavTransitions.popTransitionSpec(this)
-                SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.popTransitionSpec(this)
-                else -> EmptyNavTransitions.popTransitionSpec(this)
-            }
-        },
-        predictivePopTransitionSpec = { swipeEdge ->
-            when (settings.ui.navigationAnimation) {
-                SettingNavigationAnimation.FADE -> FadeNavTransitions.predictivePopTransitionSpec(this, swipeEdge)
-                SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.predictivePopTransitionSpec(this, swipeEdge)
-                else -> EmptyNavTransitions.predictivePopTransitionSpec(this, swipeEdge)
-            }
+    val onBack: () -> Unit = remember(navigator) { { navigator.goBack() } }
+    val transitionSpec = remember(navigationAnimation) {
+        when (navigationAnimation) {
+            SettingNavigationAnimation.FADE -> FadeNavTransitions.transitionSpec
+            SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.transitionSpec
+            else -> EmptyNavTransitions.transitionSpec
         }
-    )
+    }
+    val popTransitionSpec = remember(navigationAnimation) {
+        when (navigationAnimation) {
+            SettingNavigationAnimation.FADE -> FadeNavTransitions.popTransitionSpec
+            SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.popTransitionSpec
+            else -> EmptyNavTransitions.popTransitionSpec
+        }
+    }
+    val predictivePopTransitionSpec = remember(navigationAnimation) {
+        when (navigationAnimation) {
+            SettingNavigationAnimation.FADE -> FadeNavTransitions.predictivePopTransitionSpec
+            SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.predictivePopTransitionSpec
+            else -> EmptyNavTransitions.predictivePopTransitionSpec
+        }
+    }
+
+    CompositionLocalProvider(LocalKoinEntryProvider provides entryProvider) {
+        NavDisplay(
+            modifier = modifier,
+            onBack = onBack,
+            backStack = navigator.backStack,
+            entryDecorators = entryDecorators,
+            entryProvider = entryProvider,
+            sceneStrategies = sceneStrategies,
+            transitionSpec = transitionSpec,
+            popTransitionSpec = popTransitionSpec,
+            predictivePopTransitionSpec = predictivePopTransitionSpec,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -74,20 +93,22 @@ fun PagerNavHost(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val entryProvider = rememberKoinEntryProvider()
+    val entryProvider = LocalKoinEntryProvider.current ?: rememberKoinEntryProvider()
+    val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+    val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val entryDecorators = remember(saveableDecorator, viewModelDecorator) {
+        listOf(saveableDecorator, viewModelDecorator)
+    }
 
     NavDisplay(
         modifier = modifier,
         onBack = onBack,
         backStack = backStack,
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator()
-        ),
+        entryDecorators = entryDecorators,
         entryProvider = entryProvider,
         transitionSpec = EmptyNavTransitions.transitionSpec,
         popTransitionSpec = EmptyNavTransitions.popTransitionSpec,
-        predictivePopTransitionSpec = EmptyNavTransitions.predictivePopTransitionSpec
+        predictivePopTransitionSpec = EmptyNavTransitions.predictivePopTransitionSpec,
     )
 }
 

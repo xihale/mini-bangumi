@@ -3,13 +3,9 @@
 package top.xihale.bangumi.mini.shared.data.api
 
 import top.xihale.bangumi.mini.shared.data.marker.AppApiDsl
-import top.xihale.bangumi.mini.shared.data.model.response.trace.ComposeTraceCharacter
-import top.xihale.bangumi.mini.shared.data.model.response.trace.ComposeTraceMoe
 import de.jensklingenberg.ktorfit.http.Body
-import de.jensklingenberg.ktorfit.http.Header
 import de.jensklingenberg.ktorfit.http.POST
 import de.jensklingenberg.ktorfit.http.Query
-import io.ktor.client.request.forms.MultiPartFormDataContent
 
 /**
  * [TraceApi]
@@ -19,24 +15,6 @@ import io.ktor.client.request.forms.MultiPartFormDataContent
  */
 @AppApiDsl
 interface TraceApi {
-
-
-    /**
-     * 搜索
-     */
-    @POST("https://api.trace.moe/search")
-    suspend fun fetchSubjectInfoFromImage(
-        @Header("Content-Type") name: String,
-        @Body data: ByteArray,
-        @Query("cutBorders") cutBorders: Boolean? = true,
-        @Query("anilistInfo") anilistInfo: String = "",
-    ): ComposeTraceMoe
-
-    /**
-     * 搜索
-     */
-    @POST("https://api.animetrace.com/v1/search")
-    suspend fun fetchCharacterInfoFromImage(@Body body: MultiPartFormDataContent): ComposeTraceCharacter
 
     /**
      * 翻译

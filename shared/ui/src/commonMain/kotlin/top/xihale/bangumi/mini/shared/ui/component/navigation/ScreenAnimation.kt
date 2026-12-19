@@ -6,7 +6,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationConstants
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,14 +19,18 @@ import androidx.navigationevent.NavigationEvent
 import kotlin.reflect.KClass
 
 private const val DURATION = AnimationConstants.DefaultDurationMillis
+private const val PREDICTIVE_DURATION = 180
+private const val PREDICTIVE_SCALE_TARGET = 0.88f
+private const val PREDICTIVE_ENTER_PARALLAX = 0.08f
+private const val PREDICTIVE_EXIT_PARALLAX = 0.06f
 
 private val IosTransitionEasing = CubicBezierEasing(0.2833f, 0.99f, 0.31833f, 0.99f)
 private val PredictiveBackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 private val SPEC_OFFSET = tween<IntOffset>(DURATION, easing = IosTransitionEasing)
 private val SPEC_FLOAT = tween<Float>(DURATION, easing = IosTransitionEasing)
-private val SPEC_PREDICTIVE_OFFSET = tween<IntOffset>(DURATION, easing = PredictiveBackEasing)
-private val SPEC_PREDICTIVE_FLOAT = tween<Float>(DURATION, easing = PredictiveBackEasing)
-private val SPEC_PREDICTIVE_FADE_OUT = tween<Float>(DURATION, easing = FastOutLinearInEasing)
+private val SPEC_PREDICTIVE_OFFSET = tween<IntOffset>(PREDICTIVE_DURATION, easing = LinearEasing)
+private val SPEC_PREDICTIVE_FLOAT = tween<Float>(PREDICTIVE_DURATION, easing = LinearEasing)
+private val SPEC_PREDICTIVE_SCALE = tween<Float>(PREDICTIVE_DURATION, easing = PredictiveBackEasing)
 
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.initialStateIsNavKey(screen: KClass<*>): Boolean {
     return initialState.key.toString().startsWith(screen.simpleName.orEmpty())
@@ -101,9 +105,11 @@ object DefaultNavTransitions {
     }
 
     /**
-     * 滑动模式下的预测性返回转场，遵循 Android 原生（Material 3）预测性返回手感：
-     * 使用 `CubicBezierEasing(0.1f, 0.1f, 0f, 1f)` 曲线，当前页向手势对侧边缘微缩至 `0.9f` 并淡出，
-     * 底层页面配合轻微视差淡入。
+     * 滑动模式下的预测性返回转场：
+     * - 底层页面保持不透明并仅执行轻微视差位移，避免双重全屏离屏 alpha 混合带来的掉帧与延迟；
+     * - 顶层页面沿手势反方向微移并缩至 [PREDICTIVE_SCALE_TARGET]，透明度按 [LinearEasing] 1:1 跟随系统进度，
+     *   消除 `FastOutLinearInEasing` 前段几乎无变化的滞后感；
+     * - 使用更短的 [PREDICTIVE_DURATION]（180ms），确保松手提交或取消回弹更跟手。
      *
      * @param swipeEdge 触发返回手势的屏幕边缘，取值为 [NavigationEvent] 的 `EDGE_*` 常量。
      */
@@ -117,27 +123,42 @@ object DefaultNavTransitions {
                 else -> 0.5f
             }
             val enterTransition = when (swipeEdge) {
-                NavigationEvent.EDGE_LEFT -> fadeIn(SPEC_PREDICTIVE_FLOAT) + slideIntoContainer(
+                NavigationEvent.EDGE_LEFT -> slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Right,
                     animationSpec = SPEC_PREDICTIVE_OFFSET,
-                    initialOffset = { fullOffset -> (fullOffset * 0.05f).toInt() }
+                    initialOffset = { fullOffset -> (fullOffset * PREDICTIVE_ENTER_PARALLAX).toInt() }
                 )
 
-                NavigationEvent.EDGE_RIGHT -> fadeIn(SPEC_PREDICTIVE_FLOAT) + slideIntoContainer(
+                NavigationEvent.EDGE_RIGHT -> slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Left,
                     animationSpec = SPEC_PREDICTIVE_OFFSET,
-                    initialOffset = { fullOffset -> (fullOffset * 0.05f).toInt() }
+                    initialOffset = { fullOffset -> (fullOffset * PREDICTIVE_ENTER_PARALLAX).toInt() }
                 )
 
-                else -> fadeIn(SPEC_PREDICTIVE_FLOAT)
+                else -> EnterTransition.None
+            }
+            val exitSlide = when (swipeEdge) {
+                NavigationEvent.EDGE_LEFT -> slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Right,
+                    animationSpec = SPEC_PREDICTIVE_OFFSET,
+                    targetOffset = { fullOffset -> (fullOffset * PREDICTIVE_EXIT_PARALLAX).toInt() }
+                )
+
+                NavigationEvent.EDGE_RIGHT -> slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Left,
+                    animationSpec = SPEC_PREDICTIVE_OFFSET,
+                    targetOffset = { fullOffset -> (fullOffset * PREDICTIVE_EXIT_PARALLAX).toInt() }
+                )
+
+                else -> ExitTransition.None
             }
             ContentTransform(
                 targetContentEnter = enterTransition,
                 initialContentExit = scaleOut(
-                    animationSpec = SPEC_PREDICTIVE_FLOAT,
-                    targetScale = 0.9f,
+                    animationSpec = SPEC_PREDICTIVE_SCALE,
+                    targetScale = PREDICTIVE_SCALE_TARGET,
                     transformOrigin = TransformOrigin(pivotX, 0.5f)
-                ) + fadeOut(SPEC_PREDICTIVE_FADE_OUT)
+                ) + exitSlide + fadeOut(SPEC_PREDICTIVE_FLOAT)
             )
         }
     }
@@ -154,11 +175,11 @@ object FadeNavTransitions {
     }
 
     /**
-     * 淡入淡出模式下的预测性返回转场。
+     * 淡入淡出模式下的预测性返回转场：底层页面保持不透明，仅淡出顶层页面并按线性进度即时响应。
      *
      * @param swipeEdge 触发返回手势的屏幕边缘。
      */
     val predictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(swipeEdge: Int) -> ContentTransform = {
-        ContentTransform(fadeIn(SPEC_PREDICTIVE_FLOAT), fadeOut(SPEC_PREDICTIVE_FLOAT))
+        ContentTransform(EnterTransition.None, fadeOut(SPEC_PREDICTIVE_FLOAT))
     }
 }

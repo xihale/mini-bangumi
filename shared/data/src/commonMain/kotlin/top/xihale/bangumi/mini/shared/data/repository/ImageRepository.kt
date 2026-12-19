@@ -19,11 +19,7 @@ interface ImageRepository {
         deniedTags: String? = null,
     ): MemoryPagingController<ComposeGallery, String>
 
-    fun fetchPixivPictures(tag: String): MemoryPagingController<ComposeGallery, String>
-
     suspend fun fetchAlbumList(param: ListAlbumParam, page: Int, size: Int): Result<List<ComposeGallery>>
-
-    suspend fun fetchPixivPictureDetail(id: String): Result<List<ComposeGallery>>
 
     suspend fun fetchAnimePictureTag(data: ComposeMono): Result<List<String>>
 }

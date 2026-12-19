@@ -33,7 +33,6 @@ import top.xihale.bangumi.mini.features.preivew.album.business.PreviewAlbumState
 import top.xihale.bangumi.mini.features.preivew.album.business.PreviewAlbumViewModel
 import top.xihale.bangumi.mini.features.preivew.album.business.rememberPreviewAlbumViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.types.list.ListAlbumType
 import top.xihale.bangumi.mini.shared.core.utils.formatFileSize
 import top.xihale.bangumi.mini.shared.data.model.request.list.album.ListAlbumParam
 import top.xihale.bangumi.mini.shared.data.model.response.image.ComposeGallery
@@ -112,14 +111,10 @@ private fun PreviewAlbumScreenContent(
                 .aspectRatio(item.aspect),
             item = item,
             onClick = {
-                if (state.type == ListAlbumType.PIVIX) {
-                    onUiEvent(PreviewAlbumEvent.UI.OnNavScreen(Screen.Gallery(item.id, item.type)))
-                } else {
-                    val items = pagingItems.itemSnapshotList.mapNotNull { it?.image }
-                    val current = items.indexOf(item.image).coerceAtLeast(0)
-                    if (items.isNotEmpty()) {
-                        onUiEvent(PreviewAlbumEvent.UI.OnNavScreen(Screen.PreviewMain(current, items)))
-                    }
+                val items = pagingItems.itemSnapshotList.mapNotNull { it?.image }
+                val current = items.indexOf(item.image).coerceAtLeast(0)
+                if (items.isNotEmpty()) {
+                    onUiEvent(PreviewAlbumEvent.UI.OnNavScreen(Screen.PreviewMain(current, items)))
                 }
             }
         )

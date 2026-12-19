@@ -14,7 +14,6 @@ import top.xihale.bangumi.mini.shared.data.parser.bgm.SubjectParser
 import top.xihale.bangumi.mini.shared.data.repository.ImageRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPageLimitPagingController
-import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryStepUniquePagingController
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -73,14 +72,6 @@ class ImageRepositoryImpl(
         )
     }
 
-    override fun fetchPixivPictures(tag: String): MemoryPagingController<ComposeGallery, String> {
-        return createMemoryStepUniquePagingController(
-            pagingConfig = pagingConfig,
-            idSelector = { it.id },
-            onLoadData = { emptyList<ComposeGallery>() to null }
-        )
-    }
-
     override suspend fun fetchAlbumList(param: ListAlbumParam, page: Int, size: Int): Result<List<ComposeGallery>> {
         return when (param.type) {
             ListAlbumType.CHARACTER_ALBUM -> client.requestWebApi {
@@ -122,24 +113,6 @@ class ImageRepositoryImpl(
             else -> error("not support")
         }
     }
-
-
-    override suspend fun fetchPixivPictureDetail(id: String): Result<List<ComposeGallery>> =
-        runResult {
-            client.imageApi.fetchPixivIllustDetail(id).body.orEmpty().let {
-                it.map { item ->
-                    ComposeGallery(
-                        id = item.id.orEmpty(),
-                        type = ListAlbumType.PIVIX,
-                        image = item.urls?.regular.orEmpty(),
-                        original = item.urls?.original.orEmpty(),
-                        width = item.width,
-                        height = item.height,
-                        count = it.size
-                    )
-                }
-            }
-        }
 
     override suspend fun fetchAnimePictureTag(data: ComposeMono): Result<List<String>> =
         runResult {

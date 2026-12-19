@@ -79,7 +79,6 @@ import top.xihale.bangumi.mini.core_resource.resources.login_no_account
 import top.xihale.bangumi.mini.core_resource.resources.login_password
 import top.xihale.bangumi.mini.core_resource.resources.login_result_error
 import top.xihale.bangumi.mini.core_resource.resources.login_result_known
-import top.xihale.bangumi.mini.core_resource.resources.login_result_tip
 import top.xihale.bangumi.mini.core_resource.resources.login_signup_now
 import top.xihale.bangumi.mini.core_resource.resources.login_verify_code
 import top.xihale.bangumi.mini.core_resource.resources.login_welcome
@@ -114,7 +113,7 @@ fun SignInRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
-    val loginSuccessDialogState = rememberAlertDialogState(
+    val loginErrorDialogState = rememberAlertDialogState(
         DialogProperties(
             dismissOnBackPress = false,
             dismissOnClickOutside = false
@@ -124,7 +123,11 @@ fun SignInRoute(
     viewModel.collectBaseSideEffect {
         when (it) {
             is SignInSideEffect.OnLoginResult -> {
-                loginSuccessDialogState.show()
+                if (it.loginInfo.success) {
+                    onNavUp()
+                } else {
+                    loginErrorDialogState.show()
+                }
             }
         }
     }
@@ -142,9 +145,7 @@ fun SignInRoute(
     baseState.data.run {
         SignInDialogs(
             state = this,
-            loginSuccessDialogState = loginSuccessDialogState,
-            onActionEvent = viewModel::onEvent,
-            onNavUp = onNavUp
+            loginErrorDialogState = loginErrorDialogState,
         )
     }
 }
@@ -152,20 +153,16 @@ fun SignInRoute(
 @Composable
 private fun SignInDialogs(
     state: SignInState,
-    loginSuccessDialogState: AlertDialogState,
-    onActionEvent: (SignInEvent.Action) -> Unit,
-    onNavUp: () -> Unit,
+    loginErrorDialogState: AlertDialogState,
 ) {
     BgmAlertDialog(
-        state = loginSuccessDialogState,
-        title = stringResource(if (state.loginResult.success) Res.string.login_result_tip else Res.string.login_result_error),
+        state = loginErrorDialogState,
+        title = stringResource(Res.string.login_result_error),
         text = state.loginResult.message.ifBlank { stringResource(Res.string.global_timeout) },
         cancel = null,
         confirm = stringResource(Res.string.login_result_known),
         onConfirm = {
-            loginSuccessDialogState.dismiss()
-
-            if (state.loginResult.success) onNavUp()
+            loginErrorDialogState.dismiss()
         }
     )
 }

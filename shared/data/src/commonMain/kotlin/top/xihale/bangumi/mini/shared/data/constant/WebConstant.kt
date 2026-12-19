@@ -7,15 +7,15 @@ package top.xihale.bangumi.mini.shared.data.constant
  * @since 2025/1/14
  */
 object WebConstant {
-    const val APP_ID = "bgm285565606da641d78"
-    const val APP_SECRET = "2f6af7bc16f05f70537ec24076164d5c"
-    const val APP_CALLBACK = "bangumi://callback"
+    const val APP_ID = BuildSecrets.BGM_APP_ID
+    const val APP_SECRET = BuildSecrets.BGM_APP_SECRET
+    const val APP_CALLBACK = BuildSecrets.BGM_APP_CALLBACK
+    const val DOUBAN_API_KEY = BuildSecrets.DOUBAN_API_KEY
+    const val DOUBAN_KEY = BuildSecrets.DOUBAN_KEY
+    const val DOUBAN_UA = BuildSecrets.DOUBAN_UA
     const val URL_BASE_NEXT_API = "https://next.bgm.tv/"
     const val URL_BASE_APP_API = "https://api.xiaoyv.com.cn/"
     const val URL_BASE_API_DOUBAN = "https://frodo.douban.com/"
-    const val URL_BASE_PIXIV = "https://www.pixiv.net/"
-    const val URL_BASE_PIXIV_APP_API = "https://app-api.pixiv.net/"
-    const val URL_BASE_PIXIV_ACCOUNT = "https://accounts.pixiv.net/"
     const val URL_BASE_WEB = "https://bgm.tv/"
     const val URL_BGM_STATUS_WEB = "https://bgm-status.ry.mk/"
     const val URL_BGM_STATUS_API = "https://bgm-status.ry.mk/api/mini"
@@ -35,7 +35,5 @@ object WebConstant {
 }
 
 fun subjectImage(id: Long, type: String = "large") = "https://api.bgm.tv/v0/subjects/$id/image?type=$type"
-fun characterImage(id: Long, type: String = "large") = "https://api.bgm.tv/v0/characters/$id/image?type=$type"
-fun personImage(id: Long, type: String = "large") = "https://api.bgm.tv/v0/persons/$id/image?type=$type"
 fun userImage(username: String, type: String = "large") = "https://api.bgm.tv/v0/users/$username/avatar?type=$type"
 fun blogCover(id: Long) = WebConstant.URL_BGM_PROXY + "p1/blogs/$id/cover"
