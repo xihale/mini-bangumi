@@ -1,0 +1,47 @@
+mini-bangumi — Notice & Attribution
+==================================
+
+This project (`mini-bangumi`) is a slimmed-down, Android-focused fork of
+**Bangumi Multiplatform** (`https://github.com/xiaoyvyv/bangumi`), originally
+distributed under the GNU General Public License v3.0 (GPL-3.0).
+
+See [LICENSE](LICENSE) for the full text of the GNU General Public License v3.0.
+
+Upstream Project & Attribution
+------------------------------
+- Upstream repository: https://github.com/xiaoyvyv/bangumi
+- Upstream license: GNU General Public License v3.0 (GPL-3.0)
+- Base upstream commit (at fork/squash point):
+  `6fb2cd502d0449f165bd6b9c26b1967ac4a5ce30` (2026-12-13, PR #129)
+- Original author: 王怀玉 (`xiaoyvyv`, https://bangumi.tv/user/837364)
+- Original contributors (from upstream git history):
+  - `zimya` / `melon`
+  - `perqin`
+  - `ɴᴇᴋᴏ`
+  - `nanguaguag`
+  - `lastou`
+  - `henrik242`
+  - `Hanfeng Lin`
+
+Summary of Major Modifications in This Fork
+-------------------------------------------
+1. Removed non-core third-party and extra feature modules:
+   - Pixiv (`features/pixiv/*`, 8 modules)
+   - Mikan & Garden (`features/mikan/*`, `features/garden`, 3 modules)
+   - Workflow engine UI and data engine (`features/workflows`, `shared/data-workflow`)
+   - Live2D native binaries, assets, and settings (`shared/core-native` Live2D slice, `features/settings/live2d`)
+   - Other non-core modules: `features/dollars`, `features/almanac`, `features/detect`, `features/settings/translate`, `features/sign/sign-up`
+2. Removed Desktop (JVM) and iOS targets (`iosApp/`, `build.ios.sh`, `jvmMain`/`iosMain` sources, platform CI workflows) to focus solely on Android.
+3. Removed `shared/ui-liquid` (which contained `com.kyant.backdrop` Apache-2.0 backdrop shader code by Kyant, 2025).
+4. Removed unreferenced upstream repository assets and build artifacts (`internal/`, upstream `android/keystore/`, generated `android/src/release/generated/baselineProfiles/`, `:baselineprofile`).
+5. Updated documentation (`README.md`, `docs/MODULE_DECISION.md`) and added explicit GPL-3.0 `LICENSE` and `NOTICE` files.
+
+Note on Copyleft
+----------------
+In accordance with the GPL-3.0, this derivative work remains licensed under the
+GNU General Public License v3.0. All original copyright notices and upstream
+attribution are preserved.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License v3.0 for more details.

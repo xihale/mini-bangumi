@@ -1,0 +1,31 @@
+package com.xiaoyv.bangumi.features.settings.bar.business
+
+import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel
+import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeSetting
+
+/**
+ * [SettingsBarViewModel]
+ *
+ * @author why
+ * @since 2025/1/12
+ */
+class SettingsBarViewModel(
+    private val userManager: UserManager,
+) : BaseViewModel<SettingsBarState, SettingsBarSideEffect, SettingsBarEvent.Action>() {
+
+    override fun createInitialState() = SettingsBarState()
+
+    override fun onEvent(event: SettingsBarEvent.Action) {
+        when (event) {
+            is SettingsBarEvent.Action.OnRefresh -> refresh(event.loading)
+            is SettingsBarEvent.Action.OnUpdate -> onUpdateConfig(event.settings)
+        }
+    }
+
+    private fun onUpdateConfig(settings: ComposeSetting.HomeTabConfig) = intent {
+        userManager.updateSettings {
+            it.copy(homeTab = settings)
+        }
+    }
+}

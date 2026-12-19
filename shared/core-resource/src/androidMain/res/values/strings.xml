@@ -1,0 +1,1175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bangumi</string>
+    <string name="global_home">首页</string>
+    <string name="global_empty" />
+    <string name="global_close">关闭</string>
+    <string name="global_unselected">未选择</string>
+    <string name="global_timeline">时间线</string>
+    <string name="global_rank">排行榜</string>
+    <string name="global_comments">评论</string>
+    <string name="global_community">超展开</string>
+    <string name="global_profile">我的</string>
+    <string name="global_back">返回</string>
+    <string name="global_loading">载入中…</string>
+    <string name="global_password">密码</string>
+    <string name="global_email">邮箱</string>
+    <string name="global_confirm">确认</string>
+    <string name="global_cancel">取消</string>
+    <string name="global_clear">清理</string>
+    <string name="global_done">完成</string>
+    <string name="global_delete">删除</string>
+    <string name="global_download">去下载</string>
+    <string name="comment_delete_confirm">确定删除这条评论吗？</string>
+    <string name="global_login">登录</string>
+    <string name="global_next">下一步</string>
+    <string name="global_image">图片</string>
+    <string name="global_create">新建</string>
+    <string name="global_search">搜索</string>
+    <string name="global_year">年份</string>
+    <string name="global_month">月份</string>
+    <string name="global_settings">设置</string>
+    <string name="global_avatar">头像</string>
+    <string name="global_save">保存</string>
+    <string name="global_save_gallery_success">保存到相册成功</string>
+    <string name="global_ok">好的</string>
+    <string name="global_edit">编辑</string>
+    <string name="global_nickname">昵称</string>
+    <string name="global_sign">签名</string>
+    <string name="global_artwork">作品</string>
+    <string name="global_timezone">时区</string>
+    <string name="global_user_site">个人主页</string>
+    <string name="global_intro">个人介绍</string>
+    <string name="global_psn">PSN</string>
+    <string name="global_steam">Steam</string>
+    <string name="global_xbox">Xbox Live</string>
+    <string name="global_pixiv">Pixiv</string>
+    <string name="pixiv_tab_all">综合</string>
+    <string name="pixiv_tab_illust">插画</string>
+    <string name="pixiv_tab_ugoira">动图</string>
+    <string name="pixiv_tab_manga">漫画</string>
+    <string name="pixiv_tag_tab_illustrations">插画·动图</string>
+    <string name="pixiv_illust_detail_title">作品详情</string>
+    <string name="pixiv_search_order_popular">热门</string>
+    <string name="pixiv_search_order_latest">最新</string>
+    <string name="pixiv_search_order_oldest">最旧</string>
+    <string name="pixiv_search_order_male_popular">男性热门</string>
+    <string name="pixiv_search_order_female_popular">女性热门</string>
+    <string name="pixiv_date_latest">最新</string>
+    <string name="pixiv_date_prev">前一天</string>
+    <string name="pixiv_date_next">后一天</string>
+    <string name="pixiv_date_select">选择日期</string>
+    <string name="pixiv_illust_stat_views">浏览</string>
+    <string name="pixiv_illust_stat_likes">赞</string>
+    <string name="pixiv_illust_stat_bookmarks">收藏</string>
+    <string name="pixiv_mode_daily">日榜</string>
+    <string name="pixiv_mode_weekly">周榜</string>
+    <string name="pixiv_mode_monthly">月榜</string>
+    <string name="pixiv_mode_rookie">新人榜</string>
+    <string name="pixiv_mode_original">原创榜</string>
+    <string name="pixiv_mode_daily_ai">AI 日榜</string>
+    <string name="pixiv_mode_male">男性向</string>
+    <string name="pixiv_mode_female">女性向</string>
+    <string name="pixiv_mode_daily_r18">R-18 日榜</string>
+    <string name="pixiv_mode_weekly_r18">R-18 周榜</string>
+    <string name="pixiv_mode_male_r18">R-18 男性向</string>
+    <string name="pixiv_mode_female_r18">R-18 女性向</string>
+    <string name="pixiv_mode_r18g">R-18G</string>
+    <string name="pixiv_mode_daily_title">Pixiv 今日排行榜</string>
+    <string name="pixiv_mode_title">Pixiv %1$s</string>
+    <string name="pixiv_logged_in">已登录</string>
+    <string name="pixiv_logout">退出 Pixiv 登录</string>
+    <string name="pixiv_login_title">连接到 Pixiv</string>
+    <string name="pixiv_login_description">登录将在应用内网页中完成。授权后即可使用 Pixiv 的账号功能。</string>
+    <string name="pixiv_login_action">在应用内打开 Pixiv</string>
+    <string name="pixiv_login_privacy">登录页面由 Pixiv 提供，Bangumi 不会获取你的密码。</string>
+    <string name="pixiv_visitor_mode">游客模式</string>
+    <string name="pixiv_user_id">Pixiv ID：%1$s</string>
+    <string name="pixiv_user_following">关注</string>
+    <string name="pixiv_user_mypixiv">好P友</string>
+    <string name="pixiv_user_premium">Premium</string>
+    <string name="pixiv_user_official">官方</string>
+    <string name="pixiv_user_bio">个人介绍</string>
+    <string name="pixiv_user_no_bio">这个人还没有留下介绍</string>
+    <string name="pixiv_user_location">所在地</string>
+    <string name="pixiv_user_website">个人主页</string>
+    <string name="pixiv_user_edit_profile">编辑资料</string>
+    <string name="pixiv_user_edit_name">显示名称</string>
+    <string name="pixiv_user_edit_intro">自我介绍</string>
+    <string name="pixiv_user_edit_website">网站链接</string>
+    <string name="pixiv_user_edit_name_placeholder">输入显示名称</string>
+    <string name="pixiv_user_edit_intro_placeholder">向大家介绍一下自己</string>
+    <string name="pixiv_user_edit_website_placeholder">https://example.com</string>
+    <string name="pixiv_user_settings_display">显示</string>
+    <string name="pixiv_user_settings_content">内容偏好</string>
+    <string name="pixiv_user_settings_show_r18">显示 R-18 作品</string>
+    <string name="pixiv_user_settings_show_r18_desc">在推荐与搜索结果中显示受年龄限制的作品</string>
+    <string name="pixiv_user_settings_show_ai">显示 AI 生成作品</string>
+    <string name="pixiv_user_settings_show_ai_desc">在推荐与搜索结果中显示 AI 生成作品</string>
+    <string name="pixiv_user_settings_autoplay">自动播放动图</string>
+    <string name="pixiv_user_settings_autoplay_desc">在 Wi-Fi 环境下自动播放 Ugoira 动图</string>
+    <string name="pixiv_user_settings_account">账户</string>
+    <string name="pixiv_user_settings_account_desc">管理 Pixiv 账户与授权信息</string>
+    <string name="global_album">相册</string>
+    <string name="global_anime_pictures">AnimePic</string>
+    <string name="global_github">Github</string>
+    <string name="global_twitter">Twitter</string>
+    <string name="global_ins">Instagram</string>
+    <string name="global_not_set">未设置</string>
+    <string name="global_network_service">网络服务</string>
+    <string name="global_network_service_pixiv_id_error">Pixiv 账户应为纯数字</string>
+    <string name="global_notification">通知</string>
+    <string name="global_message">消息</string>
+    <string name="global_conversation">会话列表</string>
+    <string name="global_subject">条目</string>
+    <string name="global_subject_topic">条目话题</string>
+    <string name="global_agree">同意</string>
+    <string name="global_ignore">忽略</string>
+    <string name="global_character">角色</string>
+    <string name="global_person">人物</string>
+    <string name="global_blog">日志</string>
+    <string name="global_group">小组</string>
+    <string name="global_unread">未读</string>
+    <string name="global_my_group">我的小组</string>
+    <string name="global_group_topic">小组话题</string>
+    <string name="global_index">目录</string>
+    <string name="global_book">书籍</string>
+    <string name="global_anime">动画</string>
+    <string name="global_game">游戏</string>
+    <string name="global_comments_cnt">讨论%1$d</string>
+    <string name="global_real">三次元</string>
+    <string name="global_tag">标签</string>
+    <string name="global_music">音乐</string>
+    <string name="global_topic">话题</string>
+    <string name="message_topic_hint">输入主题</string>
+    <string name="global_sort">排序</string>
+    <string name="global_sort_match">匹配程度</string>
+    <string name="global_sort_bookmark">收藏人数</string>
+    <string name="global_sort_rank">排名</string>
+    <string name="global_sort_rating">评分</string>
+    <string name="global_sort_trends">热门</string>
+    <string name="global_sort_title">名称</string>
+    <string name="global_sort_date">发售日</string>
+    <string name="global_sort_update">收藏时间</string>
+    <string name="global_sort_rate">评价</string>
+    <string name="global_nsfw">NSFW</string>
+    <string name="global_on">开启</string>
+    <string name="global_off">关闭</string>
+    <string name="global_all">全部</string>
+    <string name="global_date">日期</string>
+    <string name="global_rating">评分</string>
+    <string name="global_rank_no">排名</string>
+    <string name="global_ep_cnt">%1$s话</string>
+    <string name="global_type">类型</string>
+    <string name="global_unknown">未知</string>
+    <string name="global_refresh">刷新</string>
+    <string name="global_tip">提示</string>
+    <string name="global_load_error">加载失败</string>
+    <string name="global_timeout">服务器错误或超时，请重试</string>
+    <string name="global_error_tip">ごめん，Bangumi娘找不到数据了</string>
+    <string name="global_empty_tip">ごめん，暂时没有数据呢</string>
+    <string name="global_filter">过滤</string>
+    <string name="global_copy_success">复制成功</string>
+    <string name="global_input_hint">输入内容…</string>
+    <string name="global_share">分享</string>
+    <string name="global_copy">复制</string>
+    <string name="global_copy_name">复制名称</string>
+    <string name="global_copy_name_cn">复制中文名称</string>
+    <string name="global_copy_link">复制链接</string>
+    <string name="global_netabare">Netabare 趋势</string>
+    <string name="global_open_browser">在浏览器中打开</string>
+    <string name="global_drama">舞台剧</string>
+    <string name="global_sort_desc">使用倒序</string>
+    <string name="global_sort_asc">使用正序</string>
+    <string name="global_movie">影视</string>
+    <string name="global_aired">已放送</string>
+    <string name="global_not_aired">未放送</string>
+    <string name="global_other">其它</string>
+    <string name="global_more">更多</string>
+    <string name="global_mono">人物</string>
+    <string name="global_more_tag">更多 &gt;&gt;</string>
+    <string name="global_input_right_link">请输入正确的链接</string>
+    <string name="global_kind">类型</string>
+    <string name="global_staff">职位</string>
+    <string name="global_help">帮助</string>
+    <string name="global_collection">收藏</string>
+    <string name="global_status">状态</string>
+    <string name="global_episode">章节</string>
+    <string name="global_summary">简介</string>
+    <string name="global_preview">预览</string>
+    <string name="global_parade">巡礼</string>
+    <string name="global_detail">详情</string>
+    <string name="global_score">评分</string>
+    <string name="global_related_subject">关联条目</string>
+    <string name="global_related_index">关联目录</string>
+    <string name="global_recently_collection">最近收藏</string>
+    <string name="global_spit_out">吐槽</string>
+    <string name="global_casts">出演</string>
+    <string name="global_works">作品</string>
+    <string name="global_collabs">合作</string>
+    <string name="global_dynamic">动态</string>
+    <string name="global_progress">进度</string>
+    <string name="global_friend">好友</string>
+    <string name="global_wiki">维基</string>
+    <string name="global_domain">域名</string>
+    <string name="global_proxy">解析</string>
+    <string name="global_req_timeout">超时</string>
+    <string name="global_host">Host</string>
+    <string name="global_resolution">分辨率：%1$sx%2$s</string>
+    <string name="global_file_size">大小：%1$s</string>
+    <string name="global_reaction">贴贴</string>
+    <string name="global_newest">最新</string>
+    <string name="global_oldest">最先</string>
+    <string name="global_hot">最热</string>
+    <string name="global_hot_group">🔥热门</string>
+    <string name="global_master">楼主</string>
+    <string name="global_turnstile">环境检测</string>
+    <string name="global_match">匹配</string>
+    <string name="global_show_summary">概览</string>
+    <string name="global_inbox">收件箱</string>
+    <string name="global_outbox">发件箱</string>
+    <string name="global_self">自己</string>
+    <string name="global_bookmark">收藏</string>
+    <string name="global_bookmarked">已收藏</string>
+    <string name="global_swap">清除</string>
+    <string name="global_public">公开</string>
+    <string name="global_private">好友</string>
+    <string name="global_update">更新</string>
+    <string name="global_layout">布局</string>
+    <string name="global_list">列表</string>
+    <string name="global_grid">网格</string>
+    <string name="global_show">显示</string>
+    <string name="global_hide">隐藏</string>
+    <string name="global_title">标题</string>
+    <string name="global_no_content">没有内容哦~</string>
+    <string name="global_empty_comments_tag">沙发待领取</string>
+    <string name="global_empty_comments_title">还没有讨论</string>
+    <string name="global_empty_comments_subtitle">目前还没有任何回复，暂时静悄悄的。</string>
+    <string name="global_no_more">没有更多内容了~</string>
+    <string name="global_no_more_notice">更多通知历史记录请到网页端查看哦~</string>
+    <string name="global_no_more_comments_tag">本页到底</string>
+    <string name="global_no_more_comments_subtitle">这页讨论已经显示完毕，下面暂时没有更多回复了。</string>
+    <string name="global_set_wallpaper">设置壁纸</string>
+    <string name="global_set_wallpaper_success">设置壁纸成功</string>
+    <string name="global_choose">请选择</string>
+    <string name="global_add">添加</string>
+    <string name="global_add_to_index">添加到目录</string>
+    <string name="global_translate">翻译</string>
+    <string name="global_translate_off">原文</string>
+    <string name="global_too_many_request">超出速率限制，请稍后再试</string>
+
+    <string name="emoji_tv">TV</string>
+    <string name="emoji_tv_1">TV-1</string>
+    <string name="emoji_tv_2">TV-2</string>
+    <string name="emoji_bgm">Bgm</string>
+    <string name="emoji_blake">Blake</string>
+    <string name="emoji_musume">Musume</string>
+
+    <string name="career_producer">制作人</string>
+    <string name="career_mangaka">漫画家</string>
+    <string name="career_artist">美术 / 画师</string>
+    <string name="career_seiyu">声优</string>
+    <string name="career_writer">作家 / 编剧</string>
+    <string name="career_illustrator">插画师</string>
+    <string name="career_actor">演员</string>
+
+    <string name="mono_actor">出演</string>
+    <string name="mono_recently_character">最近演出角色</string>
+    <string name="mono_recently_work">最近参与</string>
+    <string name="mono_character_list">虚构角色</string>
+    <string name="mono_person_list">现实人物</string>
+
+    <string name="notice_msg_group_topic_reply">在你的小组话题「%1$s」中发表了新回复</string>
+    <string name="notice_msg_group_post_reply">在小组话题「%1$s」中回复了你</string>
+    <string name="notice_msg_blog_reply">在你的日志「%1$s」中发表了新回复</string>
+    <string name="notice_msg_blog_post_reply">在日志「%1$s」中回复了你</string>
+    <string name="notice_msg_character_topic_reply">在角色讨论「%1$s」中发表了新回复</string>
+    <string name="notice_msg_character_post_reply">在角色「%1$s」中回复了你</string>
+    <string name="notice_msg_person_post_reply">在人物「%1$s」中回复了你</string>
+    <string name="notice_msg_ep_post_reply">在章节「%1$s」中回复了你</string>
+    <string name="notice_msg_subject_topic_reply">在你的条目讨论「%1$s」中发表了新回复</string>
+    <string name="notice_msg_subject_topic_reply_at">在条目讨论「%1$s」中提到了你</string>
+    <string name="notice_msg_subject_post_reply">在条目讨论「%1$s」中回复了你</string>
+    <string name="notice_msg_index_reply">在目录「%1$s」中给你留言了</string>
+    <string name="notice_msg_index_post_reply">在目录「%1$s」中回复了你</string>
+    <string name="notice_msg_request_friend">请求添加你为好友</string>
+    <string name="notice_msg_accept_friend">通过了你的好友请求</string>
+    <string name="notice_msg_subject_patch_accepted">你对条目「%1$s」的修订已通过</string>
+    <string name="notice_msg_subject_patch_rejected">你对条目「%1$s」的修订被拒绝</string>
+    <string name="notice_msg_subject_patch_expired">你对条目「%1$s」的修订已过期</string>
+    <string name="notice_msg_subject_patch_reply">在条目「%1$s」的修订中回复了你</string>
+    <string name="notice_msg_episode_patch_accepted">你对章节「%1$s」的修订已通过</string>
+    <string name="notice_msg_episode_patch_rejected">你对章节「%1$s」的修订被拒绝</string>
+    <string name="notice_msg_episode_patch_expired">你对章节「%1$s」的修订已过期</string>
+    <string name="notice_msg_episode_patch_reply">在章节「%1$s」的修订中回复了你</string>
+    <string name="notice_msg_character_patch_accepted">你对角色「%1$s」的修订已通过</string>
+    <string name="notice_msg_character_patch_rejected">你对角色「%1$s」的修订被拒绝</string>
+    <string name="notice_msg_character_patch_expired">你对角色「%1$s」的修订已过期</string>
+    <string name="notice_msg_character_patch_reply">在角色「%1$s」的修订中回复了你</string>
+    <string name="notice_msg_person_patch_accepted">你对人物「%1$s」的修订已通过</string>
+    <string name="notice_msg_person_patch_rejected">你对人物「%1$s」的修订被拒绝</string>
+    <string name="notice_msg_person_patch_expired">你对人物「%1$s」的修订已过期</string>
+    <string name="notice_msg_person_patch_reply">在人物「%1$s」的修订中回复了你</string>
+    <string name="notice_msg_timeline_say_reply">回复了你的 %1$s</string>
+    <string name="notice_msg_timeline_say_at">在 %1$s 中提到了你</string>
+    <string name="notice_msg_blog_reply_at">在日志「%1$s」中提到了你</string>
+    <string name="notice_msg_ep_reply_at">在章节讨论「%1$s」中提到了你</string>
+    <string name="notice_msg_character_reply_at">在角色「%1$s」中提到了你</string>
+    <string name="notice_msg_group_topic_reply_at">在小组话题「%1$s」中提到了你</string>
+    <string name="notice_msg_person_reply_at">在人物讨论「%1$s」中提到了你</string>
+
+
+    <!-- 登录页面 -->
+    <string name="login_input_error_email">请输入邮箱</string>
+    <string name="login_input_error_password">请输入密码</string>
+    <string name="login_input_error_verify">请输入验证码</string>
+    <string name="login_input_password">密码</string>
+    <string name="login_input_email">邮箱</string>
+    <string name="login_input_verify">验证码</string>
+    <string name="login_btn_login">登录</string>
+    <string name="login_title">登录至 Bangumi</string>
+    <string name="login_welcome">欢迎回来</string>
+    <string name="login_welcome_tip">继续记录你的收藏、进度与每一次相遇</string>
+    <string name="login_email">你的 Email 地址</string>
+    <string name="login_password">你的密码</string>
+    <string name="login_forget_password">忘记密码？</string>
+    <string name="login_no_account">还没有 Bangumi 账户？</string>
+    <string name="login_signup_now">立即注册</string>
+    <string name="login_verify_code">验证码</string>
+    <string name="login_result_tip">咕噜~咕噜~</string>
+    <string name="login_result_known">知道了</string>
+    <string name="login_first">请先登录后才能继续进行</string>
+    <string name="login_first_tip">请先登录~</string>
+    <string name="login_result_error">登录出错</string>
+    <string name="login_need_refresh">已登录，请刷新</string>
+
+    <string name="settings_title">设置中心</string>
+    <string name="settings_account">账号设置</string>
+    <string name="settings_account_info">账号与资料</string>
+    <string name="settings_info">个人信息</string>
+    <string name="settings_avatar">头像</string>
+    <string name="settings_change_avatar">更换头像</string>
+    <string name="settings_privacy">隐私设置</string>
+    <string name="settings_privacy_preference">内容偏好</string>
+    <string name="settings_privacy_nsfw_show">显示敏感内容 (NSFW)</string>
+    <string name="settings_privacy_nsfw_show_desc">在搜索和列表中显示包含敏感/成人内容的条目</string>
+    <string name="settings_privacy_nsfw_unavailable">当前账号无法修改敏感内容显示设置</string>
+    <string name="settings_privacy_interactive">互动与隐私</string>
+    <string name="settings_privacy_pm">接收站内私信</string>
+    <string name="settings_privacy_timeline_reply">吐槽动向回复</string>
+    <string name="settings_privacy_timeline_collect_reply">收藏动向回复</string>
+    <string name="settings_privacy_follow">允许关注</string>
+    <string name="settings_privacy_notification">通知与提醒</string>
+    <string name="settings_privacy_mention_notify"><![CDATA[@提醒通知]]></string>
+    <string name="settings_privacy_comment_notify">评论回复通知</string>
+    <string name="settings_privacy_friend_notify">接收好友申请</string>
+    <string name="settings_privacy_scope_all">所有人</string>
+    <string name="settings_privacy_scope_friends">仅好友</string>
+    <string name="settings_privacy_scope_none">禁止</string>
+    <string name="settings_block_user">绝交用户</string>
+    <string name="settings_common">通用</string>
+    <string name="settings_live2d">Bangumi 娘</string>
+    <string name="settings_live2d_shell">角色</string>
+    <string name="settings_live2d_shell_auto">自动娘</string>
+    <string name="settings_live2d_shell_musume">Bangumi 娘</string>
+    <string name="settings_live2d_shell_black_musume">布莱克·樱</string>
+    <string name="settings_live2d_size">角色尺寸</string>
+    <string name="settings_live2d_size_50">迷你 (50dp)</string>
+    <string name="settings_live2d_size_75">较小 (75dp)</string>
+    <string name="settings_live2d_size_100">标准 (100dp)</string>
+    <string name="settings_live2d_size_125">较大 (125dp)</string>
+    <string name="settings_live2d_size_150">大号 (150dp)</string>
+    <string name="settings_live2d_size_175">特大 (175dp)</string>
+    <string name="settings_live2d_size_200">超大 (200dp)</string>
+    <string name="settings_ui">UI 配置</string>
+    <string name="settings_bar">底栏配置</string>
+    <string name="settings_network">网络配置</string>
+    <string name="settings_translate">翻译配置</string>
+    <string name="settings_clean_cache">清理缓存</string>
+    <string name="settings_clean_cache_success">缓存清理完成</string>
+    <string name="settings_relate">相关</string>
+    <string name="settings_feedback">反馈 BUG</string>
+    <string name="settings_feedback_desc">建议或反馈</string>
+    <string name="settings_donate">投食赞助</string>
+    <string name="settings_qq_group">QQ 交流群</string>
+    <string name="settings_source">开源地址</string>
+    <string name="settings_user_argument">用户协议</string>
+    <string name="settings_user_privacy">隐私政策</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_author">关于作者</string>
+    <string name="settings_about_app">关于 Bangumi App</string>
+    <string name="settings_logout">退出登录</string>
+    <string name="settings_logout_desc">你确定立即注销登录吗？</string>
+    <string name="settings_version">版本 %1$s</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_content">内容</string>
+    <string name="settings_deeplink">深度链接</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">明亮</string>
+    <string name="settings_theme_dark">黑暗</string>
+    <string name="settings_time_machine_grid_limit">时光机格子限制</string>
+    <string name="settings_tracking_desc">进度追踪倒序</string>
+    <string name="settings_tracking_desc_desc">开启后，首次加载进度追踪列表，会按修改时间倒序排列，不会影响今日放送中的条目置顶</string>
+    <string name="settings_navigation_animation">导航动画</string>
+    <string name="settings_navigation_animation_none">关闭</string>
+    <string name="settings_navigation_animation_fade">渐入渐出</string>
+    <string name="settings_navigation_animation_slide">右入右出</string>
+    <string name="settings_cache_state">页面状态缓存</string>
+    <string name="settings_cache_state_desc">开启时，跳转条目、人物等页面会立即加载缓存，配合导航动画可能在部分设备有轻微掉帧</string>
+    <string name="settings_top_app_bar_scroll_up">标题栏点击回顶</string>
+    <string name="settings_top_app_bar_scroll_up_desc">点击页面标题时，自动将当前内容滚动到顶部</string>
+    <string name="settings_performance">性能</string>
+    <string name="settings_indication">触摸反馈</string>
+    <string name="settings_indication_none">无</string>
+    <string name="settings_indication_ripped">水波纹</string>
+    <string name="settings_indication_fade">蒙版</string>
+
+    <string name="settings_bgm_status_title">Bangumi Status</string>
+    <string name="settings_bgm_status_current">当前服务状态</string>
+    <string name="settings_bgm_status_updated_at">更新于 %1$s</string>
+    <string name="settings_bgm_status_view_detail">查看详情</string>
+    <string name="settings_bgm_status_hint_ok">绿色：正常</string>
+    <string name="settings_bgm_status_hint_degraded">橙色：服务降级、延迟很大</string>
+    <string name="settings_bgm_status_hint_down">红色：服务器崩溃、Bangumi不可用</string>
+    <string name="settings_bgm_status_hint_unknown">灰色：未知</string>
+
+    <string name="settings_bar_boot">启动</string>
+    <string name="settings_bar_boot_default">冷启动默认 Tab</string>
+    <string name="settings_bar_tab">底栏</string>
+    <string name="settings_bar_appearance">底栏外观</string>
+    <string name="settings_bar_appearance_material3">质感设计</string>
+    <string name="settings_bar_appearance_liquid_glass">液态玻璃</string>
+    <string name="settings_bar_1">首页底栏 Tab-1</string>
+    <string name="settings_bar_2">首页底栏 Tab-2</string>
+    <string name="settings_bar_3">首页底栏 Tab-3</string>
+    <string name="settings_bar_4">首页底栏 Tab-4</string>
+    <string name="settings_bar_5">首页底栏 Tab-5</string>
+    <string name="settings_domain_bgm">Bangumi 域</string>
+    <string name="settings_domain_bgm_change_title">切换 Bangumi 域名</string>
+    <string name="settings_domain_bgm_change_desc">切换域名后需要重新登录，是否继续？</string>
+    <string name="settings_domain_resolver">域名解析与更新</string>
+    <string name="settings_domain_resolver_desc">如果 App 使用过程中，碰到数据长时间加载缓慢，请进入重新解析一次即可</string>
+    <string name="settings_domain_pixiv">图片域</string>
+    <string name="settings_update_channel">更新检测通道</string>
+    <string name="settings_update_notify">检测到更新时自动提醒</string>
+    <string name="settings_tls_fragment">解析并直连</string>
+    <string name="settings_reboot_active">网络配置变更需要冷重启 App 才能生效</string>
+    <string name="settings_timeout_request">请求超时</string>
+    <string name="settings_timeout_socket">读写超时</string>
+    <string name="settings_dou_ban">豆瓣</string>
+    <string name="settings_live2d_voice">触摸语音</string>
+
+    <string name="search_history">搜索历史</string>
+    <string name="search_clear_history_confirm">确定删除所有历史记录吗？</string>
+
+    <string name="subject_rate_count">（%1$d人评分）</string>
+    <string name="subject_locked">条目已锁定</string>
+    <string name="subject_content_unavailable">条目暂无法展示</string>
+    <string name="subject_content_unavailable_desc">可能已锁定，或受 R18 内容分级限制，游客可尝试登录后查看</string>
+    <string name="subject_action_deleted">删除 >></string>
+    <string name="subject_action_more">更多 >></string>
+    <string name="subject_action_score">查看评分 >></string>
+    <string name="subject_collection_this">点击收藏该%1$s</string>
+    <string name="subject_tag_hint">标签 (使用半角空格或逗号隔开，至多10个)</string>
+    <string name="subject_tag_normal">常用标签</string>
+    <string name="subject_tag_mine">我的标签</string>
+    <string name="subject_comment_hint">吐槽 (如果公开，该内容会显示在条目详情页面的最下方的评论区)</string>
+    <string name="subject_my_progress">我的完成度：%1$s/%1$s</string>
+    <string name="subject_standard_deviation">标准差：%1$s</string>
+    <string name="subject_standard_deviation_tip">标准差越大，评分越分散，参考价值越弱\n\nσ &lt; 1.2：观众意见高度一致\n1.2 ≤ σ &lt; 1.8：存在合理分歧\nσ ≥ 1.8：极端两极分化</string>
+    <string name="subject_score_empty">0人评分</string>
+    <string name="subject_score_format">%1$s%（%2$d人）</string>
+    <string name="subject_track_input_disable_tip">请点击格子使用「看到」功能批量修改</string>
+    <string name="episode_action_done">看过</string>
+    <string name="episode_action_skip_to">看到</string>
+    <string name="episode_action_wish">想看</string>
+    <string name="episode_action_drop">抛弃</string>
+    <string name="episode_action_remove">撤销</string>
+    <string name="subject_home_calendar">今日上映 %1$d 部，共 %2$d 人收看今日番组</string>
+
+    <string name="subject_tab_overview">概览</string>
+    <string name="subject_tab_preview">预览</string>
+    <string name="subject_tab_collect_comment">吐槽</string>
+    <string name="subject_tab_episode">章节</string>
+    <string name="subject_tab_tracks">曲目</string>
+    <string name="subject_tab_character">角色</string>
+    <string name="subject_tab_person">制作人员</string>
+    <string name="subject_tab_blog">日志</string>
+    <string name="subject_tab_topic">话题</string>
+    <string name="subject_tab_chart">透视</string>
+    <string name="subject_tab_related">关联</string>
+    <string name="subject_tab_index">目录</string>
+
+
+    <string name="group_hot">热门小组</string>
+    <string name="group_newest">新成立小组</string>
+    <string name="group_newest_topic">全站小组最新话题</string>
+    <string name="group_join">加入</string>
+    <string name="group_joined">已加入</string>
+
+    <string name="type_group_posts">帖子数</string>
+    <string name="type_group_topics">最多发帖</string>
+    <string name="type_group_members">最多成员</string>
+    <string name="type_group_created">最新创建</string>
+    <string name="type_group_updated">最新讨论</string>
+
+    <string name="type_path_search_subject">条目查询</string>
+    <string name="type_path_search_mono">人物查询</string>
+    <string name="type_path_search_tag">标签查询</string>
+    <string name="type_path_character">角色</string>
+    <string name="type_path_group">小组</string>
+    <string name="type_path_person">人物</string>
+    <string name="type_path_user">用户</string>
+    <string name="type_path_blog">日志</string>
+    <string name="type_path_topic">话题</string>
+    <string name="type_path_subject">条目</string>
+    <string name="type_path_message_box">短信</string>
+    <string name="type_path_index">目录</string>
+    <string name="type_path_friend">好友</string>
+    <string name="type_path_ep">章节</string>
+    <string name="type_path_timeline">时间线</string>
+    <string name="type_path_browser">浏览</string>
+
+    <!-- 网页解析功能 -->
+    <string name="parse_relation">关联的内容</string>
+    <string name="parse_search_not_support">暂不支持搜索该类型</string>
+    <string name="parse_search_tag">标签</string>
+    <string name="parse_search_mono">人物</string>
+    <string name="parse_search_comment">讨论：%1$s</string>
+    <string name="parse_timeline">时间线</string>
+    <string name="parse_relation_topic">关联的讨论</string>
+    <string name="parse_relation_index">关联的目录</string>
+    <string name="parse_mine_x">我的%1$s</string>
+    <string name="parse_them_x">Ta 的%1$s</string>
+    <string name="parse_data_none">Bangumi娘：报告数据不不见了</string>
+
+    <!-- 标题 TAB -->
+    <string name="title_discover">发现</string>
+    <string name="title_timeline">时间胶囊</string>
+    <string name="title_media">排行榜</string>
+    <string name="title_process">追番进度</string>
+    <string name="title_super">超展开</string>
+    <string name="title_profile">我的</string>
+
+
+    <!-- 注册页面 -->
+    <string name="sign_up_title">注册成为 Bangumi 会员</string>
+    <string name="sign_up_btn">注册</string>
+    <string name="sign_up_error">注册出错</string>
+    <string name="sign_up_verify_error">激活码验证出错</string>
+    <string name="sign_up_input_email">你的邮箱</string>
+    <string name="sign_up_input_email_verify">邮箱激活码</string>
+    <string name="sign_up_input_password">设置一个密码</string>
+    <string name="sign_up_input_password_again">确认密码</string>
+    <string name="sign_up_input_nickname">设置一个昵称</string>
+    <string name="sign_up_input_verify">验证码</string>
+    <string name="sign_up_input_error_password_again">请输入确认密码</string>
+    <string name="sign_up_input_error_nickname">请输入一个昵称</string>
+    <string name="sign_up_input_error_email_code">请邮箱激活码</string>
+
+    <!-- 时间线页面 -->
+    <string name="timeline_title">时空管理局</string>
+    <string name="timeline_friend_title">好友</string>
+    <string name="timeline_mine_title">自己</string>
+    <string name="timeline_daily">日常</string>
+    <string name="timeline_wiki">维基</string>
+    <string name="timeline_subject">收藏</string>
+    <string name="timeline_progress">进度</string>
+    <string name="timeline_status">吐槽</string>
+    <string name="timeline_blog">日志</string>
+    <string name="timeline_index">目录</string>
+    <string name="timeline_mono">人物</string>
+    <string name="timeline_window">天窗</string>
+    <string name="timeline_index_content_update">%1$s个收录，更新于 %1$s</string>
+    <string name="timeline_member_cnt">%1$s个成员</string>
+    <string name="timeline_reply_cnt">%1$s 个回复</string>
+    <string name="timeline_timeline">时间线</string>
+
+    <string name="timeline_add">吐个槽~</string>
+    <string name="timeline_add_cancel">取消</string>
+    <string name="timeline_add_publish">发表</string>
+    <string name="timeline_add_placeholder">这一刻的想法…</string>
+    <string name="timeline_add_location">所在位置</string>
+    <string name="timeline_add_mention">提醒谁看</string>
+    <string name="timeline_add_visibility">谁可以看</string>
+    <string name="timeline_add_sync">同步到</string>
+    <string name="timeline_add_visibility_public">公开</string>
+    <string name="timeline_add_visibility_private">私密</string>
+    <string name="timeline_add_visibility_part">部分可见</string>
+    <string name="timeline_add_visibility_none">不给谁看</string>
+    <string name="timeline_add_sync_none">未选择</string>
+
+    <string name="publish_title_blog">发布日志</string>
+    <string name="publish_title_group">发表小组讨论</string>
+    <string name="publish_title_subject">发表条目讨论</string>
+    <string name="publish_title_comment">发表我的评论</string>
+    <string name="publish_add_subject">添加条目</string>
+    <string name="publish_add_subject_hint">输入条目名称自动搜索</string>
+    <string name="publish_add_tag">添加标签</string>
+    <string name="publish_attach_subject_cannot_remove">当前条目不可移除哦~</string>
+    <string name="publish_tag_tip">在 Bangumi 发表日志只需要在 Tag 中添加『动画 / 书籍 / 音乐 / 游戏 / 三次元』 你的日志就会出现在频道的日志汇总页面中</string>
+
+
+    <string name="topic_title">详情</string>
+    <string name="topic_list_title">话题列表</string>
+    <string name="topic_list_all">全站</string>
+    <string name="topic_list_joined">已加入的小组话题</string>
+    <string name="topic_list_created">我创建的</string>
+    <string name="topic_list_replied">我回复的</string>
+    <string name="topic_ep_info">时长：%1$s / 首播：%2$s</string>
+    <string name="topic_index_info">创建于：%1$s，更新于：%2$s</string>
+    <string name="topic_send">我发表的话题</string>
+    <string name="topic_reply">我回复的话题</string>
+
+    <!-- 每日放送页面 -->
+    <string name="calendar_title">每日放送</string>
+    <string name="calendar_today_title">今日放送</string>
+    <string name="calendar_tomorrow_title">明日放送</string>
+    <string name="calendar_update_every_day">每天更新，点击刷新</string>
+
+    <!-- 排行榜页面 -->
+    <string name="media_title">媒体排行</string>
+    <string name="media_detail_title">媒体详情</string>
+    <string name="media_save_tip">我%1$s该%2$s</string>
+    <string name="media_save_click">点击收藏这部%1$s</string>
+    <string name="media_save_summary">%d人想%1$s / %d人%1$s过 / %d人在%1$s / %d人搁置 / %d人抛弃</string>
+    <string name="robot_title">坛娘</string>
+    <string name="blog_title">日志</string>
+    <string name="super_title">超展开</string>
+
+    <!-- 后台服务 -->
+    <string name="foreground_notification_channel_name">前台服务通知</string>
+    <string name="foreground_notification_title">%1$s 个正在运行</string>
+    <string name="foreground_notification_text">点击进入主页</string>
+
+    <!-- 个人信息页面 -->
+    <string name="edit_profile_title">编辑个人信息</string>
+    <string name="profile_time_machine">时光机</string>
+    <string name="profile_state">统计</string>
+    <string name="profile_bio">个人介绍</string>
+    <string name="profile_joined_at">加入于 %1$s</string>
+    <string name="profile_no_sign">这个人很神秘，什么都没留下</string>
+    <string name="profile_rating_score">%1$d分</string>
+    <string name="profile_collection_empty">暂时没有收藏该类型</string>
+    <string name="profile_collection_section_title">Ta的%1$s</string>
+    <string name="profile_stat_finished_rate">完成率</string>
+    <string name="profile_stat_average_score">平均分</string>
+    <string name="profile_stat_standard_deviation">标准差</string>
+    <string name="profile_stat_rating_count">评分数</string>
+    <string name="profile_network_service">社交网络</string>
+
+    <string name="notification_no_data">暂时没有通知哦~</string>
+
+    <!-- 同步功能页面 -->
+    <string name="syncer_title">豆哔收藏导入</string>
+    <string name="syncer_bilibili">哔哩</string>
+    <string name="syncer_dou_ban">豆瓣</string>
+    <string name="syncer_desc">此功能可以快速将你在豆瓣或哔哩的收藏同步到BGM，包括在看状态以及评分等内容，并且会过滤掉你已经收藏过的条目，由于收录原因，部分条目在BGM内不存在的将不会同步！\n\n哔哩同步时，请开启公开访问追番。</string>
+    <string name="syncer_start">同步，启动！</string>
+    <string name="syncer_database_install">安装索引数据库</string>
+    <string name="syncer_database_download">下载索引数据库</string>
+    <string name="syncer_database_not_install">索引数据库：未安装</string>
+    <string name="syncer_database_installed">索引数据库：已安装</string>
+    <string name="syncer_bgm_data">获取你班收藏</string>
+    <string name="syncer_bgm_data_format">获取你班收藏：%d/%d</string>
+    <string name="syncer_platform_data">加载平台收藏</string>
+    <string name="syncer_platform_data_format_wish">%1$s想看条目：%d/%d</string>
+    <string name="syncer_platform_data_format_doing">%1$s在看条目：%d/%d</string>
+    <string name="syncer_platform_data_format_done">%1$s看过条目：%d/%d</string>
+    <string name="syncer_bilibili_title">哔哩哔哩同步</string>
+    <string name="syncer_bilibili_id">请输入哔哩哔哩 ID</string>
+    <string name="syncer_dou_ban_title">豆瓣同步</string>
+    <string name="syncer_dou_ban_id">请输入豆瓣 ID</string>
+    <string name="syncer_loading">正在载入收藏，请勿退出该页面！</string>
+    <string name="syncer_config">查看短链ID，请在浏览器打开短链后，复制链接中的原始ID。\n\nB站追番同步，请在APP设置内暂时公开追番隐私权限。\n\n哔哩哔哩权限配置路径：设置-&gt;安全隐私-&gt;空间隐私设置-&gt;公开我的追番</string>
+    <string name="syncer_list">待同步条目列表</string>
+    <string name="syncer_list_item">条目</string>
+    <string name="syncer_list_start">开始同步</string>
+    <string name="syncer_list_empty">没有内容？</string>
+    <string name="syncer_list_empty_reason">如果当前页面显示为空，可能是以下情况：\n\n1、当前你的 BGM 收藏已经包含全部条目。\n2、你在其它平台收藏的条目，BGM 未收录。</string>
+    <string name="syncer_list_pref">速度优化</string>
+    <string name="syncer_list_pref_reason">如果你在该页面长时间处于加载状态，请返回前一页，在右上角菜单下载并导入索引数据库</string>
+    <string name="syncer_list_success">条目同步完成</string>
+    <string name="syncer_progress">同步进度</string>
+    <string name="syncer_progress_running">正在同步…</string>
+    <string name="syncer_progress_finish">已同步：%1$s</string>
+    <string name="syncer_progress_total">全部：%1$s</string>
+    <string name="syncer_progress_current">正在同步：%1$s</string>
+    <string name="syncer_error">同步失败：%1$s</string>
+
+    <!-- 发布页面 -->
+    <string name="post_result_known">知道了</string>
+    <string name="post_result_error">发布出错了</string>
+
+    <!-- 画廊页面 -->
+    <string name="anime_gallery_action_save">保存</string>
+    <string name="anime_gallery_action_share">分享</string>
+    <string name="anime_gallery_action_wallpaper">设置为壁纸</string>
+    <string name="anime_gallery_subject">条目预览</string>
+    <string name="anime_gallery_ap">Anime-Pictures</string>
+    <string name="anime_gallery_about">列表显示的缩略图，滑动停止时才会开始加载图片，点击可以查看大图。\n\n数据来源：anime-pictures.net</string>
+
+    <!-- MAGI 页面 -->
+    <string name="magi_title">Magi 问答</string>
+
+
+    <!-- 动漫识别相关页面 -->
+    <string name="image_detect">图像识别功能</string>
+    <string name="image_detect_pick">选取</string>
+    <string name="image_detect_start">开始识别</string>
+    <string name="image_detect_running">识别中…</string>
+    <string name="image_detect_engine">搜索引擎来自于：%1$s</string>
+    <string name="image_detect_failed">识别失败，请选择其它图片重试!</string>
+    <string name="image_detect_subject">识别动画来源</string>
+    <string name="image_detect_subject_subtitle">温馨提示：\n请尽量裁掉图片的黑边，并保持裁剪内容区域的比例为番剧的原始比例（16:9 或 4:3） 以提高检测结果准确性</string>
+    <string name="image_detect_character">识别动画人物</string>
+    <string name="image_detect_character_subtitle">温馨提示：\n上传动漫人物图片，选取有人物正脸的图片识别效果最佳，支持框选多个人物头像识别</string>
+    <string name="image_detect_character_choose_model">识别模型选择</string>
+    <string name="image_detect_character_change_model">模型选择：%1$s</string>
+    <string name="image_detect_character_model_anime_1">高级动画识别模型①</string>
+    <string name="image_detect_character_model_anime_2">高级动画识别模型②</string>
+    <string name="image_detect_character_model_anime">普通动画识别模型</string>
+    <string name="image_detect_character_model_gal">高级Gal识别模型</string>
+    <string name="image_detect_action_search_character">搜索人物名称</string>
+    <string name="image_detect_action_search_subject">搜索动画名称</string>
+    <string name="image_detect_action_copy_character">复制人物名称</string>
+    <string name="image_detect_action_copy_subject">复制动画名称</string>
+
+    <!-- 全局搜索相关 -->
+    <string name="search_sort_relation">相关度排序</string>
+    <string name="search_sort_date">时间排序</string>
+    <string name="search_sort_date_create">创建时间</string>
+    <string name="search_sort_date_update">更新时间</string>
+    <string name="search_match_mode">匹配模式</string>
+    <string name="search_match_m">模糊匹配</string>
+    <string name="search_match_e">精准匹配</string>
+
+    <!-- 每日放送小组件 -->
+    <string name="app_widget_description">每日放送小组件，每天更新</string>
+    <string name="app_widget_refreshed">已刷新！</string>
+    <string name="app_widget_first_play">首播：</string>
+    <string name="app_widget_peer_week">每周</string>
+
+    <!-- 新番页面 -->
+    <string name="yuc_title">新番</string>
+
+    <!-- 蜜柑计划 -->
+    <string name="mikan_title">蜜柑计划-RSS</string>
+    <string name="mikan_resource_detail">资源详情</string>
+    <string name="mikan_resource_copy_link">复制磁链</string>
+    <string name="mikan_resource_copy_torrent">复制种子</string>
+    <string name="mikan_resource_copy_from">复制发布来源</string>
+    <string name="mikan_resource_open_way">打开方式</string>
+    <string name="mikan_resource_preview">磁链资源预览</string>
+    <string name="mikan_about">此资源仅供学习交流使用，下载后请在24小时内删除！\n\n压制组：%1$s\n数据来源：mikanani.me</string>
+    <string name="mikan_kind">分类</string>
+    <string name="mikan_group">汉化组</string>
+    <string name="mikan_sort">排序</string>
+    <string name="mikan_search_rule">搜索规则</string>
+    <string name="mikan_search_tip">1. 或者 (OR)\n将「|」放在两个或以上关键字之间，只要标题包含其中一个关键字，便会在搜索结果中显示出来。\n使用方法： 芙莉莲|Frieren\n\n2. 及 (AND)\n将「 」(半形空格) 放在两个或以上关键字之间，标题包含所有关键字，便会在搜索结果中显示出来。\n使用方法： 芙莉莲 简 01\n\n3. 以上两种规则可以组合。</string>
+
+    <!-- 下载相关 -->
+    <string name="download_title">下载中心</string>
+    <string name="download_dialog_title">资源下载</string>
+    <string name="download_dialog_input">请输入下载链接开始下载</string>
+    <string name="download_dialog_input_hint">支持下载：Magnet、HTTP、HTTPS、BT、FTP、Thunder 等…</string>
+    <string name="download_running">下载中</string>
+    <string name="download_finish">已下载</string>
+    <string name="download_support_scheme">支持下载的链接 Scheme：%1$s</string>
+    <string name="download_magnet_error">磁力链接解析失败！</string>
+    <string name="download_add">添加</string>
+    <string name="download_not_arm">下载器仅支持 arm 平台！</string>
+    <string name="download_torrent_title">种子：%1$s</string>
+    <string name="download_torrent_root">种子根目录</string>
+
+    <!-- 评论回复 -->
+    <string name="reply_comment">回复</string>
+    <string name="reply_comment_hint">请输入评论内容…</string>
+    <string name="reply_comment_send">发送</string>
+    <string name="reply_dollars_hint">和大家聊天</string>
+    <string name="reply_message_warn">请避免在聊天中对陌生人泄漏联系方式（包括但不限于电话、微信、QQ、电子邮件等）或家庭住址</string>
+    <string name="reply_message_hint_disable">在对方回复前，你无法在此主题下继续发送信息</string>
+    <string name="reply_message_hint_normal">回复Ta</string>
+
+    <!-- 收藏服务 -->
+    <string name="collect_title">收藏</string>
+    <string name="collect_blog_success">收藏日志成功</string>
+    <string name="collect_topic_success">收藏话题成功</string>
+    <string name="collect_token_error">Token 无效或过期，请重新配置</string>
+    <string name="collect_config_github">请先配置 Github 同步仓库</string>
+    <string name="collect_update_commit">收藏更新</string>
+    <string name="collect_sync_success">同步成功</string>
+    <string name="collect_data">我的收藏</string>
+    <string name="collect_data_blog">我收藏的日志</string>
+    <string name="collect_data_topic">我收藏的话题</string>
+    <string name="collect_cancel_title">删除收藏</string>
+    <string name="collect_cancel_message">是否删除该收藏？</string>
+    <string name="collect_cancel_success">取消收藏成功</string>
+    <string name="collect_firstly">需要先收藏才能更新进度</string>
+    <string name="collect_success">收藏成功</string>
+    <string name="collect_export_title">收藏数据导出</string>
+    <string name="collect_merge_remote">同步合并远程数据</string>
+    <string name="collect_override_remote">覆盖远程数据</string>
+    <string name="collect_import">导入</string>
+    <string name="collect_export">导出</string>
+    <string name="collect_config">配置</string>
+    <string name="collect_not_support">导入文件格式不支持，请使用该软件导出的文件数据</string>
+    <string name="collect_import_success">导入成功！</string>
+    <string name="global_no_summary">暂时没有描述~</string>
+
+    <!-- 目录页面 -->
+    <string name="index_my_create">我创建的</string>
+    <string name="index_my_collection">我收藏的</string>
+    <string name="index_add_related_success">已成功收集至目录</string>
+
+    <!-- 更新服务 -->
+    <string name="update_none">暂无更新包发布</string>
+    <string name="update_newest">当前已经是最新版</string>
+    <string name="update_badge_new">New</string>
+    <string name="update_open_release">打开更新详情</string>
+    <string name="update_dialog_title">检测到更新</string>
+    <string name="update_dialog_message">检测到有新版本（%1$s），是否下载更新？</string>
+    <string name="update_dialog_download">下载</string>
+    <string name="update_dialog_detail">查看详情</string>
+    <string name="update_dialog_action_message">检测到有新的 Action 版本（%1$s），是否下载更新？</string>
+    <string name="update_dialog_action_title">检测到 Action 更新</string>
+
+    <!-- Action 服务 -->
+    <string name="action_block">绝交</string>
+    <string name="action_block_message">确认与该用户绝交？\n绝交后将不再看到用户的所有话题、评论、日志、私信、提醒</string>
+    <string name="action_block_error">绝交失败</string>
+    <string name="action_block_success">绝交成功</string>
+    <string name="action_report">报告疑虑</string>
+    <string name="action_report_target">举报</string>
+    <string name="action_report_type_user">用户</string>
+    <string name="action_report_type_group_article">小组话题</string>
+    <string name="action_report_type_group_article_comment">小组回复</string>
+    <string name="action_report_type_subject_article">条目话题</string>
+    <string name="action_report_type_subject_article_comment">条目回复</string>
+    <string name="action_report_type_ep_comment">章节回复</string>
+    <string name="action_report_type_character_comment">角色回复</string>
+    <string name="action_report_type_person_comment">人物回复</string>
+    <string name="action_report_type_blog">日志</string>
+    <string name="action_report_type_blog_comment">日志回复</string>
+    <string name="action_report_type_timeline">时间线</string>
+    <string name="action_report_type_timeline_comment">时间线回复</string>
+    <string name="action_report_type_index">目录</string>
+    <string name="action_report_type_index_comment">目录回复</string>
+    <string name="action_report_success">报告成功</string>
+    <string name="action_report_select_one">请选择一种疑虑类型报告</string>
+    <string name="action_report_menu_ad">广告</string>
+    <string name="action_report_menu_argument">引战</string>
+    <string name="action_report_menu_attack">辱骂、人身攻击</string>
+    <string name="action_report_menu_irrelevant">刷屏、无关内容</string>
+    <string name="action_report_menu_political">政治相关</string>
+    <string name="action_report_menu_illegal">违法信息</string>
+    <string name="action_report_menu_privacy">泄露隐私</string>
+    <string name="action_report_menu_score">涉嫌刷分</string>
+    <string name="action_report_menu_spoiler">剧透</string>
+    <string name="action_report_menu_other">其他</string>
+    <string name="action_report_attach">附加信息</string>
+    <string name="action_report_submit">提交</string>
+    <string name="action_report_submit_success">举报已经提交</string>
+    <string name="action_report_other_empty_tip">选择“其他”类型时必须填写附加信息</string>
+
+    <!-- BBCODE -->
+    <string name="bbcode_holder_b">加粗内容</string>
+    <string name="bbcode_holder_i">斜体内容</string>
+    <string name="bbcode_holder_u">下划线内容</string>
+    <string name="bbcode_holder_s">删除线内容</string>
+    <string name="bbcode_holder_size">字号</string>
+    <string name="bbcode_holder_mask">遮罩内容</string>
+    <string name="bbcode_holder_color">颜色文本内容</string>
+    <string name="bbcode_holder_color_value">色值</string>
+    <string name="bbcode_holder_link">链接地址</string>
+    <string name="bbcode_holder_link_desc">链接描述</string>
+    <string name="bbcode_holder_img">图片链接</string>
+    <string name="bbcode_holder_code">代码内容</string>
+    <string name="bbcode_holder_quote">引用内容</string>
+
+    <!-- 数据库 -->
+    <string name="database_format_error">数据库文件不合法</string>
+
+    <!-- 磁链资源搜索功能 -->
+    <string name="magnet_title">动画资源搜索</string>
+    <string name="magnet_search_hint">搜索番剧资源</string>
+    <string name="magnet_team">来源：%1$s</string>
+    <string name="magnet_time">时间：%1$s</string>
+    <string name="magnet_size">大小：%1$s</string>
+    <string name="magnet_kind">类型：%1$s</string>
+    <string name="magnet_config_title">完善搜索节点</string>
+    <string name="magnet_config_input_hint">填入搜索节点</string>
+    <string name="magnet_config_desc">Q：为什么需要搜索节点？\nA：Bangumi for Android不提供任何番剧资源的搜索服务，如果需要相关功能，请通过节点从第三方服务获取搜索内容\n\nQ：如何获取第三方资源搜索服务节点？\nA：Bangumi for Android 不提供节点，请自行从网络上搜索相关节点</string>
+    <string name="magnet_config_where">查找第三方资源搜索服务节点</string>
+    <string name="magnet_team_title">字幕组</string>
+    <string name="magnet_config_first">请先配置资源搜索节点</string>
+    <string name="magnet_input_first">请输入关键词搜索资源</string>
+
+    <string name="calendar_monday">周一</string>
+    <string name="calendar_tuesday">周二</string>
+    <string name="calendar_wednesday">周三</string>
+    <string name="calendar_thursday">周四</string>
+    <string name="calendar_friday">周五</string>
+    <string name="calendar_saturday">周六</string>
+    <string name="calendar_sunday">周日</string>
+
+
+    <!-- 启动页 -->
+    <string name="splash_title">番组计划</string>
+    <string name="splash_route_initializer">安全路由初始化</string>
+    <string name="splash_online">在线</string>
+    <string name="splash_route_sync">路由同步</string>
+    <string name="splash_status_safe_cache">已启用安全缓存</string>
+    <string name="splash_status_route_updated">路由表已更新</string>
+    <string name="splash_status_resolving">正在解析 %1$s</string>
+    <string name="splash_status_connecting">正在建立安全连接</string>
+    <string name="splash_enter_home">进入主页</string>
+    <string name="splash_node_queued">等待中</string>
+    <string name="splash_node_resolving">解析中</string>
+    <string name="splash_node_resolved">已解析</string>
+    <string name="splash_node_safe_cache">安全缓存</string>
+    <string name="splash_address_pending">等待解析地址</string>
+    <string name="splash_secure_dns_description">加密 DNS  /  TLS 记录分片</string>
+    <string name="splash_resolve_empty_ip_tip">存在域名未获取到 IP，请下拉刷新重新解析</string>
+    <string name="splash_resolve_finish_empty_ip_tip">解析完成，部分域名未获取到 IP，请下拉刷新重新解析</string>
+
+    <!-- 各个枚举类型名称 -->
+    <string name="type_unknown">未知</string>
+    <string name="type_topic_ep">章节</string>
+    <string name="type_topic_group">小组</string>
+    <string name="type_topic_person">现实人物</string>
+    <string name="type_topic_crt">虚拟角色</string>
+    <string name="type_topic_subject">条目</string>
+    <string name="type_topic_index">目录</string>
+    <string name="type_topic_blog">日志</string>
+    <string name="type_topic_other">其它</string>
+
+
+    <string name="type_bilibili_wish">想看</string>
+    <string name="type_bilibili_doing">再看</string>
+    <string name="type_bilibili_done">看过</string>
+    <string name="type_bilibili_media_anime">动画</string>
+    <string name="type_bilibili_media_real">影视</string>
+    <string name="type_interest_wish">想%1$s</string>
+    <string name="type_interest_done">%1$s过</string>
+    <string name="type_interest_doing">在%1$s</string>
+    <string name="type_interest_hold">搁置</string>
+    <string name="type_interest_drop">抛弃</string>
+    <string name="type_action_see">看</string>
+    <string name="type_action_read">读</string>
+    <string name="type_action_listen">听</string>
+    <string name="type_action_play">玩</string>
+    <string name="type_feature_unset">未设置</string>
+    <string name="type_feature_dollars">Dollars</string>
+    <string name="type_feature_magi">MAGI</string>
+    <string name="type_feature_syncer">豆哔同步</string>
+    <string name="type_feature_anime_yuc">新番</string>
+    <string name="type_feature_schedule">每日放送</string>
+    <string name="type_feature_almanac">年鉴</string>
+    <string name="type_feature_wiki">WIKI</string>
+    <string name="type_feature_rank">排行榜</string>
+    <string name="type_feature_process">追番进度</string>
+    <string name="type_feature_detect_anime">以图搜番</string>
+    <string name="type_feature_detect_character">以图识人</string>
+    <string name="type_feature_discover">首页</string>
+    <string name="type_feature_hidden">隐藏</string>
+    <string name="type_feature_profile">我的</string>
+    <string name="type_feature_timeline">时间胶囊</string>
+    <string name="type_feature_rakuen">超展开</string>
+    <string name="type_feature_magnet">搜番资源</string>
+    <string name="type_feature_tag">标签</string>
+    <string name="type_feature_pixiv">Pixiv</string>
+    <string name="type_feature_subject_browser">条目浏览</string>
+    <string name="type_feature_pm">短信</string>
+
+
+    <string name="type_mono_query_collect">收藏</string>
+    <string name="type_mono_query_comment">评论</string>
+    <string name="type_mono_query_dateline">时间</string>
+    <string name="type_mono_query_title">名称</string>
+    <string name="type_score_1">不忍直视</string>
+    <string name="type_score_2">很差</string>
+    <string name="type_score_3">差</string>
+    <string name="type_score_4">较差</string>
+    <string name="type_score_5">不过不失</string>
+    <string name="type_score_6">还行</string>
+    <string name="type_score_7">推荐</string>
+    <string name="type_score_8">力荐</string>
+    <string name="type_score_9">神作</string>
+    <string name="type_score_10">超神作</string>
+    <string name="type_score_unset">未评分</string>
+
+    <string name="type_collection_score_1">不忍直视（1）</string>
+    <string name="type_collection_score_2">很差（2）</string>
+    <string name="type_collection_score_3">差（3）</string>
+    <string name="type_collection_score_4">较差（4）</string>
+    <string name="type_collection_score_5">不过不失（5）</string>
+    <string name="type_collection_score_6">还行（6）</string>
+    <string name="type_collection_score_7">推荐（7）</string>
+    <string name="type_collection_score_8">力荐（8）</string>
+    <string name="type_collection_score_9">神作（9）</string>
+    <string name="type_collection_score_10">超神作（10）</string>
+    <string name="type_collection_score_unset">未评分</string>
+    <!-- 图像识别 -->
+    <string name="image_detect_similarity_prefix">匹配度：</string>
+    <string name="image_detect_character_prefix">人物：</string>
+    <string name="image_detect_anime_prefix">动画：</string>
+
+    <!-- 小组页面 -->
+    <string name="group_member_role_member">成员</string>
+    <string name="group_member_role_creator">创建者</string>
+    <string name="group_member_role_moderator">管理员</string>
+    <string name="group_member_role_blocked">禁言</string>
+    <string name="group_tab_intro">简介</string>
+    <string name="group_tab_recent_topics">最新讨论</string>
+    <string name="group_tab_members">成员</string>
+    <string name="group_members_suffix"> 位成员</string>
+    <string name="group_topics_suffix"> 条讨论</string>
+    <string name="group_created_at_prefix">成立于 </string>
+
+    <!-- 目录相关 -->
+    <string name="index_detail_collect_suffix">%1$d个收录</string>
+    <string name="index_detail_fav_suffix">%1$d人收藏</string>
+    <string name="index_detail_created_label">创建于%1$s</string>
+    <string name="index_detail_updated_label">更新于%1$s</string>
+    <string name="index_collect_to_my_catalog">收集至我的目录</string>
+    <string name="index_related_comment">目录备注</string>
+    <string name="index_page_item_total">%1$d 个收录</string>
+    <string name="index_page_item_collects">%1$d 人收藏</string>
+    <string name="index_page_item_replies">%1$d 条留言</string>
+    <string name="index_page_item_updated">更新于 %1$s</string>
+
+    <!-- 首页模块 -->
+    <string name="home_logged_in">已登录</string>
+    <string name="home_recent_featured_prefix">近期注目</string>
+
+    <!-- 追番进度 / 进度管理 -->
+    <string name="tracking_doing_count">%1$d人在看</string>
+    <string name="tracking_ep_all_watched">标记看完</string>
+    <string name="tracking_chap_all_completed">标记读完</string>
+    <string name="tracking_vol_all_read">标记读完</string>
+    <string name="tracking_action_discuss">参与讨论</string>
+    <string name="tracking_action_comment">观吐槽</string>
+    <string name="tracking_action_review">写长评</string>
+
+    <!-- 消息中心 -->
+    <string name="message_unread_by_recipient">对方未读</string>
+
+    <!-- 人物 / 角色 / 浏览与详情 -->
+    <string name="mono_sort">排序</string>
+    <string name="mono_type">类型</string>
+    <string name="mono_blood_type">血型</string>
+    <string name="mono_gender">性别</string>
+    <string name="mono_birth_month">出生月份</string>
+    <string name="mono_gender_male">男性</string>
+    <string name="mono_gender_female">女性</string>
+    <string name="mono_month_1">一月</string>
+    <string name="mono_month_2">二月</string>
+    <string name="mono_month_3">三月</string>
+    <string name="mono_month_4">四月</string>
+    <string name="mono_month_5">五月</string>
+    <string name="mono_month_6">六月</string>
+    <string name="mono_month_7">七月</string>
+    <string name="mono_month_8">八月</string>
+    <string name="mono_month_9">九月</string>
+    <string name="mono_month_10">十月</string>
+    <string name="mono_month_11">十一月</string>
+    <string name="mono_month_12">十二月</string>
+    <string name="mono_cat_character">角色</string>
+    <string name="mono_cat_mecha">机体</string>
+    <string name="mono_cat_ship">船舰</string>
+    <string name="mono_cat_organization">组织机构</string>
+    <string name="mono_job_cv">声优</string>
+    <string name="mono_job_mangaka">漫画家</string>
+    <string name="mono_job_illustrator">绘师</string>
+    <string name="mono_job_producer">制作人</string>
+    <string name="mono_job_musician">音乐人</string>
+    <string name="mono_job_writer">作家</string>
+    <string name="mono_job_actor">演员</string>
+    <string name="mono_detail_tietie_not_available">暂未开通贴贴哦~</string>
+    <string name="mono_detail_no_collab">暂无合作信息</string>
+    <string name="mono_detail_collab_count">%1$s次合作</string>
+    <string name="mono_collect_count">%1$d人收藏</string>
+
+    <!-- 发布模块 -->
+    <string name="publish_not_supported">暂不支持</string>
+
+    <!-- 高级搜索过滤 -->
+    <string name="search_advanced_filter">高级过滤</string>
+    <string name="search_filter_date_title">播出日期/发售日期</string>
+    <string name="search_filter_date_hint">YYYY-MM-DD，多个空格分隔</string>
+    <string name="search_filter_date_desc">日期必需为 YYYY-MM-DD 格式，多值之间为 且 关系，多个使用空格分隔。\n示例：&gt;=2020-07-01 &lt;2020-10-01</string>
+    <string name="search_filter_public_tag_title">公共标签</string>
+    <string name="search_filter_public_tag_hint">公共标签，多个空格分隔</string>
+    <string name="search_filter_public_tag_desc">公共标签，多个值之间为 且 关系，多个使用空格分隔。可以用 - 排除标签。\n示例：日本 原创 -科幻</string>
+    <string name="search_filter_tag_title">标签</string>
+    <string name="search_filter_tag_hint">标签，多个空格分隔</string>
+    <string name="search_filter_tag_desc">标签，可以多次出现。多值之间为 且 关系，多个使用空格分隔。\n示例：日漫 日常</string>
+    <string name="search_filter_rank_title">排名</string>
+    <string name="search_filter_rank_hint">排名，多个空格分隔</string>
+    <string name="search_filter_rank_desc">用于搜索指定排名的条目，多值之间为 且 关系，多个使用空格分隔。\n示例：&gt;100 &lt;=200</string>
+    <string name="search_filter_score_title">评分</string>
+    <string name="search_filter_score_hint">评分，多个空格分隔</string>
+    <string name="search_filter_score_desc">用于搜索指定评分的条目，多值之间为 且 关系，多个使用空格分隔。\n示例：&gt;6 &lt;=10</string>
+
+    <!-- 登录模块 -->
+    <string name="login_success">登录成功~</string>
+
+    <!-- 条目模块 -->
+    <string name="subject_browser_year_unit">年</string>
+    <string name="subject_browser_month_unit">月</string>
+    <string name="subject_ep_resource_search">资源检索</string>
+
+    <!-- 用户中心与统计 -->
+    <string name="user_no_collection_type">暂时没有收藏该类型</string>
+    <string name="user_subject_title">Ta的%1$s</string>
+    <string name="user_bio_title">个人简介</string>
+    <string name="user_score_unit">分</string>
+    <string name="user_stat_collect">收藏</string>
+    <string name="user_stat_done">完成</string>
+    <string name="user_stat_completion_rate">完成率</string>
+    <string name="user_stat_average_score">平均分</string>
+    <string name="user_stat_standard_deviation">标准差</string>
+    <string name="user_stat_score_count">评分数</string>
+
+    <!-- Web 网页浏览 -->
+    <string name="web_unsupported_protocol">暂不支持处理该协议的链接（%1$s）</string>
+    <string name="workflow_title">自定义行为</string>
+    <string name="workflow_example_title">节点测试工作流</string>
+    <string name="workflow_example_description">从当前条目的中文名称生成豆瓣搜索地址，并在浏览器中打开。</string>
+    <string name="workflow_example_install">保存示例工作流</string>
+    <string name="workflow_example_run">运行测试</string>
+    <string name="workflow_example_select">选择此示例</string>
+    <string name="workflow_example_selected">当前已选择</string>
+    <string name="workflow_saved_title">已保存的工作流</string>
+    <string name="workflow_node_start">开始</string>
+    <string name="workflow_node_build_douban_url">生成豆瓣搜索地址</string>
+    <string name="workflow_node_open_browser">在浏览器中打开</string>
+    <string name="workflow_example_capability">需要权限：打开外部网页</string>
+    <string name="workflow_run_title">执行结果</string>
+    <string name="workflow_run_running">正在执行工作流…</string>
+    <string name="workflow_run_finished">执行完成。</string>
+    <string name="workflow_run_error">执行失败</string>
+    <string name="workflow_run_nodes">已执行节点：%1$s</string>
+    <string name="workflow_run_opened_url">打开地址：%1$s</string>
+    <string name="workflow_run_output">完整执行输出</string>
+    <string name="workflow_run_empty_log">选择任一测试并运行后，这里会显示完整执行日志。</string>
+    <string name="workflow_tab_all">全部</string>
+    <string name="workflow_tab_practice">业务实操</string>
+    <string name="workflow_tab_flow_control">流程控制</string>
+    <string name="workflow_tab_data">数据计算</string>
+    <string name="workflow_tab_text_net">文本网络</string>
+    <string name="workflow_tab_ui_side_effect">界面副作用</string>
+    <string name="workflow_tab_error">错误测试</string>
+    <string name="workflow_tab_saved">已保存</string>
+    <string name="workflow_view_node_graph">节点卡片</string>
+    <string name="workflow_view_execution_log">执行日志</string>
+    <string name="workflow_progress_stop">停止</string>
+    <string name="video_speed">倍速</string>
+    <string name="video_portrait">竖屏</string>
+    <string name="video_reload">重新加载</string>
+    <string name="video_paused">暂停中</string>
+    <string name="video_brightness">亮度 %1$d%</string>
+    <string name="video_volume">音量 %1$d%</string>
+</resources>
