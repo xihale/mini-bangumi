@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,6 +46,7 @@ import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeTabs
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
+import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -148,10 +150,10 @@ private fun HomeScreenContent(
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
-    val tabs = androidx.compose.runtime.remember {
-        kotlinx.collections.immutable.toPersistentList(
-            mainHomeTabs.filter { it.type != HomeTab.GROUP && it.type != HomeTab.BLOG }
-        )
+    val tabs = remember {
+        mainHomeTabs
+            .filter { it.type != HomeTab.GROUP && it.type != HomeTab.BLOG }
+            .toPersistentList()
     }
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
