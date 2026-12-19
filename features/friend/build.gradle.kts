@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.friend"
+        namespace = "top.xihale.bangumi.mini.features.friend"
     }
 
     sourceSets {

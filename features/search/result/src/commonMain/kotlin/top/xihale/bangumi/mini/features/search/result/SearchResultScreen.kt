@@ -1,0 +1,178 @@
+package top.xihale.bangumi.mini.features.search.result
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.features.search.result.business.SearchResultEvent
+import top.xihale.bangumi.mini.features.search.result.business.SearchResultState
+import top.xihale.bangumi.mini.features.search.result.business.SearchResultViewModel
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultCharacter
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultIndex
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultPerson
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultSubject
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultTag
+import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.SearchType
+import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
+import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
+import org.orbitmvi.orbit.compose.collectAsState
+
+@Composable
+fun SearchResultRoute(
+    viewModel: SearchResultViewModel,
+    onNavUp: () -> Unit,
+    onNavScreen: (Screen) -> Unit,
+) {
+    val baseState by viewModel.collectAsState()
+
+    viewModel.collectBaseSideEffect {
+
+    }
+
+    SearchResultScreen(
+        uiState = baseState,
+        onActionEvent = viewModel::onEvent,
+        onUiEvent = {
+            when (it) {
+                is SearchResultEvent.UI.OnNavUp -> onNavUp()
+                is SearchResultEvent.UI.OnNavScreen -> onNavScreen(it.screen)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SearchResultScreen(
+    uiState: UiState<SearchResultState>,
+    onUiEvent: (SearchResultEvent.UI) -> Unit,
+    onActionEvent: (SearchResultEvent.Action) -> Unit,
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            uiState.data.run {
+                SearchResultTopBar(
+                    state = this,
+                    onUiEvent = onUiEvent,
+                )
+            }
+        }
+    ) {
+        val skeletonColumns = if (isExtraSmallScreen) 3 else 4
+        StateLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(it),
+            onRefresh = { onActionEvent(SearchResultEvent.Action.OnRefresh(it)) },
+            uiState = uiState,
+            loadingContent = {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    SkeletonChipRow(
+                        count = 5,
+                        chipWidth = 56.dp,
+                        chipHeight = 28.dp,
+                        contentPadding = PaddingValues(horizontal = ContentMarginGrid, vertical = ContentMarginHalf),
+                    )
+                    SkeletonChipRow(
+                        count = 4,
+                        chipWidth = 72.dp,
+                        chipHeight = 32.dp,
+                        contentPadding = PaddingValues(horizontal = ContentMarginGrid, vertical = ContentMarginHalf),
+                        spacing = ContentMarginGrid,
+                    )
+                    SkeletonSubjectGrid(
+                        columns = skeletonColumns,
+                        rows = 4,
+                        contentPadding = PaddingValues(ContentMarginGrid),
+                        horizontalSpacing = ContentMarginHalf,
+                        verticalSpacing = ContentMarginHalf,
+                    )
+                }
+            },
+        ) { state ->
+            SearchResultScreenContent(state, onUiEvent, onActionEvent)
+        }
+    }
+}
+
+
+@Composable
+private fun SearchResultScreenContent(
+    state: SearchResultState,
+    onUiEvent: (SearchResultEvent.UI) -> Unit,
+    onActionEvent: (SearchResultEvent.Action) -> Unit,
+) {
+    BgmTabHorizontalPager(
+        modifier = Modifier.fillMaxSize(),
+        tabs = state.tabs,
+    ) {
+        when (state.tabs[it].type) {
+            SearchType.SUBJECT -> SearchResultSubject(state, onUiEvent, onActionEvent)
+            SearchType.PERSON -> SearchResultPerson(state, onUiEvent, onActionEvent)
+            SearchType.CHARACTER -> SearchResultCharacter(state, onUiEvent, onActionEvent)
+            SearchType.INDEX -> SearchResultIndex(state, onUiEvent, onActionEvent)
+            SearchType.TAG -> SearchResultTag(state, onUiEvent, onActionEvent)
+        }
+    }
+}
+
+@Composable
+private fun SearchResultTopBar(
+    state: SearchResultState,
+    onUiEvent: (SearchResultEvent.UI) -> Unit,
+) {
+    BgmTopAppBar(
+        modifier = Modifier.fillMaxWidth(),
+        titleContent = {
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickWithoutRipped {
+                        onUiEvent(SearchResultEvent.UI.OnNavScreen(Screen.SearchInput(state.query)))
+                    },
+                text = state.query,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        actions = {
+            IconButton(
+                onClick = {
+                    onUiEvent(SearchResultEvent.UI.OnNavScreen(Screen.SearchInput(state.query)))
+                },
+                content = {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_action_search),
+                        contentDescription = stringResource(Res.string.global_search)
+                    )
+                }
+            )
+        },
+        onNavigationClick = { onUiEvent(SearchResultEvent.UI.OnNavUp) }
+    )
+}

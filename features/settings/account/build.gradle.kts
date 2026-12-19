@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.settings.account"
+        namespace = "top.xihale.bangumi.mini.features.settings.account"
     }
 
     sourceSets {
@@ -12,6 +12,7 @@ kotlin {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
+            implementation(libs.bundles.file.kit)
         }
     }
 }

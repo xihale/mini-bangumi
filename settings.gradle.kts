@@ -38,7 +38,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "bangumi-multiplatform"
+rootProject.name = "mini-bangumi"
 
 include(":android")
 include(":composeApp")

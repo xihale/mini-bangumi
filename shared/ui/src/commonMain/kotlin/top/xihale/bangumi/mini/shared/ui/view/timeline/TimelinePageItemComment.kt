@@ -1,0 +1,53 @@
+package top.xihale.bangumi.mini.shared.ui.view.timeline
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.shared.core.utils.toTrimString
+import top.xihale.bangumi.mini.shared.ui.component.bar.RatingBar
+import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+
+@Composable
+internal fun TimelinePageItemComment(
+    modifier: Modifier,
+    comment: String,
+    rate: Double = .0,
+    contentPaddings: PaddingValues = PaddingValues(12.dp),
+) {
+    OutlinedCard(modifier = modifier) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(contentPaddings),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+        ) {
+            if (rate > 0) {
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+                ) {
+                    RatingBar(value = rate, starSize = 16.dp)
+                    Text(
+                        text = "(${rate.toTrimString()})",
+                        style = MaterialTheme.typography.bodySmall.copy(color = StarColor, fontWeight = FontWeight.SemiBold)
+                    )
+                }
+            }
+            if (comment.isNotBlank()) {
+                SelectionContainer {
+                    Text(text = comment, style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                }
+            }
+        }
+    }
+}

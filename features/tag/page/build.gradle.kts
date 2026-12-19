@@ -5,7 +5,7 @@ plugins {
 kotlin {
 
     android {
-        namespace = "com.xiaoyv.bangumi.features.tag.page"
+        namespace = "top.xihale.bangumi.mini.features.tag.page"
     }
     sourceSets {
         commonMain.dependencies {

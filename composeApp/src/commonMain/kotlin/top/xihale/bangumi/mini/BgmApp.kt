@@ -1,0 +1,199 @@
+@file:Suppress("SpellCheckingInspection")
+
+package top.xihale.bangumi.mini
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.CachePolicy
+import coil3.request.crossfade
+import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
+import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
+import top.xihale.bangumi.mini.shared.data.manager.app.LocalPersonalState
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedModelStoreOwner
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
+import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
+import top.xihale.bangumi.mini.shared.data.manager.shared.SharedEvent
+import top.xihale.bangumi.mini.shared.data.manager.shared.SharedViewModel
+import top.xihale.bangumi.mini.shared.libnative.cache.CacheStoragePaths
+import top.xihale.bangumi.mini.shared.libnative.gif.addPlatformGifSupport
+import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
+import top.xihale.bangumi.mini.shared.ui.component.action.rememberAppActionHandler
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
+import top.xihale.bangumi.mini.shared.ui.component.image.ImageInterceptor
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
+import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupLoadingState
+import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
+import top.xihale.bangumi.mini.shared.ui.component.popup.PopupLoadingScreen
+import top.xihale.bangumi.mini.shared.ui.component.popup.PopupTipContent
+import top.xihale.bangumi.mini.shared.ui.component.popup.PopupUpdateDialog
+import top.xihale.bangumi.mini.shared.ui.component.popup.rememberPopupLoadingState
+import top.xihale.bangumi.mini.shared.ui.component.popup.rememberPopupTipState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalScrollUpState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpState
+import top.xihale.bangumi.mini.shared.ui.theme.BgmAppTheme
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectHost
+import top.xihale.bangumi.mini.shared.ui.view.subject.rememberSubjectQuickCollectController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+import okio.Path.Companion.toPath
+import org.koin.compose.KoinApplication
+import org.koin.compose.getKoin
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.context.startKoin
+import org.koin.dsl.koinConfiguration
+import org.koin.mp.KoinPlatform
+import org.orbitmvi.orbit.compose.collectAsState
+import org.orbitmvi.orbit.compose.collectSideEffect
+
+/**
+ * 应用级 Koin 配置，避免在 [App] 重组时重复创建配置对象。
+ */
+private val appKoinConfiguration = koinConfiguration(declaration = { initializeKoin() })
+
+/**
+ * 确保全局 Koin 容器已初始化。
+ *
+ * 在 Android 的 `Application.onCreate` 中提前调用，可避免首帧组合期创建容器，
+ * 并在 Activity 重建时直接复用已有实例。
+ */
+fun ensureKoinStarted() {
+    if (KoinPlatform.getKoinOrNull() == null) {
+        startKoin {
+            initializeKoin()
+        }
+    }
+}
+
+@OptIn(ExperimentalCoilApi::class)
+@Composable
+fun App() = KoinApplication(configuration = appKoinConfiguration) {
+    val koin = getKoin()
+    val personalStateStore: PersonalStateStore = koinInject()
+
+    LaunchedEffect(koin) {
+        // 延迟初始化并错峰执行缓存维护，避免冷启动首帧抢占 SQLite 与 IO
+        delay(5000.milliseconds)
+        val cacheInvalidationCoordinator: CacheInvalidationCoordinator = koin.get()
+        cacheInvalidationCoordinator.start()
+        withContext(Dispatchers.IO) {
+            cacheInvalidationCoordinator.performStartupMaintenance()
+        }
+    }
+
+    setSingletonImageLoaderFactory { context ->
+        val apiClient: ApiClient = koin.get()
+        ImageLoader.Builder(context)
+            .crossfade(false)
+            .components {
+                add(KtorNetworkFetcherFactory(apiClient.imageHttpClient))
+                add(ImageInterceptor)
+                addPlatformGifSupport()
+            }
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.3)
+                    .strongReferencesEnabled(true)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(CacheStoragePaths.imageCacheDir().toPath())
+                    .maxSizeBytes(512L * 1024 * 1024)
+                    .build()
+            }
+            .build()
+    }
+
+    val navigator = koinInject<Navigator>()
+    val popupTipState = rememberPopupTipState()
+    val popupLoadingState = rememberPopupLoadingState()
+    val actionHandler = rememberAppActionHandler {
+        navigator.navigate(it)
+    }
+
+    // 全局状态
+    val sharedViewModelStoreOwner = LocalViewModelStoreOwner.current
+    val sharedViewModel = koinViewModel<SharedViewModel>(viewModelStoreOwner = requireNotNull(sharedViewModelStoreOwner))
+    val sharedState by sharedViewModel.collectAsState()
+    val personState by personalStateStore.state.collectAsStateWithLifecycle()
+    val appUpdatePopupState = rememberAlertDialogState()
+
+    sharedViewModel.collectSideEffect { event ->
+        when (event) {
+            SharedEvent.OnShowAppUpdate -> appUpdatePopupState.show()
+            is SharedEvent.OnRefresh -> Unit
+        }
+    }
+
+    val scrollUpState = rememberScrollUpState()
+
+    CompositionLocalProvider(
+        LocalPopupTipState provides popupTipState,
+        LocalPopupLoadingState provides popupLoadingState,
+        LocalSharedViewModel provides sharedViewModel,
+        LocalSharedModelStoreOwner provides sharedViewModelStoreOwner,
+        LocalSharedState provides sharedState,
+        LocalActionHandler provides actionHandler,
+        LocalPersonalState provides personState,
+        LocalScrollUpState provides scrollUpState,
+    ) {
+        val quickCollectController = rememberSubjectQuickCollectController()
+        CompositionLocalProvider(
+            LocalSubjectQuickCollect provides quickCollectController::open,
+        ) {
+            BgmAppTheme(modifier = Modifier.fillMaxSize()) {
+                BgmScreenNavGraph(navigator = navigator)
+
+                // Quick collect dialog
+                SubjectQuickCollectHost(controller = quickCollectController)
+
+                // Update（按需组合，避免首帧创建对话框状态机）
+                if (appUpdatePopupState.showing && sharedState.appRelease != ComposeAppRelease.Empty) {
+                    PopupUpdateDialog(
+                        release = sharedState.appRelease,
+                        state = appUpdatePopupState,
+                        onDownload = { actionHandler.openInBrowser(it.htmlUrl) },
+                    )
+                }
+
+                // Loading
+                PopupLoadingScreen(popupLoadingState)
+
+                // Toast
+                SnackbarHost(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 56.dp)
+                        .align(Alignment.BottomCenter),
+                    hostState = popupTipState.state,
+                    snackbar = { PopupTipContent(it) }
+                )
+            }
+        }
+    }
+}

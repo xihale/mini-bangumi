@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.index.detail"
+        namespace = "top.xihale.bangumi.mini.features.index.detail"
     }
 
     sourceSets {

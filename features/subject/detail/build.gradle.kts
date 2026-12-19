@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.subject.detail"
+        namespace = "top.xihale.bangumi.mini.features.subject.detail"
     }
 
     sourceSets {
@@ -17,6 +17,7 @@ kotlin {
             implementation(projects.features.preview.album)
             implementation(projects.features.index.page)
             implementation(projects.features.subject.page)
+            implementation(libs.bundles.vico)
         }
     }
 }

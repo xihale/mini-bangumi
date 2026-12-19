@@ -1,18 +1,30 @@
 plugins {
     id("bgm.library")
     id("app.cash.sqldelight") version "2.4.1"
-    alias(libs.plugins.googleKsp)
 }
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.shared.libnative"
+        namespace = "top.xihale.bangumi.mini.shared.libnative"
     }
 
     sourceSets {
         androidMain.dependencies {
             implementation(libs.androidx.webkit)
             implementation(libs.conscrypt.android)
+            implementation(libs.bundles.coil3.android)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.sqldelight.android.driver)
+            implementation(libs.tinypinyin.android)
+        }
+        commonMain.dependencies {
+            implementation(libs.bundles.ktor.common)
+            implementation(libs.bundles.file.kit)
+            implementation(libs.sqldelight.runtime)
+            implementation(libs.tinypinyin.core)
+            implementation(libs.androidx.datastore.preferences)
+            implementation(libs.androidx.datastore.preferences.core)
+            implementation(libs.androidx.datastore.core.okio)
         }
     }
 }
@@ -20,7 +32,7 @@ kotlin {
 sqldelight {
     databases {
         create("AppDatabase") {
-            packageName.set("com.xiaoyv.bangumi.shared.native")
+            packageName.set("top.xihale.bangumi.mini.shared.native")
         }
     }
 }

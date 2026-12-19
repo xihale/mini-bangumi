@@ -32,15 +32,8 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
 
-        withJava()
-        withHostTest {}
-
-        lint {
-            targetSdk = libs.versions.android.targetSdk.get().toInt()
-        }
-
         androidResources {
-            enable = true
+            enable = false
         }
 
         compilerOptions {
@@ -48,10 +41,6 @@ kotlin {
         }
 
         enableCoreLibraryDesugaring = false
-
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_11)
-        }
     }
 
     composeCompiler {
@@ -68,13 +57,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
-
-            implementation(libs.bundles.coil3.android)
             implementation(libs.koin.android)
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.sqldelight.android.driver)
-
-            implementation(libs.tinypinyin.android)
         }
 
         commonMain.dependencies {
@@ -88,34 +71,11 @@ kotlin {
 
             implementation(libs.bundles.compose.common)
 
-            implementation(libs.cryptohash)
-
-            implementation(libs.ksoup)
-            implementation(libs.ksoup.html)
-
-            implementation(libs.tinypinyin.core)
-
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.bundles.koin.common)
 
-            implementation(libs.bundles.ktor.common)
-            implementation(libs.bundles.ktorfit.common)
-
             implementation(libs.bundles.coil3.common)
-            implementation(libs.bundles.markdown)
-            implementation(libs.bundles.zoomimage)
-            implementation(libs.bundles.vico)
-            implementation(libs.bundles.file.kit)
-            implementation(libs.bundles.krop)
             implementation(libs.bundles.kotlinx)
-
-            // Sqlite
-            implementation(libs.sqldelight.runtime)
-
-            // DataStore
-            api(libs.androidx.datastore.preferences)
-            api(libs.androidx.datastore.preferences.core)
-            api(libs.androidx.datastore.core.okio)
         }
 
         commonTest.dependencies {
@@ -127,7 +87,6 @@ kotlin {
                 optIn("kotlin.io.encoding.ExperimentalEncodingApi")
                 optIn("org.koin.core.annotation.KoinExperimentalAPI")
                 optIn("kotlin.time.ExperimentalTime")
-                optIn("kotlinx.cinterop.ExperimentalForeignApi")
                 optIn("kotlinx.coroutines.FlowPreview")
                 optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
                 optIn("androidx.compose.material3.ExperimentalMaterial3Api")
@@ -150,7 +109,7 @@ dependencies {
 compose.resources {
     publicResClass = false
     generateResClass = never
-    packageOfResClass = "com.xiaoyv.bangumi.$composeResourceId.resources"
+    packageOfResClass = "top.xihale.bangumi.mini.$composeResourceId.resources"
 }
 
 tasks.register<GenerateMviTask>("generateMvi") {

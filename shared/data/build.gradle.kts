@@ -6,7 +6,8 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.shared.data"
+        namespace = "top.xihale.bangumi.mini.shared.data"
+        withHostTest {}
     }
 
     sourceSets {
@@ -19,6 +20,15 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.shared.core)
             implementation(projects.shared.coreNative)
+            implementation(libs.cryptohash)
+            implementation(libs.ksoup)
+            implementation(libs.ksoup.html)
+            implementation(libs.bundles.ktor.common)
+            implementation(libs.bundles.ktorfit.common)
+            implementation(libs.bundles.file.kit)
+            implementation(libs.androidx.datastore.preferences)
+            implementation(libs.androidx.datastore.preferences.core)
+            implementation(libs.androidx.datastore.core.okio)
         }
     }
 }

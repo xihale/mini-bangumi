@@ -4,7 +4,17 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.shared.resource"
+        namespace = "top.xihale.bangumi.mini.shared.resource"
+
+        androidResources {
+            enable = true
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.bundles.file.kit)
+        }
     }
 }
 

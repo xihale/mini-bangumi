@@ -47,7 +47,7 @@ abstract class GenerateMviTask : DefaultTask() {
         classFileEvent.writeText(
             "package ${ns}.business\n" +
                     "\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen\n" +
                     "\n" +
                     "/**\n" +
                     " * [${mName}Event]\n" +
@@ -104,9 +104,9 @@ abstract class GenerateMviTask : DefaultTask() {
                     "import ${ns}.business.${mName}ViewModel\n" +
                     "import org.koin.core.module.dsl.viewModelOf\n" +
                     "import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.navigation.navScope\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.navigation.navigator\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.navigation.navScope\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.navigation.navigator\n" +
                     "import org.koin.compose.viewmodel.koinViewModel\n" +
                     "import org.koin.core.parameter.parametersOf\n" +
                     "import org.koin.dsl.module\n" +
@@ -131,7 +131,7 @@ abstract class GenerateMviTask : DefaultTask() {
             "package ${ns}.business\n" +
                     "\n" +
                     "import androidx.lifecycle.SavedStateHandle\n" +
-                    "import com.xiaoyv.bangumi.shared.core.mvi.BaseViewModel\n" +
+                    "import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel\n" +
                     "\n" +
                     "/**\n" +
                     " * [${mName}ViewModel]\n" +
@@ -165,18 +165,18 @@ abstract class GenerateMviTask : DefaultTask() {
                     "import androidx.compose.runtime.getValue\n" +
                     "import androidx.compose.ui.Modifier\n" +
                     "import androidx.compose.ui.input.nestedscroll.nestedScroll\n" +
-                    "import com.xiaoyv.bangumi.core_resource.resources.Res\n" +
-                    "import com.xiaoyv.bangumi.core_resource.resources.app_name\n" +
+                    "import top.xihale.bangumi.mini.core_resource.resources.Res\n" +
+                    "import top.xihale.bangumi.mini.core_resource.resources.app_name\n" +
                     "import ${ns}.business.${mName}Event\n" +
                     "import ${ns}.business.${mName}State\n" +
                     "import ${ns}.business.${mName}ViewModel\n" +
-                    "import com.xiaoyv.bangumi.shared.core.mvi.UiState\n" +
+                    "import top.xihale.bangumi.mini.shared.core.mvi.UiState\n" +
                     "import org.orbitmvi.orbit.compose.collectAsState\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLayout\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect\n" +
-                    "import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect\n" +
+                    "import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn\n" +
                     "import org.jetbrains.compose.resources.stringResource\n" +
                     "import androidx.compose.ui.tooling.preview.Preview\n" +
                     "import org.koin.compose.viewmodel.koinViewModel\n" +

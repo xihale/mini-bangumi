@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.message.chat"
+        namespace = "top.xihale.bangumi.mini.features.message.chat"
     }
 
     sourceSets {

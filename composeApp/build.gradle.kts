@@ -1,11 +1,10 @@
 plugins {
     id("bgm.library")
-    id("org.jetbrains.compose.hot-reload")
 }
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.compose"
+        namespace = "top.xihale.bangumi.mini.compose"
     }
 
     sourceSets {

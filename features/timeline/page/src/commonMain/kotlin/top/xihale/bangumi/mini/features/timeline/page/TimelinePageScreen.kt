@@ -1,0 +1,80 @@
+package top.xihale.bangumi.mini.features.timeline.page
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageEvent
+import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageViewModel
+import top.xihale.bangumi.mini.features.timeline.page.business.koinTimelinePageViewModel
+import top.xihale.bangumi.mini.shared.data.model.request.list.timeline.ListTimelineParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
+import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.view.timeline.TimelinePageItem
+
+private const val CONTENT_TYPE_TIMELINE = "CONTENT_TYPE_TIMELINE"
+
+@Composable
+fun TimelinePageRoute(
+    param: ListTimelineParam,
+    onNavScreen: (Screen) -> Unit,
+) = HideInPreview {
+    val viewModel: TimelinePageViewModel = koinTimelinePageViewModel(param)
+    val pagingItems = viewModel.timelines.collectAsLazyPagingItems()
+
+    viewModel.collectBaseSideEffect {
+
+    }
+
+    TimelinePageScreen(
+        pagingItems = pagingItems,
+        onActionEvent = viewModel::onEvent,
+        onUiEvent = { event ->
+            if (event is TimelinePageEvent.UI.OnNavScreen) onNavScreen(event.screen)
+        },
+    )
+}
+
+@Composable
+private fun TimelinePageScreen(
+    pagingItems: LazyPagingItems<ComposeTimeline>,
+    onUiEvent: (TimelinePageEvent.UI) -> Unit,
+    onActionEvent: (TimelinePageEvent.Action) -> Unit,
+) {
+    StateLazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        pagingItems = pagingItems,
+        state = rememberScrollUpLazyListState(),
+        key = { item, _ -> item.id },
+        contentType = { CONTENT_TYPE_TIMELINE },
+        loadLayout = {
+            SkeletonList(
+                count = 7,
+                showDivider = true,
+                mediaSize = 40.dp,
+                lineCount = 3,
+                showTrailing = true,
+            )
+        },
+    ) { item, _ ->
+        TimelinePageItem(
+            modifier = Modifier.fillMaxWidth(),
+            item = item,
+            onNavigate = { onUiEvent(TimelinePageEvent.UI.OnNavScreen(it)) },
+            onReactionClick = { timeline, reaction ->
+                onActionEvent(TimelinePageEvent.Action.OnClickRecation(timeline, reaction))
+            },
+            onDeleteClick = { onActionEvent(TimelinePageEvent.Action.OnDeleteTimeline(it)) },
+        )
+        HorizontalDivider()
+    }
+}

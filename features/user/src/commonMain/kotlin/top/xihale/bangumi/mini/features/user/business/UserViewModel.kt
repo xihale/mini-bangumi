@@ -1,0 +1,221 @@
+package top.xihale.bangumi.mini.features.user.business
+
+import androidx.lifecycle.viewModelScope
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.user_no_collection_type
+import top.xihale.bangumi.mini.core_resource.resources.user_subject_title
+import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
+import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
+import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.reduceData
+import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
+import top.xihale.bangumi.mini.shared.core.utils.awaitAll
+import top.xihale.bangumi.mini.shared.core.utils.debugLog
+import top.xihale.bangumi.mini.shared.data.cache.CacheKey
+import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.cache.loadMultiLevelCacheIntoState
+import top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeSection
+import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeSectionTitle
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeCollectionInfo
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
+import top.xihale.bangumi.mini.shared.data.repository.UserRepository
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import org.jetbrains.compose.resources.getString
+import org.orbitmvi.orbit.syntax.Syntax
+
+/**
+ * [UserViewModel]
+ *
+ * @author why
+ * @since 2025/1/12
+ */
+class UserViewModel(
+    private val args: Screen.UserDetail,
+    private val multiLevelCache: MultiLevelCache,
+    private val userRepository: UserRepository,
+    private val personalStateStore: PersonalStateStore,
+    private val userManager: UserManager,
+) : BaseViewModel<UserState, UserSideEffect, UserEvent.Action>() {
+    private val cacheKey = CacheKey.build(CacheNamespace.USER, args.username)
+    private val cacheOptions = CacheOptions(
+        namespace = CacheNamespace.USER,
+        scope = CacheScope.USER,
+        tags = setOf("user:${args.username}"),
+    )
+
+    init {
+        loadMultiLevelCacheIntoState(
+            multiLevelCache = multiLevelCache,
+            cacheKey = cacheKey,
+            options = cacheOptions,
+            canApply = { it.data.user == ComposeUser.Empty },
+            transform = {
+                it.copy(timeMachine = it.timeMachine.distinctBy { item -> item.key }.toPersistentList())
+            },
+        )
+
+        personalStateStore.state
+            .drop(1)
+            .onEach {
+
+                saveCache()
+            }
+            .launchIn(viewModelScope)
+    }
+
+    override fun initBaseState() = UiState(
+        data = createInitialState(),
+        status = PageStatus.Loading,
+    )
+
+    override fun createInitialState() = UserState(
+        username = args.username
+    )
+
+    private fun saveCache() = writeMultiLevelCache(
+        multiLevelCache = multiLevelCache,
+        cacheKey = cacheKey,
+        options = cacheOptions,
+        saveCondition = { it.user != ComposeUser.Empty },
+    )
+
+    override fun onEvent(event: UserEvent.Action) {
+        when (event) {
+            is UserEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
+            is UserEvent.Action.OnChangeSubjectTypeFilter -> onChangeSubjectTypeFilter(event.type)
+            is UserEvent.Action.OnChangeCollectionTypeFilter -> onChangeCollectionTypeFilter(event.type)
+            is UserEvent.Action.OnChangeCollectionSortFilter -> onChangeCollectionSortFilter(event.type)
+        }
+    }
+
+    override suspend fun Syntax<UiState<UserState>, UiSideEffect<UserSideEffect>>.refreshSync() {
+        userRepository.fetchUserInfo(args.username)
+            .onFailure { reduceError { it } }
+            .onSuccess {
+                reduceData { state.copy(user = it) }
+
+                refreshTimeMachine()
+            }
+    }
+
+    private fun onChangeCollectionSortFilter(type: String) = intent {
+        reduceData { state.copy(selectedCollectSort = type) }
+        saveCache()
+    }
+
+    private fun onChangeCollectionTypeFilter(type: Int) = intent {
+        reduceData { state.copy(selectedCollectType = type) }
+        saveCache()
+    }
+
+    private fun onChangeSubjectTypeFilter(type: Int) = intent {
+        reduceData { state.copy(selectedSubjectType = type) }
+        saveCache()
+    }
+
+    private fun refreshTimeMachine() = intent {
+        val user = state.data.user
+        val batchSize = userManager.settings.ui.timeMachineGridLimit
+
+        awaitAll(
+            block1 = { fetchSingleSection(user, SubjectType.ANIME, batchSize) },
+            block2 = { fetchSingleSection(user, SubjectType.BOOK, batchSize) },
+            block3 = { fetchSingleSection(user, SubjectType.GAME, batchSize) },
+            block4 = { fetchSingleSection(user, SubjectType.MUSIC, batchSize) },
+            block5 = { fetchSingleSection(user, SubjectType.REAL, batchSize) }
+        ).map {
+            (it.data1 + it.data2 + it.data3 + it.data4 + it.data5).distinctBy { section -> section.key }
+        }.onFailure {
+            reduceError { it }
+        }.onSuccess {
+            reduceData { state.copy(timeMachine = it.toImmutableList()) }
+        }
+
+        saveCache()
+    }
+
+
+    private suspend fun fetchSingleSection(
+        user: ComposeUser,
+        @SubjectType type: Int,
+        limit: Int = 10,
+    ): Result<ImmutableList<ComposeSection<ComposeSubject>>> {
+        val result = awaitAll(
+            block1 = { userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DONE, limit = limit) },
+            block2 = { userRepository.fetchUserCollectionSubject(args.username, type, CollectionType.DOING, limit = limit) }
+        ).getOrNull() ?: ResultZip2(emptyList(), emptyList())
+
+        val sections = mutableListOf<ComposeSection<ComposeSubject>>()
+
+        val collection = when (type) {
+            SubjectType.BOOK -> user.stats.subject.book
+            SubjectType.ANIME -> user.stats.subject.anime
+            SubjectType.MUSIC -> user.stats.subject.music
+            SubjectType.GAME -> user.stats.subject.game
+            SubjectType.REAL -> user.stats.subject.real
+            else -> ComposeCollectionInfo.Empty
+        }
+        debugLog { "collection:$collection" }
+
+        val collectionInfo = buildList {
+            if (collection.doing > 0) add(CollectionType.stringSync(type, CollectionType.DOING) + " " + collection.doing)
+            if (collection.wish > 0) add(CollectionType.stringSync(type, CollectionType.WISH) + " " + collection.wish)
+            if (collection.collect > 0) add(CollectionType.stringSync(type, CollectionType.DONE) + " " + collection.collect)
+            if (collection.onHold > 0) add(CollectionType.stringSync(type, CollectionType.ASIDE) + " " + collection.onHold)
+            if (collection.dropped > 0) add(CollectionType.stringSync(type, CollectionType.DROP) + " " + collection.dropped)
+        }
+        val collectionInfoText = if (collectionInfo.isEmpty()) getString(Res.string.user_no_collection_type) else collectionInfo.joinToString("、")
+
+        // 有数据才添加块头
+        if (result.data1.isNotEmpty() || result.data2.isNotEmpty()) {
+            sections.add(
+                ComposeSection(
+                    key = type.toString(),
+                    header = ComposeSectionTitle(
+                        id = type.toString(),
+                        title = getString(Res.string.user_subject_title, getString(SubjectType.string(type))),
+                        subtitle = collectionInfoText
+                    ),
+                    item = ComposeSubject.Empty
+                )
+            )
+        }
+
+        result.data1.forEach {
+            sections.add(
+                ComposeSection(
+                    key = it.subject.id.toString(),
+                    header = ComposeSectionTitle.Empty,
+                    item = it.subject
+                )
+            )
+        }
+        result.data2.forEach {
+            sections.add(
+                ComposeSection(
+                    key = it.subject.id.toString(),
+                    header = ComposeSectionTitle.Empty,
+                    item = it.subject
+                )
+            )
+        }
+        return Result.success(sections.distinctBy { it.key }.toImmutableList())
+    }
+}

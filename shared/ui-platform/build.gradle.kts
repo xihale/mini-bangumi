@@ -4,6 +4,6 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.shared.ui.platform"
+        namespace = "top.xihale.bangumi.mini.shared.ui.platform"
     }
 }

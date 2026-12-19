@@ -1,0 +1,33 @@
+package top.xihale.bangumi.mini.shared.data.model.response.bgm.index
+
+import androidx.compose.runtime.Immutable
+import top.xihale.bangumi.mini.shared.core.types.IndexCatType
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeDateLong
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Immutable
+@Serializable
+data class ComposeIndexRelated(
+    @SerialName("award") val award: String = "",
+    @SerialName("cat") @field:IndexCatType val cat: Int = IndexCatType.SUBJECT,
+    @SerialName("comment") val comment: String = "",
+    @SerialName("createdAt") val createdAt: SerializeDateLong = 0,
+    @SerialName("id") val id: Long = 0,
+    @SerialName("order") val order: Int = 0,
+    @SerialName("rid") val rid: Long = 0,
+    @SerialName("sid") val sid: Long = 0,
+    @SerialName("type") val type: Int = 0,
+    @SerialName("subject") val subject: ComposeSubject = ComposeSubject.Empty,
+    @SerialName("episode") val episode: ComposeEpisode = ComposeEpisode.Empty,
+    @SerialName("groupTopic") val groupTopic: ComposeTopicDetail = ComposeTopicDetail.Empty,
+    @SerialName("subjectTopic") val subjectTopic: ComposeTopicDetail = ComposeTopicDetail.Empty,
+    @SerialName("person") val person: ComposeMono = ComposeMono.Empty,
+    @SerialName("character") val character: ComposeMono = ComposeMono.Empty,
+    @SerialName("blog") val blog: ComposeBlogEntry = ComposeBlogEntry.Empty,
+)

@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.settings.privacy"
+        namespace = "top.xihale.bangumi.mini.features.settings.privacy"
     }
 
     sourceSets {

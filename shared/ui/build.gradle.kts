@@ -4,7 +4,8 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.shared.ui"
+        namespace = "top.xihale.bangumi.mini.shared.ui"
+        withHostTest {}
     }
 
     sourceSets {
@@ -14,6 +15,12 @@ kotlin {
 
             api(projects.shared.uiPlatform)
             api(projects.shared.uiMaterial3)
+
+            implementation(libs.ksoup.html)
+            implementation(libs.ktor.client.core)
+            implementation(libs.bundles.markdown)
+            implementation(libs.bundles.file.kit)
+            implementation(libs.bundles.krop)
         }
 
         commonTest.dependencies {

@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.subject.browser"
+        namespace = "top.xihale.bangumi.mini.features.subject.browser"
     }
 
     sourceSets {

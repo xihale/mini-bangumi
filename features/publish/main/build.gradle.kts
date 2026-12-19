@@ -4,13 +4,14 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.publish.main"
+        namespace = "top.xihale.bangumi.mini.features.publish.main"
     }
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
+            implementation(libs.bundles.file.kit)
         }
     }
 }

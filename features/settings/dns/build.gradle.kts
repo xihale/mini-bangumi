@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.settings.dns"
+        namespace = "top.xihale.bangumi.mini.features.settings.dns"
     }
 
     sourceSets {

@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.main.tab.timeline"
+        namespace = "top.xihale.bangumi.mini.features.main.tab.timeline"
     }
 
     sourceSets {

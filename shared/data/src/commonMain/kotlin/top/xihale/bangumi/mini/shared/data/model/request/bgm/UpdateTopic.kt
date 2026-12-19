@@ -1,0 +1,22 @@
+package top.xihale.bangumi.mini.shared.data.model.request.bgm
+
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * 更新小组话题的请求。
+ *
+ * @param content BBCode 格式的正文
+ * @param title 话题标题
+ */
+@Immutable
+@Serializable
+data class UpdateTopic(
+    @SerialName("content") val content: String,
+    @SerialName("title") val title: String,
+) {
+    companion object {
+        val Empty = UpdateTopic(content = "", title = "")
+    }
+}

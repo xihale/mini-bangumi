@@ -1,0 +1,21 @@
+package top.xihale.bangumi.mini.features.main.tab.home.business
+
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+
+/**
+ * [HomeEvent]
+ *
+ * @author why
+ * @since 2025/1/12
+ */
+sealed class HomeEvent {
+    sealed class UI : HomeEvent() {
+        data object OnNavUp : UI()
+        data class OnNavScreen(val screen: Screen) : UI()
+        data object OnShowAppUpdate : UI()
+    }
+
+    sealed class Action : HomeEvent() {
+        data class OnRefresh(val loading: Boolean) : Action()
+    }
+}

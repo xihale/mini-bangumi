@@ -18,7 +18,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.xiaoyv.bangumi"
+    namespace = "top.xihale.bangumi.mini"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.xiaoyv.bangumi.multiplatform"
+        applicationId = "top.xihale.bangumi.mini"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appVersionCode
@@ -136,6 +136,9 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.datastore.preferences.core)
+    implementation(libs.androidx.datastore.core.okio)
 
     debugImplementation(libs.compose.ui.tooling)
 

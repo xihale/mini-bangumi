@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.preivew.gallery"
+        namespace = "top.xihale.bangumi.mini.features.preivew.gallery"
     }
 
     sourceSets {

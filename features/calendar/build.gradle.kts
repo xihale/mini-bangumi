@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.calendar"
+        namespace = "top.xihale.bangumi.mini.features.calendar"
     }
 
     sourceSets {

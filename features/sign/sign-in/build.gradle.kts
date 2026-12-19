@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.sign.sign_in"
+        namespace = "top.xihale.bangumi.mini.features.sign.sign_in"
     }
 
     sourceSets {

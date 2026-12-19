@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.mono.detail"
+        namespace = "top.xihale.bangumi.mini.features.mono.detail"
     }
     sourceSets {
         commonMain.dependencies {

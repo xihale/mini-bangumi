@@ -5,7 +5,7 @@ plugins {
 kotlin {
 
     android {
-        namespace = "com.xiaoyv.bangumi.features.notification"
+        namespace = "top.xihale.bangumi.mini.features.notification"
     }
 
     sourceSets {

@@ -1,0 +1,38 @@
+package top.xihale.bangumi.mini.features.main.tab.home.page.mono
+
+import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
+import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.reduceData
+import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
+import kotlinx.collections.immutable.toPersistentList
+import org.orbitmvi.orbit.syntax.Syntax
+
+class HomeMonoViewModel(
+    private val monoRepository: MonoRepository,
+) : BaseViewModel<HomeMonoState, Any, Any>() {
+    override fun initBaseState(): UiState<HomeMonoState> = initBaseLoadingState()
+
+    override fun createInitialState(): HomeMonoState {
+        return HomeMonoState()
+    }
+
+    override fun onEvent(event: Any) {
+
+    }
+
+    override suspend fun Syntax<UiState<HomeMonoState>, UiSideEffect<Any>>.refreshSync() {
+        refreshMonoHomepage()
+    }
+
+    private suspend fun refreshMonoHomepage() = subIntent {
+        monoRepository.fetchMonoHomepage()
+            .onFailure { reduceError { it } }
+            .onSuccess {
+                reduceData(forceRefresh = true) {
+                    state.copy(sections = it.toPersistentList())
+                }
+            }
+    }
+}

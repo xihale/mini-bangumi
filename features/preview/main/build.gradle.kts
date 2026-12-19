@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.xiaoyv.bangumi.features.preivew.main"
+        namespace = "top.xihale.bangumi.mini.features.preivew.main"
     }
 
     sourceSets {
@@ -12,6 +12,8 @@ kotlin {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
+            implementation(libs.bundles.zoomimage)
+            implementation(libs.bundles.file.kit)
         }
     }
 }

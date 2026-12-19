@@ -1,0 +1,29 @@
+package top.xihale.bangumi.mini.shared.ui.component.space
+
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+val LayoutGridWidth = 125.dp
+
+val BrushVerticalTransparentToHalfBlack = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.85f)
+    )
+)
+
+
+val BrushVerticalHalfBlackToTransparent = Brush.verticalGradient(
+    colors = listOf(
+        Color.Black.copy(alpha = 0.5f),
+        Color.Transparent,
+    )
+)
+
+val BrushVerticalTransparentToHalfRed = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Red.copy(1f),
+    )
+)
