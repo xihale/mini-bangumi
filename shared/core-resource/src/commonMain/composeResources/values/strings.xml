@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Bangumi</string>
+    <string name="app_name">Bangumi Mini</string>
     <string name="global_home">首页</string>
     <string name="global_empty" />
     <string name="global_close">关闭</string>
@@ -44,72 +44,6 @@
     <string name="global_steam">Steam</string>
     <string name="global_xbox">Xbox Live</string>
     <string name="global_pixiv">Pixiv</string>
-    <string name="pixiv_tab_all">综合</string>
-    <string name="pixiv_tab_illust">插画</string>
-    <string name="pixiv_tab_ugoira">动图</string>
-    <string name="pixiv_tab_manga">漫画</string>
-    <string name="pixiv_tag_tab_illustrations">插画·动图</string>
-    <string name="pixiv_illust_detail_title">作品详情</string>
-    <string name="pixiv_search_order_popular">热门</string>
-    <string name="pixiv_search_order_latest">最新</string>
-    <string name="pixiv_search_order_oldest">最旧</string>
-    <string name="pixiv_search_order_male_popular">男性热门</string>
-    <string name="pixiv_search_order_female_popular">女性热门</string>
-    <string name="pixiv_date_latest">最新</string>
-    <string name="pixiv_date_prev">前一天</string>
-    <string name="pixiv_date_next">后一天</string>
-    <string name="pixiv_date_select">选择日期</string>
-    <string name="pixiv_illust_stat_views">浏览</string>
-    <string name="pixiv_illust_stat_likes">赞</string>
-    <string name="pixiv_illust_stat_bookmarks">收藏</string>
-    <string name="pixiv_mode_daily">日榜</string>
-    <string name="pixiv_mode_weekly">周榜</string>
-    <string name="pixiv_mode_monthly">月榜</string>
-    <string name="pixiv_mode_rookie">新人榜</string>
-    <string name="pixiv_mode_original">原创榜</string>
-    <string name="pixiv_mode_daily_ai">AI 日榜</string>
-    <string name="pixiv_mode_male">男性向</string>
-    <string name="pixiv_mode_female">女性向</string>
-    <string name="pixiv_mode_daily_r18">R-18 日榜</string>
-    <string name="pixiv_mode_weekly_r18">R-18 周榜</string>
-    <string name="pixiv_mode_male_r18">R-18 男性向</string>
-    <string name="pixiv_mode_female_r18">R-18 女性向</string>
-    <string name="pixiv_mode_r18g">R-18G</string>
-    <string name="pixiv_mode_daily_title">Pixiv 今日排行榜</string>
-    <string name="pixiv_mode_title">Pixiv %1$s</string>
-    <string name="pixiv_logged_in">已登录</string>
-    <string name="pixiv_logout">退出 Pixiv 登录</string>
-    <string name="pixiv_login_title">连接到 Pixiv</string>
-    <string name="pixiv_login_description">登录将在应用内网页中完成。授权后即可使用 Pixiv 的账号功能。</string>
-    <string name="pixiv_login_action">在应用内打开 Pixiv</string>
-    <string name="pixiv_login_privacy">登录页面由 Pixiv 提供，Bangumi 不会获取你的密码。</string>
-    <string name="pixiv_visitor_mode">游客模式</string>
-    <string name="pixiv_user_id">Pixiv ID：%1$s</string>
-    <string name="pixiv_user_following">关注</string>
-    <string name="pixiv_user_mypixiv">好P友</string>
-    <string name="pixiv_user_premium">Premium</string>
-    <string name="pixiv_user_official">官方</string>
-    <string name="pixiv_user_bio">个人介绍</string>
-    <string name="pixiv_user_no_bio">这个人还没有留下介绍</string>
-    <string name="pixiv_user_location">所在地</string>
-    <string name="pixiv_user_website">个人主页</string>
-    <string name="pixiv_user_edit_profile">编辑资料</string>
-    <string name="pixiv_user_edit_name">显示名称</string>
-    <string name="pixiv_user_edit_intro">自我介绍</string>
-    <string name="pixiv_user_edit_website">网站链接</string>
-    <string name="pixiv_user_edit_name_placeholder">输入显示名称</string>
-    <string name="pixiv_user_edit_intro_placeholder">向大家介绍一下自己</string>
-    <string name="pixiv_user_edit_website_placeholder">https://example.com</string>
-    <string name="pixiv_user_settings_display">显示</string>
-    <string name="pixiv_user_settings_content">内容偏好</string>
-    <string name="pixiv_user_settings_show_r18">显示 R-18 作品</string>
-    <string name="pixiv_user_settings_show_r18_desc">在推荐与搜索结果中显示受年龄限制的作品</string>
-    <string name="pixiv_user_settings_show_ai">显示 AI 生成作品</string>
-    <string name="pixiv_user_settings_show_ai_desc">在推荐与搜索结果中显示 AI 生成作品</string>
-    <string name="pixiv_user_settings_autoplay">自动播放动图</string>
-    <string name="pixiv_user_settings_autoplay_desc">在 Wi-Fi 环境下自动播放 Ugoira 动图</string>
-    <string name="pixiv_user_settings_account">账户</string>
-    <string name="pixiv_user_settings_account_desc">管理 Pixiv 账户与授权信息</string>
     <string name="global_album">相册</string>
     <string name="global_anime_pictures">AnimePic</string>
     <string name="global_github">Github</string>
@@ -717,8 +651,6 @@
     <!-- 同步功能页面 -->
     <string name="syncer_title">豆哔收藏导入</string>
     <string name="syncer_bilibili">哔哩</string>
-    <string name="syncer_dou_ban">豆瓣</string>
-    <string name="syncer_desc">此功能可以快速将你在豆瓣或哔哩的收藏同步到BGM，包括在看状态以及评分等内容，并且会过滤掉你已经收藏过的条目，由于收录原因，部分条目在BGM内不存在的将不会同步！\n\n哔哩同步时，请开启公开访问追番。</string>
     <string name="syncer_start">同步，启动！</string>
     <string name="syncer_database_install">安装索引数据库</string>
     <string name="syncer_database_download">下载索引数据库</string>
@@ -732,8 +664,6 @@
     <string name="syncer_platform_data_format_done">%1$s看过条目：%d/%d</string>
     <string name="syncer_bilibili_title">哔哩哔哩同步</string>
     <string name="syncer_bilibili_id">请输入哔哩哔哩 ID</string>
-    <string name="syncer_dou_ban_title">豆瓣同步</string>
-    <string name="syncer_dou_ban_id">请输入豆瓣 ID</string>
     <string name="syncer_loading">正在载入收藏，请勿退出该页面！</string>
     <string name="syncer_config">查看短链ID，请在浏览器打开短链后，复制链接中的原始ID。\n\nB站追番同步，请在APP设置内暂时公开追番隐私权限。\n\n哔哩哔哩权限配置路径：设置-&gt;安全隐私-&gt;空间隐私设置-&gt;公开我的追番</string>
     <string name="syncer_list">待同步条目列表</string>
@@ -766,28 +696,6 @@
     <!-- MAGI 页面 -->
     <string name="magi_title">Magi 问答</string>
 
-
-    <!-- 动漫识别相关页面 -->
-    <string name="image_detect">图像识别功能</string>
-    <string name="image_detect_pick">选取</string>
-    <string name="image_detect_start">开始识别</string>
-    <string name="image_detect_running">识别中…</string>
-    <string name="image_detect_engine">搜索引擎来自于：%1$s</string>
-    <string name="image_detect_failed">识别失败，请选择其它图片重试!</string>
-    <string name="image_detect_subject">识别动画来源</string>
-    <string name="image_detect_subject_subtitle">温馨提示：\n请尽量裁掉图片的黑边，并保持裁剪内容区域的比例为番剧的原始比例（16:9 或 4:3） 以提高检测结果准确性</string>
-    <string name="image_detect_character">识别动画人物</string>
-    <string name="image_detect_character_subtitle">温馨提示：\n上传动漫人物图片，选取有人物正脸的图片识别效果最佳，支持框选多个人物头像识别</string>
-    <string name="image_detect_character_choose_model">识别模型选择</string>
-    <string name="image_detect_character_change_model">模型选择：%1$s</string>
-    <string name="image_detect_character_model_anime_1">高级动画识别模型①</string>
-    <string name="image_detect_character_model_anime_2">高级动画识别模型②</string>
-    <string name="image_detect_character_model_anime">普通动画识别模型</string>
-    <string name="image_detect_character_model_gal">高级Gal识别模型</string>
-    <string name="image_detect_action_search_character">搜索人物名称</string>
-    <string name="image_detect_action_search_subject">搜索动画名称</string>
-    <string name="image_detect_action_copy_character">复制人物名称</string>
-    <string name="image_detect_action_copy_subject">复制动画名称</string>
 
     <!-- 全局搜索相关 -->
     <string name="search_sort_relation">相关度排序</string>
@@ -1065,10 +973,6 @@
     <string name="type_collection_score_9">神作（9）</string>
     <string name="type_collection_score_10">超神作（10）</string>
     <string name="type_collection_score_unset">未评分</string>
-    <!-- 图像识别 -->
-    <string name="image_detect_similarity_prefix">匹配度：</string>
-    <string name="image_detect_character_prefix">人物：</string>
-    <string name="image_detect_anime_prefix">动画：</string>
 
     <!-- 小组页面 -->
     <string name="group_member_role_member">成员</string>
@@ -1220,14 +1124,12 @@
     <string name="web_unsupported_protocol">暂不支持处理该协议的链接（%1$s）</string>
     <string name="workflow_title">自定义行为</string>
     <string name="workflow_example_title">节点测试工作流</string>
-    <string name="workflow_example_description">从当前条目的中文名称生成豆瓣搜索地址，并在浏览器中打开。</string>
     <string name="workflow_example_install">保存示例工作流</string>
     <string name="workflow_example_run">运行测试</string>
     <string name="workflow_example_select">选择此示例</string>
     <string name="workflow_example_selected">当前已选择</string>
     <string name="workflow_saved_title">已保存的工作流</string>
     <string name="workflow_node_start">开始</string>
-    <string name="workflow_node_build_douban_url">生成豆瓣搜索地址</string>
     <string name="workflow_node_open_browser">在浏览器中打开</string>
     <string name="workflow_example_capability">需要权限：打开外部网页</string>
     <string name="workflow_run_title">执行结果</string>
