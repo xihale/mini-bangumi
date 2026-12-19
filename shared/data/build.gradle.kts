@@ -10,7 +10,7 @@ kotlin {
     }
 
     sourceSets {
-        androidMain {
+        commonMain {
             kotlin.srcDir("build/generated/ksp/android/androidMain/kotlin")
         }
         commonTest.dependencies {
