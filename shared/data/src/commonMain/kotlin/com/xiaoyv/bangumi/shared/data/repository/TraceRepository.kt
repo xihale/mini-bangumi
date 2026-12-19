@@ -12,10 +12,6 @@ import com.xiaoyv.bangumi.shared.data.model.response.trace.ComposeTraceName
 interface TraceRepository {
     suspend fun fetchAniTitleMapByEmbed(): Result<List<ComposeTraceName>>
 
-    suspend fun fetchAniTitleMapByJsdelivr(): Result<List<ComposeTraceName>>
-
-    suspend fun fetchAniTitleMapByGithub(): Result<List<ComposeTraceName>>
-
     suspend fun fetchSubjectInfoFromImage(byteArray: ByteArray): Result<ComposeTraceMoe>
 
     suspend fun fetchCharacterInfoFromImage(

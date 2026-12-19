@@ -10,6 +10,9 @@ kotlin {
     }
 
     sourceSets {
+        androidMain {
+            kotlin.srcDir("build/generated/ksp/android/androidMain/kotlin")
+        }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
         }

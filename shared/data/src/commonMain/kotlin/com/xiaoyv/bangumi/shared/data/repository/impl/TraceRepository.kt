@@ -30,14 +30,6 @@ class TraceRepositoryImpl(
         json.decodeFromString<List<ComposeTraceName>>(text)
     }
 
-    override suspend fun fetchAniTitleMapByJsdelivr(): Result<List<ComposeTraceName>> = runResult {
-        client.mikanApi.fetchAniTitleMapByJsdelivr()
-    }
-
-    override suspend fun fetchAniTitleMapByGithub(): Result<List<ComposeTraceName>> = runResult {
-        client.mikanApi.fetchAniTitleMapByGithub()
-    }
-
     override suspend fun fetchSubjectInfoFromImage(byteArray: ByteArray): Result<ComposeTraceMoe> =
         runResult {
             client.traceApi.fetchSubjectInfoFromImage(
