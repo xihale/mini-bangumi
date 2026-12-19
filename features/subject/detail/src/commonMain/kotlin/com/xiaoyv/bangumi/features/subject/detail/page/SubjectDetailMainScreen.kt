@@ -1,9 +1,7 @@
 package com.xiaoyv.bangumi.features.subject.detail.page
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
@@ -96,11 +93,9 @@ import com.xiaoyv.bangumi.shared.ui.component.tab.DetailSectionTitle
 import com.xiaoyv.bangumi.shared.ui.component.text.BgmLinkedText
 import com.xiaoyv.bangumi.shared.ui.kts.isMediumScreen
 import com.xiaoyv.bangumi.shared.ui.kts.isSmallScreen
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.episode.EpisodePager
 import com.xiaoyv.bangumi.shared.ui.view.index.IndexCardItem
 import com.xiaoyv.bangumi.shared.ui.view.mono.MonoCardItem
@@ -230,7 +225,7 @@ private fun SubjectDetailCollection(
             Text(
                 text = state.subject.rememberDisplayCollectionInfo(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = BgmTextStyles.metaTabular
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
@@ -380,28 +375,18 @@ private fun SubjectDetailSummary(
         action = stringResource(Res.string.subject_action_more),
         onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) }
     ) {
-        Surface(
+        MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ContentMargin)
                 .clickWithoutRipped { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
-            shape = MaterialTheme.shapes.medium,
-            color = bgmColors.mediaWell,
-            border = BorderStroke(0.5.dp, bgmColors.cardBorder),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            maxHeight = 300.dp,
         ) {
-            MaxHeightFadeBox(
-                modifier = Modifier.fillMaxWidth(),
-                maxHeight = 300.dp,
-            ) {
-                BgmLinkedText(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(ContentMargin),
-                    text = state.subject.summary.ifBlank { stringResource(Res.string.global_no_summary) },
-                )
-            }
+            BgmLinkedText(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ContentMargin),
+                text = state.subject.summary.ifBlank { stringResource(Res.string.global_no_summary) },
+            )
         }
     }
 }
@@ -465,8 +450,7 @@ private fun SubjectDetailPreview(
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(item.displayNormalImage.displayAspect)
-                        .clip(MaterialTheme.shapes.medium)
-                        .border(0.5.dp, bgmColors.cardBorder, MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable {
                             onUiEvent(
                                 SubjectDetailEvent.UI.OnNavScreen(
@@ -478,7 +462,7 @@ private fun SubjectDetailPreview(
                             )
                         },
                     model = item.displayNormalImage.url,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.small,
                 )
             }
         }
@@ -514,8 +498,7 @@ private fun SubjectDetailParade(
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(16 / 9f)
-                        .clip(MaterialTheme.shapes.medium)
-                        .border(0.5.dp, bgmColors.cardBorder, MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(state.subject.paradeUrl))) }
                 ) {
                     StateImage(
@@ -532,7 +515,7 @@ private fun SubjectDetailParade(
                         text = item.displayEp,
                         textAlign = TextAlign.End,
                         color = Color.White,
-                        style = BgmTextStyles.metaTabular,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -569,28 +552,18 @@ private fun SubjectDetailInfo(
         action = stringResource(Res.string.subject_action_more),
         onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) }
     ) {
-        Surface(
+        MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ContentMargin)
                 .clickWithoutRipped { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
-            shape = MaterialTheme.shapes.medium,
-            color = bgmColors.mediaWell,
-            border = BorderStroke(0.5.dp, bgmColors.cardBorder),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            maxHeight = 300.dp,
         ) {
-            MaxHeightFadeBox(
-                modifier = Modifier.fillMaxWidth(),
-                maxHeight = 300.dp,
-            ) {
-                BgmLinkedText(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(ContentMargin),
-                    text = state.subject.webInfo.shortInfo,
-                )
-            }
+            BgmLinkedText(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ContentMargin),
+                text = state.subject.webInfo.shortInfo,
+            )
         }
     }
 }
@@ -611,70 +584,55 @@ private fun SubjectDetailScore(
         }
     ) {
         val standardDeviation = state.subject.rememberDisplayStandardDeviation()
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ContentMargin),
-            shape = MaterialTheme.shapes.large,
-            color = bgmColors.cardSurface,
-            border = BorderStroke(0.5.dp, bgmColors.cardBorder),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(ContentMargin),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            ) {
-                if (standardDeviation > 0) {
-                    val tooltipState = rememberTooltipState(isPersistent = true)
-                    TooltipBox(
-                        state = tooltipState,
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below, 4.dp),
-                        tooltip = {
-                            PlainTooltip(
-                                modifier = Modifier.padding(horizontal = ContentMargin),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                containerColor = bgmColors.cardSurface,
-                                shape = MaterialTheme.shapes.small,
-                                shadowElevation = 0.dp
-                            ) {
-                                Text(
-                                    modifier = Modifier.padding(ContentMarginHalf),
-                                    text = stringResource(Res.string.subject_standard_deviation_tip),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+        if (standardDeviation > 0) {
+            val tooltipState = rememberTooltipState(isPersistent = true)
+            TooltipBox(
+                modifier = Modifier.padding(horizontal = ContentMargin),
+                state = tooltipState,
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below, 4.dp),
+                tooltip = {
+                    PlainTooltip(
+                        modifier = Modifier.padding(horizontal = ContentMargin),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.small,
+                        shadowElevation = 1.dp
                     ) {
-                        val scope = rememberCoroutineScope()
                         Text(
-                            modifier = Modifier.clickWithoutRipped {
-                                scope.launch {
-                                    if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
-                                }
-                            },
-                            textDecoration = TextDecoration.Underline,
-                            text = stringResource(
-                                Res.string.subject_standard_deviation,
-                                standardDeviation.toTrimString()
-                            ),
-                            style = BgmTextStyles.metaTabular,
+                            modifier = Modifier.padding(ContentMarginHalf),
+                            text = stringResource(Res.string.subject_standard_deviation_tip),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-
-                RatingBarChart(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    rating = state.subject.displayRateCountMap
+            ) {
+                val scope = rememberCoroutineScope()
+                Text(
+                    modifier = Modifier.clickWithoutRipped {
+                        scope.launch {
+                            if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
+                        }
+                    },
+                    textDecoration = TextDecoration.Underline,
+                    text = stringResource(
+                        Res.string.subject_standard_deviation,
+                        standardDeviation.toTrimString()
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+
+        RatingBarChart(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContentMargin)
+                .padding(top = ContentMargin)
+                .height(200.dp),
+            rating = state.subject.displayRateCountMap
+        )
     }
 }
 @Composable

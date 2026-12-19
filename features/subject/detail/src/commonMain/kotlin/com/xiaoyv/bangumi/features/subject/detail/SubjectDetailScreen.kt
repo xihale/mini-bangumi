@@ -1,9 +1,7 @@
 package com.xiaoyv.bangumi.features.subject.detail
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -88,11 +86,9 @@ import com.xiaoyv.bangumi.shared.ui.component.tab.rememberButtonTypeMenu
 import com.xiaoyv.bangumi.shared.ui.component.text.StarColor
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.platform.component.image.BlurImage
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -293,16 +289,11 @@ private fun SubjectDetailScreenHeader(
                     StateImage(
                         modifier = Modifier
                             .matchParentSize()
-                            .border(
-                                width = 0.5.dp,
-                                color = bgmColors.cardBorder,
-                                shape = MaterialTheme.shapes.medium
-                            )
                             .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.subject.images.displayOriginalUrl))) },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.small,
                         contentScale = ContentScale.Crop,
                         model = state.subject.images.displayMediumImage,
-                        containerColor = bgmColors.mediaWell,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         contentDescription = stringResource(Res.string.global_image),
                     )
 
@@ -312,12 +303,12 @@ private fun SubjectDetailScreenHeader(
                             .padding(top = ContentMarginHalf)
                             .align(Alignment.TopStart)
                             .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
                                 RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
                             )
                             .padding(ContentMarginHalf, 4.dp),
                         text = stringResource(Res.string.global_rank_no) + " " + state.subject.rating.rank,
-                        style = BgmTextStyles.metaTabular,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
@@ -329,7 +320,7 @@ private fun SubjectDetailScreenHeader(
                             .align(Alignment.BottomCenter)
                             .background(
                                 BrushVerticalTransparentToHalfRed,
-                                MaterialTheme.shapes.medium.copy(
+                                MaterialTheme.shapes.small.copy(
                                     topStart = CornerSize(0.dp),
                                     topEnd = CornerSize(0.dp)
                                 )
@@ -390,9 +381,7 @@ private fun SubjectDetailScreenHeader(
                             Text(
                                 modifier = Modifier.align(Alignment.Bottom),
                                 text = state.subject.rememberDisplayScoreText(StarColor),
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontFeatureSettings = "tnum"
-                                ),
+                                style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = StarColor
                             )

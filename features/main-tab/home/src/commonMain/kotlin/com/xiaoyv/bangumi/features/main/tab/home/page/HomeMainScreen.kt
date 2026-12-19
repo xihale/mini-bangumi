@@ -60,7 +60,6 @@ import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListSta
 import com.xiaoyv.bangumi.shared.ui.component.space.LayoutGridWidth
 import com.xiaoyv.bangumi.shared.ui.component.text.SectionTitle
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeActions
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectCardItem
@@ -284,7 +283,7 @@ fun HomeMainCalendar(
                 state.todayCalendar.size,
                 state.todayTotal
             ),
-            style = BgmTextStyles.metaTabular,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 

@@ -1,15 +1,12 @@
 package com.xiaoyv.bangumi.features.main
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -17,23 +14,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.tab.ComposeVectorTab
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import kotlinx.collections.immutable.PersistentList
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * 浮动底部导航脚手架，遵循 `DESIGN.md`：
- * Pure Paper / Obsidian `cardSurface` 底、`0.5.dp` `cardBorder`、无重阴影与 Refined Bangumi Sakura 激活态。
- */
 @Composable
 fun NavigationSuiteScaffold1(
     modifier: Modifier,
@@ -43,9 +32,6 @@ fun NavigationSuiteScaffold1(
     content: @Composable BoxScope.() -> Unit
 ) {
     val selected = selectedTabIndex()
-    val haptic = LocalHapticFeedback.current
-    val colors = bgmColors
-
     Box(modifier = modifier) {
         Box(
             modifier = Modifier.matchParentSize(),
@@ -55,17 +41,15 @@ fun NavigationSuiteScaffold1(
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = ContentMargin, vertical = ContentMargin),
-            shape = CircleShape,
-            color = colors.cardSurface,
-            border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.cardBorder),
-            tonalElevation = 0.dp,
-            shadowElevation = 1.dp,
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 3.dp,
+            shadowElevation = 4.dp,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = ContentMarginHalf, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 navigationSuiteItems.forEachIndexed { index, item ->
@@ -75,21 +59,9 @@ fun NavigationSuiteScaffold1(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    val pillColor = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        androidx.compose.ui.graphics.Color.Transparent
-                    }
                     Column(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(pillColor)
-                            .clickable {
-                                if (!isSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onTabSelected(index)
-                                }
-                            }
+                            .clickable { onTabSelected(index) }
                             .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -100,7 +72,7 @@ fun NavigationSuiteScaffold1(
                         )
                         BasicText(
                             text = stringResource(item.second.label),
-                            style = MaterialTheme.typography.labelMedium.copy(color = tint),
+                            style = MaterialTheme.typography.bodySmall.copy(color = tint),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

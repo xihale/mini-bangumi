@@ -44,7 +44,6 @@ import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.pager.BgmTabHorizontalPager
 import com.xiaoyv.bangumi.shared.ui.composition.TabTokens.mainHomeTabs
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.painterResource
@@ -112,7 +111,7 @@ private fun HomeScreen(
                                 .align(Alignment.BottomStart),
                             text = "Online: " + uiState.data.onlineCount.toString(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = BgmTextStyles.metaTabular.copy(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 8.sp,
                                 lineHeight = 8.sp
                             ),

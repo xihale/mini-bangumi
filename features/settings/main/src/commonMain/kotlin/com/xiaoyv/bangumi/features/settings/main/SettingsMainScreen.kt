@@ -2,29 +2,20 @@ package com.xiaoyv.bangumi.features.settings.main
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
@@ -72,12 +63,9 @@ import com.xiaoyv.bangumi.shared.ui.component.dialog.alert.BgmAlertDialog
 import com.xiaoyv.bangumi.shared.ui.component.dialog.alert.rememberAlertDialogState
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLayout
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
-import com.xiaoyv.bangumi.shared.ui.component.settings.SettingItemTrailing
+import com.xiaoyv.bangumi.shared.ui.component.settings.SettingContainer
+import com.xiaoyv.bangumi.shared.ui.component.settings.SettingItem
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
-import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
-import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginGrid
-import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -122,7 +110,6 @@ private fun SettingsMainScreen(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             BgmLargeTopAppBar(
                 title = stringResource(Res.string.settings_title),
@@ -149,6 +136,7 @@ private fun SettingsMainScreen(
     }
 }
 
+
 @Composable
 private fun SettingsMainScreenContent(
     state: SettingsMainState,
@@ -157,90 +145,92 @@ private fun SettingsMainScreenContent(
 ) {
     val actionHandler = LocalActionHandler.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ContentMargin, vertical = ContentMargin),
-        verticalArrangement = Arrangement.spacedBy(ContentMarginGrid),
-    ) {
-        SettingsMainGroup(title = stringResource(Res.string.settings_account)) {
-            SettingsMainRow(
+    Column(modifier = Modifier.padding(vertical = 16.dp)) {
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_account)) }) {
+            SettingItem(
                 title = stringResource(Res.string.settings_account_info),
-                leadingIcon = Res.drawable.ic_section_account,
+                shape = ListItemDefaults.segmentedShapes(0, 3),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_account) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsAccount)) }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_privacy),
-                leadingIcon = Res.drawable.ic_section_privacy,
+                shape = ListItemDefaults.segmentedShapes(1, 3),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_privacy) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsPrivacy)) }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_block_user),
-                leadingIcon = Res.drawable.ic_section_block,
+                shape = ListItemDefaults.segmentedShapes(2, 3),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_block) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsBlock)) }
             )
         }
 
-        SettingsMainGroup(title = stringResource(Res.string.settings_common)) {
-            SettingsMainRow(
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_common)) }) {
+            SettingItem(
                 title = stringResource(Res.string.settings_ui),
-                leadingIcon = Res.drawable.ic_section_appearance,
+                shape = ListItemDefaults.segmentedShapes(0, 4),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_appearance) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsUi)) }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_bar),
-                leadingIcon = Res.drawable.ic_section_nav_bar,
+                shape = ListItemDefaults.segmentedShapes(1, 4),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_nav_bar) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsBar)) }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_network),
-                leadingIcon = Res.drawable.ic_section_network,
+                shape = ListItemDefaults.segmentedShapes(2, 4),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_network) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsNetwork)) }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_clean_cache),
-                leadingIcon = Res.drawable.ic_section_cache,
-                showTrailing = false,
-                onClick = { onActionEvent(SettingsMainEvent.Action.OnCleanCache) }
+                shape = ListItemDefaults.segmentedShapes(3, 4),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_cache) },
+                trailingContent = null,
+                onClick = {
+                    onActionEvent(SettingsMainEvent.Action.OnCleanCache)
+                }
             )
         }
 
-        SettingsMainGroup(title = stringResource(Res.string.settings_relate)) {
-            SettingsMainRow(
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_relate)) }) {
+            SettingItem(
                 title = stringResource(Res.string.settings_feedback),
-                leadingIcon = Res.drawable.ic_section_feedback,
-                showTrailing = false,
+                shape = ListItemDefaults.segmentedShapes(0, 2),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_feedback) },
+                trailingContent = null,
                 onClick = { actionHandler.openInBrowser("https://github.com/xihale/mini-bangumi/issues") }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_source),
-                leadingIcon = Res.drawable.ic_section_source,
-                showTrailing = false,
+                shape = ListItemDefaults.segmentedShapes(1, 2),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_source) },
+                trailingContent = null,
                 onClick = { actionHandler.openInBrowser("https://github.com/xihale/mini-bangumi") }
             )
         }
 
-        SettingsMainGroup(title = stringResource(Res.string.settings_about)) {
-            SettingsMainRow(
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_about)) }) {
+            SettingItem(
                 title = stringResource(Res.string.settings_about_author),
-                leadingIcon = Res.drawable.ic_section_author,
-                showTrailing = false,
+                shape = ListItemDefaults.segmentedShapes(0, 2),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_author) },
+                trailingContent = null,
                 onClick = { actionHandler.openInBrowser("https://github.com/xiaoyvyv") }
             )
-            SettingsMainHairline()
-            SettingsMainRow(
+            SettingItem(
                 title = stringResource(Res.string.settings_about_app),
-                leadingIcon = Res.drawable.ic_section_app,
-                showTrailing = false,
+                shape = ListItemDefaults.segmentedShapes(1, 2),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_app) },
+                trailingContent = null,
                 onClick = { actionHandler.openInBrowser("https://github.com/xihale/mini-bangumi") }
             )
         }
+
 
         if (LocalSharedState.current.isLogin) {
             val confirmLogoutDialog = rememberAlertDialogState()
@@ -253,113 +243,24 @@ private fun SettingsMainScreenContent(
                 }
             )
 
-            Spacer(Modifier.height(ContentMarginHalf))
-            SettingsMainGroup {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clickable { confirmLogoutDialog.show() }
-                        .padding(horizontal = ContentMargin, vertical = 14.dp),
-                    text = stringResource(Res.string.settings_logout),
-                    style = MaterialTheme.typography.bodyLarge.copy(
+            Spacer(Modifier.height(16.dp))
+            SettingContainer {
+                SettingItem(
+                    title = stringResource(Res.string.settings_logout),
+                    shape = ListItemDefaults.segmentedShapes(0, 1),
+                    divider = false,
+                    trailingContent = null,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
-                    )
+                    ),
+                    onClick = { confirmLogoutDialog.show() }
                 )
             }
-            Spacer(Modifier.height(ContentMargin))
+            Spacer(Modifier.height(16.dp))
         }
     }
-}
-
-/**
- * 遵循 DESIGN.md 的设置分组卡片容器。
- *
- * @param title 分组眉标文字，为空时不显示标题。
- * @param content 分组内部行内容。
- */
-@Composable
-private fun SettingsMainGroup(
-    title: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-    ) {
-        if (!title.isNullOrBlank()) {
-            Text(
-                modifier = Modifier.padding(horizontal = 4.dp),
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = bgmColors.cardSurface,
-            border = BorderStroke(0.5.dp, bgmColors.cardBorder),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                content = content,
-            )
-        }
-    }
-}
-
-/**
- * 设置分组卡片内的单行导航/操作项。
- *
- * @param title 行标题文本。
- * @param leadingIcon 左侧图标资源。
- * @param showTrailing 是否显示右侧箭头。
- * @param onClick 点击回调。
- */
-@Composable
-private fun SettingsMainRow(
-    title: String,
-    leadingIcon: DrawableResource,
-    showTrailing: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = ContentMargin, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ContentMarginGrid),
-    ) {
-        SettingsMenuIcon(leadingIcon)
-        Text(
-            modifier = Modifier.weight(1f),
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (showTrailing) {
-            SettingItemTrailing()
-        }
-    }
-}
-
-/**
- * 设置分组内部极细内缩分割线。
- */
-@Composable
-private fun SettingsMainHairline() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = ContentMargin + 24.dp + ContentMarginGrid),
-        thickness = 0.5.dp,
-        color = bgmColors.hairline,
-    )
 }
 
 @Composable

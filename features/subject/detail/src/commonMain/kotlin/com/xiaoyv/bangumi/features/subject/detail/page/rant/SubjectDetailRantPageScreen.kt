@@ -19,7 +19,6 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.comment.CommentReplyItem
 import kotlinx.coroutines.flow.flowOf
 
@@ -74,10 +73,7 @@ fun SubjectDetailRantPageScreen(
                     onActionEvent(SubjectDetailRantEvent.OnReactionClick(item, it))
                 }
             )
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = bgmColors.hairline,
-            )
+            HorizontalDivider(thickness = 0.5.dp)
         }
     )
 }

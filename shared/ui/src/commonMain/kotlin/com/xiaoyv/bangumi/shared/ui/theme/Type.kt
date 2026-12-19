@@ -2,146 +2,46 @@ package com.xiaoyv.bangumi.shared.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalInspectionMode
 
-/**
- * 应用排版阶梯
- *
- * 遵循 `DESIGN.md`：`bodyLarge` 使用 `1.63×` 行高优化中文阅读舒适度。
- */
-val typography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 33.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
-        lineHeight = 29.sp,
-        letterSpacing = (-0.2).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.5.sp,
-        lineHeight = 24.sp,
-        letterSpacing = (-0.15).sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 21.5.sp,
-        letterSpacing = (-0.1).sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = (-0.05).sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 24.5.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.05.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.7.sp,
-    ),
-)
+val typography = Typography()
 
-/**
- * 辅助排版样式集合
- *
- * 强制 `tnum` 等宽数字特性，避免评分、排名、集数进度与时间刷新时横向抖动。
- */
-object BgmTextStyles {
-    val metaTabular = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.sp,
-        fontFeatureSettings = "tnum",
+/*@Composable
+fun loadAppFont(): FontFamily {
+    return FontFamily(
+        Font(Res.font.ma_400w, FontWeight.Thin),
+        Font(Res.font.ma_400w, FontWeight.ExtraLight),
+        Font(Res.font.ma_400w, FontWeight.Light),
+        Font(Res.font.ma_400w, FontWeight.Normal),
+        Font(Res.font.ma_400w, FontWeight.Medium),
+        Font(Res.font.ma_400w, FontWeight.SemiBold),
+        Font(Res.font.ma_400w, FontWeight.Bold),
     )
+}*/
 
-    val numericTabular = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
-        letterSpacing = (-0.1).sp,
-        fontFeatureSettings = "tnum",
-    )
-
-    val monoMeta = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.sp,
-        fontFeatureSettings = "tnum",
-    )
+@Composable
+fun rememberAppTypography(): Typography {
+    if (LocalInspectionMode.current) return typography
+    return typography
+//    val fontFamily = loadAppFont()
+//    return remember {
+//        Typography(
+//            displayLarge = typography.displayLarge.copy(fontFamily = fontFamily),
+//            displayMedium = typography.displayMedium.copy(fontFamily = fontFamily),
+//            displaySmall = typography.displaySmall.copy(fontFamily = fontFamily),
+//            headlineLarge = typography.headlineLarge.copy(fontFamily = fontFamily),
+//            headlineMedium = typography.headlineMedium.copy(fontFamily = fontFamily),
+//            headlineSmall = typography.headlineSmall.copy(fontFamily = fontFamily),
+//            titleLarge = typography.titleLarge.copy(fontFamily = fontFamily),
+//            titleMedium = typography.titleMedium.copy(fontFamily = fontFamily),
+//            titleSmall = typography.titleSmall.copy(fontFamily = fontFamily),
+//            bodyLarge = typography.bodyLarge.copy(fontFamily = fontFamily),
+//            bodyMedium = typography.bodyMedium.copy(fontFamily = fontFamily),
+//            bodySmall = typography.bodySmall.copy(fontFamily = fontFamily),
+//            labelLarge = typography.labelLarge.copy(fontFamily = fontFamily),
+//            labelMedium = typography.labelMedium.copy(fontFamily = fontFamily),
+//            labelSmall = typography.labelSmall.copy(fontFamily = fontFamily)
+//        )
+//    }
 }
 
-/**
- * 获取当前应用排版配置
- */
-@Composable
-fun rememberAppTypography(): Typography = typography

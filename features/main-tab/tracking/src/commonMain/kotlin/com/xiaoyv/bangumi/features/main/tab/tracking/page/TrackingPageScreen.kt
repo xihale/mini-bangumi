@@ -1,6 +1,5 @@
 package com.xiaoyv.bangumi.features.main.tab.tracking.page
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -63,11 +60,8 @@ import com.xiaoyv.bangumi.shared.ui.component.image.StateImage
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.text.StarColor
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
-import com.xiaoyv.bangumi.shared.ui.theme.ContentMargin
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
 import com.xiaoyv.bangumi.shared.ui.view.episode.EpisodeGrid
 import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectTrackingBar
 import kotlinx.collections.immutable.persistentListOf
@@ -140,21 +134,14 @@ private fun TrackingPageItem(
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ContentMargin, vertical = ContentMarginHalf / 2),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = bgmColors.cardSurface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = BorderStroke(0.5.dp, bgmColors.cardBorder),
-        elevation = CardDefaults.outlinedCardElevation(defaultElevation = 0.dp),
+            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf / 2),
+        shape = MaterialTheme.shapes.large
     ) {
         ListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClickSubject)
                 .padding(top = ContentMarginHalf / 2),
-            colors = ListItemDefaults.colors(containerColor = bgmColors.cardSurface),
             leadingContent = {
                 Box(
                     modifier = Modifier
@@ -181,7 +168,8 @@ private fun TrackingPageItem(
                             append(" ")
                             append(subject.rating.rank)
                         },
-                        style = BgmTextStyles.numericTabular.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
@@ -212,7 +200,7 @@ private fun TrackingPageItem(
                 ) {
                     Text(
                         text = stringResource(Res.string.tracking_doing_count, subject.doing),
-                        style = BgmTextStyles.metaTabular.copy(
+                        style = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )

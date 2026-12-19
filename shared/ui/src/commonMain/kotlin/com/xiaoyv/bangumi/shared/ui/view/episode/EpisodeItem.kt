@@ -28,10 +28,9 @@ import com.xiaoyv.bangumi.shared.core.types.CollectionEpisodeType
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeEpisode
 import com.xiaoyv.bangumi.shared.ui.component.button.episodeCollectionButtonColors
-import com.xiaoyv.bangumi.shared.ui.component.design.BgmStatusPill
-import com.xiaoyv.bangumi.shared.ui.theme.BgmTextStyles
 import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
-import com.xiaoyv.bangumi.shared.ui.theme.bgmColors
+import com.xiaoyv.bangumi.shared.ui.theme.colorStateAiredContainer
+import com.xiaoyv.bangumi.shared.ui.theme.colorStateAiredText
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -58,7 +57,7 @@ fun EpisodeItem(
                 modifier = Modifier.weight(1f),
                 text = item.displayTitle,
                 color = MaterialTheme.colorScheme.primary,
-                style = BgmTextStyles.numericTabular,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -67,26 +66,38 @@ fun EpisodeItem(
             when {
                 item.collection.status != CollectionEpisodeType.UNKNOWN -> {
                     val colors = episodeCollectionButtonColors(item.collection.status, item.isAiring, item.isAired)
-                    BgmStatusPill(
+                    Text(
+                        modifier = Modifier
+                            .background(color = colors.containerColor, shape = MaterialTheme.shapes.small)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         text = CollectionEpisodeType.string(subjectType, item.collection.status),
-                        containerColor = colors.containerColor,
-                        contentColor = colors.contentColor,
+                        color = colors.contentColor,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 // 已放送
                 item.isAired -> {
-                    BgmStatusPill(
+                    Text(
+                        modifier = Modifier
+                            .background(color = colorStateAiredContainer, shape = MaterialTheme.shapes.small)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         text = stringResource(Res.string.global_aired),
-                        containerColor = bgmColors.infoContainer,
-                        contentColor = bgmColors.infoInk,
+                        color = colorStateAiredText,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 // 未放送
                 item.airdate.isNotBlank() -> {
-                    BgmStatusPill(
+                    Text(
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                shape = MaterialTheme.shapes.small
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         text = stringResource(Res.string.global_not_aired),
-                        containerColor = bgmColors.subtlePill,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
@@ -121,7 +132,7 @@ fun EpisodeItem(
                     modifier = Modifier.padding(start = 4.dp),
                     text = stringResource(Res.string.parse_search_comment, item.commentCount),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = BgmTextStyles.metaTabular,
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
