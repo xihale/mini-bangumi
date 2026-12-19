@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xiaoyv.bangumi.core_resource.resources.Res
@@ -176,22 +177,30 @@ private fun SubjectBrowserScreenContent(
             )
 
             // 是否隐藏排序过滤项，比如需要固定显示某些排序时，需要隐藏
-            if (!state.param.browser.hideSortFilter) DropMenuChip(
-                labelPrefix = stringResource(Res.string.global_sort),
-                current = param.browser.sort,
-                options = subjectBrowserSortTabs.let {
+            if (!state.param.browser.hideSortFilter) {
+                val hasTags = state.param.browser.tags.isNotEmpty()
+                val sortOptions = remember(hasTags) {
                     // 由于带标签的数据是通过搜索接口实现的，这里暂时不支持发售日过滤
-                    if (state.param.browser.tags.isNotEmpty()) it.filter { type -> type.type != SubjectSortBrowserType.DATE }
-                        .toPersistentList() else it
-                },
-                onOptionClick = {
-                    onActionEvent(
-                        SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
-                            body = param.browser.copy(sort = it.type)
-                        )
-                    )
+                    if (hasTags) {
+                        subjectBrowserSortTabs.filter { type -> type.type != SubjectSortBrowserType.DATE }
+                            .toPersistentList()
+                    } else {
+                        subjectBrowserSortTabs
+                    }
                 }
-            )
+                DropMenuChip(
+                    labelPrefix = stringResource(Res.string.global_sort),
+                    current = param.browser.sort,
+                    options = sortOptions,
+                    onOptionClick = {
+                        onActionEvent(
+                            SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
+                                body = param.browser.copy(sort = it.type)
+                            )
+                        )
+                    }
+                )
+            }
 
             // 是否隐藏日期过滤项，比如需要固定显示某些日期时，需要隐藏
             if (!state.param.browser.hideDateFilter) {

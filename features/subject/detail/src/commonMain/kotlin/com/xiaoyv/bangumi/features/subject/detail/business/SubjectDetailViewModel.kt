@@ -203,8 +203,10 @@ class SubjectDetailViewModel(
 
                 personalStateStore.emitSubjectUpdated(
                     id = args.subjectId,
-                    data = state.data.subject.copy(interest = state.data.subject.interest.updateFrom(update))
+                    data = state.data.subject.copy(interest = state.data.subject.interest.updateFrom(update)),
+                    isMutation = true,
                 )
+                personalStateStore.emitUpdateTrackingSuccess(args.subjectId)
             }
     }
 
@@ -218,19 +220,23 @@ class SubjectDetailViewModel(
         }.onFailure {
             postToast { it.errMsg }
         }.onSuccess {
+            val updatedSubject = state.data.subject.copy(
+                episodes = it.data2.toPersistentList(),
+                eps = it.data1.eps,
+                volumes = it.data1.volumes,
+                interest = it.data1.interest,
+                collection = it.data1.collection,
+                rating = it.data1.rating,
+            )
             reduceData {
-                state.copy(
-                    subject = state.subject.copy(
-                        episodes = it.data2.toPersistentList(),
-                        eps = it.data1.eps,
-                        volumes = it.data1.volumes,
-                        interest = it.data1.interest,
-                        collection = it.data1.collection,
-                        rating = it.data1.rating,
-                    ),
-                )
+                state.copy(subject = updatedSubject)
             }
 
+            personalStateStore.emitSubjectUpdated(
+                id = args.subjectId,
+                data = updatedSubject,
+                isMutation = true,
+            )
             personalStateStore.emitUpdateTrackingSuccess(args.subjectId)
         }
     }
@@ -250,19 +256,23 @@ class SubjectDetailViewModel(
         }.onFailure {
             postToast { it.errMsg }
         }.onSuccess {
+            val updatedSubject = state.data.subject.copy(
+                episodes = it.data2.toPersistentList(),
+                eps = it.data1.eps,
+                volumes = it.data1.volumes,
+                interest = it.data1.interest,
+                collection = it.data1.collection,
+                rating = it.data1.rating,
+            )
             reduceData {
-                state.copy(
-                    subject = state.subject.copy(
-                        episodes = it.data2.toPersistentList(),
-                        eps = it.data1.eps,
-                        volumes = it.data1.volumes,
-                        interest = it.data1.interest,
-                        collection = it.data1.collection,
-                        rating = it.data1.rating,
-                    ),
-                )
+                state.copy(subject = updatedSubject)
             }
 
+            personalStateStore.emitSubjectUpdated(
+                id = args.subjectId,
+                data = updatedSubject,
+                isMutation = true,
+            )
             personalStateStore.emitUpdateTrackingSuccess(args.subjectId)
         }
     }
@@ -278,8 +288,10 @@ class SubjectDetailViewModel(
                     id = args.subjectId,
                     data = state.data.run {
                         subject.copy(interest = subject.interest.copy(type = CollectionType.UNKNOWN))
-                    }
+                    },
+                    isMutation = true,
                 )
+                personalStateStore.emitUpdateTrackingSuccess(args.subjectId)
             }
     }
 

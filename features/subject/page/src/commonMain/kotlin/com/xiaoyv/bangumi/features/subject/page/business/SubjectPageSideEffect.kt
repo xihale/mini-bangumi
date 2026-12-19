@@ -6,4 +6,9 @@ package com.xiaoyv.bangumi.features.subject.page.business
  * @author why
  * @since 2025/1/12
  */
-sealed class SubjectPageSideEffect
+sealed class SubjectPageSideEffect {
+    /**
+     * 展示快捷修改收藏状态弹窗。
+     */
+    data object ShowCollectionDialog : SubjectPageSideEffect()
+}

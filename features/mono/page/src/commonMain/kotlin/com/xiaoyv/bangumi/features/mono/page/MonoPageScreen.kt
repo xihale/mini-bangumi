@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
@@ -49,18 +50,22 @@ fun MonoPageRoute(
 
     viewModel.collectBaseSideEffect {}
 
+    val onUiEvent = remember(onNavUp, onNavScreen) {
+        { event: MonoPageEvent.UI ->
+            when (event) {
+                is MonoPageEvent.UI.OnNavUp -> onNavUp()
+                is MonoPageEvent.UI.OnNavScreen -> onNavScreen(event.screen)
+            }
+        }
+    }
+
     MonoPageScreen(
         uiState = baseState,
         pagingItems = pagingItems,
         headerSticky = headerSticky,
         header = header,
         onActionEvent = viewModel::onEvent,
-        onUiEvent = {
-            when (it) {
-                is MonoPageEvent.UI.OnNavUp -> onNavUp()
-                is MonoPageEvent.UI.OnNavScreen -> onNavScreen(it.screen)
-            }
-        },
+        onUiEvent = onUiEvent,
     )
 }
 
@@ -96,6 +101,12 @@ private fun MonoPageLineLayout(
     headerSticky: Boolean,
     onUiEvent: (MonoPageEvent.UI) -> Unit,
 ) {
+    val onItemClick: (Long, Int) -> Unit = remember(onUiEvent) {
+        { id, type ->
+            onUiEvent(MonoPageEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
+        }
+    }
+
     StateLazyColumn(
         state = com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
@@ -117,15 +128,13 @@ private fun MonoPageLineLayout(
                 }
             }
         },
-        key = { item, _ -> item.id },
+        key = { item, index -> "${item.key}-$index" },
         contentType = { CONTENT_TYPE_MONO_ITEM }
     ) { item, index ->
         MonoLineItem(
             modifier = Modifier.fillMaxWidth(),
             item = item,
-            onClick = { id, type ->
-                onUiEvent(MonoPageEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
-            }
+            onClick = onItemClick
         )
     }
 }
@@ -140,6 +149,12 @@ private fun MonoPageGridLayout(
     headerSticky: Boolean,
     onUiEvent: (MonoPageEvent.UI) -> Unit,
 ) {
+    val onItemClick: (Long, Int) -> Unit = remember(onUiEvent) {
+        { id, type ->
+            onUiEvent(MonoPageEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
+        }
+    }
+
     StateLazyVerticalGrid(
         state = rememberScrollUpLazyGridState(),
         modifier = Modifier.fillMaxSize(),
@@ -162,15 +177,13 @@ private fun MonoPageGridLayout(
                 )
             }
         },
-        key = { item, _ -> item.id },
+        key = { item, index -> "${item.key}-$index" },
         contentType = { CONTENT_TYPE_MONO_ITEM }
     ) { item, index ->
         MonoCardItem(
             modifier = Modifier.fillMaxWidth(),
             item = item,
-            onClick = { id, type ->
-                onUiEvent(MonoPageEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
-            }
+            onClick = onItemClick
         )
     }
 }

@@ -1,7 +1,7 @@
 package com.xiaoyv.bangumi.features.main.tab.tracking.page
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -40,6 +41,7 @@ import com.xiaoyv.bangumi.core_resource.resources.tracking_doing_count
 import com.xiaoyv.bangumi.core_resource.resources.tracking_ep_all_watched
 import com.xiaoyv.bangumi.core_resource.resources.tracking_vol_all_read
 import com.xiaoyv.bangumi.features.main.tab.tracking.business.TrackingEvent
+import com.xiaoyv.bangumi.shared.core.types.CollectionEpisodeType
 import com.xiaoyv.bangumi.shared.core.types.CollectionType
 import com.xiaoyv.bangumi.shared.core.types.SubjectDetailTab
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
@@ -75,6 +77,7 @@ fun TrackingPageScreen(
     items: SerializeList<ComposeHomeProgress>,
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
+    onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -91,6 +94,14 @@ fun TrackingPageScreen(
                 subjectType = subjectType,
                 onClickSubject = {
                     onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                },
+                onLongClickSubject = {
+                    onLongClickSubject(
+                        item.subject.copy(
+                            interest = item.interest,
+                            episodes = item.eps,
+                        )
+                    )
                 },
                 onClickSubjectComments = {
                     onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.RANT)))
@@ -120,6 +131,7 @@ fun TrackingPageScreen(
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
     onClickSubject: () -> Unit = {},
+    onLongClickSubject: () -> Unit = {},
     onClickSubjectComments: () -> Unit = {},
     onClickCreateTopic: () -> Unit = {},
     onClickCreateBlog: () -> Unit = {},
@@ -140,7 +152,10 @@ private fun TrackingPageItem(
         ListItem(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClickSubject)
+                .combinedClickable(
+                    onClick = onClickSubject,
+                    onLongClick = onLongClickSubject,
+                )
                 .padding(top = ContentMarginHalf / 2),
             leadingContent = {
                 Box(
@@ -175,8 +190,8 @@ private fun TrackingPageItem(
                 }
             },
             overlineContent = {
-                Text(
-                    text = buildAnnotatedString {
+                val titleText = remember(subject.displayName, subject.rating.score) {
+                    buildAnnotatedString {
                         append(subject.displayName)
                         if (subject.rating.score > 0) {
                             append(" ")
@@ -184,7 +199,10 @@ private fun TrackingPageItem(
                                 append(subject.rating.score.toFixed(1).toTrimString())
                             }
                         }
-                    },
+                    }
+                }
+                Text(
+                    text = titleText,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -232,7 +250,7 @@ private fun TrackingPageItem(
                                 if (item.lastUnwatchedEp == ComposeEpisode.Empty) {
                                     onUpdateCollect(CollectionSubjectParam(type = CollectionType.DONE))
                                 } else {
-                                    onUpdateEpisode(listOf(item.lastUnwatchedEp), CollectionType.DONE)
+                                    onUpdateEpisode(listOf(item.lastUnwatchedEp), CollectionEpisodeType.DONE)
                                 }
                             }
                         )

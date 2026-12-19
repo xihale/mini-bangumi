@@ -20,8 +20,14 @@ sealed class TrackingEvent {
 
     sealed class Action : TrackingEvent() {
         data class OnRefresh(val loading: Boolean) : Action()
-        data class OnUpdateSubjectCollection(val subject: ComposeSubject, val param: CollectionSubjectParam) : Action()
+        data class OnUpdateSubjectCollection(
+            val subject: ComposeSubject,
+            val param: CollectionSubjectParam,
+            val fromDialog: Boolean = false,
+        ) : Action()
+
         data class OnUpdateSubjectProgress(val subject: ComposeSubject, val param: CollectionSubjectProgressParam) : Action()
         data class OnUpdateEpisode(val subject: ComposeSubject, val eps: List<ComposeEpisode>, val type: Int) : Action()
+        data class OnLoadSubjectTags(val subjectId: Long) : Action()
     }
 }

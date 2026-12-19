@@ -9,7 +9,7 @@ import org.koin.dsl.module
 
 val indexPageModule = module {
     viewModel { (param: ListIndexParam) ->
-        IndexPageViewModel(get(), param = param)
+        IndexPageViewModel(get(), get(), param = param)
     }
     viewModel { (target: IndexCreateParam) ->
         IndexDialogViewModel(indexRepository = get(), userManager = get(), param = target)

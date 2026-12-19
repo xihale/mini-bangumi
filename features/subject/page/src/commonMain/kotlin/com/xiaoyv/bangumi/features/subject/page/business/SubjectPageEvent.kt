@@ -1,5 +1,7 @@
 package com.xiaoyv.bangumi.features.subject.page.business
 
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.CollectionSubjectParam
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 
 /**
@@ -15,5 +17,10 @@ sealed class SubjectPageEvent {
 
     sealed class Action : SubjectPageEvent() {
         data class OnRefresh(val loading: Boolean) : Action()
+        data class OnPrepareEditCollection(val subject: ComposeSubject) : Action()
+        data class OnUpdateSubjectCollection(
+            val subject: ComposeSubject,
+            val param: CollectionSubjectParam,
+        ) : Action()
     }
 }

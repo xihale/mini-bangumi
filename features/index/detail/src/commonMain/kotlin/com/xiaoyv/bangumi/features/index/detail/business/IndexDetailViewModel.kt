@@ -29,6 +29,7 @@ import com.xiaoyv.bangumi.shared.core.mvi.reduceError
 import com.xiaoyv.bangumi.shared.core.mvi.withActionLoading
 import com.xiaoyv.bangumi.shared.core.types.IndexCatWebTabType
 import com.xiaoyv.bangumi.shared.core.utils.errMsg
+import com.xiaoyv.bangumi.shared.data.manager.app.PersonalStateStore
 import com.xiaoyv.bangumi.shared.data.manager.app.UserManager
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.UpdateIndexParam
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.index.ComposeIndex
@@ -54,7 +55,10 @@ class IndexDetailViewModel(
     private val args: Screen.IndexDetail,
     private val indexRepository: IndexRepository,
     private val userManager: UserManager,
+    private val personalStateStore: PersonalStateStore,
 ) : BaseViewModel<IndexDetailState, IndexDetailSideEffect, IndexDetailEvent.Action>() {
+
+    private var pendingBroadcastUpdate = false
 
     override fun initBaseState(): UiState<IndexDetailState> = initBaseLoadingState()
 
@@ -62,7 +66,11 @@ class IndexDetailViewModel(
 
     override fun onEvent(event: IndexDetailEvent.Action) {
         when (event) {
-            is IndexDetailEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
+            is IndexDetailEvent.Action.OnRefresh -> {
+                if (event.broadcastUpdate) pendingBroadcastUpdate = true
+                refresh(contentLoading = event.loading)
+            }
+
             is IndexDetailEvent.Action.OnToggleBookmarkIndex -> onToggleBookmarkIndex()
             is IndexDetailEvent.Action.OnAppendComment -> onAppendComment()
             is IndexDetailEvent.Action.OnUpdateIndex -> onUpdateIndex(
@@ -100,6 +108,11 @@ class IndexDetailViewModel(
                         isOwner = isOwner,
                     )
                 }
+
+                if (pendingBroadcastUpdate) {
+                    pendingBroadcastUpdate = false
+                    personalStateStore.emitIndexUpdated(index.id, index.copy(replies = commentsCount))
+                }
             }
     }
 
@@ -115,15 +128,15 @@ class IndexDetailViewModel(
         withActionLoading { indexRepository.submitBookmarkOrCancelIndex(args.id, !isBookmarked) }
             .onFailure { postToast { it.errMsg } }
             .onSuccess { bookmarked ->
+                val delta = if (bookmarked) 1 else -1
+                val updatedIndex = state.data.index.copy(
+                    collectedAt = if (bookmarked) System.currentTimeMillis() else 0,
+                    collects = (state.data.index.collects + delta).coerceAtLeast(0),
+                )
                 reduceData {
-                    val delta = if (bookmarked) 1 else -1
-                    state.copy(
-                        index = state.index.copy(
-                            collectedAt = if (bookmarked) System.currentTimeMillis() else 0,
-                            collects = (state.index.collects + delta).coerceAtLeast(0),
-                        )
-                    )
+                    state.copy(index = updatedIndex)
                 }
+                personalStateStore.emitIndexUpdated(updatedIndex.id, updatedIndex)
 
                 postToast { toast }
             }
@@ -142,6 +155,7 @@ class IndexDetailViewModel(
                         replies = replies.toPersistentList(),
                     )
                 }
+                personalStateStore.emitIndexUpdated(updatedIndex.id, updatedIndex)
             }
     }
 
@@ -162,15 +176,15 @@ class IndexDetailViewModel(
         }.onFailure {
             postToast { it.errMsg }
         }.onSuccess {
+            val updatedIndex = state.data.index.copy(
+                title = title,
+                desc = desc,
+                private = isPrivate,
+            )
             reduceData {
-                state.copy(
-                    index = state.index.copy(
-                        title = title,
-                        desc = desc,
-                        private = isPrivate,
-                    )
-                )
+                state.copy(index = updatedIndex)
             }
+            personalStateStore.emitIndexUpdated(updatedIndex.id, updatedIndex)
             postToast { getString(Res.string.index_detail_update_success) }
         }
     }
@@ -179,6 +193,7 @@ class IndexDetailViewModel(
         withActionLoading { indexRepository.submitDeleteIndex(args.id) }
             .onFailure { postToast { it.errMsg } }
             .onSuccess {
+                personalStateStore.emitIndexDeleted(args.id)
                 postToast { getString(Res.string.index_detail_delete_success) }
                 postEffect { IndexDetailSideEffect.OnNavUp }
             }

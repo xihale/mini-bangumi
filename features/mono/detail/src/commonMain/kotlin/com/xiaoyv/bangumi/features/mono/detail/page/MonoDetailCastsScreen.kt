@@ -2,6 +2,7 @@ package com.xiaoyv.bangumi.features.mono.detail.page
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import com.xiaoyv.bangumi.shared.data.repository.MonoRepository
 import com.xiaoyv.bangumi.shared.data.repository.datasource.bindMonoInfoPersonalState
 import com.xiaoyv.bangumi.shared.ui.component.divider.BgmHorizontalDivider
 import com.xiaoyv.bangumi.shared.ui.component.image.InfoImage
+import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLazyColumn
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -103,7 +105,9 @@ fun MonoDetailCastsScreen(
         StateLazyColumn(
             state = rememberScrollUpLazyListState(),
             modifier = Modifier.fillMaxSize(),
-            pagingItems = viewModel.casts.collectAsLazyPagingItems()
+            pagingItems = viewModel.casts.collectAsLazyPagingItems(),
+            key = { item, index -> "${item.mono.id}_${item.subject.id}_$index" },
+            contentType = { "PersonCast" },
         ) { item, index ->
             MonoCastItem(item, state, onUiEvent)
         }
@@ -130,9 +134,13 @@ private fun MonoCharacterCastItem(
     item: ComposeMonoInfo,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
+    val quickCollect = LocalSubjectQuickCollect.current
     Row(
         modifier = Modifier
-            .clickable { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+            .combinedClickable(
+                onClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) },
+                onLongClick = { quickCollect(item.subject) },
+            )
             .fillMaxWidth()
             .padding(ContentMargin),
         horizontalArrangement = Arrangement.spacedBy(ContentMargin)
@@ -147,9 +155,6 @@ private fun MonoCharacterCastItem(
                 model = item.subject.images.displayMediumImage,
                 text = stringResource(SubjectType.string(item.subject.type)),
                 textStyle = MaterialTheme.typography.bodySmall,
-                onClick = {
-                    onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
-                }
             )
 
             Column(Modifier.weight(1f), Arrangement.spacedBy(ContentMarginHalf)) {

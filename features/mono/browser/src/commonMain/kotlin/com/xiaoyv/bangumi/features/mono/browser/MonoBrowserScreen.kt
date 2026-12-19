@@ -46,6 +46,9 @@ import com.xiaoyv.bangumi.shared.ui.theme.ContentMarginHalf
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 
+private const val CONTENT_TYPE_FILTER_HEADER = "FilterHeader"
+private const val CONTENT_TYPE_FILTER_CHIP = "FilterChip"
+
 @Composable
 fun MonoBrowserRoute(
     viewModel: MonoBrowserViewModel,
@@ -170,13 +173,16 @@ private fun MonoBrowserChipGroup(
     modifier: Modifier = Modifier,
     onClick: (ComposeTextTab<String>) -> Unit = {},
 ) {
+    val selectedIndex = remember(items, current) {
+        items.indexOfFirst { it.type == current }.coerceAtLeast(0)
+    }
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = items.indexOfFirst { it.type == current }.coerceAtLeast(0)
+        initialFirstVisibleItemIndex = selectedIndex
     )
 
-    LaunchedEffect(current) {
+    LaunchedEffect(current, selectedIndex) {
         if (!current.isNullOrBlank()) {
-            listState.animateScrollToItem(items.indexOfFirst { it.type == current }.coerceAtLeast(0))
+            listState.animateScrollToItem(selectedIndex)
         }
     }
 
@@ -185,7 +191,10 @@ private fun MonoBrowserChipGroup(
         state = listState,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        stickyHeader {
+        stickyHeader(
+            key = CONTENT_TYPE_FILTER_HEADER,
+            contentType = CONTENT_TYPE_FILTER_HEADER,
+        ) {
             Text(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.surface)
@@ -198,7 +207,11 @@ private fun MonoBrowserChipGroup(
                 )
             )
         }
-        items(items) {
+        items(
+            items = items,
+            key = { it.type },
+            contentType = { CONTENT_TYPE_FILTER_CHIP },
+        ) {
             FilterChip(
                 modifier = Modifier.padding(start = ContentMarginHalf / 2, end = ContentMarginHalf),
                 selected = current == it.type,

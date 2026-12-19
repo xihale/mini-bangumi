@@ -26,12 +26,18 @@ import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeEpisode
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.home.ComposeHomeProgress
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.data.repository.CollectionRepository
+import com.xiaoyv.bangumi.shared.data.repository.SubjectRepository
 import com.xiaoyv.bangumi.shared.data.repository.UserRepository
+import com.xiaoyv.bangumi.shared.core.types.LoadingState
 import com.xiaoyv.bangumi.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -44,15 +50,18 @@ import org.orbitmvi.orbit.syntax.Syntax
 class TrackingViewModel(
     private val userRepository: UserRepository,
     private val collectionRepository: CollectionRepository,
+    private val subjectRepository: SubjectRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<TrackingState, TrackingSideEffect, TrackingEvent.Action>() {
 
     init {
         viewModelScope.launch {
-            personalStateStore.updateTrackingSuccess.collectLatest {
-                onRefreshTrackingData()
-            }
+            personalStateStore.updateTrackingSuccess
+                .filter { it.source != TRACKING_EVENT_SOURCE }
+                .collectLatest {
+                    onRefreshTrackingData()
+                }
         }
     }
 
@@ -70,8 +79,42 @@ class TrackingViewModel(
         when (event) {
             is TrackingEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
             is TrackingEvent.Action.OnUpdateEpisode -> onUpdateEpisode(event.subject, event.eps, event.type)
-            is TrackingEvent.Action.OnUpdateSubjectCollection -> onUpdateSubjectCollection(event.subject, event.param)
+            is TrackingEvent.Action.OnUpdateSubjectCollection -> onUpdateSubjectCollection(
+                subject = event.subject,
+                param = event.param,
+                fromDialog = event.fromDialog,
+            )
             is TrackingEvent.Action.OnUpdateSubjectProgress -> onUpdateSubjectProgress(event.subject, event.param)
+            is TrackingEvent.Action.OnLoadSubjectTags -> onLoadSubjectTags(event.subjectId)
+        }
+    }
+
+    private fun onLoadSubjectTags(subjectId: Long) = intent {
+        reduceData {
+            state.copy(
+                editingSubjectId = subjectId,
+                editingCommonTags = persistentListOf(),
+                editingMyTags = persistentListOf(),
+            )
+        }
+
+        val (detailResult, myTagsResult) = coroutineScope {
+            val detailDeferred = async { subjectRepository.fetchSubjectDetail(subjectId) }
+            val tagsDeferred = async { subjectRepository.fetchMySubjectTags(subjectId).recover { emptyList() } }
+            detailDeferred.await() to tagsDeferred.await()
+        }
+        val commonTags = detailResult.getOrNull()?.tags.orEmpty()
+        val myTags = myTagsResult.getOrDefault(emptyList())
+
+        reduceData {
+            if (state.editingSubjectId == subjectId) {
+                state.copy(
+                    editingCommonTags = commonTags.toPersistentList(),
+                    editingMyTags = myTags.toPersistentList(),
+                )
+            } else {
+                state
+            }
         }
     }
 
@@ -85,15 +128,32 @@ class TrackingViewModel(
             .onSuccess { updateTrackingState(it) }
     }
 
-    private fun onUpdateSubjectCollection(subject: ComposeSubject, param: CollectionSubjectParam) = intent {
-        withActionLoading {
+    private fun onUpdateSubjectCollection(
+        subject: ComposeSubject,
+        param: CollectionSubjectParam,
+        fromDialog: Boolean = false,
+    ) = intent {
+        if (fromDialog) {
+            reduceData { state.copy(collectionLoading = LoadingState.Loading) }
+        }
+
+        withActionLoading(enable = !fromDialog) {
             collectionRepository.submitUpdateSubjectCollection(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
             postToast { it.errMsg }
-        }.onSuccess {
-            updateTrackingState(it)
-            personalStateStore.emitUpdateTrackingSuccess(subject.id)
+            if (fromDialog) {
+                reduceData { state.copy(collectionLoading = LoadingState.Error(it)) }
+            }
+        }.onSuccess { data ->
+            updateTrackingState(data)
+            if (fromDialog) {
+                reduceData { state.copy(collectionLoading = LoadingState.NotLoading) }
+            }
+            val updatedSubject = findUpdatedSubject(data, subject)
+                ?: subject.copy(interest = subject.interest.updateFrom(param))
+            personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
+            personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
         }
     }
 
@@ -103,9 +163,12 @@ class TrackingViewModel(
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
             postToast { it.errMsg }
-        }.onSuccess {
-            updateTrackingState(it)
-            personalStateStore.emitUpdateTrackingSuccess(subject.id)
+        }.onSuccess { data ->
+            updateTrackingState(data)
+            val updatedSubject = findUpdatedSubject(data, subject)
+                ?: subject.copy(interest = subject.interest.updateFrom(param))
+            personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
+            personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
         }
     }
 
@@ -116,10 +179,29 @@ class TrackingViewModel(
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
             postToast { it.errMsg }
-        }.onSuccess {
-            updateTrackingState(it)
-            personalStateStore.emitUpdateTrackingSuccess(subject.id)
+        }.onSuccess { data ->
+            updateTrackingState(data)
+            val updatedSubject = findUpdatedSubject(data, subject) ?: subject
+            personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
+            personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
         }
+    }
+
+    private fun findUpdatedSubject(
+        data: Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>,
+        fallback: ComposeSubject,
+    ): ComposeSubject? {
+        val progress = (data.first + data.second + data.third)
+            .firstOrNull { it.subject.id == fallback.id }
+            ?: return null
+        return progress.subject.copy(
+            interest = progress.interest,
+            episodes = progress.eps,
+        )
+    }
+
+    private companion object {
+        const val TRACKING_EVENT_SOURCE = "tracking_view_model"
     }
 
     private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.updateTrackingState(
@@ -150,9 +232,12 @@ class TrackingViewModel(
     private fun List<ComposeHomeProgress>.stableSort(
         oldOrder: List<Long>,
     ): Pair<ImmutableList<ComposeHomeProgress>, SerializeList<Long>> {
-        val currentIds = map { it.subject.id }
+        val oldOrderSet = oldOrder.toHashSet()
         // 过滤出当前列表里不在旧顺序中的新 ID
-        val newIds = currentIds.filter { it !in oldOrder }
+        val newIds = mapNotNull { progress ->
+            val id = progress.subject.id
+            if (oldOrderSet.add(id)) id else null
+        }
         // 合并顺序：旧顺序 + 新条目 ID
         val newOrder = (oldOrder + newIds).toImmutableList()
 
@@ -168,17 +253,16 @@ class TrackingViewModel(
             val trackingDesc = userManager.settings.ui.trackingDesc
             val progresses = if (trackingDesc) it.progress.reversed() else it.progress
             val subjectProgress = progresses.sortedBy { progress ->
+                if (!progress.todayOnAir) return@sortedBy 3
                 val airingTodayEp = progress.eps.find { episode -> episode.airdate.formatMills().isToday() }
 
                 when {
                     // 今日放送放、且还没有点的格子放在最前面
-                    progress.todayOnAir && airingTodayEp != null && airingTodayEp.collection.status == CollectionEpisodeType.UNKNOWN -> 0
+                    airingTodayEp != null && airingTodayEp.collection.status == CollectionEpisodeType.UNKNOWN -> 0
                     // 今日放送放、点过格子的其次
-                    progress.todayOnAir && airingTodayEp != null -> 1
+                    airingTodayEp != null -> 1
                     // 今日放送放但未匹配到对应的 EP
-                    progress.todayOnAir -> 2
-                    // 其它的按默认顺序
-                    else -> 3
+                    else -> 2
                 }
             }
 

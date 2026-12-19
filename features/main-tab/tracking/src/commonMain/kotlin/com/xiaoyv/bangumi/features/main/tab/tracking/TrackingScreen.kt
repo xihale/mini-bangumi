@@ -7,6 +7,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -20,12 +23,14 @@ import com.xiaoyv.bangumi.features.main.tab.tracking.business.TrackingViewModel
 import com.xiaoyv.bangumi.features.main.tab.tracking.page.TrackingPageScreen
 import com.xiaoyv.bangumi.shared.core.mvi.UiState
 import com.xiaoyv.bangumi.shared.core.types.SubjectType
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.subject.ComposeSubject
 import com.xiaoyv.bangumi.shared.ui.component.bar.BgmTopAppBar
 import com.xiaoyv.bangumi.shared.ui.component.layout.state.StateLayout
 import com.xiaoyv.bangumi.shared.ui.component.navigation.Screen
 import com.xiaoyv.bangumi.shared.ui.component.pager.BgmTabHorizontalPager
 import com.xiaoyv.bangumi.shared.ui.kts.collectBaseSideEffect
 import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
+import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -61,6 +66,8 @@ private fun TrackingScreen(
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
 ) {
+    val quickCollect = LocalSubjectQuickCollect.current
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -87,7 +94,14 @@ private fun TrackingScreen(
             onRefresh = { loading -> onActionEvent(TrackingEvent.Action.OnRefresh(loading)) },
             uiState = uiState,
         ) { state ->
-            TrackingScreenContent(state, onUiEvent, onActionEvent)
+            TrackingScreenContent(
+                state = state,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
+                onLongClickSubject = { subject ->
+                    quickCollect(subject)
+                },
+            )
         }
     }
 }
@@ -98,6 +112,7 @@ private fun TrackingScreenContent(
     state: TrackingState,
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
+    onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
@@ -112,7 +127,8 @@ private fun TrackingScreenContent(
                 else -> persistentListOf()
             },
             onUiEvent = onUiEvent,
-            onActionEvent = onActionEvent
+            onActionEvent = onActionEvent,
+            onLongClickSubject = onLongClickSubject,
         )
     }
 }

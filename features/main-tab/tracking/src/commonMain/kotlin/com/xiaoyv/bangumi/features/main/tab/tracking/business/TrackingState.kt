@@ -2,7 +2,9 @@ package com.xiaoyv.bangumi.features.main.tab.tracking.business
 
 import androidx.compose.runtime.Immutable
 import com.xiaoyv.bangumi.shared.core.utils.serialization.SerializeList
+import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeTag
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.home.ComposeHomeProgress
+import com.xiaoyv.bangumi.shared.core.types.LoadingState
 import com.xiaoyv.bangumi.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.persistentListOf
 
@@ -31,4 +33,8 @@ data class TrackingState(
      * 用于固定条目显示位置的 ID 顺序列表 (Real)
      */
     val realOrder: SerializeList<Long> = persistentListOf(),
+    val collectionLoading: LoadingState = LoadingState.NotLoading,
+    val editingSubjectId: Long = 0L,
+    val editingCommonTags: SerializeList<ComposeTag> = persistentListOf(),
+    val editingMyTags: SerializeList<ComposeTag> = persistentListOf(),
 )

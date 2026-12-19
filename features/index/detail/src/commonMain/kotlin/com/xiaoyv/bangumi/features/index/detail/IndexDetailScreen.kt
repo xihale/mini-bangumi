@@ -529,7 +529,7 @@ private fun IndexDetailScreenContent(
                 },
                 isOwner = state.isOwner,
                 onRelatedRemoved = {
-                    onActionEvent(IndexDetailEvent.Action.OnRefresh(false))
+                    onActionEvent(IndexDetailEvent.Action.OnRefresh(loading = false, broadcastUpdate = true))
                 },
                 onNavScreen = { screen ->
                     onUiEvent(IndexDetailEvent.UI.OnNavScreen(screen))

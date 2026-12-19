@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -51,13 +52,10 @@ import com.xiaoyv.bangumi.core_resource.resources.global_clear
 import com.xiaoyv.bangumi.core_resource.resources.global_private
 import com.xiaoyv.bangumi.core_resource.resources.global_public
 import com.xiaoyv.bangumi.core_resource.resources.global_update
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_delete_sweep
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_done
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_favorite_border
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_undo
-import com.xiaoyv.bangumi.core_resource.resources.ic_action_visibility
 import com.xiaoyv.bangumi.core_resource.resources.subject_comment_hint
+import com.xiaoyv.bangumi.core_resource.resources.subject_tag_empty
 import com.xiaoyv.bangumi.core_resource.resources.subject_tag_hint
+import com.xiaoyv.bangumi.core_resource.resources.subject_tag_loading
 import com.xiaoyv.bangumi.core_resource.resources.subject_tag_mine
 import com.xiaoyv.bangumi.core_resource.resources.subject_tag_normal
 import com.xiaoyv.bangumi.core_resource.resources.type_score_unset
@@ -83,10 +81,19 @@ import com.xiaoyv.bangumi.shared.ui.theme.PreviewColumn
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 
 /**
- * 更新条目收藏弹窗
+ * 更新条目收藏弹窗。
+ *
+ * @param state 底部弹窗状态
+ * @param subject 当前条目数据
+ * @param myTags 当前用户的标签列表
+ * @param loadState 保存提交加载状态
+ * @param commonTagsLoading 常用标签是否正在加载
+ * @param myTagsLoading 我的标签是否正在加载
+ * @param onRequestCommonTags 用户点击「常用标签」时触发的懒加载回调
+ * @param onRequestMyTags 用户点击「我的标签」时触发的懒加载回调
+ * @param onCollectionUpdate 保存收藏修改回调
  */
 @Composable
 fun SubjectCollectionDialog(
@@ -94,10 +101,15 @@ fun SubjectCollectionDialog(
     subject: ComposeSubject,
     myTags: SerializeList<ComposeTag> = persistentListOf(),
     loadState: LoadingState = LoadingState.NotLoading,
+    commonTagsLoading: Boolean = false,
+    myTagsLoading: Boolean = false,
+    onRequestCommonTags: (() -> Unit)? = null,
+    onRequestMyTags: (() -> Unit)? = null,
     onCollectionUpdate: (CollectionSubjectParam) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val scrollTop by remember { derivedStateOf { scrollState.value } }
+    var previousLoadState by remember(state.showing) { mutableStateOf(loadState) }
 
     BottomSheetDialog(
         modifier = Modifier.fillMaxWidth(),
@@ -110,14 +122,19 @@ fun SubjectCollectionDialog(
             scrollState = scrollState,
             myTags = myTags,
             loadState = loadState,
+            commonTagsLoading = commonTagsLoading,
+            myTagsLoading = myTagsLoading,
+            onRequestCommonTags = onRequestCommonTags,
+            onRequestMyTags = onRequestMyTags,
             onCollectionUpdate = onCollectionUpdate
         )
     }
 
-    LaunchedEffect(loadState) {
-        if (loadState == LoadingState.NotLoading) {
+    LaunchedEffect(loadState, state.showing) {
+        if (state.showing && previousLoadState == LoadingState.Loading && loadState == LoadingState.NotLoading) {
             state.dismissNow()
         }
+        previousLoadState = loadState
     }
 }
 
@@ -127,6 +144,10 @@ fun SubjectCollectionDialogContent(
     myTags: SerializeList<ComposeTag>,
     loadState: LoadingState,
     scrollState: ScrollState = rememberScrollState(),
+    commonTagsLoading: Boolean = false,
+    myTagsLoading: Boolean = false,
+    onRequestCommonTags: (() -> Unit)? = null,
+    onRequestMyTags: (() -> Unit)? = null,
     onCollectionUpdate: (CollectionSubjectParam) -> Unit,
 ) {
     Column(
@@ -150,13 +171,15 @@ fun SubjectCollectionDialogContent(
             textAlign = TextAlign.Center,
         )
 
-        val value = remember { subject.interest.toCollectionSubjectUpdate() }
-        var tagPanelIndex by remember { mutableStateOf(0) }
-        var tagInput by remember { mutableStateOf(value.tags.orEmpty().joinToString(" ").asTextFieldValue()) }
-        var commentInput by remember { mutableStateOf(value.comment.orEmpty().asTextFieldValue()) }
-        var rate by remember { mutableStateOf(value.rate ?: 0) }
-        var type by remember { mutableStateOf(value.type ?: CollectionType.UNKNOWN) }
-        var private by remember { mutableStateOf(value.isPrivate ?: false) }
+        val value = remember(subject.id, subject.interest) { subject.interest.toCollectionSubjectUpdate() }
+        var tagPanelIndex by remember(subject.id) { mutableStateOf(if (subject.tags.isNotEmpty() || onRequestCommonTags == null) 0 else -1) }
+        var commonTagsRequested by remember(subject.id) { mutableStateOf(subject.tags.isNotEmpty()) }
+        var myTagsRequested by remember(subject.id) { mutableStateOf(myTags.isNotEmpty()) }
+        var tagInput by remember(subject.id, subject.interest) { mutableStateOf(value.tags.orEmpty().joinToString(" ").asTextFieldValue()) }
+        var commentInput by remember(subject.id, subject.interest) { mutableStateOf(value.comment.orEmpty().asTextFieldValue()) }
+        var rate by remember(subject.id, subject.interest) { mutableStateOf(value.rate ?: 0) }
+        var type by remember(subject.id, subject.interest) { mutableStateOf(value.type ?: CollectionType.UNKNOWN) }
+        var private by remember(subject.id, subject.interest) { mutableStateOf(value.isPrivate ?: false) }
 
         Column(
             modifier = Modifier
@@ -204,42 +227,94 @@ fun SubjectCollectionDialogContent(
             }
         )
 
-        Text(
-            modifier = Modifier
-                .align(Alignment.Start)
-                .clickWithoutRipped { tagPanelIndex = if (tagPanelIndex == 0) 1 else 0 },
-            text = buildAnnotatedString {
-                withStyle(
-                    SpanStyle(
-                        color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                        fontWeight = if (tagPanelIndex == 0) FontWeight.Medium else FontWeight.Normal
-                    )
-                ) {
-                    append(stringResource(Res.string.subject_tag_normal))
-                }
-                append(" / ")
-                withStyle(
-                    SpanStyle(
-                        color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                        fontWeight = if (tagPanelIndex == 1) FontWeight.Medium else FontWeight.Normal
-                    )
-                ) {
-                    append(stringResource(Res.string.subject_tag_mine))
-                }
-            },
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Row(
+            modifier = Modifier.align(Alignment.Start),
+            horizontalArrangement = Arrangement.spacedBy(ContentMargin / 2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier.clickWithoutRipped {
+                    tagPanelIndex = 0
+                    if (!commonTagsRequested && subject.tags.isEmpty()) {
+                        commonTagsRequested = true
+                        onRequestCommonTags?.invoke()
+                    }
+                },
+                text = stringResource(Res.string.subject_tag_normal),
+                color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                fontWeight = if (tagPanelIndex == 0) FontWeight.Medium else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = "/",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                modifier = Modifier.clickWithoutRipped {
+                    tagPanelIndex = 1
+                    if (!myTagsRequested && myTags.isEmpty()) {
+                        myTagsRequested = true
+                        onRequestMyTags?.invoke()
+                    }
+                },
+                text = stringResource(Res.string.subject_tag_mine),
+                color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                fontWeight = if (tagPanelIndex == 1) FontWeight.Medium else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
 
-        SubjectTagRow(
-            modifier = Modifier.fillMaxWidth(),
-            tags = if (tagPanelIndex == 0) subject.tags else myTags,
-            onClick = {
-                if (!tagInput.text.contains(it.name)) {
-                    tagInput = tagInput.appendText(" " + it.name)
+        if (tagPanelIndex != -1) {
+            val isLoadingTags = if (tagPanelIndex == 0) commonTagsLoading else myTagsLoading
+            val activeTags = if (tagPanelIndex == 0) subject.tags else myTags
+            val hasRequested = if (tagPanelIndex == 0) commonTagsRequested else myTagsRequested
+
+            when {
+                isLoadingTags -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 36.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ContentMargin / 2),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(Res.string.subject_tag_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                activeTags.isNotEmpty() -> {
+                    SubjectTagRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        tags = activeTags,
+                        onClick = {
+                            if (!tagInput.text.contains(it.name)) {
+                                tagInput = tagInput.appendText(" " + it.name)
+                            }
+                        }
+                    )
+                }
+
+                hasRequested -> {
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = ContentMargin / 2),
+                        text = stringResource(Res.string.subject_tag_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-        )
+        }
 
         BmgTextField(
             modifier = Modifier
@@ -258,18 +333,23 @@ fun SubjectCollectionDialogContent(
         )
 
         val options = listOf(
-            CollectionType.WISH to vectorResource(Res.drawable.ic_action_favorite_border),
-            CollectionType.DONE to vectorResource(Res.drawable.ic_action_done),
-            CollectionType.DOING to vectorResource(Res.drawable.ic_action_visibility),
-            CollectionType.ASIDE to vectorResource(Res.drawable.ic_action_undo),
-            CollectionType.DROP to vectorResource(Res.drawable.ic_action_delete_sweep),
+            CollectionType.WISH,
+            CollectionType.DONE,
+            CollectionType.DOING,
+            CollectionType.ASIDE,
+            CollectionType.DROP,
         )
 
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (t, _) ->
+            options.forEachIndexed { index, t ->
                 SegmentedButton(
                     selected = type == t,
                     onClick = { type = t },
+                    icon = {},
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     shape = SegmentedButtonDefaults.itemShape(index, options.size, baseShape = MaterialTheme.shapes.small),
                     label = {
                         Text(text = CollectionType.string(subject.type, t))

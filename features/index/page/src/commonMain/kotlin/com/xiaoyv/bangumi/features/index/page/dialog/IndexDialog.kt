@@ -191,6 +191,7 @@ fun IndexDialogContent(
                 items(
                     items = state.indexList,
                     key = { it.id },
+                    contentType = { "IndexDialogItem" },
                 ) { item ->
                     IndexDialogItem(
                         modifier = Modifier.fillMaxWidth(),

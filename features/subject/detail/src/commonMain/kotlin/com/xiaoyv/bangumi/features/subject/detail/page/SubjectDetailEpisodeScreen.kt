@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
+private const val CONTENT_TYPE_EPISODE_HEADER = "CONTENT_TYPE_EPISODE_HEADER"
+private const val CONTENT_TYPE_EPISODE_ITEM = "CONTENT_TYPE_EPISODE_ITEM"
+
 /**
  * [SubjectDetailEpisodeScreen]
  *
@@ -73,7 +76,10 @@ fun SubjectDetailEpisodeScreen(
         ) {
             items.forEach { episode ->
                 if (episode.splitter.isNotBlank()) {
-                    stickyHeader(key = "header_${episode.splitter}") {
+                    stickyHeader(
+                        key = "header_${episode.splitter}",
+                        contentType = CONTENT_TYPE_EPISODE_HEADER,
+                    ) {
                         DetailSectionTitle(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -86,7 +92,10 @@ fun SubjectDetailEpisodeScreen(
                 }
 
                 if (episode.id != 0L) {
-                    item(key = episode.id) {
+                    item(
+                        key = episode.id,
+                        contentType = CONTENT_TYPE_EPISODE_ITEM,
+                    ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             var expanded by remember { mutableStateOf(false) }
 
@@ -98,17 +107,19 @@ fun SubjectDetailEpisodeScreen(
                                 onClick = { expanded = true }
                             )
 
-                            EpisodeDropMenu(
-                                episodes = items,
-                                item = episode,
-                                offset = DpOffset(x = 120.dp, y = 0.dp),
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false },
-                                onEpisodeChange = { eps, type ->
-                                    onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
-                                },
-                                onClickEpisode = { },
-                            )
+                            if (expanded) {
+                                EpisodeDropMenu(
+                                    episodes = items,
+                                    item = episode,
+                                    offset = DpOffset(x = 120.dp, y = 0.dp),
+                                    expanded = true,
+                                    onDismissRequest = { expanded = false },
+                                    onEpisodeChange = { eps, type ->
+                                        onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
+                                    },
+                                    onClickEpisode = { },
+                                )
+                            }
                         }
 
                         BgmHorizontalDivider()

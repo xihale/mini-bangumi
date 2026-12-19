@@ -49,6 +49,9 @@ import com.xiaoyv.bangumi.shared.ui.component.popup.rememberPopupTipState
 import com.xiaoyv.bangumi.shared.ui.component.scroll.LocalScrollUpState
 import com.xiaoyv.bangumi.shared.ui.component.scroll.rememberScrollUpState
 import com.xiaoyv.bangumi.shared.ui.theme.BgmAppTheme
+import com.xiaoyv.bangumi.shared.ui.view.subject.LocalSubjectQuickCollect
+import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectQuickCollectHost
+import com.xiaoyv.bangumi.shared.ui.view.subject.rememberSubjectQuickCollectController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -154,28 +157,36 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
         LocalPersonalState provides personState,
         LocalScrollUpState provides scrollUpState,
     ) {
-        BgmAppTheme(modifier = Modifier.fillMaxSize()) {
-            BgmScreenNavGraph(navigator = navigator)
+        val quickCollectController = rememberSubjectQuickCollectController()
+        CompositionLocalProvider(
+            LocalSubjectQuickCollect provides quickCollectController::open,
+        ) {
+            BgmAppTheme(modifier = Modifier.fillMaxSize()) {
+                BgmScreenNavGraph(navigator = navigator)
 
-            // Update
-            PopupUpdateDialog(
-                release = sharedState.appRelease,
-                state = appUpdatePopupState,
-                onDownload = { actionHandler.openInBrowser(it.htmlUrl) },
-            )
+                // Quick collect dialog
+                SubjectQuickCollectHost(controller = quickCollectController)
 
-            // Loading
-            PopupLoadingScreen(popupLoadingState)
+                // Update
+                PopupUpdateDialog(
+                    release = sharedState.appRelease,
+                    state = appUpdatePopupState,
+                    onDownload = { actionHandler.openInBrowser(it.htmlUrl) },
+                )
 
-            // Toast
-            SnackbarHost(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 56.dp)
-                    .align(Alignment.BottomCenter),
-                hostState = popupTipState.state,
-                snackbar = { PopupTipContent(it) }
-            )
+                // Loading
+                PopupLoadingScreen(popupLoadingState)
+
+                // Toast
+                SnackbarHost(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 56.dp)
+                        .align(Alignment.BottomCenter),
+                    hostState = popupTipState.state,
+                    snackbar = { PopupTipContent(it) }
+                )
+            }
         }
     }
 }

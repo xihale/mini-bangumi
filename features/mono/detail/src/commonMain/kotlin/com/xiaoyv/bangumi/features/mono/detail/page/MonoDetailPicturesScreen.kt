@@ -49,7 +49,8 @@ fun MonoDetailPicturesScreen(
     StateLazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(180.dp),
         pagingItems = imageItems,
-        key = { item, _ -> item.id }
+        key = { item, _ -> item.id },
+        contentType = { "GalleryItem" },
     ) { item, _ ->
         MonoDetailPictureItem(
             modifier = Modifier

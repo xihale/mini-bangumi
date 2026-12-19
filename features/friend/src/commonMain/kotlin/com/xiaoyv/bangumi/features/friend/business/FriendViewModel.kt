@@ -1,7 +1,6 @@
 package com.xiaoyv.bangumi.features.friend.business
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
@@ -80,13 +79,14 @@ class FriendViewModel(
         val keys = groups.keys
             .sortedWith(compareBy { if (it == "*") "ZZZ" else it }) // 确保 * 排到最后
 
-        val items = mutableStateListOf<FriendItem>()
-        keys.fastForEach { char ->
-            val friends = groups[char].orEmpty()
-                .sortedBy { friend -> friend.pinyin }
-                .map { friend -> FriendItem.Friend(friend) }
-            items.add(FriendItem.Header(title = char))
-            items.addAll(friends)
+        val items = buildList {
+            keys.fastForEach { char ->
+                val friends = groups[char].orEmpty()
+                    .sortedBy { friend -> friend.pinyin }
+                    .map { friend -> FriendItem.Friend(friend) }
+                add(FriendItem.Header(title = char))
+                addAll(friends)
+            }
         }
 
         return keys.toPersistentList() to items.toPersistentList()

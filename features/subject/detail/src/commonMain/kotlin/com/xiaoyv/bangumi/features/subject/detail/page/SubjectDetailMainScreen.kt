@@ -74,6 +74,7 @@ import com.xiaoyv.bangumi.shared.core.types.TopicType
 import com.xiaoyv.bangumi.shared.core.utils.clickWithoutRipped
 import com.xiaoyv.bangumi.shared.core.utils.toTrimString
 import com.xiaoyv.bangumi.shared.data.manager.shared.LocalSharedState
+import com.xiaoyv.bangumi.shared.data.model.request.bgm.CollectionSubjectParam
 import com.xiaoyv.bangumi.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import com.xiaoyv.bangumi.shared.data.model.request.list.subject.SubjectBrowserBody
 import com.xiaoyv.bangumi.shared.data.model.response.bgm.ComposeRating
@@ -269,12 +270,19 @@ private fun SubjectDetailEpisode(
                             }
                         },
                         onClickIncrease = {
-                            // 进度加一
+                            // 进度加一；若全部剧集均已标记则直接标为看过
                             if (firstUnCollectEp != null) {
                                 onActionEvent(
                                     SubjectDetailEvent.Action.OnUpdateEpisodeCollection(
                                         episodes = listOf(firstUnCollectEp),
                                         type = CollectionEpisodeType.DONE
+                                    )
+                                )
+                            } else if (subject.interest.type != CollectionType.DONE) {
+                                onActionEvent(
+                                    SubjectDetailEvent.Action.OnUpdateSubjectCollection(
+                                        update = CollectionSubjectParam(type = CollectionType.DONE),
+                                        showLoadingDialog = true,
                                     )
                                 )
                             }
@@ -445,7 +453,11 @@ private fun SubjectDetailPreview(
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
-            itemsIndexed(state.photo.photos) { index, item ->
+            itemsIndexed(
+                items = state.photo.photos,
+                key = { index, item -> item.displayNormalImage.url?.ifBlank { "photo_$index" } ?: "photo_$index" },
+                contentType = { _, _ -> "Photo" },
+            ) { index, item ->
                 StateImage(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -493,7 +505,11 @@ private fun SubjectDetailParade(
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
-            items(photos) { item ->
+            itemsIndexed(
+                items = photos,
+                key = { index, item -> "${item.id}_${item.ep}_$index" },
+                contentType = { _, _ -> "Parade" },
+            ) { _, item ->
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -695,9 +711,7 @@ private fun SubjectDetailRelated(
         }
     ) {
         LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
@@ -730,9 +744,7 @@ private fun SubjectDetailIndexList(
         }
     ) {
         LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {

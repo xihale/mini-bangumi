@@ -7,6 +7,12 @@ import org.koin.dsl.module
 
 val subjectPageModule = module {
     viewModel { (param: ListSubjectParam) ->
-        SubjectPageViewModel(subjectRepository = get(), personalStateStore = get(), param = param)
+        SubjectPageViewModel(
+            subjectRepository = get(),
+            collectionRepository = get(),
+            personalStateStore = get(),
+            userManager = get(),
+            param = param,
+        )
     }
 }

@@ -11,11 +11,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.xiaoyv.bangumi.features.subject.page.business.SubjectPageEvent
+import com.xiaoyv.bangumi.features.subject.page.business.SubjectPageSideEffect
 import com.xiaoyv.bangumi.features.subject.page.business.SubjectPageState
 import com.xiaoyv.bangumi.features.subject.page.business.SubjectPageViewModel
 import com.xiaoyv.bangumi.features.subject.page.business.koinSubjectPageViewModel
@@ -41,6 +43,8 @@ import com.xiaoyv.bangumi.shared.ui.view.subject.SubjectLineItem
 import org.orbitmvi.orbit.compose.collectAsState
 
 private const val ITEM_HEADER = "Header"
+private const val CONTENT_TYPE_SUBJECT_CARD = "SubjectCard"
+private const val CONTENT_TYPE_SUBJECT_LINE = "SubjectLine"
 
 @Composable
 fun SubjectPageRoute(
@@ -53,8 +57,14 @@ fun SubjectPageRoute(
     val baseState by viewModel.collectAsState()
     val pagingItems = viewModel.subjects.collectAsLazyPagingItems()
 
-    viewModel.collectBaseSideEffect {
+    viewModel.collectBaseSideEffect { }
 
+    val onUiEvent = remember(onNavScreen) {
+        { event: SubjectPageEvent.UI ->
+            when (event) {
+                is SubjectPageEvent.UI.OnNavScreen -> onNavScreen(event.screen)
+            }
+        }
     }
 
     CompositionLocalProvider(LocalListSubjectParam provides param) {
@@ -64,11 +74,7 @@ fun SubjectPageRoute(
             header = header,
             headerSticky = headerSticky,
             onActionEvent = viewModel::onEvent,
-            onUiEvent = {
-                when (it) {
-                    is SubjectPageEvent.UI.OnNavScreen -> onNavScreen(it.screen)
-                }
-            }
+            onUiEvent = onUiEvent,
         )
     }
 }
@@ -133,13 +139,19 @@ private fun SubjectPageScreenContent(
             },
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            contentPadding = PaddingValues(ContentMarginGrid)
+            contentPadding = PaddingValues(ContentMarginGrid),
+            key = { item, index ->
+                if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+            },
+            contentType = { CONTENT_TYPE_SUBJECT_CARD },
         ) { item, _ ->
             SubjectCardItem(
                 modifier = Modifier.fillMaxWidth(),
                 display = item,
                 style = MaterialTheme.typography.bodyMedium,
-                onClick = { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                onClick = remember(item.subject.id, onUiEvent) {
+                    { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                }
             )
         }
     } else {
@@ -154,13 +166,19 @@ private fun SubjectPageScreenContent(
                     else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            key = { item, index ->
+                if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+            },
+            contentType = { CONTENT_TYPE_SUBJECT_LINE },
         ) { item, _ ->
             SubjectLineItem(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(ContentMargin),
                 display = item,
-                onClick = { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                onClick = remember(item.subject.id, onUiEvent) {
+                    { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                }
             )
             HorizontalDivider()
         }

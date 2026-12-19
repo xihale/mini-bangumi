@@ -1,6 +1,5 @@
 package com.xiaoyv.bangumi.features.mono.detail.page
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +62,7 @@ private const val ItemCollab = "KeyCollab"
 private const val ItemTitleCollab = "KeyTitleCollab"
 private const val ItemIndex = "ItemIndex"
 private const val ItemTitleComment = "TitleComment"
+private const val ItemComment = "KeyComment"
 private const val ItemTitleCharacterSubject = "KeyTitleCharacterSubject"
 private const val ItemTitlePersonCharacter = "KeyTitlePersonCharacter"
 private const val ItemNoMore = "KeyNoMore"
@@ -158,9 +158,7 @@ fun MonoDetailMainScreen(
             }
             itemKey(ItemCollab) {
                 LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
+                    modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = ContentMargin),
                     horizontalArrangement = Arrangement.spacedBy(ContentMargin)
                 ) {
@@ -199,7 +197,11 @@ fun MonoDetailMainScreen(
                     title = stringResource(Res.string.global_spit_out),
                 )
             }
-            itemsIndexed(state.comments) { index, item ->
+            itemsIndexed(
+                items = state.comments,
+                key = { index, item -> if (item.id != 0L) item.id else "comment_$index" },
+                contentType = { _, _ -> ItemComment },
+            ) { index, item ->
                 CommentReplyItem(
                     modifier = Modifier.fillMaxWidth(),
                     item = item,
@@ -297,9 +299,7 @@ private fun MonoDetailIndexList(
         }
     ) {
         LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {

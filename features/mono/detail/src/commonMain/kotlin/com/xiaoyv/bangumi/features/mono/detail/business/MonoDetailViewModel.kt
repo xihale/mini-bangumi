@@ -192,6 +192,7 @@ class MonoDetailViewModel(
 
                 // 更新
                 personalStateStore.emitMonoUpdated(args.id, state.data.mono.copy(collectedAt = if (it) System.currentTimeMillis() else 0))
+                personalStateStore.emitMonoBookmarkChanged(args.id, it)
             }
     }
 

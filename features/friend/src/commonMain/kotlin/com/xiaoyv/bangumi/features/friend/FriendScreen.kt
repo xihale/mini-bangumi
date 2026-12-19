@@ -118,6 +118,8 @@ private fun FriendScreenPage(
         state = rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
+        key = { item, index -> item.user.username.ifBlank { "uid_${item.user.id}_$index" } },
+        contentType = { CONTENT_TYPE_FRIEND_ITEM },
     ) { item, index ->
         FriendScreenItem(
             item = item,
