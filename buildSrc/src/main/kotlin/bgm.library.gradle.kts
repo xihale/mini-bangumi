@@ -86,6 +86,7 @@ kotlin {
             implementation(libs.cryptohash)
 
             implementation(libs.ksoup)
+            implementation(libs.ksoup.html)
 
             implementation(libs.tinypinyin.core)
 
