@@ -65,8 +65,8 @@ interface UserRepository {
 
     suspend fun fetchUserCollectionSubject(
         username: String,
-        @SubjectType subjectType: Int = 0,
-        @CollectionType type: Int = 0,
+        @SubjectType subjectType: Int = SubjectType.UNKNOWN,
+        @CollectionType type: Int = CollectionType.UNKNOWN,
         offset: Int = 0,
         limit: Int = 20,
     ): Result<List<ComposeSubjectRelation>>

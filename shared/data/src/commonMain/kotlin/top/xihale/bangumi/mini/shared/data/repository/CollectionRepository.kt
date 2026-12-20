@@ -13,8 +13,8 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingCon
 interface CollectionRepository {
 
     fun fetchMyCollectionSubjectPager(
-        @SubjectType subjectType: Int = 0,
-        @CollectionType type: Int = 0,
+        @SubjectType subjectType: Int = SubjectType.UNKNOWN,
+        @CollectionType type: Int = CollectionType.UNKNOWN,
         fetchEpisode: Boolean = false,
     ): MemoryPagingController<ComposeSubject, Long>
 

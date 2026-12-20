@@ -47,6 +47,34 @@ data class SubjectSearchBody(
         @SerialName("type") val type: SerializeList<Int>? = null,
         @SerialName("tags") val tags: SerializeList<String>? = null,
     ) {
+        /**
+         * 判断当前搜索筛选对象是否包含任意有效过滤条件。
+         */
+        val hasActiveFilters: Boolean
+            get() = !date.isNullOrEmpty() ||
+                !metaTags.isNullOrEmpty() ||
+                !nsfw ||
+                !rank.isNullOrEmpty() ||
+                !rating.isNullOrEmpty() ||
+                !type.isNullOrEmpty() ||
+                !tags.isNullOrEmpty()
+
+        /**
+         * 统计当前启用的筛选维度数量，用于 UI 展示筛选计数角标。
+         */
+        val activeFilterCount: Int
+            get() {
+                var count = 0
+                if (!date.isNullOrEmpty()) count++
+                count += metaTags?.size ?: 0
+                if (!nsfw) count++
+                if (!rank.isNullOrEmpty()) count++
+                if (!rating.isNullOrEmpty()) count++
+                if (!type.isNullOrEmpty()) count++
+                count += tags?.size ?: 0
+                return count
+            }
+
         companion object Companion {
             val Empty = SubjectSearchFilter()
         }
