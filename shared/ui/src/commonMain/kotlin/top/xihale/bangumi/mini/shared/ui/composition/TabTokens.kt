@@ -74,6 +74,7 @@ import top.xihale.bangumi.mini.core_resource.resources.search_sort_relation
 import top.xihale.bangumi.mini.core_resource.resources.settings_indication_fade
 import top.xihale.bangumi.mini.core_resource.resources.settings_indication_none
 import top.xihale.bangumi.mini.core_resource.resources.settings_indication_ripped
+import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_expand
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_fade
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_none
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_slide
@@ -457,6 +458,7 @@ object TabTokens {
     )
 
     val settingNavigationAnimationItems = persistentListOf(
+        ComposeTextTab(SettingNavigationAnimation.CONTAINER_TRANSFORM, Res.string.settings_navigation_animation_expand),
         ComposeTextTab(SettingNavigationAnimation.NONE, Res.string.settings_navigation_animation_none),
         ComposeTextTab(SettingNavigationAnimation.FADE, Res.string.settings_navigation_animation_fade),
         ComposeTextTab(SettingNavigationAnimation.SLIDE, Res.string.settings_navigation_animation_slide),

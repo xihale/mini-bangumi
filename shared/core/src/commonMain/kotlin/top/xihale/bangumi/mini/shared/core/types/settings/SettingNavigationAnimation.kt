@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.shared.core.types.settings
 
 import androidx.annotation.IntDef
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_expand
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_fade
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_none
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation_slide
@@ -34,7 +35,7 @@ annotation class SettingNavigationAnimation {
         fun string(@SettingNavigationAnimation theme: Int) = when (theme) {
             FADE -> Res.string.settings_navigation_animation_fade
             SLIDE -> Res.string.settings_navigation_animation_slide
-            CONTAINER_TRANSFORM -> Res.string.settings_navigation_animation_fade
+            CONTAINER_TRANSFORM -> Res.string.settings_navigation_animation_expand
             else -> Res.string.settings_navigation_animation_none
         }
 

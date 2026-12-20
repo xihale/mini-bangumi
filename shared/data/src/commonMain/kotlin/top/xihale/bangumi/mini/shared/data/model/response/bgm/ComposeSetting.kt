@@ -40,7 +40,7 @@ data class ComposeSetting(
         val indication: Int = SettingIndication.RIPPLE,
 
         @field:SettingNavigationAnimation
-        @SerialName("navigationAnimation") val navigationAnimation: Int = SettingNavigationAnimation.SLIDE,
+        @SerialName("navigationAnimation") val navigationAnimation: Int = SettingNavigationAnimation.CONTAINER_TRANSFORM,
 
         @SerialName("timeMachineGridLimit") val timeMachineGridLimit: Int = 10,
     ) {
