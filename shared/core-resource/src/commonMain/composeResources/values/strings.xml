@@ -1207,4 +1207,5 @@
     <string name="zen_nsfw_filter">敏感内容</string>
     <string name="zen_date_sort_note">含标签筛选时按匹配度排序</string>
     <string name="zen_quick_collect">快捷收藏</string>
+    <string name="zen_filter_series">仅看系列</string>
 </resources>

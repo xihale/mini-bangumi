@@ -65,6 +65,7 @@ import top.xihale.bangumi.mini.core_resource.resources.type_path_browser
 import top.xihale.bangumi.mini.core_resource.resources.zen_date_sort_note
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_series
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_score
@@ -780,12 +781,14 @@ private fun rememberBrowserActiveFilters(
     val nsfwLabel = stringResource(Res.string.zen_nsfw_filter)
     val publicTagLabel = stringResource(Res.string.search_filter_public_tag_title)
     val userTagLabel = stringResource(Res.string.search_filter_tag_title)
+    val seriesLabel = stringResource(Res.string.zen_filter_series)
 
     return remember(
         body,
         allDateLabel,
         catPrefix,
         bookLabel,
+        seriesLabel,
         rankPrefix,
         scorePrefix,
         nsfwLabel,
@@ -800,7 +803,7 @@ private fun rememberBrowserActiveFilters(
                 add(ComposeZenActiveFilter(FILTER_KEY_CAT, "$catPrefix ${body.cat}"))
             }
             if (body.series) {
-                add(ComposeZenActiveFilter(FILTER_KEY_SERIES, "$bookLabel · series"))
+                add(ComposeZenActiveFilter(FILTER_KEY_SERIES, "$bookLabel · $seriesLabel"))
             }
             if (!body.tagsCat.isNullOrBlank()) {
                 val label = if (body.tagsCat == SubjectTagsCategory.META) publicTagLabel else userTagLabel

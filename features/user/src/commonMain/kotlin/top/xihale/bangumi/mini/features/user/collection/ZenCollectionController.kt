@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.user.collection
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
@@ -70,12 +71,16 @@ class ZenCollectionController(
      * @param preferences 待落盘的偏好对象。
      */
     suspend fun savePreferences(preferences: ComposeCollectionDisplayPreferences) {
-        runCatching {
+        try {
             multiLevelCache.putJson(
                 key = prefsCacheKey,
                 value = preferences,
                 options = prefsCacheOptions,
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // 偏好持久化失败不阻断交互
         }
     }
 

@@ -108,7 +108,7 @@ private fun GalleryScreenContent(
     onUiEvent: (GalleryEvent.UI) -> Unit,
     onActionEvent: (GalleryEvent.Action) -> Unit,
 ) {
-    val originalUrls = remember(state.images) { state.images.map { it.original } }
+    val originalUrls = remember(state.images) { state.images.map { it.original.ifBlank { it.image } } }
 
     LazyVerticalStaggeredGrid(
         modifier = Modifier.fillMaxSize(),
