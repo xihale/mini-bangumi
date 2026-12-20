@@ -57,7 +57,6 @@ import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolve
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverViewModel
 import top.xihale.bangumi.mini.shared.core.utils.formatAgo
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
@@ -136,53 +135,45 @@ fun SettingsDnsResolverScreen(
             )
         },
     ) { paddingValues ->
-        PullToRefreshBox(
-            isRefreshing = false,
-            onRefresh = onRefresh,
-            enabled = !state.isResolving,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                DnsActionsSection(
-                    state = state,
-                    onRefresh = onRefresh,
-                    onResetToDns = onResetToDns,
+            DnsActionsSection(
+                state = state,
+                onRefresh = onRefresh,
+                onResetToDns = onResetToDns,
+            )
+
+            if (cloudflareNodes.isNotEmpty()) {
+                DnsNodeGroupSection(
+                    title = stringResource(Res.string.splash_cf_nodes_section),
+                    summary = state.cfBestSummary.takeIf { it.isNotBlank() },
+                    nodes = cloudflareNodes,
                 )
-
-                if (cloudflareNodes.isNotEmpty()) {
-                    DnsNodeGroupSection(
-                        title = stringResource(Res.string.splash_cf_nodes_section),
-                        summary = state.cfBestSummary.takeIf { it.isNotBlank() },
-                        nodes = cloudflareNodes,
-                    )
-                }
-
-                if (otherNodes.isNotEmpty()) {
-                    DnsNodeGroupSection(
-                        title = stringResource(Res.string.splash_other_nodes_section),
-                        summary = null,
-                        nodes = otherNodes,
-                    )
-                }
-
-                Text(
-                    modifier = Modifier.padding(
-                        horizontal = ContentMargin,
-                        vertical = ContentMargin,
-                    ),
-                    text = stringResource(Res.string.settings_proxy_bypass_tip),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Spacer(Modifier.height(ContentMargin))
             }
+
+            if (otherNodes.isNotEmpty()) {
+                DnsNodeGroupSection(
+                    title = stringResource(Res.string.splash_other_nodes_section),
+                    summary = null,
+                    nodes = otherNodes,
+                )
+            }
+
+            Text(
+                modifier = Modifier.padding(
+                    horizontal = ContentMargin,
+                    vertical = ContentMargin,
+                ),
+                text = stringResource(Res.string.settings_proxy_bypass_tip),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(ContentMargin))
         }
     }
 }
