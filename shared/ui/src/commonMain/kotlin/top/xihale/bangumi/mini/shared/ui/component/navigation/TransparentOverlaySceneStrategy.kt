@@ -54,21 +54,30 @@ class TransparentOverlaySceneStrategy<T : Any> : SceneStrategy<T> {
         if (lastEntry.metadata[OVERLAY_KEY] != true) return null
 
         val previousEntries = entries.dropLast(1)
+        val animateVisibility = lastEntry.metadata[ANIMATE_VISIBILITY_KEY] as? Boolean ?: true
         return TransparentOverlayScene(
             key = lastEntry.contentKey,
             entry = lastEntry,
             previousEntries = previousEntries,
             overlaidEntries = previousEntries,
+            animateVisibility = animateVisibility,
         )
     }
 
     companion object {
         private const val OVERLAY_KEY = "transparent_overlay"
+        private const val ANIMATE_VISIBILITY_KEY = "transparent_overlay_animate_visibility"
 
         /**
          * 生成启用透明覆盖层渲染策略的路由元数据。
+         *
+         * @param animateVisibility 是否由场景自动执行整体透明度淡入淡出；
+         * 当覆盖页自行管理原位展开与背景遮罩动画（如 `PreviewMain`）时应设为 `false`。
          */
-        fun overlay(): Map<String, Any> = mapOf(OVERLAY_KEY to true)
+        fun overlay(animateVisibility: Boolean = true): Map<String, Any> = mapOf(
+            OVERLAY_KEY to true,
+            ANIMATE_VISIBILITY_KEY to animateVisibility,
+        )
     }
 }
 
@@ -79,16 +88,18 @@ class TransparentOverlaySceneStrategy<T : Any> : SceneStrategy<T> {
  * @param entry 当前覆盖层页面条目。
  * @param previousEntries 回退时恢复的页面列表。
  * @param overlaidEntries 保持在底层渲染的页面列表。
+ * @param animateVisibility 是否由覆盖层容器执行默认淡入淡出。
  */
 private class TransparentOverlayScene<T : Any>(
     override val key: Any,
     private val entry: NavEntry<T>,
     override val previousEntries: List<NavEntry<T>>,
     override val overlaidEntries: List<NavEntry<T>>,
+    private val animateVisibility: Boolean,
 ) : OverlayScene<T> {
     override val entries: List<NavEntry<T>> = listOf(entry)
 
-    private val visibility = Animatable(0f)
+    private val visibility = Animatable(if (animateVisibility) 0f else 1f)
     private val dismissController = OverlayDismissController()
     @kotlin.concurrent.Volatile
     private var effectsSpec: FiniteAnimationSpec<Float> = spring()
@@ -96,15 +107,17 @@ private class TransparentOverlayScene<T : Any>(
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override val content: @Composable () -> Unit = {
         effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        LaunchedEffect(Unit) {
-            visibility.animateTo(targetValue = 1f, animationSpec = effectsSpec)
+        if (animateVisibility) {
+            LaunchedEffect(Unit) {
+                visibility.animateTo(targetValue = 1f, animationSpec = effectsSpec)
+            }
         }
 
         CompositionLocalProvider(LocalOverlayDismissController provides dismissController) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = visibility.value },
+                    .graphicsLayer { alpha = if (animateVisibility) visibility.value else 1f },
             ) {
                 entry.Content()
             }
@@ -112,7 +125,7 @@ private class TransparentOverlayScene<T : Any>(
     }
 
     override suspend fun onRemove() {
-        if (!dismissController.alreadyDismissed) {
+        if (animateVisibility && !dismissController.alreadyDismissed) {
             visibility.animateTo(targetValue = 0f, animationSpec = effectsSpec)
         }
     }
@@ -123,7 +136,8 @@ private class TransparentOverlayScene<T : Any>(
         return key == other.key &&
             entry == other.entry &&
             previousEntries == other.previousEntries &&
-            overlaidEntries == other.overlaidEntries
+            overlaidEntries == other.overlaidEntries &&
+            animateVisibility == other.animateVisibility
     }
 
     override fun hashCode(): Int {
@@ -131,6 +145,7 @@ private class TransparentOverlayScene<T : Any>(
         result = 31 * result + entry.hashCode()
         result = 31 * result + previousEntries.hashCode()
         result = 31 * result + overlaidEntries.hashCode()
+        result = 31 * result + animateVisibility.hashCode()
         return result
     }
 }

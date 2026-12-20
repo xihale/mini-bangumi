@@ -1,5 +1,8 @@
 package top.xihale.bangumi.mini.shared.ui.component.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
@@ -11,9 +14,11 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
@@ -28,15 +33,21 @@ private val LocalKoinEntryProvider = staticCompositionLocalOf<((NavKey) -> NavEn
 /**
  * 应用顶层页面导航宿主。
  *
+ * 使用 [SharedTransitionLayout] 包裹顶层 [NavDisplay]，并注入 [LocalSharedTransitionScope]、
+ * [LocalRootAnimatedContentScope] 与 [LocalContainerTransformEnabled]，
+ * 使主页面内嵌 [PagerNavHost] 中的列表卡片也能直接与顶层详情页执行共享元素容器展开。
+ *
  * @param navigator 全局导航控制器。
  * @param modifier 外部修饰符。
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ScreenNavHost(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
     val navigationAnimation = currentSettings().ui.navigationAnimation
+    val containerTransformEnabled = SettingNavigationAnimation.isContainerTransform(navigationAnimation)
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
     val transparentOverlayStrategy = remember { TransparentOverlaySceneStrategy<NavKey>() }
     val sceneStrategies = remember(transparentOverlayStrategy, listDetailStrategy) {
@@ -44,13 +55,26 @@ fun ScreenNavHost(
     }
     val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    val entryDecorators = remember(saveableDecorator, viewModelDecorator) {
-        listOf(saveableDecorator, viewModelDecorator)
+    val rootAnimatedScopeDecorator = remember {
+        NavEntryDecorator<NavKey> { entry ->
+            val rootScope = if (LocalOverlayDismissController.current != null) {
+                null
+            } else {
+                LocalNavAnimatedContentScope.current
+            }
+            CompositionLocalProvider(LocalRootAnimatedContentScope provides rootScope) {
+                entry.Content()
+            }
+        }
+    }
+    val entryDecorators = remember(rootAnimatedScopeDecorator, saveableDecorator, viewModelDecorator) {
+        listOf(rootAnimatedScopeDecorator, saveableDecorator, viewModelDecorator)
     }
     val entryProvider = rememberKoinEntryProvider()
     val onBack: () -> Unit = remember(navigator) { { navigator.goBack() } }
     val transitionSpec = remember(navigationAnimation) {
         when (navigationAnimation) {
+            SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.transitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.transitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.transitionSpec
             else -> EmptyNavTransitions.transitionSpec
@@ -58,6 +82,7 @@ fun ScreenNavHost(
     }
     val popTransitionSpec = remember(navigationAnimation) {
         when (navigationAnimation) {
+            SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.popTransitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.popTransitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.popTransitionSpec
             else -> EmptyNavTransitions.popTransitionSpec
@@ -65,24 +90,32 @@ fun ScreenNavHost(
     }
     val predictivePopTransitionSpec = remember(navigationAnimation) {
         when (navigationAnimation) {
+            SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.predictivePopTransitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.predictivePopTransitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.predictivePopTransitionSpec
             else -> EmptyNavTransitions.predictivePopTransitionSpec
         }
     }
 
-    CompositionLocalProvider(LocalKoinEntryProvider provides entryProvider) {
-        NavDisplay(
-            modifier = modifier,
-            onBack = onBack,
-            backStack = navigator.backStack,
-            entryDecorators = entryDecorators,
-            entryProvider = entryProvider,
-            sceneStrategies = sceneStrategies,
-            transitionSpec = transitionSpec,
-            popTransitionSpec = popTransitionSpec,
-            predictivePopTransitionSpec = predictivePopTransitionSpec,
-        )
+    SharedTransitionLayout(modifier = modifier) {
+        CompositionLocalProvider(
+            LocalKoinEntryProvider provides entryProvider,
+            LocalSharedTransitionScope provides this,
+            LocalContainerTransformEnabled provides containerTransformEnabled,
+        ) {
+            NavDisplay(
+                modifier = Modifier.fillMaxSize(),
+                onBack = onBack,
+                backStack = navigator.backStack,
+                entryDecorators = entryDecorators,
+                entryProvider = entryProvider,
+                sceneStrategies = sceneStrategies,
+                sharedTransitionScope = this,
+                transitionSpec = transitionSpec,
+                popTransitionSpec = popTransitionSpec,
+                predictivePopTransitionSpec = predictivePopTransitionSpec,
+            )
+        }
     }
 }
 

@@ -144,7 +144,9 @@ private fun GalleryPictureItem(
             modifier = Modifier
                 .matchParentSize()
                 .background(item.uiColor),
-            model = item.image
+            model = item.image,
+            sharedBoundsKey = item.original.ifBlank { item.image },
+            trackImageSource = true,
         )
 
         Text(

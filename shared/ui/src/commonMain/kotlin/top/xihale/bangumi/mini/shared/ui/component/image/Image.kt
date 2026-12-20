@@ -53,6 +53,8 @@ import coil3.request.ImageRequest
 import top.xihale.bangumi.mini.shared.core.utils.KotlinThumbHash
 import top.xihale.bangumi.mini.shared.core.utils.noNull
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.trackSharedSourceBounds
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.rgbaToImageBitmap
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -79,6 +81,19 @@ fun produceThumbHashImage(key: Any?): ImageBitmap? {
 }
 
 /**
+ * 根据图片数据源生成与 Coil3 内存缓存对齐的缓存键。
+ *
+ * 用于 [StateImage] 与 `PreviewMainScreen` 共享缩略图内存缓存，确保展开首帧无黑屏闪烁。
+ *
+ * @param model 图片数据源（通常为 URL 字符串或 [ImageRequest]）。
+ */
+fun resolveImageMemoryCacheKey(model: Any?): String? = when (model) {
+    is String -> model.trim().takeIf { it.isNotEmpty() }
+    is ImageRequest -> model.memoryCacheKey ?: (model.data as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    else -> null
+}
+
+/**
  * 通用异步图片组件。
  *
  * 默认使用非子组合的 [AsyncImage] 配合纯色占位图，避免在列表/网格中触发嵌套 `SubcomposeLayout`。
@@ -99,6 +114,9 @@ fun produceThumbHashImage(key: Any?): ImageBitmap? {
  * @param clipToBounds 是否裁剪到边界
  * @param containerColor 占位与背景色
  * @param placeholderMemoryCacheKey 可选的占位内存缓存 Key（用于从列表缩略图无缝过渡到大图）
+ * @param sharedBoundsKey 可选的覆盖层原位展开源键（当列表缩略图与预览大图 URL 不同时传入大图 URL）
+ * @param trackImageSource 是否向全局边界注册表登记当前图片在根窗口的位置与内存缓存键
+ * @param sourceCornerRadius 登记源边界时附带的视觉圆角（默认 `0.dp`）
  */
 @Composable
 fun StateImage(
@@ -117,23 +135,48 @@ fun StateImage(
     clipToBounds: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     placeholderMemoryCacheKey: String? = null,
+    sharedBoundsKey: String? = null,
+    trackImageSource: Boolean = false,
+    sourceCornerRadius: Dp = 0.dp,
 ) {
     val platformContext = LocalPlatformContext.current
-    val requestModel = remember(model, placeholderMemoryCacheKey, platformContext) {
-        if (placeholderMemoryCacheKey.isNullOrBlank()) {
+    val shouldTrackSource = trackImageSource || !sharedBoundsKey.isNullOrBlank()
+    val resolvedCacheKey = remember(model) { resolveImageMemoryCacheKey(model) }
+    val resolvedBoundsKey = remember(sharedBoundsKey, resolvedCacheKey, shouldTrackSource) {
+        if (!shouldTrackSource) {
+            null
+        } else {
+            val rawKey = sharedBoundsKey?.takeIf { it.isNotBlank() } ?: resolvedCacheKey
+            rawKey?.let { SharedTransitionKeys.imageUrl(it) }
+        }
+    }
+    val requestModel = remember(model, placeholderMemoryCacheKey, resolvedCacheKey, shouldTrackSource, platformContext) {
+        val needPlaceholder = !placeholderMemoryCacheKey.isNullOrBlank()
+        val needMemoryKey = shouldTrackSource && !resolvedCacheKey.isNullOrBlank()
+        if (!needPlaceholder && !needMemoryKey) {
             model
         } else if (model is ImageRequest) {
-            model.newBuilder()
-                .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                .build()
+            model.newBuilder().apply {
+                if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                if (needMemoryKey && model.memoryCacheKey.isNullOrBlank()) memoryCacheKey(resolvedCacheKey)
+            }.build()
         } else {
             ImageRequest.Builder(platformContext)
                 .data(model)
-                .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                .apply {
+                    if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                    if (needMemoryKey) memoryCacheKey(resolvedCacheKey)
+                }
                 .build()
         }
     }
     val imageModifier = modifier
+        .trackSharedSourceBounds(
+            key = resolvedBoundsKey,
+            cornerRadius = sourceCornerRadius,
+            memoryCacheKey = resolvedCacheKey,
+            enabled = shouldTrackSource,
+        )
         .fillMaxSize()
         .clip(shape)
         .let { if (border != null) it.border(border, shape) else it }

@@ -1,0 +1,358 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
+package top.xihale.bangumi.mini.shared.ui.component.navigation
+
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * 容器展开 / 共享元素转场默认时长（毫秒）。
+ */
+const val CONTAINER_TRANSFORM_DURATION_MS: Int = 350
+
+/**
+ * 克制平滑的缓动曲线（无明显回弹过冲，符合 Material 3 Emphasized 标准）。
+ */
+val ZenTransformEasing: CubicBezierEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * 共享元素边界变形规格：350ms 平滑缓动，避免生硬弹跳。
+ */
+val ZenBoundsTransform: BoundsTransform = BoundsTransform { _, _ ->
+    tween(
+        durationMillis = CONTAINER_TRANSFORM_DURATION_MS,
+        easing = ZenTransformEasing,
+    )
+}
+
+/**
+ * 顶层 [SharedTransitionScope] 组合局部提供者；在预览或未包裹容器时为 `null`。
+ */
+val LocalSharedTransitionScope: ProvidableCompositionLocal<SharedTransitionScope?> =
+    staticCompositionLocalOf { null }
+
+/**
+ * 顶层 [ScreenNavHost] 对应的 [AnimatedContentScope]。
+ *
+ * 用于解决 `MainScreen` 内嵌 `PagerNavHost` 覆盖 `LocalNavAnimatedContentScope` 的问题，
+ * 确保主页面各 Tab 内的列表卡片仍能与顶层详情页执行共享元素转场。
+ */
+val LocalRootAnimatedContentScope: ProvidableCompositionLocal<AnimatedContentScope?> =
+    staticCompositionLocalOf { null }
+
+/**
+ * 当前是否启用容器展开 / 共享元素转场模式。
+ */
+val LocalContainerTransformEnabled: ProvidableCompositionLocal<Boolean> =
+    staticCompositionLocalOf { false }
+
+/**
+ * 共享元素源边界注册表组合局部提供者，默认指向全局内存注册表 [SharedBoundsRegistry.Global]。
+ */
+val LocalSharedBoundsRegistry: ProvidableCompositionLocal<SharedBoundsRegistry> =
+    staticCompositionLocalOf { SharedBoundsRegistry.Global }
+
+/**
+ * 强类型共享元素转场键，支持按业务命名空间与来源标签隔离，避免多列表同时存在相同条目时键冲突。
+ *
+ * @param namespace 业务命名空间（如 `subject_card`、`mono_avatar`）。
+ * @param id 业务实体唯一标识。
+ * @param originTag 可选来源标签，用于区分同一实体在不同列表中的实例。
+ */
+@Immutable
+data class SharedTransitionKey(
+    val namespace: String,
+    val id: String,
+    val originTag: String = "",
+)
+
+/**
+ * 统一的共享元素转场键工厂。
+ */
+object SharedTransitionKeys {
+
+    /**
+     * 生成条目卡片容器转场键。
+     *
+     * @param subjectId 条目 ID。
+     * @param originTag 可选来源前缀，用于多列表隔离。
+     */
+    fun subjectCard(subjectId: Long, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "subject_card", id = subjectId.toString(), originTag = originTag)
+
+    /**
+     * 生成条目封面图片共享元素键。
+     *
+     * @param subjectId 条目 ID。
+     * @param originTag 可选来源前缀，用于多列表隔离。
+     */
+    fun subjectCover(subjectId: Long, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "subject_cover", id = subjectId.toString(), originTag = originTag)
+
+    /**
+     * 生成人物/角色卡片容器转场键。
+     *
+     * @param id 人物或角色 ID。
+     * @param type 人物类型标识。
+     * @param originTag 可选来源前缀。
+     */
+    fun monoCard(id: Long, type: String, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "mono_card", id = "${type}_$id", originTag = originTag)
+
+    /**
+     * 生成人物/角色头像共享元素键。
+     *
+     * @param id 人物或角色 ID。
+     * @param type 人物类型标识。
+     * @param originTag 可选来源前缀。
+     */
+    fun monoAvatar(id: Long, type: String, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "mono_avatar", id = "${type}_$id", originTag = originTag)
+
+    /**
+     * 生成目录卡片容器转场键。
+     *
+     * @param indexId 目录 ID。
+     * @param originTag 可选来源前缀。
+     */
+    fun indexCard(indexId: String, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "index_card", id = indexId, originTag = originTag)
+
+    /**
+     * 生成时间胶囊卡片容器转场键。
+     *
+     * @param timelineId 时间线条目 ID。
+     * @param originTag 可选来源前缀。
+     */
+    fun timelineCard(timelineId: Long, originTag: String = ""): SharedTransitionKey =
+        SharedTransitionKey(namespace = "timeline_card", id = timelineId.toString(), originTag = originTag)
+
+    /**
+     * 生成图片预览覆盖层使用的标准化 URL 键。
+     *
+     * @param url 图片地址。
+     */
+    fun imageUrl(url: String): String = url.trim()
+}
+
+/**
+ * 覆盖层转场使用的源缩略图几何与缓存元数据（仅存内存，不参与路由序列化）。
+ *
+ * @param boundsInRoot 缩略图在根窗口坐标系中的矩形区域。
+ * @param cornerRadiusPx 源缩略图圆角像素值。
+ * @param memoryCacheKey 源缩略图对应的 Coil3 内存缓存键，用于首帧零闪烁衔接。
+ */
+@Immutable
+data class SharedSourceBounds(
+    val boundsInRoot: Rect,
+    val cornerRadiusPx: Float = 0f,
+    val memoryCacheKey: String? = null,
+) {
+    /**
+     * 判断源矩形是否具备有效宽高，避免异常数据导致从 `(0, 0)` 跳变。
+     */
+    val isValid: Boolean
+        get() = boundsInRoot.width > 1f && boundsInRoot.height > 1f
+}
+
+/**
+ * 内存态共享源边界注册表，为 [TransparentOverlaySceneStrategy] 覆盖层页面（如 `PreviewMain`）
+ * 提供缩略图位置、圆角与内存缓存键查找能力。
+ */
+@Stable
+class SharedBoundsRegistry {
+
+    private data class Entry(
+        val ownerToken: Any,
+        val sourceBounds: SharedSourceBounds,
+    )
+
+    private val entries = mutableMapOf<String, Entry>()
+
+    /**
+     * 注册或更新指定键对应的源边界信息。
+     *
+     * @param key 标准化源边界键（通常由 [SharedTransitionKeys.imageUrl] 生成）。
+     * @param ownerToken 调用节点唯一令牌，用于释放时防止误删新注册的同名节点。
+     * @param bounds 源边界几何与缓存信息。
+     */
+    fun register(key: String, ownerToken: Any, bounds: SharedSourceBounds) {
+        if (key.isBlank() || !bounds.isValid) {
+            unregister(key, ownerToken)
+            return
+        }
+        entries[key] = Entry(ownerToken = ownerToken, sourceBounds = bounds)
+    }
+
+    /**
+     * 按节点令牌移除源边界注册项，仅当当前条目仍属于该节点时才删除。
+     *
+     * @param key 标准化源边界键。
+     * @param ownerToken 调用节点唯一令牌。
+     */
+    fun unregister(key: String, ownerToken: Any) {
+        if (key.isBlank()) return
+        val current = entries[key]
+        if (current?.ownerToken === ownerToken) {
+            entries.remove(key)
+        }
+    }
+
+    /**
+     * 查询指定键对应的有效源边界；不存在或无效时返回 `null`。
+     *
+     * @param key 标准化源边界键。
+     */
+    fun find(key: String?): SharedSourceBounds? {
+        if (key.isNullOrBlank()) return null
+        return entries[key]?.sourceBounds?.takeIf { it.isValid }
+    }
+
+    companion object {
+        /**
+         * 应用级共享内存注册表实例。
+         */
+        val Global: SharedBoundsRegistry = SharedBoundsRegistry()
+    }
+}
+
+/**
+ * 容器展开共享边界修饰符（适用于列表卡片 -> 详情页容器展开）。
+ *
+ * 当顶层 [LocalSharedTransitionScope] 或 [LocalRootAnimatedContentScope] 不存在，
+ * 或当前设置关闭了容器展开模式（或 [enabled] 为 `false`）时，自动无副作用退化为原修饰符。
+ *
+ * @param key 共享元素键，建议使用 [SharedTransitionKeys] 生成。
+ * @param shape 转场叠层期间的裁剪形状。
+ * @param enabled 是否启用当前节点的容器展开。
+ * @param boundsTransform 边界变形动画规格，默认使用 [ZenBoundsTransform]。
+ * @param zIndexInOverlay 转场叠层中的绘制层级。
+ */
+@Composable
+fun Modifier.sharedContainerBounds(
+    key: Any,
+    shape: Shape = RectangleShape,
+    enabled: Boolean = true,
+    boundsTransform: BoundsTransform = ZenBoundsTransform,
+    zIndexInOverlay: Float = 0f,
+): Modifier {
+    if (!enabled || !LocalContainerTransformEnabled.current) return this
+    val sharedScope = LocalSharedTransitionScope.current ?: return this
+    val animatedScope = LocalRootAnimatedContentScope.current ?: return this
+
+    return with(sharedScope) {
+        this@sharedContainerBounds.sharedBounds(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = animatedScope,
+            boundsTransform = boundsTransform,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+            ),
+            clipInOverlayDuringTransition = OverlayClip(shape),
+            zIndexInOverlay = zIndexInOverlay,
+        )
+    }
+}
+
+/**
+ * 封面 / 头像共享元素修饰符（适用于缩略图封面 -> 详情页封面无缝飞行缩放）。
+ *
+ * 当顶层 [LocalSharedTransitionScope] 或 [LocalRootAnimatedContentScope] 不存在，
+ * 或当前设置关闭了容器展开模式（或 [enabled] 为 `false`）时，自动无副作用退化为原修饰符。
+ *
+ * @param key 共享元素键，建议使用 [SharedTransitionKeys] 生成。
+ * @param enabled 是否启用当前节点的共享元素。
+ * @param boundsTransform 边界变形动画规格，默认使用 [ZenBoundsTransform]。
+ * @param zIndexInOverlay 转场叠层中的绘制层级，默认高于卡片容器层级。
+ */
+@Composable
+fun Modifier.sharedCoverElement(
+    key: Any,
+    enabled: Boolean = true,
+    boundsTransform: BoundsTransform = ZenBoundsTransform,
+    zIndexInOverlay: Float = 1f,
+): Modifier {
+    if (!enabled || !LocalContainerTransformEnabled.current) return this
+    val sharedScope = LocalSharedTransitionScope.current ?: return this
+    val animatedScope = LocalRootAnimatedContentScope.current ?: return this
+
+    return with(sharedScope) {
+        this@sharedCoverElement.sharedElement(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = animatedScope,
+            boundsTransform = boundsTransform,
+            zIndexInOverlay = zIndexInOverlay,
+        )
+    }
+}
+
+/**
+ * 追踪组件在根窗口中的实时布局边界并登记至 [LocalSharedBoundsRegistry]，
+ * 供 `PreviewMain` 等透明覆盖层路由执行原位展开与回弹动画。
+ *
+ * 组件离开组合树时会自动按实例令牌清理注册信息，避免内存泄漏与旧条目误删。
+ *
+ * @param key 标准化源边界键（为 `null` 或空白时跳过追踪）。
+ * @param cornerRadius 组件视觉圆角。
+ * @param memoryCacheKey 关联图片的 Coil3 内存缓存键。
+ * @param enabled 是否启用追踪。
+ */
+@Composable
+fun Modifier.trackSharedSourceBounds(
+    key: String?,
+    cornerRadius: Dp = 0.dp,
+    memoryCacheKey: String? = null,
+    enabled: Boolean = true,
+): Modifier {
+    if (!enabled || key.isNullOrBlank()) return this
+    val registry = LocalSharedBoundsRegistry.current
+    val normalizedKey = remember(key) { SharedTransitionKeys.imageUrl(key) }
+    val cornerRadiusPx = with(LocalDensity.current) { cornerRadius.toPx() }
+    val ownerToken = remember { Any() }
+
+    DisposableEffect(registry, normalizedKey, ownerToken) {
+        onDispose {
+            registry.unregister(normalizedKey, ownerToken)
+        }
+    }
+
+    return this.onGloballyPositioned { coordinates ->
+        if (!coordinates.isAttached) {
+            registry.unregister(normalizedKey, ownerToken)
+            return@onGloballyPositioned
+        }
+        val rect = coordinates.boundsInRoot()
+        registry.register(
+            key = normalizedKey,
+            ownerToken = ownerToken,
+            bounds = SharedSourceBounds(
+                boundsInRoot = rect,
+                cornerRadiusPx = cornerRadiusPx,
+                memoryCacheKey = memoryCacheKey,
+            ),
+        )
+    }
+}
