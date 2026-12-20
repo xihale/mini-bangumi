@@ -1,15 +1,10 @@
 package top.xihale.bangumi.mini.features.main.tab.profile.business
 
-import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
-import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.features.user.collection.ZenCollectionAction
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 
 /**
- * [ProfileEvent]
- *
- * @author why
- * @since 2025/1/12
+ * 个人中心 Tab 页 UI 与业务事件集合。
  */
 sealed class ProfileEvent {
     sealed class UI : ProfileEvent() {
@@ -19,8 +14,6 @@ sealed class ProfileEvent {
 
     sealed class Action : ProfileEvent() {
         data object OnRefresh : Action()
-        data class OnChangeSubjectTypeFilter(@field:SubjectType val type: Int) : Action()
-        data class OnChangeCollectionTypeFilter(@field:CollectionType val type: Int) : Action()
-        data class OnChangeCollectionSortFilter(@field:CollectionWebSortType val type: String) : Action()
+        data class OnCollectionAction(val action: ZenCollectionAction) : Action()
     }
 }
