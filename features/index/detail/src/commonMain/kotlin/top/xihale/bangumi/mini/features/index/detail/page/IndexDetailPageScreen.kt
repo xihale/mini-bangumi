@@ -35,6 +35,8 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDia
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
@@ -163,7 +165,13 @@ fun IndexPageItemContent(
     when (item.cat) {
         IndexCatType.SUBJECT -> {
             SubjectLineItem(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.subjectCard(item.subject.id),
+                        shape = MaterialTheme.shapes.small,
+                        enabled = item.subject.id > 0L,
+                    ),
                 display = ComposeSubjectRelation(subject = item.subject),
                 contentPadding = PaddingValues(ContentMargin),
                 onClick = {
@@ -176,7 +184,13 @@ fun IndexPageItemContent(
 
         IndexCatType.CHARACTER -> {
             MonoLineItem(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.monoCard(item.character.id, MonoType.CHARACTER.toString()),
+                        shape = MaterialTheme.shapes.small,
+                        enabled = item.character.id > 0L,
+                    ),
                 item = ComposeMonoDisplay(
                     type = MonoType.CHARACTER,
                     info = ComposeMonoInfo(mono = item.character)
@@ -190,7 +204,13 @@ fun IndexPageItemContent(
 
         IndexCatType.PERSON -> {
             MonoLineItem(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.monoCard(item.person.id, MonoType.PERSON.toString()),
+                        shape = MaterialTheme.shapes.small,
+                        enabled = item.person.id > 0L,
+                    ),
                 item = ComposeMonoDisplay(
                     type = MonoType.PERSON,
                     info = ComposeMonoInfo(mono = item.person)

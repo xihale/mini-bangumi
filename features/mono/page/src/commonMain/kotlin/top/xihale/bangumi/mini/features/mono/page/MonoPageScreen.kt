@@ -29,6 +29,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
@@ -167,7 +169,13 @@ private fun MonoPageLineLayout(
         },
     ) { item, index ->
         MonoLineItem(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sharedContainerBounds(
+                    key = SharedTransitionKeys.monoCard(item.id, item.type.toString()),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = item.id > 0L,
+                ),
             item = item,
             onClick = onItemClick
         )
@@ -226,7 +234,13 @@ private fun MonoPageGridLayout(
         },
     ) { item, index ->
         MonoCardItem(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sharedContainerBounds(
+                    key = SharedTransitionKeys.monoCard(item.id, item.type.toString()),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = item.id > 0L,
+                ),
             item = item,
             onClick = onItemClick
         )

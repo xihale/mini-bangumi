@@ -84,6 +84,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionH
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectCardRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
@@ -148,7 +151,14 @@ private fun MonoDetailScreen(
     }
 
     BgmCollapsingScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.monoCard(uiState.data.id, uiState.data.type.toString()),
+                shape = MaterialTheme.shapes.small,
+                enabled = uiState.data.id > 0L,
+            )
+            .background(MaterialTheme.colorScheme.surface),
         collapsingState = collapsingState,
         topBar = { progressProvider ->
             val surfaceColor = MaterialTheme.colorScheme.surface
@@ -322,11 +332,18 @@ private fun MonoDetailScreenHeader(
                         )
                         .fillMaxHeight()
                         .aspectRatio(3 / 4f)
+                        .sharedCoverElement(
+                            key = SharedTransitionKeys.monoAvatar(state.id, state.type.toString()),
+                            enabled = state.id > 0L,
+                        )
                         .clickable { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.mono.images.displayOriginalUrl))) },
                     shape = MaterialTheme.shapes.small,
                     model = state.mono.images.displayMediumImage,
                     alignment = Alignment.TopCenter,
-                    contentDescription = stringResource(Res.string.global_image)
+                    contentDescription = stringResource(Res.string.global_image),
+                    sharedBoundsKey = state.mono.images.displayOriginalUrl,
+                    trackImageSource = true,
+                    sourceCornerRadius = 8.dp,
                 )
 
                 Column(

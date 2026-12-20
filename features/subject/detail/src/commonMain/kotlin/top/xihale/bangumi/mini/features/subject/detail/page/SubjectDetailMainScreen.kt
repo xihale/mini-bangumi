@@ -87,6 +87,8 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDia
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.box.MaxHeightFadeBox
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalHalfBlackToTransparent
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.component.space.LayoutGridWidth
@@ -484,6 +486,7 @@ private fun SubjectDetailPreview(
                 contentType = { _, _ -> "Photo" },
             ) { index, item ->
                 val thumbImage = item.image.small ?: item.displayNormalImage
+                val largeImageUrl = item.displayLargeImage.url.orEmpty()
                 StateImage(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -501,6 +504,9 @@ private fun SubjectDetailPreview(
                         },
                     model = thumbImage.url,
                     shape = MaterialTheme.shapes.small,
+                    sharedBoundsKey = largeImageUrl,
+                    trackImageSource = true,
+                    sourceCornerRadius = 8.dp,
                 )
             }
         }
@@ -710,7 +716,13 @@ private fun SubjectDetailCharacter(
 
             items.fastForEach {
                 MonoCardItem(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.monoCard(it.id, it.type.toString()),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = it.id > 0L,
+                        ),
                     item = it,
                     onClick = { id, type ->
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
@@ -743,7 +755,13 @@ private fun SubjectDetailRelated(
         ) {
             items(state.related, key = { it.subject.id }, contentType = { "Subject" }) {
                 SubjectCardItem(
-                    modifier = Modifier.width(LayoutGridWidth),
+                    modifier = Modifier
+                        .width(LayoutGridWidth)
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.subjectCard(it.subject.id),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = it.subject.id > 0L && it.subject.id != state.id,
+                        ),
                     display = it,
                     maxLine = 1,
                     onClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
@@ -782,7 +800,12 @@ private fun SubjectDetailIndexList(
                 IndexCardItem(
                     modifier = Modifier
                         .width(180.dp)
-                        .fillParentMaxHeight(),
+                        .fillParentMaxHeight()
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.indexCard(it.id.toString()),
+                            shape = MaterialTheme.shapes.medium,
+                            enabled = it.id > 0L,
+                        ),
                     item = it,
                     onClick = {
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.IndexDetail(it.id)))

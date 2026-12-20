@@ -98,6 +98,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateEmptyLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -224,7 +226,17 @@ private fun IndexDetailScreen(
         onConfirm = { onActionEvent(IndexDetailEvent.Action.OnDeleteIndex) },
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val indexId = uiState.data.id.takeIf { it > 0L } ?: uiState.data.index.id
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.indexCard(indexId.toString()),
+                shape = MaterialTheme.shapes.medium,
+                enabled = indexId > 0L,
+            )
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
         BgmCollapsingScaffold(
             modifier = Modifier.fillMaxSize(),
             collapsingState = collapsingState,
