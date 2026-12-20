@@ -101,9 +101,14 @@ class CollectionRepositoryImpl(
         updateSubjectProgress(subjectId, param = update)
     }
 
-    override suspend fun submitRemoveSubjectCollection(subjectId: Long): Result<Unit> = client.requestWebApi(disableRedirect = true) {
+    override suspend fun submitRemoveSubjectCollection(subjectId: Long): Result<Unit> = client.requestWebApi<Unit>(disableRedirect = true) {
         // TODO API有问题，暂时用WEB代替
         submitCollectionSubjectRemove(subjectId, formHash = preferenceStore.userInfo.formHash)
+    }.onSuccess {
+        val username = preferenceStore.userInfo.username
+        if (username.isNotBlank()) {
+            subjectRepository.removeItemFromCollectionSnapshots(username = username, subjectId = subjectId)
+        }
     }
 
     suspend fun fetchMyCollectionSubject(

@@ -4,16 +4,19 @@ import androidx.paging.PagingConfig
 import io.ktor.http.HttpStatusCode
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.libnative.System
+import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebPath
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PersonType
-import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
+import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.SubjectWebPath
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CachePolicy
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTagType
@@ -25,7 +28,12 @@ import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
+import top.xihale.bangumi.mini.shared.data.cache.getJson
+import top.xihale.bangumi.mini.shared.data.cache.putJson
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.model.collection.CollectionFilterEngine
+import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionQuery
+import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LikeCommentParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
@@ -38,6 +46,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.transform
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
@@ -54,7 +63,7 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPag
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.createMultiLevelPagingCacheAdapter
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -86,8 +95,8 @@ class SubjectRepositoryImpl(
     private val singleFlight = SingleFlight()
     private val paradeMissingMutex = Mutex()
     private val paradeMissingUntil = mutableMapOf<Long, Long>()
-    private val sortedCollectionCacheMutex = Mutex()
-    private val sortedCollectionCache = mutableMapOf<SortedCollectionCacheKey, List<ComposeSubjectRelation>>()
+    private val collectionSnapshotMutex = Mutex()
+    private val collectionSnapshotCache = mutableMapOf<CollectionSnapshotCacheKey, ComposeCollectionSnapshot>()
 
     private fun createMyCollectionCacheAdapter(
         param: ListSubjectParam,
@@ -403,34 +412,21 @@ class SubjectRepositoryImpl(
             }
 
             ListSubjectType.SEARCH -> {
-                client.requestNextSearchApi {
-                    searchSubjects(
-                        body = param.search,
-                        offset = offset,
-                        limit = pagingConfig.pageSize
-                    ).result.map { ComposeSubjectRelation(subject = it) }
-                }
+                fetchSearchSubjects(
+                    body = param.search,
+                    offset = offset,
+                    limit = pagingConfig.pageSize,
+                ).map { it.result }
             }
 
             ListSubjectType.BROWSER -> {
-                // TODO 浏览API有TAG时有BUG，暂时用搜索接口替代
-                if (param.browser.tags.isNotEmpty()) {
-                    client.requestNextSearchApi {
-                        searchSubjects(
-                            body = SubjectSearchBody(
-                                keyword = "",
-                                filter = SubjectSearchBody.SubjectSearchFilter(
-                                    nsfw = false,
-                                    type = if (param.browser.subjectType != SubjectType.UNKNOWN) persistentListOf(param.browser.subjectType) else null,
-                                    tags = param.browser.tags,
-                                    date = param.browser.searchData()
-                                ),
-                                sort = SubjectSortBrowserType.toSearchType(param.browser.sort),
-                            ),
-                            offset = offset,
-                            limit = pagingConfig.pageSize
-                        ).result.map { ComposeSubjectRelation(subject = it.normalized()) }
-                    }
+                // 浏览 API 在启用标签/元标签/排名/评分范围时路由至搜索接口，保留全部过滤条件
+                if (param.browser.requiresSearchApi()) {
+                    fetchSearchSubjects(
+                        body = param.browser.toSearchBody(),
+                        offset = offset,
+                        limit = pagingConfig.pageSize,
+                    ).map { it.result }
                 } else {
                     client.requestNextSubjectApi {
                         getSubjects(
@@ -440,6 +436,7 @@ class SubjectRepositoryImpl(
                             sort = param.browser.sort,
                             year = param.browser.year,
                             tags = param.browser.tags,
+                            tagsCat = param.browser.tagsCat,
                             month = param.browser.month,
                             page = offset.toApiPage(pageSize),
                         ).result.map {
@@ -550,10 +547,173 @@ class SubjectRepositoryImpl(
             collection.collectionSort != CollectionWebSortType.COLLECT_TIME
     }
 
+    override suspend fun fetchMyCollectionSnapshot(
+        @SubjectType subjectType: Int,
+        @CollectionType collectionType: Int,
+        forceRefresh: Boolean,
+    ): Result<ComposeCollectionSnapshot> {
+        val username = userManager.userInfo.username
+        if (!userManager.isLogin || username.isBlank()) {
+            return Result.failure(IllegalStateException("用户未登录，无法读取个人收藏快照"))
+        }
+        return fetchUserCollectionSnapshot(
+            username = username,
+            subjectType = subjectType,
+            collectionType = collectionType,
+            forceRefresh = forceRefresh,
+        )
+    }
+
+    override suspend fun fetchUserCollectionSnapshot(
+        username: String,
+        @SubjectType subjectType: Int,
+        @CollectionType collectionType: Int,
+        forceRefresh: Boolean,
+    ): Result<ComposeCollectionSnapshot> {
+        val isMyCollection = isCurrentUser(username)
+        val snapshotKey = CollectionSnapshotCacheKey(
+            username = username,
+            subjectType = subjectType,
+            collectionType = collectionType,
+        )
+        return singleFlight.execute(
+            "collection_snapshot:${snapshotKey.storageKey}:$forceRefresh"
+        ) {
+            val existing = if (forceRefresh) null else readCollectionSnapshot(snapshotKey, isMyCollection)
+            if (existing != null && !existing.isPartial) {
+                if (!isMyCollection) {
+                    return@execute Result.success(existing)
+                }
+                val since = CollectionFilterEngine.toSinceUnixSeconds(existing.lastSyncedAtMs)
+                if (since != null) {
+                    val syncedAtMs = System.currentTimeMillis()
+                    val deltaResult = fetchAllCollectionPages(
+                        isMyCollection = true,
+                        username = username,
+                        subjectType = subjectType,
+                        collectionType = collectionType,
+                        since = since,
+                    )
+                    val delta = deltaResult.getOrElse {
+                        // 离线或增量接口失败时优雅降级返回本地已持久化快照
+                        return@execute Result.success(existing)
+                    }
+                    val merged = CollectionFilterEngine.mergeSnapshot(
+                        existing = existing,
+                        delta = delta.items,
+                        syncedAtMs = syncedAtMs,
+                        serverTotal = null,
+                    )
+                    writeCollectionSnapshot(snapshotKey, merged, isMyCollection)
+                    return@execute Result.success(merged)
+                }
+            }
+
+            // 首次同步或强制全量刷新
+            val syncedAtMs = System.currentTimeMillis()
+            val fullResult = fetchAllCollectionPages(
+                isMyCollection = isMyCollection,
+                username = username,
+                subjectType = subjectType,
+                collectionType = collectionType,
+                since = null,
+                abortWhenTotalExceeds = MAX_LOCAL_SORT_COUNT,
+            )
+            val fetched = fullResult.getOrElse { error ->
+                if (!forceRefresh && existing != null) {
+                    return@execute Result.success(existing)
+                }
+                return@execute Result.failure(error)
+            }
+            val snapshot = ComposeCollectionSnapshot(
+                username = username,
+                subjectType = subjectType,
+                collectionType = collectionType,
+                items = fetched.items.toImmutableList(),
+                totalCount = fetched.total,
+                lastSyncedAtMs = syncedAtMs,
+                isPartial = fetched.isPartial,
+            )
+            if (!snapshot.isPartial || forceRefresh || existing == null) {
+                writeCollectionSnapshot(snapshotKey, snapshot, isMyCollection)
+            }
+            Result.success(snapshot)
+        }
+    }
+
+    override suspend fun invalidateCollectionSnapshot(
+        username: String,
+        @SubjectType subjectType: Int,
+        @CollectionType collectionType: Int,
+    ) {
+        if (subjectType == SubjectType.UNKNOWN && collectionType == CollectionType.UNKNOWN) {
+            collectionSnapshotMutex.withLock {
+                collectionSnapshotCache.keys.removeAll { it.username == username }
+            }
+            multiLevelCache.invalidateTag(collectionSnapshotTag(username))
+            return
+        }
+        val matchingKeys = collectionSnapshotMutex.withLock {
+            collectionSnapshotCache.keys.filter { key ->
+                key.username == username &&
+                    (subjectType == SubjectType.UNKNOWN || key.subjectType == subjectType) &&
+                    (collectionType == CollectionType.UNKNOWN || key.collectionType == collectionType)
+            }.also { keys ->
+                keys.forEach { collectionSnapshotCache.remove(it) }
+            }
+        }
+        matchingKeys.forEach { multiLevelCache.remove(collectionSnapshotCacheKey(it)) }
+        val exactKey = CollectionSnapshotCacheKey(username, subjectType, collectionType)
+        multiLevelCache.remove(collectionSnapshotCacheKey(exactKey))
+    }
+
+    override suspend fun removeItemFromCollectionSnapshots(
+        username: String,
+        subjectId: Long,
+    ) {
+        val isMyCollection = isCurrentUser(username)
+        val affected = collectionSnapshotMutex.withLock {
+            collectionSnapshotCache.entries
+                .filter { it.key.username == username }
+                .mapNotNull { (key, snapshot) ->
+                    val updated = CollectionFilterEngine.removeItem(snapshot, subjectId)
+                    if (updated !== snapshot) {
+                        collectionSnapshotCache[key] = updated
+                        key to updated
+                    } else {
+                        null
+                    }
+                }
+        }
+        affected.forEach { (key, updated) ->
+            multiLevelCache.putJson(
+                key = collectionSnapshotCacheKey(key),
+                value = updated,
+                options = collectionSnapshotCacheOptions(key.username, isMyCollection),
+            )
+        }
+        // 清理可能仅存在磁盘而尚未加载进内存的同用户快照，避免残留已取消收藏的条目
+        if (affected.isEmpty()) {
+            multiLevelCache.invalidateTag(collectionSnapshotTag(username))
+        }
+    }
+
+    override suspend fun fetchSearchSubjects(
+        body: SubjectSearchBody,
+        offset: Int,
+        limit: Int,
+    ): Result<ComposePage<ComposeSubjectRelation>> = client.requestNextSearchApi {
+        searchSubjects(
+            body = body,
+            offset = offset,
+            limit = limit,
+        ).transform { ComposeSubjectRelation(subject = it.normalized()) }
+    }
+
     /**
      * 拉取排序后的用户条目收藏。
      *
-     * 优先使用 Next API 批量拉取后本地排序，保留完整字段（包括全站排名、精确收藏时间等）；
+     * 复用与排序无关的持久化收藏快照 [ComposeCollectionSnapshot]，切换排序方式或筛选条件时不再重复拉取网络；
      * 若收藏总数超过上限 [MAX_LOCAL_SORT_COUNT]，则回退到 Web 端分页接口避免请求过多。
      *
      * @param param 条目列表请求参数
@@ -563,29 +723,60 @@ class SubjectRepositoryImpl(
         param: ListSubjectParam,
         page: Int,
     ): Result<List<ComposeSubjectRelation>> {
-        val cacheKey = SortedCollectionCacheKey(
+        val snapshot = fetchUserCollectionSnapshot(
             username = param.collection.username,
             subjectType = param.collection.subjectType,
             collectionType = param.collection.collectionType,
-            collectionSort = param.collection.collectionSort,
-        )
-        val cached = sortedCollectionCacheMutex.withLock {
-            if (page == 1) {
-                sortedCollectionCache.remove(cacheKey)
-                null
-            } else {
-                sortedCollectionCache[cacheKey]
-            }
-        }
-        if (cached != null) {
-            return Result.success(cached.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
-        }
+            forceRefresh = false,
+        ).getOrElse { return Result.failure(it) }
 
-        val firstPage = fetchUserCollectionPageByNext(param, offset = 0, limit = NEXT_MAX_PAGE_SIZE)
-            .getOrElse { return Result.failure(it) }
-
-        if (firstPage.total > MAX_LOCAL_SORT_COUNT) {
+        if (snapshot.isPartial || snapshot.totalCount > MAX_LOCAL_SORT_COUNT) {
             return fetchUserCollectionByWeb(param, page)
+        }
+
+        val sortField = CollectionSortField.fromWebSort(param.collection.collectionSort)
+        val sortDirection = if (sortField == CollectionSortField.TITLE) {
+            SortDirection.ASC
+        } else {
+            SortDirection.DESC
+        }
+        val sorted = CollectionFilterEngine.query(
+            items = snapshot.items,
+            query = ComposeCollectionQuery(
+                sortField = sortField,
+                sortDirection = sortDirection,
+            ),
+        ).map { ComposeSubjectRelation(subject = it) }
+
+        return Result.success(sorted.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
+    }
+
+    private suspend fun fetchAllCollectionPages(
+        isMyCollection: Boolean,
+        username: String,
+        @SubjectType subjectType: Int,
+        @CollectionType collectionType: Int,
+        since: Long?,
+        abortWhenTotalExceeds: Int? = null,
+    ): Result<FetchedCollectionResult> {
+        val firstPage = fetchUserCollectionPageByNext(
+            isMyCollection = isMyCollection,
+            username = username,
+            subjectType = subjectType,
+            collectionType = collectionType,
+            since = since,
+            offset = 0,
+            limit = NEXT_MAX_PAGE_SIZE,
+        ).getOrElse { return Result.failure(it) }
+
+        if (abortWhenTotalExceeds != null && firstPage.total > abortWhenTotalExceeds) {
+            return Result.success(
+                FetchedCollectionResult(
+                    items = firstPage.result.map { it.normalized() },
+                    total = firstPage.total,
+                    isPartial = true,
+                )
+            )
         }
 
         val allSubjects = if (firstPage.result.size >= firstPage.total || firstPage.result.isEmpty()) {
@@ -600,9 +791,15 @@ class SubjectRepositoryImpl(
                     offsets.map { nextOffset ->
                         async {
                             semaphore.withPermit {
-                                fetchUserCollectionPageByNext(param, offset = nextOffset, limit = NEXT_MAX_PAGE_SIZE)
-                                    .getOrThrow()
-                                    .result
+                                fetchUserCollectionPageByNext(
+                                    isMyCollection = isMyCollection,
+                                    username = username,
+                                    subjectType = subjectType,
+                                    collectionType = collectionType,
+                                    since = since,
+                                    offset = nextOffset,
+                                    limit = NEXT_MAX_PAGE_SIZE,
+                                ).getOrThrow().result
                             }
                         }
                     }.awaitAll().flatten()
@@ -611,34 +808,43 @@ class SubjectRepositoryImpl(
             firstPage.result + restResult
         }
 
-        val sorted = allSubjects
-            .map { it.normalized() }
-            .sortedWith(collectionComparator(param.collection.collectionSort))
-            .map { ComposeSubjectRelation(subject = it) }
-
-        sortedCollectionCacheMutex.withLock {
-            sortedCollectionCache[cacheKey] = sorted
-        }
-        return Result.success(sorted.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
+        return Result.success(
+            FetchedCollectionResult(
+                items = allSubjects.map { it.normalized() },
+                total = firstPage.total.coerceAtLeast(allSubjects.size),
+                isPartial = false,
+            )
+        )
     }
 
     /**
-     * 通过 Next API 拉取单页用户条目收藏
+     * 通过 Next API 拉取单页用户条目收藏。
      *
-     * @param param 条目列表请求参数
-     * @param offset 偏移量
-     * @param limit 每页数量（最大 100）
+     * @param isMyCollection 是否为当前登录用户自身收藏。
+     * @param username 目标用户名。
+     * @param subjectType 条目类型，取值见 [SubjectType]。
+     * @param collectionType 收藏状态，取值见 [CollectionType]。
+     * @param since 增量同步起始时间戳（Unix 秒），仅对当前用户接口生效。
+     * @param offset 偏移量。
+     * @param limit 每页数量（最大 100）。
      */
     private suspend fun fetchUserCollectionPageByNext(
-        param: ListSubjectParam,
+        isMyCollection: Boolean,
+        username: String,
+        @SubjectType subjectType: Int,
+        @CollectionType collectionType: Int,
+        since: Long?,
         offset: Int,
         limit: Int,
     ): Result<ComposePage<ComposeSubject>> {
-        return if (userManager.isLogin && userManager.userInfo.username == param.collection.username) {
+        val querySubjectType = subjectType.takeIf { it != SubjectType.UNKNOWN }
+        val queryCollectionType = collectionType.takeIf { it != CollectionType.UNKNOWN }
+        return if (isMyCollection) {
             client.requestNextBackgroundCollectionApi {
                 getMySubjectCollections(
-                    subjectType = param.collection.subjectType,
-                    type = param.collection.collectionType,
+                    subjectType = querySubjectType,
+                    type = queryCollectionType,
+                    since = since,
                     offset = offset,
                     limit = limit,
                 )
@@ -646,9 +852,9 @@ class SubjectRepositoryImpl(
         } else {
             client.requestNextBackgroundUserApi {
                 getUserSubjectCollections(
-                    username = param.collection.username,
-                    subjectType = param.collection.subjectType,
-                    type = param.collection.collectionType,
+                    username = username,
+                    subjectType = querySubjectType,
+                    type = queryCollectionType,
                     offset = offset,
                     limit = limit,
                 )
@@ -656,29 +862,59 @@ class SubjectRepositoryImpl(
         }
     }
 
-    /**
-     * 根据排序类型构建收藏条目比较器
-     *
-     * @param sort 收藏排序类型
-     */
-    private fun collectionComparator(@CollectionWebSortType sort: String): Comparator<ComposeSubject> {
-        return when (sort) {
-            CollectionWebSortType.RATE -> compareByDescending<ComposeSubject> { it.interest.rate }
-                .thenByDescending { it.interest.updatedAt }
-
-            CollectionWebSortType.DATE -> compareByDescending<ComposeSubject> { it.sortableAirDate() }
-                .thenByDescending { it.interest.updatedAt }
-
-            CollectionWebSortType.TITLE -> compareBy<ComposeSubject> { it.displayName.lowercase() }
-            else -> compareByDescending<ComposeSubject> { it.interest.updatedAt }
+    private suspend fun readCollectionSnapshot(
+        key: CollectionSnapshotCacheKey,
+        isMyCollection: Boolean,
+    ): ComposeCollectionSnapshot? {
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotCache[key]?.let { return it }
         }
+        val persisted = multiLevelCache.getJson<ComposeCollectionSnapshot>(
+            key = collectionSnapshotCacheKey(key),
+            options = collectionSnapshotCacheOptions(key.username, isMyCollection),
+        )?.data ?: return null
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotCache[key] = persisted
+        }
+        return persisted
     }
 
-    private fun ComposeSubject.sortableAirDate(): String {
-        if (airtime.date.isNotBlank()) return airtime.date
-        if (airtime.year <= 0) return ""
-        return "${airtime.year.toString().padStart(4, '0')}-${airtime.month.toString().padStart(2, '0')}-00"
+    private suspend fun writeCollectionSnapshot(
+        key: CollectionSnapshotCacheKey,
+        snapshot: ComposeCollectionSnapshot,
+        isMyCollection: Boolean,
+    ) {
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotCache[key] = snapshot
+        }
+        multiLevelCache.putJson(
+            key = collectionSnapshotCacheKey(key),
+            value = snapshot,
+            options = collectionSnapshotCacheOptions(key.username, isMyCollection),
+        )
     }
+
+    private fun isCurrentUser(username: String): Boolean =
+        userManager.isLogin && username.isNotBlank() && userManager.userInfo.username == username
+
+    private fun collectionSnapshotCacheKey(key: CollectionSnapshotCacheKey): String =
+        CacheKey.build(CacheNamespace.SUBJECT, "collection_snapshot", key.storageKey)
+
+    private fun collectionSnapshotTag(username: String): String =
+        "collection_snapshot:$username"
+
+    private fun collectionSnapshotCacheOptions(
+        username: String,
+        isMyCollection: Boolean,
+    ): CacheOptions = CacheOptions(
+        policy = CachePolicy.CACHE_FIRST,
+        scope = if (isMyCollection) CacheScope.USER else CacheScope.GLOBAL,
+        namespace = CacheNamespace.SUBJECT,
+        ttlMs = COLLECTION_SNAPSHOT_CACHE_TTL_MS,
+        staleTtlMs = COLLECTION_SNAPSHOT_STALE_TTL_MS,
+        schemaVersion = CacheDefaults.DEFAULT_SCHEMA_VERSION,
+        tags = setOf("collection_snapshot", collectionSnapshotTag(username), "collection:subject:$username"),
+    )
 
     private fun <T> List<T>.slicePage(page: Int, pageSize: Int): List<T> {
         val from = ((page - 1) * pageSize).coerceAtLeast(0)
@@ -711,11 +947,18 @@ class SubjectRepositoryImpl(
         }
     }
 
-    private data class SortedCollectionCacheKey(
+    private data class CollectionSnapshotCacheKey(
         val username: String,
         @field:SubjectType val subjectType: Int,
         @field:CollectionType val collectionType: Int,
-        @field:CollectionWebSortType val collectionSort: String,
+    ) {
+        val storageKey: String get() = "$username:$subjectType:$collectionType"
+    }
+
+    private data class FetchedCollectionResult(
+        val items: List<ComposeSubject>,
+        val total: Int,
+        val isPartial: Boolean,
     )
 
     private companion object {
@@ -723,6 +966,8 @@ class SubjectRepositoryImpl(
         const val NEXT_MAX_PAGE_SIZE = 100
         const val MAX_LOCAL_SORT_COUNT = 1000
         const val MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH = 3
+        const val COLLECTION_SNAPSHOT_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+        const val COLLECTION_SNAPSHOT_STALE_TTL_MS = 5L * 60 * 1000
         const val PARADE_MISSING_CACHE_TTL_MS = 24L * 60 * 60 * 1000
         const val PARADE_MISSING_CACHE_KEY_PREFIX = "PARADE_MISS_"
         const val MAX_PARADE_MISSING_MEMORY_ENTRIES = 500
