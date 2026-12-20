@@ -5,6 +5,7 @@ package top.xihale.bangumi.mini.shared.ui.view.zen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -63,6 +64,7 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags_more
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_view_mode
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 
@@ -125,6 +127,17 @@ fun ZenFilterSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = ContentMarginHalf + 4.dp, bottom = ContentMarginHalf)
+                    .size(width = 36.dp, height = 4.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ),
+            )
+        },
     ) {
         Column(
             modifier = Modifier
@@ -178,6 +191,7 @@ fun ZenFilterSheet(
             )
 
             if (onApply != null) {
+                BgmHorizontalDivider()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -110,7 +110,6 @@ fun ScreenNavHost(
                 entryDecorators = entryDecorators,
                 entryProvider = entryProvider,
                 sceneStrategies = sceneStrategies,
-                sharedTransitionScope = this,
                 transitionSpec = transitionSpec,
                 popTransitionSpec = popTransitionSpec,
                 predictivePopTransitionSpec = predictivePopTransitionSpec,

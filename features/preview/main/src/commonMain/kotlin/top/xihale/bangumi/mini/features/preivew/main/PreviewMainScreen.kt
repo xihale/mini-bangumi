@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -229,8 +230,8 @@ private fun PreviewMainScreen(
     var hasEntered by remember { mutableStateOf(animationDisabled) }
     var isDismissingOverlay by remember { mutableStateOf(false) }
 
-    LaunchedEffect(containerSize != IntSize.Zero, animationDisabled) {
-        if (!hasEntered && containerSize != IntSize.Zero) {
+    LaunchedEffect(animationDisabled) {
+        if (!hasEntered) {
             hasEntered = true
             if (animationDisabled) {
                 expandAnim.snapTo(1f)
@@ -353,11 +354,19 @@ private fun PreviewMainScreen(
         { maxOf(dragProgressRef.value(), effectiveBackProgress(), (1f - expandAnim.value).coerceIn(0f, 1f)) }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { containerSize = it },
     ) {
+        val density = LocalDensity.current
+        val layoutWidthPx = with(density) { maxWidth.toPx().toInt() }
+        val layoutHeightPx = with(density) { maxHeight.toPx().toInt() }
+        val effectiveContainerSize = if (containerSize.width > 0 && containerSize.height > 0) {
+            containerSize
+        } else {
+            IntSize(layoutWidthPx, layoutHeightPx)
+        }
         // 黑色背景层：随原位展开、拖拽与边缘返回进度实时淡出，透出底层真实页面
         Box(
             modifier = Modifier
@@ -374,18 +383,13 @@ private fun PreviewMainScreen(
                     val backProgress = effectiveBackProgress()
                     val expandProgress = expandAnim.value.coerceIn(0f, 1f)
                     val liveSource = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
-                    val canUseOrigin = useOriginTransform && liveSource.isUsableFor(containerSize)
-
-                    if (!hasEntered && !animationDisabled) {
-                        alpha = 0f
-                        return@graphicsLayer
-                    }
+                    val canUseOrigin = useOriginTransform && liveSource.isUsableFor(effectiveContainerSize)
 
                     if (backProgress > 0f) {
                         if (canUseOrigin && liveSource != null) {
                             val t = (1f - backProgress).coerceIn(0f, 1f)
-                            val cw = containerSize.width.toFloat()
-                            val ch = containerSize.height.toFloat()
+                            val cw = effectiveContainerSize.width.toFloat()
+                            val ch = effectiveContainerSize.height.toFloat()
                             val rect = liveSource.boundsInRoot
                             val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
                             val startTx = rect.center.x - cw / 2f
@@ -420,8 +424,8 @@ private fun PreviewMainScreen(
                         }
                     } else if (expandProgress < 0.999f) {
                         if (canUseOrigin && liveSource != null) {
-                            val cw = containerSize.width.toFloat()
-                            val ch = containerSize.height.toFloat()
+                            val cw = effectiveContainerSize.width.toFloat()
+                            val ch = effectiveContainerSize.height.toFloat()
                             val rect = liveSource.boundsInRoot
                             val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
                             val startTx = rect.center.x - cw / 2f

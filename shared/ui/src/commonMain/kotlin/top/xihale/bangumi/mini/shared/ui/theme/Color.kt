@@ -60,8 +60,8 @@ val onPrimaryContainerDark = Color(0xFFFFD9E2)
 
 val secondaryDark = Color(0xFFE3BDC8)
 val onSecondaryDark = Color(0xFF422931)
-val secondaryContainerDark = Color(0xFF2A2A2A)
-val onSecondaryContainerDark = Color(0xFFF0F0F0)
+val secondaryContainerDark = Color(0xFF423138)
+val onSecondaryContainerDark = Color(0xFFFFE4EC)
 
 val tertiaryDark = Color(0xFFD0D0D0)
 val onTertiaryDark = Color(0xFF2A2A2A)

@@ -202,7 +202,7 @@ fun ZenSubjectMinimalItem(
                 }
             }
 
-            if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f) {
+            if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f && progressInfo.fraction < 1f) {
                 ZenHairlineProgress(
                     fraction = progressInfo.fraction,
                     modifier = Modifier
@@ -443,7 +443,7 @@ fun ZenSubjectDetailedItem(
                 }
             }
 
-            if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f) {
+            if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f && progressInfo.fraction < 1f) {
                 ZenHairlineProgress(
                     fraction = progressInfo.fraction,
                     modifier = Modifier.fillMaxWidth(0.72f),

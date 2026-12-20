@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -239,29 +240,76 @@ class SharedBoundsRegistry {
 }
 
 /**
- * 共享元素来源标签协调器（仅存内存，不参与路由序列化）。
+ * 详情页首帧占位快照（仅存内存，不参与路由序列化），
+ * 用于消除无缓存首次进入详情页时的灰黑骨架屏闪烁。
+ *
+ * @param id 条目 ID。
+ * @param title 展示标题。
+ * @param coverUrl 列表已加载的封面图地址，可优先命中内存缓存。
+ * @param subtitle 可选副标题或原名。
+ * @param score 可选评分（0 表示无评分）。
+ * @param rank 可选排名（0 表示无排名）。
+ */
+@Immutable
+data class SubjectPreviewSeed(
+    val id: Long,
+    val title: String = "",
+    val coverUrl: String = "",
+    val subtitle: String = "",
+    val score: Float = 0f,
+    val rank: Int = 0,
+)
+
+/**
+ * 人物/角色详情页首帧占位快照（仅存内存，不参与路由序列化）。
+ *
+ * @param id 人物或角色 ID。
+ * @param type 人物类型标识。
+ * @param name 展示名称。
+ * @param avatarUrl 列表已加载的头像地址。
+ */
+@Immutable
+data class MonoPreviewSeed(
+    val id: Long,
+    val type: String,
+    val name: String = "",
+    val avatarUrl: String = "",
+)
+
+/**
+ * 共享元素来源标签与首帧预览快照协调器（仅存内存，不参与路由序列化）。
  *
  * 用于解决首页（Banner / 今日放送 / 明日放送 / 热门分区）、时间胶囊、详情页关联列表等
  * 同屏出现多个相同实体时的冲突与被屏蔽问题：每个来源节点绑定唯一 `originTag`，
- * 点击时记录该实体当前激活的 `originTag`，目标详情页在自身 `NavEntry` 内 `remember` 该标签，
- * 确保永远从**实际被点击的那一张卡片**原位放大并精确回弹到原位。
+ * 点击时记录该实体当前激活的 `originTag` 与可选首帧预览快照，目标详情页在自身 `NavEntry` 内
+ * `remember` 该标签与快照，确保永远从**实际被点击的那一张封面**原位放大并精确回弹到原位。
  */
 object SharedTransitionOrigins {
 
     private val subjectOrigins = mutableMapOf<Long, String>()
+    private val subjectSeeds = mutableMapOf<Long, SubjectPreviewSeed>()
     private val monoOrigins = mutableMapOf<String, String>()
+    private val monoSeeds = mutableMapOf<String, MonoPreviewSeed>()
     private val indexOrigins = mutableMapOf<String, String>()
     private val timelineOrigins = mutableMapOf<Long, String>()
 
     /**
-     * 记录指定条目即将跳转时使用的来源标签。
+     * 记录指定条目即将跳转时使用的来源标签与可选首帧预览快照。
      *
      * @param subjectId 条目 ID。
      * @param originTag 来源标签；默认空字符串用于单实例列表页。
+     * @param seed 可选首帧占位快照，用于消除首次进入详情页的骨架屏闪烁。
      */
-    fun selectSubject(subjectId: Long, originTag: String = "") {
+    fun selectSubject(
+        subjectId: Long,
+        originTag: String = "",
+        seed: SubjectPreviewSeed? = null,
+    ) {
         if (subjectId <= 0L) return
         if (originTag.isEmpty()) subjectOrigins.remove(subjectId) else subjectOrigins[subjectId] = originTag
+        if (seed != null) {
+            subjectSeeds[subjectId] = seed
+        }
     }
 
     /**
@@ -272,16 +320,32 @@ object SharedTransitionOrigins {
     fun subjectOrigin(subjectId: Long): String = subjectOrigins[subjectId].orEmpty()
 
     /**
-     * 记录指定人物或角色即将跳转时使用的来源标签。
+     * 查询指定条目最近一次点击记录的首帧预览快照。
+     *
+     * @param subjectId 条目 ID。
+     */
+    fun subjectSeed(subjectId: Long): SubjectPreviewSeed? = subjectSeeds[subjectId]
+
+    /**
+     * 记录指定人物或角色即将跳转时使用的来源标签与可选首帧预览快照。
      *
      * @param id 人物或角色 ID。
      * @param type 人物类型标识。
      * @param originTag 来源标签。
+     * @param seed 可选首帧占位快照。
      */
-    fun selectMono(id: Long, type: String, originTag: String = "") {
+    fun selectMono(
+        id: Long,
+        type: String,
+        originTag: String = "",
+        seed: MonoPreviewSeed? = null,
+    ) {
         if (id <= 0L) return
         val key = "${type}_$id"
         if (originTag.isEmpty()) monoOrigins.remove(key) else monoOrigins[key] = originTag
+        if (seed != null) {
+            monoSeeds[key] = seed
+        }
     }
 
     /**
@@ -291,6 +355,14 @@ object SharedTransitionOrigins {
      * @param type 人物类型标识。
      */
     fun monoOrigin(id: Long, type: String): String = monoOrigins["${type}_$id"].orEmpty()
+
+    /**
+     * 查询指定人物或角色最近一次点击记录的首帧预览快照。
+     *
+     * @param id 人物或角色 ID。
+     * @param type 人物类型标识。
+     */
+    fun monoSeed(id: Long, type: String): MonoPreviewSeed? = monoSeeds["${type}_$id"]
 
     /**
      * 记录指定目录即将跳转时使用的来源标签。
@@ -340,6 +412,16 @@ fun rememberSubjectOriginTag(subjectId: Long): String = remember(subjectId) {
 }
 
 /**
+ * 在详情页组合作用域内固化条目首帧预览快照，消除首次打开详情页时的灰黑骨架屏闪烁。
+ *
+ * @param subjectId 条目 ID。
+ */
+@Composable
+fun rememberSubjectPreviewSeed(subjectId: Long): SubjectPreviewSeed? = remember(subjectId) {
+    SharedTransitionOrigins.subjectSeed(subjectId)
+}
+
+/**
  * 在详情页组合作用域内固化人物/角色来源标签。
  *
  * @param id 人物或角色 ID。
@@ -348,6 +430,17 @@ fun rememberSubjectOriginTag(subjectId: Long): String = remember(subjectId) {
 @Composable
 fun rememberMonoOriginTag(id: Long, type: String): String = remember(id, type) {
     SharedTransitionOrigins.monoOrigin(id, type)
+}
+
+/**
+ * 在详情页组合作用域内固化人物/角色首帧预览快照。
+ *
+ * @param id 人物或角色 ID。
+ * @param type 人物类型标识。
+ */
+@Composable
+fun rememberMonoPreviewSeed(id: Long, type: String): MonoPreviewSeed? = remember(id, type) {
+    SharedTransitionOrigins.monoSeed(id, type)
 }
 
 /**
@@ -416,13 +509,15 @@ fun Modifier.sharedContainerBounds(
  * 或当前设置关闭了容器展开模式（或 [enabled] 为 `false`）时，自动无副作用退化为原修饰符。
  *
  * @param key 共享元素键，建议使用 [SharedTransitionKeys] 生成。
+ * @param shape 转场叠层期间的裁剪形状，避免飞行缩放中丢失圆角。
  * @param enabled 是否启用当前节点的共享元素。
  * @param boundsTransform 边界变形动画规格，默认使用 [ZenBoundsTransform]。
- * @param zIndexInOverlay 转场叠层中的绘制层级，默认高于卡片容器层级。
+ * @param zIndexInOverlay 转场叠层中的绘制层级，默认高于普通内容。
  */
 @Composable
 fun Modifier.sharedCoverElement(
     key: Any,
+    shape: Shape = RectangleShape,
     enabled: Boolean = true,
     boundsTransform: BoundsTransform = ZenBoundsTransform,
     zIndexInOverlay: Float = 1f,
@@ -436,6 +531,7 @@ fun Modifier.sharedCoverElement(
             sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = animatedScope,
             boundsTransform = boundsTransform,
+            clipInOverlayDuringTransition = OverlayClip(shape),
             zIndexInOverlay = zIndexInOverlay,
         )
     }

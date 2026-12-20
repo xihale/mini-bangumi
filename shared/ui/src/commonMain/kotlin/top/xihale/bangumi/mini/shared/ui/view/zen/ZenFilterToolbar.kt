@@ -203,35 +203,39 @@ fun ZenFilterToolbar(
                     horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    leadingContent?.invoke()
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        leadingContent?.invoke()
 
-                    if (searchEnabled && onSearchQueryChange != null) {
-                        ZenToolbarIconPill(
-                            icon = Res.drawable.ic_action_search,
-                            contentDescription = stringResource(Res.string.zen_search_in_list),
-                            highlighted = searchQuery.isNotBlank(),
-                            onClick = { searchExpanded = true },
-                        )
+                        if (searchEnabled && onSearchQueryChange != null) {
+                            ZenToolbarIconPill(
+                                icon = Res.drawable.ic_action_search,
+                                contentDescription = stringResource(Res.string.zen_search_in_list),
+                                highlighted = searchQuery.isNotBlank(),
+                                onClick = { searchExpanded = true },
+                            )
+                        }
+
+                        if (onFilterClick != null) {
+                            ZenFilterTriggerPill(
+                                activeCount = activeFilterCount,
+                                onClick = onFilterClick,
+                            )
+                        }
+
+                        if (sortLabel.isNotBlank()) {
+                            ZenSortPill(
+                                modifier = Modifier.weight(1f, fill = false),
+                                label = sortLabel,
+                                ascending = sortAscending,
+                                onLabelClick = onSortClick ?: onFilterClick,
+                                onToggleDirection = onToggleSortDirection,
+                            )
+                        }
                     }
-
-                    if (onFilterClick != null) {
-                        ZenFilterTriggerPill(
-                            activeCount = activeFilterCount,
-                            onClick = onFilterClick,
-                        )
-                    }
-
-                    if (sortLabel.isNotBlank()) {
-                        ZenSortPill(
-                            modifier = Modifier.weight(1f, fill = false),
-                            label = sortLabel,
-                            ascending = sortAscending,
-                            onLabelClick = onSortClick ?: onFilterClick,
-                            onToggleDirection = onToggleSortDirection,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
 
                     if (resultCount != null && activeFilters.isEmpty() && sortLabel.isBlank()) {
                         Text(

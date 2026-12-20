@@ -87,7 +87,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberSubjectOriginTag
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberSubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
@@ -153,15 +153,9 @@ private fun SubjectDetailScreen(
             }
     }
 
-    val originTag = rememberSubjectOriginTag(uiState.data.id)
     BgmCollapsingScaffold(
         modifier = Modifier
             .fillMaxSize()
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(uiState.data.id, originTag),
-                shape = MaterialTheme.shapes.small,
-                enabled = uiState.data.id > 0L,
-            )
             .background(MaterialTheme.colorScheme.surface),
         collapsingState = collapsingState,
         topBar = { progressProvider ->
@@ -293,13 +287,27 @@ private fun SubjectDetailScreenHeader(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
+    val previewSeed = rememberSubjectPreviewSeed(state.id)
+    val isSkeleton = state.subject == ComposeSubject.Empty
+    val coverModel = if (isSkeleton) {
+        previewSeed?.coverUrl.orEmpty()
+    } else {
+        state.subject.images.displayMediumImage.ifBlank { previewSeed?.coverUrl.orEmpty() }
+    }
+    val previewOriginalUrl = state.subject.images.displayOriginalUrl
+        .ifBlank { state.subject.images.displayLargeImage }
+        .ifBlank { previewSeed?.coverUrl.orEmpty() }
+    val displayTitle = state.subject.displayName.ifBlank { previewSeed?.title.orEmpty() }
+    val displayRank = if (state.subject.rating.rank > 0) state.subject.rating.rank else previewSeed?.rank ?: 0
+    val coverShape = MaterialTheme.shapes.small
+
     Box(modifier = modifier) {
         BlurImage(
             modifier = Modifier.matchParentSize(),
-            model = state.subject.images.displayMediumImage,
+            model = coverModel,
             contentScale = ContentScale.FillBounds,
             filterQuality = FilterQuality.Low,
-            contentDescription = state.subject.displayName,
+            contentDescription = displayTitle,
             androidSampling = 2f,
             onState = imageColorState.onImageState
         )
@@ -319,40 +327,26 @@ private fun SubjectDetailScreenHeader(
                             end = ContentMarginHalf
                         )
                         .fillMaxHeight()
-                        .aspectRatio(3 / 4f),
+                        .aspectRatio(3 / 4f)
+                        .sharedCoverElement(
+                            key = SharedTransitionKeys.subjectCover(state.id, rememberSubjectOriginTag(state.id)),
+                            shape = coverShape,
+                            enabled = state.id > 0L,
+                        )
+                        .clickable(enabled = previewOriginalUrl.isNotBlank()) {
+                            onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewMain(previewOriginalUrl)))
+                        },
                 ) {
                     StateImage(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .sharedCoverElement(
-                                key = SharedTransitionKeys.subjectCover(state.id, rememberSubjectOriginTag(state.id)),
-                                enabled = state.id > 0L,
-                            )
-                            .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.subject.images.displayOriginalUrl))) },
-                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.matchParentSize(),
+                        shape = coverShape,
                         contentScale = ContentScale.Crop,
-                        model = state.subject.images.displayMediumImage,
+                        model = coverModel,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         contentDescription = stringResource(Res.string.global_image),
-                        sharedBoundsKey = state.subject.images.displayOriginalUrl,
-                        trackImageSource = true,
+                        sharedBoundsKey = previewOriginalUrl.takeIf { it.isNotBlank() },
+                        trackImageSource = previewOriginalUrl.isNotBlank(),
                         sourceCornerRadius = 8.dp,
-                    )
-
-                    // 排名
-                    if (state.subject.rating.rank != 0) Text(
-                        modifier = Modifier
-                            .padding(top = ContentMarginHalf)
-                            .align(Alignment.TopStart)
-                            .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
-                            )
-                            .padding(ContentMarginHalf, 4.dp),
-                        text = stringResource(Res.string.global_rank_no) + " " + state.subject.rating.rank,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimary
                     )
 
                     // 锁定
@@ -388,7 +382,7 @@ private fun SubjectDetailScreenHeader(
                         ),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
                 ) {
-                    if (state.subject == ComposeSubject.Empty) {
+                    if (isSkeleton && displayTitle.isBlank()) {
                         Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
                         SkeletonLine(height = 22.dp, fraction = 0.82f)
                         SkeletonLine(height = 16.dp, fraction = 0.56f)
@@ -402,12 +396,12 @@ private fun SubjectDetailScreenHeader(
                         )
                     } else {
                         Text(
-                            text = state.subject.displayName,
+                            text = displayTitle,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (state.subject.name.isNotBlank()
+                        if (!isSkeleton && state.subject.name.isNotBlank()
                             && state.subject.displayName != state.subject.name
                         ) Text(
                             modifier = Modifier.basicMarquee(),
@@ -415,20 +409,39 @@ private fun SubjectDetailScreenHeader(
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                         )
-                        // 日期
-                        Text(
-                            text = state.subject.rememberDisplayDateAndType(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalContentColor.current.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.MiddleEllipsis,
-                        )
+                        if (isSkeleton) {
+                            SkeletonLine(height = 12.dp, fraction = 0.46f)
+                        } else {
+                            val metaBase = state.subject.rememberDisplayDateAndType()
+                            val metaText = if (displayRank > 0) {
+                                listOf(metaBase, "#$displayRank").filter { it.isNotBlank() }.joinToString(" · ")
+                            } else {
+                                metaBase
+                            }
+                            if (metaText.isNotBlank()) {
+                                Text(
+                                    text = metaText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LocalContentColor.current.copy(alpha = 0.75f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.MiddleEllipsis,
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.weight(1f))
 
                         // 评分
-                        if (state.subject.rating.score > 0) {
+                        if (!isSkeleton && state.subject.rating.score > 0) {
                             Text(
                                 text = state.subject.rememberDisplayScoreText(StarColor),
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StarColor,
+                                maxLines = 1,
+                            )
+                        } else if (isSkeleton && (previewSeed?.score ?: 0f) > 0f) {
+                            Text(
+                                text = previewSeed?.score.toString(),
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = StarColor,

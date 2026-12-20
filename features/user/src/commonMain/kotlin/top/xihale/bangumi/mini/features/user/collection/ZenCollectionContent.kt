@@ -86,6 +86,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshB
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -169,7 +170,7 @@ fun ZenCollectionContent(
             subjectType = state.subjectType,
             collectionType = state.collectionType,
             resultCount = if (state.isPartial) state.totalCount else state.filteredItems.size,
-            showCount = activeFilters.isEmpty(),
+            showCount = activeFilters.isEmpty() && !(state.isLoading && state.rawSnapshotItems.isEmpty()),
             isSyncing = state.isRefreshing || (state.isLoading && state.rawSnapshotItems.isNotEmpty()),
             onClick = { showFilterSheet = true },
         )
@@ -192,7 +193,16 @@ fun ZenCollectionContent(
                 ZenCollectionBody(
                     state = state,
                     onNavSubject = { subject ->
-                        SharedTransitionOrigins.selectSubject(subject.id)
+                        SharedTransitionOrigins.selectSubject(
+                            subjectId = subject.id,
+                            seed = SubjectPreviewSeed(
+                                id = subject.id,
+                                title = subject.displayName,
+                                coverUrl = subject.images.displayMediumImage,
+                                score = subject.rating.score.toFloat(),
+                                rank = subject.rating.rank,
+                            ),
+                        )
                         onNavScreen(Screen.SubjectDetail(subject.id))
                     },
                     onClearFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },
@@ -366,6 +376,7 @@ private fun ZenCollectionMinimalList(
                 ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
+                    shape = MaterialTheme.shapes.small,
                 ),
                 onClick = { onNavSubject(subject) },
             )
@@ -417,6 +428,7 @@ private fun ZenCollectionGrid(
                 ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
+                    shape = cardShape,
                 ),
                 onClick = { onNavSubject(subject) },
             )
@@ -466,6 +478,7 @@ private fun ZenCollectionDetailedList(
                 ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
+                    shape = cardShape,
                 ),
                 onClick = { onNavSubject(subject) },
             )

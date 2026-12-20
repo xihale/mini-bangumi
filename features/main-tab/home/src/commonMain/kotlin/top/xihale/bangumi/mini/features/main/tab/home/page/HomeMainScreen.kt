@@ -75,6 +75,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectC
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -214,6 +215,7 @@ fun HomeMainBanner(
                 .maskClip(MaterialTheme.shapes.medium)
                 .sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id, originTag),
+                    shape = MaterialTheme.shapes.medium,
                     enabled = subject.id > 0L,
                 ),
             model = subject.images.displayMediumImage,
@@ -226,9 +228,19 @@ fun HomeMainBanner(
             textAutoSize = null,
             shape = MaterialTheme.shapes.medium,
             contentScale = ContentScale.Crop,
-            onClick = remember(subject.id, originTag, onUiEvent) {
+            onClick = remember(subject, originTag, onUiEvent) {
                 {
-                    SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                    SharedTransitionOrigins.selectSubject(
+                        subjectId = subject.id,
+                        originTag = originTag,
+                        seed = SubjectPreviewSeed(
+                            id = subject.id,
+                            title = subject.displayName,
+                            coverUrl = subject.images.displayMediumImage,
+                            score = subject.rating.score.toFloat(),
+                            rank = subject.rating.rank,
+                        ),
+                    )
                     onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
                 }
             },
@@ -428,13 +440,24 @@ private fun HomeMainCalendarToday(
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        shape = MaterialTheme.shapes.small,
                         enabled = it.subject.id > 0L,
                     ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
-                    onClick = remember(it.subject.id, onUiEvent) {
+                    onClick = remember(it.subject, originTag, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = it.subject.id,
+                                originTag = originTag,
+                                seed = SubjectPreviewSeed(
+                                    id = it.subject.id,
+                                    title = it.subject.displayName,
+                                    coverUrl = it.subject.images.displayMediumImage,
+                                    score = it.subject.rating.score.toFloat(),
+                                    rank = it.subject.rating.rank,
+                                ),
+                            )
                             onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
                         }
                     },
@@ -495,13 +518,24 @@ private fun HomeMainCalendarTomorrow(
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        shape = MaterialTheme.shapes.small,
                         enabled = it.subject.id > 0L,
                     ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
-                    onClick = remember(it.subject.id, onUiEvent) {
+                    onClick = remember(it.subject, originTag, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = it.subject.id,
+                                originTag = originTag,
+                                seed = SubjectPreviewSeed(
+                                    id = it.subject.id,
+                                    title = it.subject.displayName,
+                                    coverUrl = it.subject.images.displayMediumImage,
+                                    score = it.subject.rating.score.toFloat(),
+                                    rank = it.subject.rating.rank,
+                                ),
+                            )
                             onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
                         }
                     },
@@ -595,13 +629,24 @@ fun HomeMainOverview(
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.id, originTag),
+                        shape = MaterialTheme.shapes.small,
                         enabled = it.id > 0L,
                     ),
                     display = remember(it) { ComposeSubjectRelation(it) },
                     maxLine = 1,
-                    onClick = remember(it.id, originTag, onUiEvent) {
+                    onClick = remember(it, originTag, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(it.id, originTag)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = it.id,
+                                originTag = originTag,
+                                seed = SubjectPreviewSeed(
+                                    id = it.id,
+                                    title = it.displayName,
+                                    coverUrl = it.images.displayMediumImage,
+                                    score = it.rating.score.toFloat(),
+                                    rank = it.rating.rank,
+                                ),
+                            )
                             onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id)))
                         }
                     },

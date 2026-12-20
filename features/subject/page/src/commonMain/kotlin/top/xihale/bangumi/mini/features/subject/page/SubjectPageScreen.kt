@@ -35,6 +35,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVertica
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -204,9 +205,18 @@ private fun SubjectPageScreenContent(
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = item.subject,
                     displayOptions = displayOptions,
-                    onClick = remember(subjectId, onUiEvent) {
+                    onClick = remember(item.subject, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(subjectId)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = subjectId,
+                                seed = SubjectPreviewSeed(
+                                    id = subjectId,
+                                    title = item.subject.displayName,
+                                    coverUrl = item.subject.images.displayMediumImage,
+                                    score = item.subject.rating.score.toFloat(),
+                                    rank = item.subject.rating.rank,
+                                ),
+                            )
                             onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
                         }
                     },
@@ -246,9 +256,18 @@ private fun SubjectPageScreenContent(
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = item.subject,
                     displayOptions = displayOptions,
-                    onClick = remember(subjectId, onUiEvent) {
+                    onClick = remember(item.subject, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(subjectId)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = subjectId,
+                                seed = SubjectPreviewSeed(
+                                    id = subjectId,
+                                    title = item.subject.displayName,
+                                    coverUrl = item.subject.images.displayMediumImage,
+                                    score = item.subject.rating.score.toFloat(),
+                                    rank = item.subject.rating.rank,
+                                ),
+                            )
                             onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
                         }
                     },
@@ -284,9 +303,18 @@ private fun SubjectPageScreenContent(
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = item.subject,
                     displayOptions = displayOptions,
-                    onClick = remember(subjectId, onUiEvent) {
+                    onClick = remember(item.subject, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(subjectId)
+                            SharedTransitionOrigins.selectSubject(
+                                subjectId = subjectId,
+                                seed = SubjectPreviewSeed(
+                                    id = subjectId,
+                                    title = item.subject.displayName,
+                                    coverUrl = item.subject.images.displayMediumImage,
+                                    score = item.subject.rating.score.toFloat(),
+                                    rank = item.subject.rating.rank,
+                                ),
+                            )
                             onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
                         }
                     },
@@ -328,6 +356,7 @@ private fun rememberSubjectCoverModifier(subjectId: Long): Modifier {
     return if (subjectId > 0L) {
         Modifier.sharedCoverElement(
             key = SharedTransitionKeys.subjectCover(subjectId),
+            shape = MaterialTheme.shapes.small,
         )
     } else {
         Modifier

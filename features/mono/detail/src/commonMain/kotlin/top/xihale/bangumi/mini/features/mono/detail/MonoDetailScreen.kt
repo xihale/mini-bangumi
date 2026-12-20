@@ -86,7 +86,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberMonoOriginTag
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
@@ -151,15 +150,9 @@ private fun MonoDetailScreen(
             }
     }
 
-    val originTag = rememberMonoOriginTag(uiState.data.id, uiState.data.type.toString())
     BgmCollapsingScaffold(
         modifier = Modifier
             .fillMaxSize()
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.monoCard(uiState.data.id, uiState.data.type.toString(), originTag),
-                shape = MaterialTheme.shapes.small,
-                enabled = uiState.data.id > 0L,
-            )
             .background(MaterialTheme.colorScheme.surface),
         collapsingState = collapsingState,
         topBar = { progressProvider ->
@@ -324,7 +317,10 @@ private fun MonoDetailScreenHeader(
                     .matchParentSize()
                     .padding(insets)
             ) {
-                StateImage(
+                val monoOriginalUrl = state.mono.images.displayOriginalUrl
+                    .ifBlank { state.mono.images.displayLargeImage }
+                val monoShape = MaterialTheme.shapes.small
+                Box(
                     modifier = Modifier
                         .padding(
                             top = ContentMarginHalf,
@@ -336,17 +332,24 @@ private fun MonoDetailScreenHeader(
                         .aspectRatio(3 / 4f)
                         .sharedCoverElement(
                             key = SharedTransitionKeys.monoAvatar(state.id, state.type.toString(), rememberMonoOriginTag(state.id, state.type.toString())),
+                            shape = monoShape,
                             enabled = state.id > 0L,
                         )
-                        .clickable { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.mono.images.displayOriginalUrl))) },
-                    shape = MaterialTheme.shapes.small,
-                    model = state.mono.images.displayMediumImage,
-                    alignment = Alignment.TopCenter,
-                    contentDescription = stringResource(Res.string.global_image),
-                    sharedBoundsKey = state.mono.images.displayOriginalUrl,
-                    trackImageSource = true,
-                    sourceCornerRadius = 8.dp,
-                )
+                        .clickable(enabled = monoOriginalUrl.isNotBlank()) {
+                            onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewMain(monoOriginalUrl)))
+                        },
+                ) {
+                    StateImage(
+                        modifier = Modifier.matchParentSize(),
+                        shape = monoShape,
+                        model = state.mono.images.displayMediumImage,
+                        alignment = Alignment.TopCenter,
+                        contentDescription = stringResource(Res.string.global_image),
+                        sharedBoundsKey = monoOriginalUrl.takeIf { it.isNotBlank() },
+                        trackImageSource = monoOriginalUrl.isNotBlank(),
+                        sourceCornerRadius = 8.dp,
+                    )
+                }
 
                 Column(
                     modifier = Modifier

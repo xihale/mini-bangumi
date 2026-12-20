@@ -162,23 +162,6 @@ fun SubjectCardItem(
                 textStyle = scoreTextStyle,
             )
 
-            if (subject.rating.rank > 0) {
-                Text(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            RankBadgeShape,
-                        )
-                        .padding(8.dp, 4.dp),
-                    text = stringResource(Res.string.global_rank_no) + " " + subject.rating.rank,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-
             if (subject.relation.isNotBlank()) {
                 Text(
                     modifier = Modifier

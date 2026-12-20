@@ -109,25 +109,25 @@ private fun HomeScreen(
                             }
                         }
                     ) {
-                        Icon(
-                            modifier = Modifier
-                                .clickWithoutRipped { onUiEvent(HomeEvent.UI.OnShowAppUpdate) }
-                                .height(32.dp)
-                                .aspectRatio(27 / 7f),
-                            painter = painterResource(Res.drawable.ic_logo_riff),
-                            tint = MaterialTheme.colorScheme.primary,
-                            contentDescription = stringResource(Res.string.app_name),
-                        )
-                        if (uiState.data.onlineCount > 0) Text(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart),
-                            text = "Online: " + uiState.data.onlineCount.toString(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
-                                lineHeight = 8.sp
-                            ),
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Icon(
+                                modifier = Modifier
+                                    .clickWithoutRipped { onUiEvent(HomeEvent.UI.OnShowAppUpdate) }
+                                    .height(28.dp)
+                                    .aspectRatio(27 / 7f),
+                                painter = painterResource(Res.drawable.ic_logo_riff),
+                                tint = MaterialTheme.colorScheme.primary,
+                                contentDescription = stringResource(Res.string.app_name),
+                            )
+                            if (uiState.data.onlineCount > 0) Text(
+                                text = "Online: " + uiState.data.onlineCount.toString(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.sp,
+                                    lineHeight = 8.sp
+                                ),
+                            )
+                        }
                     }
                 },
                 actions = {
