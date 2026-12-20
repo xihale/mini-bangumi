@@ -153,7 +153,7 @@ private fun <T> StateLayoutImpl(
     }
     Crossfade(
         targetState = bucket,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "StateLayoutTransition",
     ) { targetBucket ->
         when (targetBucket) {

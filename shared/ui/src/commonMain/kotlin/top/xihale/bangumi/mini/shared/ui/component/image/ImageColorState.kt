@@ -61,8 +61,8 @@ class ImageColorState(initialColor: Color = Color.White) {
      * @param luminance 图片感知亮度（0f~1f）
      */
     internal fun applyLuminance(luminance: Float) {
-        // 亮度阈值：0.5 以下认为是深色背景，使用白色文字
-        contentColor = if (luminance < 0.5f) Color.White else Color.Black
+        // 亮度阈值：0.58 以下认为是深色背景，配合暗渐变遮罩优先保持柔和白色文字避免闪烁
+        contentColor = if (luminance < 0.58f) Color.White else Color.Black
     }
 }
 

@@ -8,7 +8,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -31,20 +32,22 @@ import androidx.compose.ui.unit.dp
 /**
  * 容器展开 / 共享元素转场默认时长（毫秒）。
  */
-const val CONTAINER_TRANSFORM_DURATION_MS: Int = 350
+const val CONTAINER_TRANSFORM_DURATION_MS: Int = 480
 
 /**
- * 克制平滑的缓动曲线（无明显回弹过冲，符合 Material 3 Emphasized 标准）。
+ * 舒缓平滑的减速曲线（`easeOutCubic/Quint` 过渡感），起步清晰可见、尾段柔顺落位。
  */
-val ZenTransformEasing: CubicBezierEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+val ZenTransformEasing: CubicBezierEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * 共享元素边界变形规格：350ms 平滑缓动，避免生硬弹跳。
+ * 共享元素边界变形规格：轻微高阻尼物理弹簧，约 480ms 自然丝滑收尾、无过冲抖动，
+ * 在连续进入/返回打断时能无缝保留速度感。
  */
 val ZenBoundsTransform: BoundsTransform = BoundsTransform { _, _ ->
-    tween(
-        durationMillis = CONTAINER_TRANSFORM_DURATION_MS,
-        easing = ZenTransformEasing,
+    spring(
+        dampingRatio = 0.92f,
+        stiffness = 240f,
+        visibilityThreshold = Rect.VisibilityThreshold,
     )
 }
 

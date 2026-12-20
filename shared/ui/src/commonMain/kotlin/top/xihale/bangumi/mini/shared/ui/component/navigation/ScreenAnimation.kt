@@ -10,6 +10,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
@@ -190,20 +191,30 @@ object FadeNavTransitions {
  * 当页面之间无匹配共享元素时自动平滑退化为克制的淡入淡出效果。
  */
 object ContainerTransformNavTransitions {
-    private val SPEC_ENTER_FADE = tween<Float>(durationMillis = 280, easing = ZenTransformEasing)
-    private val SPEC_EXIT_FADE = tween<Float>(durationMillis = 220, easing = ZenTransformEasing)
+    private val SPEC_ENTER_FADE = tween<Float>(durationMillis = 420, easing = ZenTransformEasing)
+    private val SPEC_EXIT_FADE = tween<Float>(durationMillis = 360, delayMillis = 60, easing = LinearEasing)
+    private val SPEC_ENTER_SCALE = tween<Float>(durationMillis = 460, easing = ZenTransformEasing)
+    private val SPEC_POP_ENTER_FADE = tween<Float>(durationMillis = 380, easing = ZenTransformEasing)
+    private val SPEC_POP_EXIT_FADE = tween<Float>(durationMillis = 340, easing = ZenTransformEasing)
+    private val SPEC_POP_EXIT_SCALE = tween<Float>(durationMillis = 400, easing = ZenTransformEasing)
 
     val transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
         ContentTransform(
-            targetContentEnter = fadeIn(SPEC_ENTER_FADE),
+            targetContentEnter = fadeIn(SPEC_ENTER_FADE) + scaleIn(
+                animationSpec = SPEC_ENTER_SCALE,
+                initialScale = 0.96f,
+            ),
             initialContentExit = fadeOut(SPEC_EXIT_FADE),
         )
     }
 
     val popTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
         ContentTransform(
-            targetContentEnter = fadeIn(SPEC_ENTER_FADE),
-            initialContentExit = fadeOut(SPEC_EXIT_FADE),
+            targetContentEnter = EnterTransition.None,
+            initialContentExit = fadeOut(SPEC_POP_EXIT_FADE) + scaleOut(
+                animationSpec = SPEC_POP_EXIT_SCALE,
+                targetScale = 0.97f,
+            ),
         )
     }
 

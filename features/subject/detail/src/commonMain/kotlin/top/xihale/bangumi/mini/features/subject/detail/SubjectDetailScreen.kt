@@ -34,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
@@ -251,7 +252,7 @@ private fun SubjectDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(300.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     insets = it,
                     state = this,
                     imageColorState = imageColorState,
@@ -310,6 +311,19 @@ private fun SubjectDetailScreenHeader(
             contentDescription = displayTitle,
             androidSampling = 2f,
             onState = imageColorState.onImageState
+        )
+
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.42f),
+                        ),
+                    ),
+                ),
         )
 
         CompositionLocalProvider(LocalContentColor provides imageColorState.contentColor) {
@@ -410,7 +424,7 @@ private fun SubjectDetailScreenHeader(
                             maxLines = 1,
                         )
                         if (isSkeleton) {
-                            SkeletonLine(height = 12.dp, fraction = 0.46f)
+                            Spacer(modifier = Modifier.height(16.dp))
                         } else {
                             val metaBase = state.subject.rememberDisplayDateAndType()
                             val metaText = if (displayRank > 0) {
@@ -422,7 +436,7 @@ private fun SubjectDetailScreenHeader(
                                 Text(
                                     text = metaText,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = LocalContentColor.current.copy(alpha = 0.75f),
+                                    color = LocalContentColor.current.copy(alpha = 0.78f),
                                     maxLines = 1,
                                     overflow = TextOverflow.MiddleEllipsis,
                                 )

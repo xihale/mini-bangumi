@@ -263,7 +263,7 @@ private fun MonoDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(300.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     insets = it,
                     state = this,
                     imageColorState = imageColorState,
