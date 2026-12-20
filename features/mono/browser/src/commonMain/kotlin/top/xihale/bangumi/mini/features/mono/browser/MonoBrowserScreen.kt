@@ -45,6 +45,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import org.jetbrains.compose.resources.stringResource
@@ -146,8 +147,8 @@ private fun MonoBrowserScreenHeader(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.surface)
             .fillMaxWidth()
-            .padding(vertical = ContentMarginHalf, horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(vertical = ContentMarginHalf, horizontal = ContentMargin),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
     ) {
         MonoBrowserChipGroup(
             modifier = Modifier.fillMaxWidth(),
@@ -166,7 +167,7 @@ private fun MonoBrowserScreenHeader(
 
         MonoBrowserChipGroup(
             modifier = Modifier.fillMaxWidth(),
-            title = stringResource(Res.string.mono_blood_type),
+            title = stringResource(Res.string.mono_gender),
             current = state.param.mutexParam.gender,
             items = state.genderFilters,
             onClick = { onActionEvent(MonoBrowserEvent.Action.OnChangeFilterGender(it.type)) }
@@ -174,7 +175,7 @@ private fun MonoBrowserScreenHeader(
 
         MonoBrowserChipGroup(
             modifier = Modifier.fillMaxWidth(),
-            title = stringResource(Res.string.mono_gender),
+            title = stringResource(Res.string.mono_blood_type),
             current = state.param.mutexParam.bloodType,
             items = state.bloodFilters,
             onClick = { onActionEvent(MonoBrowserEvent.Action.OnChangeFilterBloodType(it.type)) }

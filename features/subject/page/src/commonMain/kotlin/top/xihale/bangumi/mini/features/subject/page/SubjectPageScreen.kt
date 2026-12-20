@@ -4,56 +4,79 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageEvent
-import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageSideEffect
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageState
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageViewModel
 import top.xihale.bangumi.mini.features.subject.page.business.koinSubjectPageViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.utils.ignoreLazyGridContentPadding
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.LocalListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineItem
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineSkeletonItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedSkeletonItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridSkeletonCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalSkeletonItem
 import org.orbitmvi.orbit.compose.collectAsState
 
 private const val ITEM_HEADER = "Header"
 private const val CONTENT_TYPE_SUBJECT_CARD = "SubjectCard"
 private const val CONTENT_TYPE_SUBJECT_LINE = "SubjectLine"
+private const val CONTENT_TYPE_SUBJECT_DETAILED = "SubjectDetailed"
 
+/**
+ * 条目分页列表路由入口。
+ *
+ * 支持通过 [viewMode] 在极简、海报网格、详细卡片三种 Zen 视图间切换，
+ * 并默认挂载容器展开与封面共享元素转场键（使用默认 `originTag = ""` 以与详情页严格匹配）。
+ *
+ * @param param 分页查询参数
+ * @param header 可选列表头部插槽
+ * @param headerSticky 头部是否吸顶
+ * @param viewMode 列表视图模式，取值见 [CollectionViewMode]；默认依据 `param.ui.gridLayout` 回退
+ * @param displayOptions 元数据展示开关配置
+ * @param onNavScreen 路由跳转回调
+ */
 @Composable
 fun SubjectPageRoute(
     param: ListSubjectParam,
     header: (@Composable () -> Unit)? = null,
     headerSticky: Boolean = false,
+    @CollectionViewMode viewMode: Int = if (param.ui.gridLayout) CollectionViewMode.GRID else CollectionViewMode.MINIMAL,
+    displayOptions: ComposeZenSubjectDisplayOptions = ComposeZenSubjectDisplayOptions.BrowseDefault,
     onNavScreen: (Screen) -> Unit,
 ) = HideInPreview {
     val viewModel: SubjectPageViewModel = koinSubjectPageViewModel(param)
@@ -76,6 +99,8 @@ fun SubjectPageRoute(
             pagingItems = pagingItems,
             header = header,
             headerSticky = headerSticky,
+            viewMode = viewMode,
+            displayOptions = displayOptions,
             onActionEvent = viewModel::onEvent,
             onUiEvent = onUiEvent,
         )
@@ -88,6 +113,8 @@ private fun SubjectPageScreen(
     pagingItems: LazyPagingItems<ComposeSubjectRelation>,
     header: (@Composable () -> Unit)? = null,
     headerSticky: Boolean = false,
+    @CollectionViewMode viewMode: Int,
+    displayOptions: ComposeZenSubjectDisplayOptions,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
     onActionEvent: (SubjectPageEvent.Action) -> Unit,
 ) {
@@ -97,137 +124,289 @@ private fun SubjectPageScreen(
         onRefresh = { onActionEvent(SubjectPageEvent.Action.OnRefresh(it)) },
         uiState = uiState,
         loadingContent = {
-            if (uiState.data.param.ui.gridLayout) {
-                SkeletonSubjectGrid(
-                    columns = gridColumns,
-                    rows = 4,
-                    contentPadding = PaddingValues(ContentMarginGrid),
-                    horizontalSpacing = ContentMarginHalf,
-                    verticalSpacing = ContentMarginHalf,
-                )
-            } else {
-                SubjectLineSkeletonList()
-            }
+            SubjectPageSkeletonList(
+                viewMode = viewMode,
+                gridColumns = gridColumns,
+            )
         },
-    ) { state ->
+    ) { _ ->
         SubjectPageScreenContent(
-            state = state,
             pagingItems = pagingItems,
             header = header,
             headerSticky = headerSticky,
+            viewMode = viewMode,
+            displayOptions = displayOptions,
             onUiEvent = onUiEvent,
-            onActionEvent = onActionEvent
         )
     }
 }
 
-
 @Composable
 private fun SubjectPageScreenContent(
-    state: SubjectPageState,
     pagingItems: LazyPagingItems<ComposeSubjectRelation>,
     header: (@Composable () -> Unit)? = null,
     headerSticky: Boolean = false,
+    @CollectionViewMode viewMode: Int,
+    displayOptions: ComposeZenSubjectDisplayOptions,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
-    onActionEvent: (SubjectPageEvent.Action) -> Unit,
 ) {
-
     val isExtraSmall = isExtraSmallScreen
-    if (state.param.ui.gridLayout) {
-        val gridCells = if (isExtraSmall) GridCells.Fixed(3) else GridCells.Adaptive(100.dp)
-        val skeletonColumns = if (isExtraSmall) 3 else 4
+    when (viewMode) {
+        CollectionViewMode.GRID -> {
+            val gridCells = if (isExtraSmall) GridCells.Fixed(3) else GridCells.Adaptive(100.dp)
+            val skeletonColumns = if (isExtraSmall) 3 else 4
 
-        StateLazyVerticalGrid(
-            state = rememberScrollUpLazyGridState(),
-            modifier = Modifier.fillMaxSize(),
-            columns = gridCells,
-            pagingItems = pagingItems,
-            header = {
-                if (header != null) {
-                    if (headerSticky) stickyHeader(
-                        key = ITEM_HEADER,
-                        contentType = ITEM_HEADER,
-                        content = { Box(modifier = Modifier.ignoreLazyGridContentPadding(12.dp)) { header() } }
+            StateLazyVerticalGrid(
+                state = rememberScrollUpLazyGridState(),
+                modifier = Modifier.fillMaxSize(),
+                columns = gridCells,
+                pagingItems = pagingItems,
+                header = {
+                    if (header != null) {
+                        if (headerSticky) stickyHeader(
+                            key = ITEM_HEADER,
+                            contentType = ITEM_HEADER,
+                            content = {
+                                Box(modifier = Modifier.ignoreLazyGridContentPadding(ContentMargin)) { header() }
+                            },
+                        )
+                        else item(
+                            key = ITEM_HEADER,
+                            contentType = ITEM_HEADER,
+                            content = {
+                                Box(modifier = Modifier.ignoreLazyGridContentPadding(ContentMargin)) { header() }
+                            },
+                        )
+                    }
+                },
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
+                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                key = { item, index ->
+                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+                },
+                contentType = { CONTENT_TYPE_SUBJECT_CARD },
+                loadLayout = {
+                    SubjectGridSkeletonList(
+                        columns = skeletonColumns,
+                        rows = 4,
+                        contentPadding = PaddingValues(0.dp),
                     )
-                    else item(
-                        key = ITEM_HEADER,
-                        contentType = ITEM_HEADER,
-                        content = { Box(modifier = Modifier.ignoreLazyGridContentPadding(12.dp)) { header() } }
-                    )
-                }
-            },
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            contentPadding = PaddingValues(ContentMarginGrid),
-            key = { item, index ->
-                if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
-            },
-            contentType = { CONTENT_TYPE_SUBJECT_CARD },
-            loadLayout = {
-                SkeletonSubjectGrid(
-                    columns = skeletonColumns,
-                    rows = 4,
-                    contentPadding = PaddingValues(0.dp),
-                    horizontalSpacing = ContentMarginHalf,
-                    verticalSpacing = ContentMarginHalf,
+                },
+            ) { item, _ ->
+                val subjectId = item.subject.id
+                ZenSubjectGridCard(
+                    modifier = rememberSubjectContainerModifier(
+                        subjectId = subjectId,
+                        shape = MaterialTheme.shapes.small,
+                    ),
+                    coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
+                    subject = item.subject,
+                    displayOptions = displayOptions,
+                    onClick = remember(subjectId, onUiEvent) {
+                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                    },
                 )
-            },
-        ) { item, _ ->
-            SubjectCardItem(
-                modifier = Modifier.fillMaxWidth(),
-                display = item,
-                style = MaterialTheme.typography.bodyMedium,
-                onClick = remember(item.subject.id, onUiEvent) {
-                    { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
-                }
-            )
+            }
         }
-    } else {
-        val lazyListState = rememberScrollUpLazyListState()
 
-        StateLazyColumn(
-            state = lazyListState,
-            pagingItems = pagingItems,
-            header = {
-                if (header != null) {
-                    if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                    else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-            key = { item, index ->
-                if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
-            },
-            contentType = { CONTENT_TYPE_SUBJECT_LINE },
-            loadLayout = { SubjectLineSkeletonList() },
-        ) { item, _ ->
-            SubjectLineItem(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(ContentMargin),
-                display = item,
-                onClick = remember(item.subject.id, onUiEvent) {
-                    { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
-                }
-            )
-            HorizontalDivider()
+        CollectionViewMode.DETAILED -> {
+            val lazyListState = rememberScrollUpLazyListState()
+
+            StateLazyColumn(
+                state = lazyListState,
+                pagingItems = pagingItems,
+                header = {
+                    if (header != null) {
+                        if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+                        else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                key = { item, index ->
+                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+                },
+                contentType = { CONTENT_TYPE_SUBJECT_DETAILED },
+                loadLayout = {
+                    SubjectDetailedSkeletonList(contentPadding = PaddingValues(0.dp))
+                },
+            ) { item, _ ->
+                val subjectId = item.subject.id
+                ZenSubjectDetailedItem(
+                    modifier = rememberSubjectContainerModifier(
+                        subjectId = subjectId,
+                        shape = MaterialTheme.shapes.medium,
+                    ),
+                    coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
+                    subject = item.subject,
+                    displayOptions = displayOptions,
+                    onClick = remember(subjectId, onUiEvent) {
+                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                    },
+                )
+            }
+        }
+
+        else -> {
+            val lazyListState = rememberScrollUpLazyListState()
+
+            StateLazyColumn(
+                state = lazyListState,
+                pagingItems = pagingItems,
+                header = {
+                    if (header != null) {
+                        if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+                        else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                key = { item, index ->
+                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+                },
+                contentType = { CONTENT_TYPE_SUBJECT_LINE },
+                loadLayout = { SubjectMinimalSkeletonList() },
+            ) { item, _ ->
+                val subjectId = item.subject.id
+                ZenSubjectMinimalItem(
+                    modifier = rememberSubjectContainerModifier(
+                        subjectId = subjectId,
+                        shape = MaterialTheme.shapes.small,
+                    ),
+                    coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
+                    subject = item.subject,
+                    displayOptions = displayOptions,
+                    onClick = remember(subjectId, onUiEvent) {
+                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                    },
+                )
+            }
         }
     }
 }
 
 /**
- * 条目列表视图下的静态骨架占位列表，与 [SubjectLineItem] 行结构保持一致。
+ * 构建条目卡片容器的共享边界修饰符，仅在条目 ID 有效时挂载（默认 `originTag = ""`）。
+ *
+ * @param subjectId 条目 ID
+ * @param shape 转场叠层裁剪形状
+ */
+@Composable
+private fun rememberSubjectContainerModifier(
+    subjectId: Long,
+    shape: Shape,
+): Modifier {
+    val base = Modifier.fillMaxWidth()
+    return if (subjectId > 0L) {
+        base.sharedContainerBounds(
+            key = SharedTransitionKeys.subjectCard(subjectId),
+            shape = shape,
+        )
+    } else {
+        base
+    }
+}
+
+/**
+ * 构建条目封面的共享元素修饰符，仅在条目 ID 有效时挂载（默认 `originTag = ""`）。
+ *
+ * @param subjectId 条目 ID
+ */
+@Composable
+private fun rememberSubjectCoverModifier(subjectId: Long): Modifier {
+    return if (subjectId > 0L) {
+        Modifier.sharedCoverElement(
+            key = SharedTransitionKeys.subjectCover(subjectId),
+        )
+    } else {
+        Modifier
+    }
+}
+
+/**
+ * 按当前视图模式渲染对应的静态骨架占位列表。
+ *
+ * @param viewMode 当前视图模式，取值见 [CollectionViewMode]
+ * @param gridColumns 网格视图列数
+ */
+@Composable
+private fun SubjectPageSkeletonList(
+    @CollectionViewMode viewMode: Int,
+    gridColumns: Int,
+) {
+    when (viewMode) {
+        CollectionViewMode.GRID -> SubjectGridSkeletonList(columns = gridColumns, rows = 4)
+        CollectionViewMode.DETAILED -> SubjectDetailedSkeletonList()
+        else -> SubjectMinimalSkeletonList()
+    }
+}
+
+/**
+ * 极简视图下的静态骨架占位列表。
  *
  * @param count 渲染的骨架行数量
  */
 @Composable
-private fun SubjectLineSkeletonList(count: Int = 8) {
+private fun SubjectMinimalSkeletonList(count: Int = 8) {
     Column(modifier = Modifier.fillMaxWidth()) {
         repeat(count) {
-            SubjectLineSkeletonItem(
+            ZenSubjectMinimalSkeletonItem(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * 详细卡片视图下的静态骨架占位列表。
+ *
+ * @param count 渲染的骨架卡片数量
+ * @param contentPadding 列表外边距
+ */
+@Composable
+private fun SubjectDetailedSkeletonList(
+    count: Int = 6,
+    contentPadding: PaddingValues = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        repeat(count) {
+            ZenSubjectDetailedSkeletonItem(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * 海报网格视图下的静态骨架占位网格。
+ *
+ * @param columns 网格列数
+ * @param rows 网格行数
+ * @param contentPadding 网格外边距
+ */
+@Composable
+private fun SubjectGridSkeletonList(
+    columns: Int,
+    rows: Int,
+    contentPadding: PaddingValues = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
+    ) {
+        repeat(rows) {
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(ContentMargin),
-            )
-            HorizontalDivider()
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            ) {
+                repeat(columns) {
+                    ZenSubjectGridSkeletonCard(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
