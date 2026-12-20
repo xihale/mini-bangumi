@@ -61,6 +61,9 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
@@ -162,7 +165,12 @@ private fun TrackingPageItem(
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf / 2),
+            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf / 2)
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.subjectCard(subject.id),
+                shape = MaterialTheme.shapes.large,
+                enabled = subject.id > 0L,
+            ),
         shape = MaterialTheme.shapes.large
     ) {
         ListItem(
@@ -180,7 +188,12 @@ private fun TrackingPageItem(
                         .aspectRatio(3 / 4f)
                 ) {
                     StateImage(
-                        modifier = Modifier.matchParentSize(),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.subjectCover(subject.id),
+                                enabled = subject.id > 0L,
+                            ),
                         shape = MaterialTheme.shapes.small,
                         model = subject.images.displayMediumImage,
                     )

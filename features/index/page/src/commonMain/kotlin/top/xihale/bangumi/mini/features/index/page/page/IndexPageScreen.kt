@@ -21,6 +21,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -57,7 +59,13 @@ private fun IndexPageScreenContent(
         loadLayout = { IndexPageSkeletonGrid() },
     ) { item, _ ->
         IndexPageItem(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sharedContainerBounds(
+                    key = SharedTransitionKeys.indexCard(item.id.toString()),
+                    shape = MaterialTheme.shapes.medium,
+                    enabled = item.id > 0L,
+                ),
             item = item,
             onClick = { onNavScreen(Screen.IndexDetail(item.id)) }
         )

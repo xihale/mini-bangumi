@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -33,6 +33,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
@@ -78,6 +80,18 @@ private fun HomeMonoScreenContent(
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     val gridCells = if (isExtraSmallScreen) GridCells.Fixed(3) else GridCells.Adaptive(120.dp)
+    val firstMonoIndexByKey = remember(state.sections) {
+        HashMap<String, Int>().apply {
+            state.sections.forEachIndexed { idx, section ->
+                if (!section.isHeader && section.item.id > 0L) {
+                    val key = "${section.item.type}_${section.item.id}"
+                    if (!containsKey(key)) {
+                        put(key, idx)
+                    }
+                }
+            }
+        }
+    }
 
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
@@ -87,16 +101,20 @@ private fun HomeMonoScreenContent(
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        items(
+        itemsIndexed(
             items = state.sections,
-            key = { it.key + ":" + it.item.key },
-            span = { if (it.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-            contentType = {
+            key = { _, it -> it.key + ":" + it.item.key },
+            span = { _, it -> if (it.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+            contentType = { _, it ->
                 if (it.isHeader) CONTENT_TYPE_MONO_HEADER else CONTENT_TYPE_MONO_ITEM
             }
-        ) {
+        ) { index, it ->
+            val enableSharedTransition = !it.isHeader &&
+                it.item.id > 0L &&
+                firstMonoIndexByKey["${it.item.type}_${it.item.id}"] == index
             HomeMonoScreenSection(
                 item = it,
+                enableSharedTransition = enableSharedTransition,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent
             )
@@ -107,6 +125,7 @@ private fun HomeMonoScreenContent(
 @Composable
 private fun HomeMonoScreenSection(
     item: ComposeSection<ComposeMonoDisplay>,
+    enableSharedTransition: Boolean,
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
@@ -130,7 +149,13 @@ private fun HomeMonoScreenSection(
         )
     } else {
         MonoCardItem(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sharedContainerBounds(
+                    key = SharedTransitionKeys.monoCard(item.item.id, item.item.type.toString()),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = enableSharedTransition,
+                ),
             item = item.item,
             onClick = remember(onUiEvent) {
                 { id: Long, type: Int ->

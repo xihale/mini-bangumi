@@ -70,7 +70,7 @@ class IndexDetailViewModel(
 
     override fun initBaseState(): UiState<IndexDetailState> = initBaseLoadingState()
 
-    override fun createInitialState() = IndexDetailState()
+    override fun createInitialState() = IndexDetailState(id = args.id)
 
     override fun onEvent(event: IndexDetailEvent.Action) {
         when (event) {

@@ -15,6 +15,7 @@ import kotlinx.collections.immutable.persistentListOf
  */
 @Immutable
 data class IndexDetailState(
+    val id: Long = 0L,
     val index: ComposeIndex = ComposeIndex.Empty,
     val tabs: SerializeList<ComposeTextTab<String>> = persistentListOf(),
     val replies: SerializeList<ComposeReply> = persistentListOf(),

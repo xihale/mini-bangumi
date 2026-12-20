@@ -41,6 +41,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -169,7 +171,13 @@ private fun CalendarScreenPage(
                 contentType = { CONTENT_TYPE_SUBJECT_CARD },
             ) { item ->
                 SubjectCardItem(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.subjectCard(item.subject.id),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = item.subject.id > 0L,
+                        ),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     style = MaterialTheme.typography.bodyMedium,
                     onClick = remember(item.subject.id, onUiEvent) {
@@ -191,7 +199,13 @@ private fun CalendarScreenPage(
                 contentType = { CONTENT_TYPE_SUBJECT_LINE },
             ) { item ->
                 SubjectLineItem(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.subjectCard(item.subject.id),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = item.subject.id > 0L,
+                        ),
                     contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     onClick = remember(item.subject.id, onUiEvent) {

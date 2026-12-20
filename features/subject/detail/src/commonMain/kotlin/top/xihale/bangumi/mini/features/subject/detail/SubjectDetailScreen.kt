@@ -85,6 +85,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionH
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectCardRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfRed
@@ -150,7 +153,14 @@ private fun SubjectDetailScreen(
     }
 
     BgmCollapsingScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.subjectCard(uiState.data.id),
+                shape = MaterialTheme.shapes.small,
+                enabled = uiState.data.id > 0L,
+            )
+            .background(MaterialTheme.colorScheme.surface),
         collapsingState = collapsingState,
         topBar = { progressProvider ->
             val surfaceColor = MaterialTheme.colorScheme.surface
@@ -312,12 +322,19 @@ private fun SubjectDetailScreenHeader(
                     StateImage(
                         modifier = Modifier
                             .matchParentSize()
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.subjectCover(state.id),
+                                enabled = state.id > 0L,
+                            )
                             .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.subject.images.displayOriginalUrl))) },
                         shape = MaterialTheme.shapes.small,
                         contentScale = ContentScale.Crop,
                         model = state.subject.images.displayMediumImage,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         contentDescription = stringResource(Res.string.global_image),
+                        sharedBoundsKey = state.subject.images.displayOriginalUrl,
+                        trackImageSource = true,
+                        sourceCornerRadius = 8.dp,
                     )
 
                     // 排名
