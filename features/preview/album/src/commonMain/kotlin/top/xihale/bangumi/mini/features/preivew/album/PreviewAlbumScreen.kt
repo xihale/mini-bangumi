@@ -182,6 +182,7 @@ private fun MonoDetailPictureItem(
                 .background(item.uiColor),
             model = item.image,
             alignment = Alignment.TopCenter,
+            trackImageSource = true,
         )
 
         if (item.count > 1) Text(

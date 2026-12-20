@@ -16,7 +16,7 @@ val previewMainModule = module {
 
     navScope {
         navigation<Screen.PreviewMain>(
-            metadata = TransparentOverlaySceneStrategy.overlay(),
+            metadata = TransparentOverlaySceneStrategy.overlay(animateVisibility = false),
         ) { key ->
             PreviewMainRoute(
                 viewModel = koinViewModel { parametersOf(key) },

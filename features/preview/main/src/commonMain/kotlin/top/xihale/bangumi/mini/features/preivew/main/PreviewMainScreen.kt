@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -32,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +58,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
@@ -90,6 +93,8 @@ import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainSideEff
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainState
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
@@ -97,11 +102,17 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialo
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.image.bypassImagePriorityGate
+import top.xihale.bangumi.mini.shared.ui.component.image.resolveImageMemoryCacheKey
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.navigation.CONTAINER_TRANSFORM_DURATION_MS
 import top.xihale.bangumi.mini.shared.ui.component.navigation.LocalOverlayDismissController
+import top.xihale.bangumi.mini.shared.ui.component.navigation.LocalSharedBoundsRegistry
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedSourceBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.ZenTransformEasing
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -120,6 +131,11 @@ private const val PREDICTIVE_BACK_MIN_SCALE = 0.90f
 private const val PREDICTIVE_BACK_EXIT_DURATION_MS = 140
 private const val PREDICTIVE_BACK_CANCEL_DURATION_MS = 160
 private const val PREDICTIVE_BACK_MIN_SETTLE_MS = 50
+private const val ORIGIN_EXPAND_EXIT_DURATION_MS = 280
+private const val FALLBACK_FADE_DURATION_MS = 220
+private const val FALLBACK_MIN_SCALE = 0.92f
+private const val ORIGIN_MIN_SCALE = 0.12f
+private const val ORIGIN_ALPHA_RAMP = 0.20f
 private const val TOP_BAR_FADE_FACTOR = 2.8f
 private const val TOP_BAR_SCRIM_ALPHA = 0.45f
 private const val VERTICAL_ENTRY_LOCK_RATIO = 1.05f
@@ -193,9 +209,41 @@ private fun PreviewMainScreen(
     onActionEvent: (PreviewMainEvent.Action) -> Unit,
 ) {
     val overlayDismissController = LocalOverlayDismissController.current
+    val boundsRegistry = LocalSharedBoundsRegistry.current
+    val navigationAnimation = currentSettings().ui.navigationAnimation
+    val animationDisabled = navigationAnimation == SettingNavigationAnimation.NONE
+    val useOriginTransform = SettingNavigationAnimation.isContainerTransform(navigationAnimation)
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val actionSheetState = rememberSheetDialogState()
+
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var activePageIndex by remember(uiState.data.index) { mutableIntStateOf(uiState.data.index) }
+    val activeImageUrl = uiState.data.items.getOrNull(activePageIndex)
+        ?: uiState.data.items.firstOrNull()
+    val activeSourceBounds = remember(boundsRegistry, activeImageUrl) {
+        boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
+    }
+
+    val expandAnim = remember { Animatable(if (animationDisabled) 1f else 0f) }
+    var hasEntered by remember { mutableStateOf(animationDisabled) }
+    var isDismissingOverlay by remember { mutableStateOf(false) }
+
+    LaunchedEffect(containerSize != IntSize.Zero, animationDisabled) {
+        if (!hasEntered && containerSize != IntSize.Zero) {
+            hasEntered = true
+            if (animationDisabled) {
+                expandAnim.snapTo(1f)
+            } else {
+                val canExpandFromOrigin = useOriginTransform && activeSourceBounds.isUsableFor(containerSize)
+                val duration = if (canExpandFromOrigin) CONTAINER_TRANSFORM_DURATION_MS else FALLBACK_FADE_DURATION_MS
+                expandAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
+                )
+            }
+        }
+    }
 
     val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
     val backExitAnim = remember { Animatable(0f) }
@@ -220,9 +268,31 @@ private fun PreviewMainScreen(
         }
     }
 
+    val requestAnimatedDismiss: () -> Unit = {
+        if (!isDismissingOverlay && !isBackAnimating) {
+            if (animationDisabled) {
+                overlayDismissController?.skipExitAnimation()
+                onUiEvent(PreviewMainEvent.UI.OnNavUp)
+            } else {
+                isDismissingOverlay = true
+                val latestBounds = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
+                val canCollapseToOrigin = useOriginTransform && latestBounds.isUsableFor(containerSize)
+                val duration = if (canCollapseToOrigin) ORIGIN_EXPAND_EXIT_DURATION_MS else FALLBACK_FADE_DURATION_MS
+                scope.launch {
+                    expandAnim.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
+                    )
+                    overlayDismissController?.skipExitAnimation()
+                    onUiEvent(PreviewMainEvent.UI.OnNavUp)
+                }
+            }
+        }
+    }
+
     NavigationBackHandler(
         state = backEventState,
-        isBackEnabled = !actionSheetState.showing && !isBackAnimating,
+        isBackEnabled = !actionSheetState.showing && !isBackAnimating && !isDismissingOverlay,
         onBackCancelled = {
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
@@ -247,7 +317,7 @@ private fun PreviewMainScreen(
         onBackCompleted = {
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
-            if (startProgress >= 0.99f) {
+            if (animationDisabled || startProgress >= 0.99f) {
                 overlayDismissController?.skipExitAnimation()
                 onUiEvent(PreviewMainEvent.UI.OnNavUp)
                 return@NavigationBackHandler
@@ -279,12 +349,16 @@ private fun PreviewMainScreen(
     }
 
     val dragProgressRef = remember { mutableStateOf<() -> Float>({ 0f }) }
-    val currentProgress: () -> Float = remember(effectiveBackProgress) {
-        { maxOf(dragProgressRef.value(), effectiveBackProgress()) }
+    val currentProgress: () -> Float = remember(effectiveBackProgress, expandAnim) {
+        { maxOf(dragProgressRef.value(), effectiveBackProgress(), (1f - expandAnim.value).coerceIn(0f, 1f)) }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // 黑色背景层：随拖拽/边缘返回进度实时淡出，透出底层真实页面
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it },
+    ) {
+        // 黑色背景层：随原位展开、拖拽与边缘返回进度实时淡出，透出底层真实页面
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -298,21 +372,91 @@ private fun PreviewMainScreen(
                 .fillMaxSize()
                 .graphicsLayer {
                     val backProgress = effectiveBackProgress()
+                    val expandProgress = expandAnim.value.coerceIn(0f, 1f)
+                    val liveSource = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
+                    val canUseOrigin = useOriginTransform && liveSource.isUsableFor(containerSize)
+
+                    if (!hasEntered && !animationDisabled) {
+                        alpha = 0f
+                        return@graphicsLayer
+                    }
+
                     if (backProgress > 0f) {
-                        val pivotX = when (backCache.edge) {
-                            NavigationEvent.EDGE_LEFT -> 0.85f
-                            NavigationEvent.EDGE_RIGHT -> 0.15f
-                            else -> 0.5f
+                        if (canUseOrigin && liveSource != null) {
+                            val t = (1f - backProgress).coerceIn(0f, 1f)
+                            val cw = containerSize.width.toFloat()
+                            val ch = containerSize.height.toFloat()
+                            val rect = liveSource.boundsInRoot
+                            val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
+                            val startTx = rect.center.x - cw / 2f
+                            val startTy = rect.center.y - ch / 2f
+                            val scale = lerp(startScale, 1f, t)
+                            transformOrigin = TransformOrigin.Center
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = lerp(startTx, 0f, t)
+                            translationY = lerp(startTy, 0f, t)
+                            alpha = (t / ORIGIN_ALPHA_RAMP).coerceIn(0f, 1f)
+                            if (liveSource.cornerRadiusPx > 0.5f && t < 0.99f) {
+                                clip = true
+                                shape = RoundedCornerShape(lerp(liveSource.cornerRadiusPx / startScale, 0f, t))
+                            } else {
+                                clip = false
+                            }
+                        } else {
+                            val pivotX = when (backCache.edge) {
+                                NavigationEvent.EDGE_LEFT -> 0.85f
+                                NavigationEvent.EDGE_RIGHT -> 0.15f
+                                else -> 0.5f
+                            }
+                            val scale = lerp(1f, PREDICTIVE_BACK_MIN_SCALE, backProgress)
+                            transformOrigin = TransformOrigin(pivotX, 0.5f)
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = 0f
+                            translationY = 0f
+                            alpha = (1f - backProgress).coerceIn(0f, 1f)
+                            clip = false
                         }
-                        val scale = lerp(1f, PREDICTIVE_BACK_MIN_SCALE, backProgress)
-                        transformOrigin = TransformOrigin(pivotX, 0.5f)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = (1f - backProgress).coerceIn(0f, 1f)
+                    } else if (expandProgress < 0.999f) {
+                        if (canUseOrigin && liveSource != null) {
+                            val cw = containerSize.width.toFloat()
+                            val ch = containerSize.height.toFloat()
+                            val rect = liveSource.boundsInRoot
+                            val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
+                            val startTx = rect.center.x - cw / 2f
+                            val startTy = rect.center.y - ch / 2f
+                            val scale = lerp(startScale, 1f, expandProgress)
+                            transformOrigin = TransformOrigin.Center
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = lerp(startTx, 0f, expandProgress)
+                            translationY = lerp(startTy, 0f, expandProgress)
+                            alpha = (expandProgress / ORIGIN_ALPHA_RAMP).coerceIn(0f, 1f)
+                            if (liveSource.cornerRadiusPx > 0.5f) {
+                                clip = true
+                                shape = RoundedCornerShape(lerp(liveSource.cornerRadiusPx / startScale, 0f, expandProgress))
+                            } else {
+                                clip = false
+                            }
+                        } else {
+                            val scale = lerp(FALLBACK_MIN_SCALE, 1f, expandProgress)
+                            transformOrigin = TransformOrigin.Center
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = 0f
+                            translationY = 0f
+                            alpha = expandProgress
+                            clip = false
+                        }
                     } else {
+                        transformOrigin = TransformOrigin.Center
                         scaleX = 1f
                         scaleY = 1f
+                        translationX = 0f
+                        translationY = 0f
                         alpha = 1f
+                        clip = false
                     }
                 },
             containerColor = Color.Transparent,
@@ -322,11 +466,12 @@ private fun PreviewMainScreen(
         ) { state ->
             PreviewMainScreenContent(
                 state = state,
-                gesturesEnabled = !actionSheetState.showing && !isBackAnimating,
+                gesturesEnabled = !actionSheetState.showing && !isBackAnimating && !isDismissingOverlay,
                 onRegisterProgressProvider = { dragProgressRef.value = it },
+                onActivePageChanged = { activePageIndex = it },
                 onLongPress = openActionSheet,
+                onTapDismiss = requestAnimatedDismiss,
                 onDismissByGesture = dismissByGesture,
-                onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent,
             )
         }
@@ -336,7 +481,7 @@ private fun PreviewMainScreen(
             contextMenus = uiState.data.contextMenus,
             progressProvider = currentProgress,
             onOptionClick = { tab -> dispatchPreviewMenuAction(tab.type, onActionEvent) },
-            onNavigationClick = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
+            onNavigationClick = requestAnimatedDismiss,
         )
     }
 
@@ -358,9 +503,10 @@ private fun PreviewMainScreen(
  * @param state 预览状态数据。
  * @param gesturesEnabled 是否允许拖拽返回手势。
  * @param onRegisterProgressProvider 注册当前拖拽进度读取器（0f..1f）。
+ * @param onActivePageChanged 当前展示页码变更回调，用于实时更新原位回弹目标。
  * @param onLongPress 长按图片回调。
+ * @param onTapDismiss 单击图片触发原位收拢关闭回调。
  * @param onDismissByGesture 拖拽返回触发回调。
- * @param onUiEvent 导航类 UI 事件回调。
  * @param onActionEvent 业务动作事件回调。
  */
 @Composable
@@ -368,9 +514,10 @@ private fun PreviewMainScreenContent(
     state: PreviewMainState,
     gesturesEnabled: Boolean,
     onRegisterProgressProvider: (() -> Float) -> Unit,
+    onActivePageChanged: (Int) -> Unit,
     onLongPress: () -> Unit,
+    onTapDismiss: () -> Unit,
     onDismissByGesture: () -> Unit,
-    onUiEvent: (PreviewMainEvent.UI) -> Unit,
     onActionEvent: (PreviewMainEvent.Action) -> Unit,
 ) {
     if (state.items.isEmpty()) return
@@ -378,6 +525,10 @@ private fun PreviewMainScreenContent(
     if (state.items.size == 1) {
         val zoomState = rememberCoilZoomState()
         val isZoomed by remember { derivedStateOf { zoomState.isZoomed() } }
+
+        LaunchedEffect(Unit) {
+            onActivePageChanged(0)
+        }
 
         Free2dDismissContainer(
             requireVerticalStart = false,
@@ -388,7 +539,7 @@ private fun PreviewMainScreenContent(
             PreviewImagePage(
                 model = state.items.first(),
                 zoomState = zoomState,
-                onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
+                onTap = onTapDismiss,
                 onLongPress = onLongPress,
             )
         }
@@ -403,8 +554,9 @@ private fun PreviewMainScreenContent(
     }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect {
-            onActionEvent(PreviewMainEvent.Action.OnPageSelected(it))
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            onActivePageChanged(page)
+            onActionEvent(PreviewMainEvent.Action.OnPageSelected(page))
         }
     }
 
@@ -426,7 +578,7 @@ private fun PreviewMainScreenContent(
             PreviewImagePage(
                 model = state.items[page],
                 zoomState = zoomState,
-                onTap = { onUiEvent(PreviewMainEvent.UI.OnNavUp) },
+                onTap = onTapDismiss,
                 onLongPress = onLongPress,
             )
         }
@@ -724,9 +876,21 @@ private fun PreviewImagePage(
 ) {
     Box(Modifier.fillMaxSize()) {
         val context = LocalPlatformContext.current
-        val request = remember(context, model) {
+        val boundsRegistry = LocalSharedBoundsRegistry.current
+        val trackedCacheKey = remember(boundsRegistry, model) {
+            boundsRegistry.find(SharedTransitionKeys.imageUrl(model))?.memoryCacheKey
+        }
+        val placeholderKey = remember(trackedCacheKey, model) {
+            trackedCacheKey ?: resolveImageMemoryCacheKey(model)
+        }
+        val request = remember(context, model, placeholderKey) {
             ImageRequest.Builder(context)
                 .data(model)
+                .apply {
+                    if (!placeholderKey.isNullOrBlank()) {
+                        placeholderMemoryCacheKey(placeholderKey)
+                    }
+                }
                 .bypassImagePriorityGate()
                 .build()
         }
@@ -744,7 +908,7 @@ private fun PreviewImagePage(
             onLongPress = { onLongPress() },
         )
 
-        if (isLoading) {
+        if (isLoading && trackedCacheKey.isNullOrBlank()) {
             BgmProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -832,6 +996,22 @@ private fun dispatchPreviewMenuAction(
         PreviewMainMenu.COPY_LINK -> onActionEvent(PreviewMainEvent.Action.OnCopyLink)
         PreviewMainMenu.OPEN_BROWSER -> onActionEvent(PreviewMainEvent.Action.OnOpenInBrowser)
     }
+}
+
+/**
+ * 判断源缩略图边界在当前全屏容器尺寸下是否有效且位于可视区域内，
+ * 避免对滚出屏幕或深链场景执行错误的原位展开。
+ *
+ * @param containerSize 当前预览容器的像素尺寸。
+ */
+private fun SharedSourceBounds?.isUsableFor(containerSize: IntSize): Boolean {
+    if (this == null || !isValid) return false
+    if (containerSize.width <= 0 || containerSize.height <= 0) return false
+    val cw = containerSize.width.toFloat()
+    val ch = containerSize.height.toFloat()
+    val visibleHorizontally = boundsInRoot.right > 0f && boundsInRoot.left < cw
+    val visibleVertically = boundsInRoot.bottom > 0f && boundsInRoot.top < ch
+    return visibleHorizontally && visibleVertically
 }
 
 /**

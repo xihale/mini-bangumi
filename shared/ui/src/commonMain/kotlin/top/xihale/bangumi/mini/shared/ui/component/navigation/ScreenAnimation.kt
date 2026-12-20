@@ -183,3 +183,53 @@ object FadeNavTransitions {
         ContentTransform(EnterTransition.None, fadeOut(SPEC_PREDICTIVE_FLOAT))
     }
 }
+
+/**
+ * 容器展开 / 共享元素模式下的页面基础转场：
+ * 使用轻柔的交叉淡入淡出替代横向滑动，避免位移动画与共享边界展开互相拮抗；
+ * 当页面之间无匹配共享元素时自动平滑退化为克制的淡入淡出效果。
+ */
+object ContainerTransformNavTransitions {
+    private val SPEC_ENTER_FADE = tween<Float>(durationMillis = 280, easing = ZenTransformEasing)
+    private val SPEC_EXIT_FADE = tween<Float>(durationMillis = 220, easing = ZenTransformEasing)
+
+    val transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+        ContentTransform(
+            targetContentEnter = fadeIn(SPEC_ENTER_FADE),
+            initialContentExit = fadeOut(SPEC_EXIT_FADE),
+        )
+    }
+
+    val popTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
+        ContentTransform(
+            targetContentEnter = fadeIn(SPEC_ENTER_FADE),
+            initialContentExit = fadeOut(SPEC_EXIT_FADE),
+        )
+    }
+
+    /**
+     * 容器展开模式下的预测性返回转场：
+     * 底层页面保持不透明，顶层页面随手势进度微缩并线性淡出，同时允许共享元素反向平滑收拢。
+     *
+     * @param swipeEdge 触发返回手势的屏幕边缘。
+     */
+    val predictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(swipeEdge: Int) -> ContentTransform = { swipeEdge ->
+        if (initialStateIsNavKey(Screen.PreviewMain::class)) {
+            FadeNavTransitions.predictivePopTransitionSpec(this, swipeEdge)
+        } else {
+            val pivotX = when (swipeEdge) {
+                NavigationEvent.EDGE_LEFT -> 0.85f
+                NavigationEvent.EDGE_RIGHT -> 0.15f
+                else -> 0.5f
+            }
+            ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = scaleOut(
+                    animationSpec = SPEC_PREDICTIVE_SCALE,
+                    targetScale = 0.92f,
+                    transformOrigin = TransformOrigin(pivotX, 0.5f),
+                ) + fadeOut(SPEC_PREDICTIVE_FLOAT),
+            )
+        }
+    }
+}
