@@ -13,6 +13,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -33,7 +34,12 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectTypeTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -80,10 +86,16 @@ private fun TagDetailScreen(
         { loading: Boolean -> onActionEvent(TagDetailEvent.Action.OnRefresh(loading)) }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
+
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                 title = stringResource(Res.string.global_tag),
                 actions = {
                     IconButton(onClick = { onUiEvent(TagDetailEvent.UI.OnNavScreen(Screen.SearchInput())) }) {
@@ -95,6 +107,7 @@ private fun TagDetailScreen(
                 },
                 onNavigationClick = { onUiEvent(TagDetailEvent.UI.OnNavUp) }
             )
+            }
         }
     ) {
         StateLayout(
@@ -139,6 +152,7 @@ private fun TagDetailScreen(
             TagDetailScreenContent(state, onUiEvent)
         }
     }
+    }
 }
 
 
@@ -158,6 +172,7 @@ private fun TagDetailScreenContent(
         modifier = Modifier.fillMaxSize(),
         tabs = subjectTypeTabs,
         initialPage = initialPage,
+        collapseTabBar = true,
     ) { page ->
         val subjectType = subjectTypeTabs[page].type
         val param = remember(subjectType) {

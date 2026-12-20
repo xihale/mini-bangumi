@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.features.subject.browser
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +11,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,8 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -45,25 +44,39 @@ import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_score
 import top.xihale.bangumi.mini.core_resource.resources.global_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_arrow_back
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.mikan_kind
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_public_tag_desc
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_public_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_public_tag_title
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_rank_desc
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_rank_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_rank_title
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_desc
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_title
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_desc
-import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_title
 import top.xihale.bangumi.mini.core_resource.resources.subject_browser_month_unit
 import top.xihale.bangumi.mini.core_resource.resources.subject_browser_year_unit
 import top.xihale.bangumi.mini.core_resource.resources.type_path_browser
 import top.xihale.bangumi.mini.core_resource.resources.zen_date_sort_note
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_artbook
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_boardgame
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_drama_cn
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_drama_jp
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_drama_west
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_expansion
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_game
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_manga
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_movie
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_novel
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_performance
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_software
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_tv_series
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_variety
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_category
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_date
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rank
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rating
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_meta_tags
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rank_presets_le
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_series
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
@@ -71,6 +84,9 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_score
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_tags
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_add
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_add_hint
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_presets
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_type
 import top.xihale.bangumi.mini.core_resource.resources.zen_nsfw_filter
 import top.xihale.bangumi.mini.features.subject.browser.business.SubjectBrowserEvent
@@ -79,32 +95,39 @@ import top.xihale.bangumi.mini.features.subject.browser.business.SubjectBrowserV
 import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
+import top.xihale.bangumi.mini.shared.core.types.SubjectCategory
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectTagsCategory
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalHideNavIcon
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.date.MonthPicker
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectBrowserSortTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectAdvanceFilterTextField
 import top.xihale.bangumi.mini.shared.ui.view.subject.splitValue
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterScrollChipRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSegmentedChoiceRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterTextPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
@@ -122,8 +145,13 @@ private const val FILTER_KEY_NSFW = "nsfw"
 private const val FILTER_KEY_TAG_PREFIX = "tag:"
 private const val FILTER_KEY_META_TAG_PREFIX = "meta:"
 
-private val RankPresets = persistentListOf("<=100", "<=500", "<=1000")
-private val RatingPresets = persistentListOf(6, 7, 8, 9)
+private val RankPresets = persistentListOf(100, 500, 1000, 2500)
+private val RatingPresets = persistentListOf(9, 8, 7, 6)
+private val YearPresets = persistentListOf(2026, 2025, 2024, 2023, 2022)
+private val AnimePresetTags = persistentListOf("原创", "漫改", "轻改", "科幻", "悬疑", "日常", "恋爱", "治愈", "校园", "战斗", "喜剧")
+private val BookPresetTags = persistentListOf("漫画", "轻小说", "科幻", "悬疑", "恋爱", "治愈", "校园", "百合")
+private val GamePresetTags = persistentListOf("RPG", "AVG", "GAL", "独立", "剧情", "悬疑", "科幻", "策略")
+private val RealPresetTags = persistentListOf("日剧", "悬疑", "科幻", "喜剧", "剧情", "犯罪", "纪录片")
 
 /**
  * 条目浏览页路由入口。
@@ -161,10 +189,16 @@ private fun SubjectBrowserScreen(
     onUiEvent: (SubjectBrowserEvent.UI) -> Unit,
     onActionEvent: (SubjectBrowserEvent.Action) -> Unit,
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
+
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                 title = uiState.data.run {
                     buildString {
                         if (title.isNotBlank()) {
@@ -199,6 +233,7 @@ private fun SubjectBrowserScreen(
                     }
                 },
             )
+            }
         },
     ) { paddingValues ->
         val skeletonColumns = if (isExtraSmallScreen) 3 else 4
@@ -217,6 +252,7 @@ private fun SubjectBrowserScreen(
         ) { state ->
             SubjectBrowserScreenContent(state, onUiEvent, onActionEvent)
         }
+    }
     }
 }
 
@@ -249,8 +285,15 @@ private fun SubjectBrowserScreenContent(
         )
     }
 
+    val quickSortOptions = subjectBrowserSortTabs.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type.toString(), label = label)
+    }.toPersistentList()
+
     Column(modifier = Modifier.fillMaxSize()) {
-        ZenFilterToolbar(
+        ZenCollapsibleHeader(preserveStatusBarInset = false) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ZenFilterToolbar(
             viewMode = state.viewMode,
             onViewModeChange = { nextMode ->
                 onActionEvent(SubjectBrowserEvent.Action.OnUpdateViewMode(nextMode))
@@ -262,6 +305,19 @@ private fun SubjectBrowserScreenContent(
                 stringResource(SubjectSortBrowserType.string(body.sort))
             } else {
                 ""
+            },
+            sortMenuOptions = if (!body.hideSortFilter) quickSortOptions else persistentListOf(),
+            selectedSortKey = body.sort,
+            onSelectSortOption = if (!body.hideSortFilter) {
+                { nextSort ->
+                    if (nextSort != body.sort) {
+                        onActionEvent(
+                            SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(body.copy(sort = nextSort))
+                        )
+                    }
+                }
+            } else {
+                null
             },
             onSortClick = if (!body.hideSortFilter) {
                 { showFilterSheet = true }
@@ -297,6 +353,8 @@ private fun SubjectBrowserScreenContent(
                     .padding(horizontal = ContentMargin)
                     .padding(bottom = ContentMarginHalf),
             )
+        }
+            }
         }
 
         Box(
@@ -383,29 +441,22 @@ private fun SubjectBrowserFilterSheet(
     var draftShowComment by remember(state) { mutableStateOf(state.showComment) }
     var draftShowTags by remember(state) { mutableStateOf(state.showTags) }
 
-    var catText by remember(state) {
-        mutableStateOf(if (initialBody.cat > 0) initialBody.cat.toString().asTextFieldValue() else TextFieldValue())
-    }
-    var tagsText by remember(state) {
-        mutableStateOf(initialBody.tags.joinToString(" ").asTextFieldValue())
-    }
+    var tagDraft by remember(state) { mutableStateOf("") }
     var metaTagsText by remember(state) {
-        mutableStateOf(initialBody.metaTags.joinToString(" ").asTextFieldValue())
+        mutableStateOf(initialBody.metaTags.joinToString(" "))
     }
     var rankText by remember(state) {
-        mutableStateOf(initialBody.rankFilter.joinToString(" ").asTextFieldValue())
+        mutableStateOf(initialBody.rankFilter.joinToString(" "))
     }
     var ratingText by remember(state) {
-        mutableStateOf(initialBody.ratingFilter.joinToString(" ").asTextFieldValue())
+        mutableStateOf(initialBody.ratingFilter.joinToString(" "))
     }
 
-    val draftWithTexts = remember(draftBody, catText.text, tagsText.text, metaTagsText.text, rankText.text, ratingText.text) {
+    val draftWithTexts = remember(draftBody, metaTagsText, rankText, ratingText) {
         draftBody.copy(
-            cat = catText.text.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
-            tags = tagsText.text.splitValue() ?: persistentListOf(),
-            metaTags = metaTagsText.text.splitValue() ?: persistentListOf(),
-            rankFilter = rankText.text.splitValue() ?: persistentListOf(),
-            ratingFilter = ratingText.text.splitValue() ?: persistentListOf(),
+            metaTags = metaTagsText.splitValue() ?: persistentListOf(),
+            rankFilter = rankText.splitValue() ?: persistentListOf(),
+            ratingFilter = ratingText.splitValue() ?: persistentListOf(),
         )
     }
     val draftCapability = remember(draftWithTexts) { draftWithTexts.resolveSortCapability() }
@@ -430,6 +481,31 @@ private fun SubjectBrowserFilterSheet(
             label = stringResource(Res.string.search_filter_tag_title),
         ),
     )
+    val categoryOptions = rememberBrowserCategoryOptions(draftBody.subjectType)
+    val presetTags = remember(draftBody.subjectType) {
+        when (draftBody.subjectType) {
+            SubjectType.BOOK -> BookPresetTags
+            SubjectType.GAME -> GamePresetTags
+            SubjectType.REAL -> RealPresetTags
+            SubjectType.MUSIC -> persistentListOf()
+            else -> AnimePresetTags
+        }
+    }
+
+    val addTagTokens: () -> Unit = {
+        val tokens = tagDraft.splitValue()
+        if (!tokens.isNullOrEmpty()) {
+            val merged = (draftBody.tags + tokens).distinct().toPersistentList()
+            draftBody = draftBody.copy(tags = merged)
+            tagDraft = ""
+        }
+    }
+
+    val hasAdvancedActive = rankText.isNotBlank() ||
+        ratingText.isNotBlank() ||
+        metaTagsText.isNotBlank() ||
+        draftBody.series ||
+        !draftBody.includeNsfw
 
     ZenFilterSheet(
         onDismissRequest = onDismissRequest,
@@ -447,11 +523,10 @@ private fun SubjectBrowserFilterSheet(
                 includeNsfw = true,
                 tagsCat = null,
             )
-            catText = TextFieldValue()
-            tagsText = TextFieldValue()
-            metaTagsText = TextFieldValue()
-            rankText = TextFieldValue()
-            ratingText = TextFieldValue()
+            tagDraft = ""
+            metaTagsText = ""
+            rankText = ""
+            ratingText = ""
             draftViewMode = CollectionViewMode.MINIMAL
             draftShowRank = true
             draftShowScore = true
@@ -460,8 +535,14 @@ private fun SubjectBrowserFilterSheet(
             draftShowTags = false
         },
         onApply = {
+            val pendingTokens = tagDraft.splitValue()
+            val finalBody = if (!pendingTokens.isNullOrEmpty()) {
+                draftWithTexts.copy(tags = (draftWithTexts.tags + pendingTokens).distinct().toPersistentList())
+            } else {
+                draftWithTexts
+            }
             onApply(
-                draftWithTexts,
+                finalBody,
                 draftViewMode,
                 draftShowRank,
                 draftShowScore,
@@ -477,21 +558,32 @@ private fun SubjectBrowserFilterSheet(
         )
 
         ZenFilterSection(title = stringResource(Res.string.zen_filter_type)) {
-            ZenFilterChipGroup(
+            ZenFilterScrollChipRow(
                 options = typeOptions,
                 selected = draftBody.subjectType,
                 onSelect = { newType ->
                     draftBody = draftBody.copy(
                         subjectType = newType,
+                        cat = 0,
                         series = if (newType == SubjectType.BOOK) draftBody.series else false,
                     )
                 },
             )
         }
 
+        if (categoryOptions.size > 1) {
+            ZenFilterSection(title = stringResource(Res.string.zen_filter_category)) {
+                ZenFilterScrollChipRow(
+                    options = categoryOptions,
+                    selected = draftBody.cat,
+                    onSelect = { draftBody = draftBody.copy(cat = it) },
+                )
+            }
+        }
+
         if (!draftBody.hideSortFilter) {
             ZenFilterSection(title = stringResource(Res.string.zen_filter_sort)) {
-                ZenFilterChipGroup(
+                ZenFilterScrollChipRow(
                     options = sortOptions,
                     selected = draftBody.sort,
                     onSelect = { draftBody = draftBody.copy(sort = it) },
@@ -513,246 +605,371 @@ private fun SubjectBrowserFilterSheet(
                 },
             )
             ZenFilterSection(title = stringResource(Res.string.global_date)) {
-                BrowserDateTriggerRow(
+                BrowserYearQuickRow(
                     year = draftBody.year,
                     month = draftBody.month,
-                    onClick = { yearPickerDialogState.show() },
-                    onClear = if (draftBody.year > 0 || draftBody.month > 0) {
-                        { draftBody = draftBody.copy(year = 0, month = 0) }
-                    } else {
-                        null
-                    },
+                    onSelectYear = { y -> draftBody = draftBody.copy(year = y, month = 0) },
+                    onOpenPicker = { yearPickerDialogState.show() },
                 )
             }
         }
 
-        ZenFilterSection(title = stringResource(Res.string.mikan_kind)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    selected = catText.text.isBlank() || catText.text.trim() == "0",
-                    onClick = { catText = TextFieldValue() },
-                    border = null,
-                    shape = MaterialTheme.shapes.small,
-                    colors = browserFilterChipColors(),
-                    label = { Text(stringResource(Res.string.global_all)) },
-                )
-                OutlinedTextField(
-                    modifier = Modifier.weight(1f),
-                    value = catText,
-                    onValueChange = { next ->
-                        if (next.text.all { it.isDigit() }) {
-                            catText = next
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    label = { Text(stringResource(Res.string.mikan_kind)) },
-                )
-            }
+        ZenFilterSection(title = stringResource(Res.string.search_filter_score_title)) {
+            val allLabel = stringResource(Res.string.global_all)
+            val ratingOptions = buildList {
+                add(ComposeZenOption("", allLabel))
+                RatingPresets.forEach { threshold ->
+                    add(ComposeZenOption(">=$threshold", stringResource(Res.string.zen_filter_rating_gte, threshold)))
+                }
+            }.toPersistentList()
+            ZenFilterScrollChipRow(
+                options = ratingOptions,
+                selected = ratingText.trim(),
+                onSelect = { ratingText = it },
+            )
         }
 
-        if (draftBody.subjectType == SubjectType.BOOK) {
-            ZenFilterToggleRow(
-                label = "${stringResource(Res.string.global_book)} · series",
-                checked = draftBody.series,
-                onCheckedChange = { draftBody = draftBody.copy(series = it) },
+        ZenFilterSection(title = stringResource(Res.string.search_filter_rank_title)) {
+            val allLabel = stringResource(Res.string.global_all)
+            val rankOptions = buildList {
+                add(ComposeZenOption("", allLabel))
+                RankPresets.forEach { maxRank ->
+                    add(ComposeZenOption("<=$maxRank", stringResource(Res.string.zen_filter_rank_presets_le, maxRank)))
+                }
+            }.toPersistentList()
+            ZenFilterScrollChipRow(
+                options = rankOptions,
+                selected = rankText.trim(),
+                onSelect = { rankText = it },
             )
         }
 
         ZenFilterSection(title = stringResource(Res.string.search_filter_tag_title)) {
-            ZenFilterChipGroup(
+            ZenFilterSegmentedChoiceRow(
                 options = tagsCatOptions,
                 selected = draftBody.tagsCat,
                 onSelect = { draftBody = draftBody.copy(tagsCat = it) },
             )
-            SubjectAdvanceFilterTextField(
-                modifier = Modifier.fillMaxWidth(),
-                value = tagsText,
-                onValueChange = { tagsText = it },
-                title = stringResource(Res.string.search_filter_tag_title),
-                hint = stringResource(Res.string.search_filter_tag_hint),
-                description = stringResource(Res.string.search_filter_tag_desc),
-            )
-        }
 
-        SubjectAdvanceFilterTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = metaTagsText,
-            onValueChange = { metaTagsText = it },
-            title = stringResource(Res.string.search_filter_public_tag_title),
-            hint = stringResource(Res.string.search_filter_public_tag_hint),
-            description = stringResource(Res.string.search_filter_public_tag_desc),
-        )
-
-        ZenFilterSection(title = stringResource(Res.string.search_filter_rank_title)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-            ) {
-                FilterChip(
-                    selected = rankText.text.isBlank(),
-                    onClick = { rankText = TextFieldValue() },
-                    border = null,
-                    shape = MaterialTheme.shapes.small,
-                    colors = browserFilterChipColors(),
-                    label = { Text(stringResource(Res.string.global_all)) },
-                )
-                RankPresets.forEach { preset ->
-                    val selected = rankText.text.trim() == preset
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            rankText = if (selected) TextFieldValue() else preset.asTextFieldValue()
-                        },
-                        border = null,
-                        shape = MaterialTheme.shapes.small,
-                        colors = browserFilterChipColors(),
-                        label = { Text(preset) },
-                    )
+            if (draftBody.tags.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
+                ) {
+                    draftBody.tags.forEach { tag ->
+                        Row(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .clickable {
+                                    draftBody = draftBody.copy(
+                                        tags = draftBody.tags.filterNot { it == tag }.toPersistentList()
+                                    )
+                                }
+                                .padding(start = ContentMarginHalf + 2.dp, end = ContentMarginHalf),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                modifier = Modifier.size(13.dp),
+                                imageVector = vectorResource(Res.drawable.ic_action_close),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                 }
             }
-            SubjectAdvanceFilterTextField(
-                modifier = Modifier.fillMaxWidth(),
+
+            ZenFilterTextPill(
+                value = tagDraft,
+                onValueChange = { next ->
+                    if (next.endsWith(" ")) {
+                        val tokens = next.splitValue()
+                        if (!tokens.isNullOrEmpty()) {
+                            draftBody = draftBody.copy(tags = (draftBody.tags + tokens).distinct().toPersistentList())
+                        }
+                        tagDraft = ""
+                    } else {
+                        tagDraft = next
+                    }
+                },
+                placeholder = stringResource(Res.string.zen_filter_tag_add_hint),
+                onImeAction = addTagTokens,
+                trailingLabel = stringResource(Res.string.zen_filter_tag_add),
+                onTrailingClick = addTagTokens,
+            )
+
+            if (presetTags.isNotEmpty()) {
+                Text(
+                    text = stringResource(Res.string.zen_filter_tag_presets),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    presetTags.forEach { tag ->
+                        val selected = draftBody.tags.contains(tag)
+                        Box(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                )
+                                .clickable {
+                                    val next = if (selected) {
+                                        draftBody.tags.filterNot { it == tag }
+                                    } else {
+                                        draftBody.tags + tag
+                                    }
+                                    draftBody = draftBody.copy(tags = next.toPersistentList())
+                                }
+                                .padding(horizontal = ContentMarginHalf + 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        ZenFilterCollapsibleSection(
+            title = stringResource(Res.string.zen_filter_advanced),
+            initiallyExpanded = hasAdvancedActive,
+        ) {
+            ZenFilterTextPill(
                 value = rankText,
                 onValueChange = { rankText = it },
-                title = stringResource(Res.string.search_filter_rank_title),
-                hint = stringResource(Res.string.search_filter_rank_hint),
-                description = stringResource(Res.string.search_filter_rank_desc),
+                placeholder = stringResource(Res.string.zen_filter_custom_expr_rank),
             )
-        }
-
-        ZenFilterSection(title = stringResource(Res.string.search_filter_score_title)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-            ) {
-                FilterChip(
-                    selected = ratingText.text.isBlank(),
-                    onClick = { ratingText = TextFieldValue() },
-                    border = null,
-                    shape = MaterialTheme.shapes.small,
-                    colors = browserFilterChipColors(),
-                    label = { Text(stringResource(Res.string.global_all)) },
-                )
-                RatingPresets.forEach { threshold ->
-                    val expr = ">=$threshold"
-                    val selected = ratingText.text.trim() == expr
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            ratingText = if (selected) TextFieldValue() else expr.asTextFieldValue()
-                        },
-                        border = null,
-                        shape = MaterialTheme.shapes.small,
-                        colors = browserFilterChipColors(),
-                        label = { Text(stringResource(Res.string.zen_filter_rating_gte, threshold)) },
-                    )
-                }
-            }
-            SubjectAdvanceFilterTextField(
-                modifier = Modifier.fillMaxWidth(),
+            ZenFilterTextPill(
                 value = ratingText,
                 onValueChange = { ratingText = it },
-                title = stringResource(Res.string.search_filter_score_title),
-                hint = stringResource(Res.string.search_filter_score_hint),
-                description = stringResource(Res.string.search_filter_score_desc),
+                placeholder = stringResource(Res.string.zen_filter_custom_expr_rating),
             )
-        }
-
-        ZenFilterToggleRow(
-            label = stringResource(Res.string.zen_nsfw_filter),
-            checked = draftBody.includeNsfw,
-            onCheckedChange = { draftBody = draftBody.copy(includeNsfw = it) },
-        )
-
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
-            Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
+            ZenFilterTextPill(
+                value = metaTagsText,
+                onValueChange = { metaTagsText = it },
+                placeholder = stringResource(Res.string.zen_filter_custom_meta_tags),
+            )
+            if (draftBody.subjectType == SubjectType.BOOK) {
                 ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_rank),
-                    checked = draftShowRank,
-                    onCheckedChange = { draftShowRank = it },
+                    label = "${stringResource(Res.string.global_book)} · ${stringResource(Res.string.zen_filter_series)}",
+                    checked = draftBody.series,
+                    onCheckedChange = { draftBody = draftBody.copy(series = it) },
                 )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_score),
-                    checked = draftShowScore,
-                    onCheckedChange = { draftShowScore = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_comment),
-                    checked = draftShowComment,
-                    onCheckedChange = { draftShowComment = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_tags),
-                    checked = draftShowTags,
-                    onCheckedChange = { draftShowTags = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.global_date),
-                    checked = draftShowDate,
-                    onCheckedChange = { draftShowDate = it },
-                )
+            }
+            ZenFilterToggleRow(
+                label = stringResource(Res.string.zen_nsfw_filter),
+                checked = draftBody.includeNsfw,
+                onCheckedChange = { draftBody = draftBody.copy(includeNsfw = it) },
+            )
+            ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
+                Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
+                    ZenFilterToggleRow(
+                        label = stringResource(Res.string.zen_filter_show_rank),
+                        checked = draftShowRank,
+                        onCheckedChange = { draftShowRank = it },
+                    )
+                    ZenFilterToggleRow(
+                        label = stringResource(Res.string.zen_filter_show_score),
+                        checked = draftShowScore,
+                        onCheckedChange = { draftShowScore = it },
+                    )
+                    ZenFilterToggleRow(
+                        label = stringResource(Res.string.zen_filter_show_comment),
+                        checked = draftShowComment,
+                        onCheckedChange = { draftShowComment = it },
+                    )
+                    ZenFilterToggleRow(
+                        label = stringResource(Res.string.zen_filter_show_tags),
+                        checked = draftShowTags,
+                        onCheckedChange = { draftShowTags = it },
+                    )
+                    ZenFilterToggleRow(
+                        label = stringResource(Res.string.global_date),
+                        checked = draftShowDate,
+                        onCheckedChange = { draftShowDate = it },
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * 筛选面板内的日期选择触发行。
+ * 筛选面板内的年份快捷胶囊行，末尾附带“自选年月…”触发按钮。
  *
  * @param year 已选年份，0 表示不限
  * @param month 已选月份，0 表示不限
- * @param onClick 点击打开月份选择器
- * @param onClear 点击清空日期筛选
+ * @param onSelectYear 点击预设年份回调
+ * @param onOpenPicker 点击自定义年月回调
  */
 @Composable
-private fun BrowserDateTriggerRow(
+private fun BrowserYearQuickRow(
     year: Int,
     month: Int,
-    onClick: () -> Unit,
-    onClear: (() -> Unit)?,
+    onSelectYear: (Int) -> Unit,
+    onOpenPicker: () -> Unit,
 ) {
-    val label = buildString {
-        if (year == 0 && month == 0) {
-            append(stringResource(Res.string.global_all))
-        } else {
+    val hasCustomDate = (year > 0 && !YearPresets.contains(year)) || month > 0
+    val customLabel = if (hasCustomDate) {
+        buildString {
             if (year > 0) append("$year${stringResource(Res.string.subject_browser_year_unit)}")
             if (month > 0) append("$month${stringResource(Res.string.subject_browser_month_unit)}")
         }
+    } else {
+        stringResource(Res.string.zen_filter_custom_date)
     }
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            modifier = Modifier
-                .weight(1f)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = onClick)
-                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf + 2.dp),
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+        val allSelected = year == 0 && month == 0
+        BrowserDateChip(
+            label = stringResource(Res.string.global_all),
+            selected = allSelected,
+            onClick = { onSelectYear(0) },
         )
-        if (onClear != null) {
-            FilterChip(
-                selected = false,
-                onClick = onClear,
-                border = null,
-                shape = MaterialTheme.shapes.small,
-                colors = browserFilterChipColors(),
-                label = { Text(stringResource(Res.string.global_all)) },
+        YearPresets.forEach { presetYear ->
+            BrowserDateChip(
+                label = presetYear.toString(),
+                selected = year == presetYear && month == 0,
+                onClick = { onSelectYear(presetYear) },
             )
+        }
+        BrowserDateChip(
+            label = customLabel,
+            selected = hasCustomDate,
+            onClick = onOpenPicker,
+        )
+    }
+}
+
+@Composable
+private fun BrowserDateChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = ContentMarginHalf + 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 按条目类型生成可视化子分类选项（直接映射 [SubjectCategory]），告别手填数字 ID。
+ *
+ * @param subjectType 条目类型，见 [SubjectType]
+ */
+@Composable
+private fun rememberBrowserCategoryOptions(
+    @SubjectType subjectType: Int,
+): SerializeList<ComposeZenOption<Int>> {
+    val all = stringResource(Res.string.global_all)
+    val manga = stringResource(Res.string.zen_filter_cat_manga)
+    val novel = stringResource(Res.string.zen_filter_cat_novel)
+    val artbook = stringResource(Res.string.zen_filter_cat_artbook)
+    val game = stringResource(Res.string.zen_filter_cat_game)
+    val software = stringResource(Res.string.zen_filter_cat_software)
+    val expansion = stringResource(Res.string.zen_filter_cat_expansion)
+    val boardgame = stringResource(Res.string.zen_filter_cat_boardgame)
+    val dramaJp = stringResource(Res.string.zen_filter_cat_drama_jp)
+    val dramaWest = stringResource(Res.string.zen_filter_cat_drama_west)
+    val dramaCn = stringResource(Res.string.zen_filter_cat_drama_cn)
+    val tvSeries = stringResource(Res.string.zen_filter_cat_tv_series)
+    val movie = stringResource(Res.string.zen_filter_cat_movie)
+    val performance = stringResource(Res.string.zen_filter_cat_performance)
+    val variety = stringResource(Res.string.zen_filter_cat_variety)
+
+    return remember(subjectType, all, manga, novel, artbook, game, software, expansion, boardgame, dramaJp, dramaWest, dramaCn, tvSeries, movie, performance, variety) {
+        when (subjectType) {
+            SubjectType.ANIME -> persistentListOf(
+                ComposeZenOption(0, all),
+                ComposeZenOption(SubjectCategory.SubjectAnimeCategory.TV.value, "TV"),
+                ComposeZenOption(SubjectCategory.SubjectAnimeCategory.OVA.value, "OVA"),
+                ComposeZenOption(SubjectCategory.SubjectAnimeCategory.MOVIE.value, movie),
+                ComposeZenOption(SubjectCategory.SubjectAnimeCategory.WEB.value, "WEB"),
+            )
+            SubjectType.BOOK -> persistentListOf(
+                ComposeZenOption(0, all),
+                ComposeZenOption(SubjectCategory.SubjectBookCategory.MANGA.value, manga),
+                ComposeZenOption(SubjectCategory.SubjectBookCategory.NOVEL.value, novel),
+                ComposeZenOption(SubjectCategory.SubjectBookCategory.ARTBOOK.value, artbook),
+            )
+            SubjectType.GAME -> persistentListOf(
+                ComposeZenOption(0, all),
+                ComposeZenOption(SubjectCategory.SubjectGameCategory.GAME.value, game),
+                ComposeZenOption(SubjectCategory.SubjectGameCategory.SOFTWARE.value, software),
+                ComposeZenOption(SubjectCategory.SubjectGameCategory.EXPANSION.value, expansion),
+                ComposeZenOption(SubjectCategory.SubjectGameCategory.BOARDGAME.value, boardgame),
+            )
+            SubjectType.REAL -> persistentListOf(
+                ComposeZenOption(0, all),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.JAPANESE_DRAMA.value, dramaJp),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.WESTERN_DRAMA.value, dramaWest),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.CHINESE_DRAMA.value, dramaCn),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.TV_SERIES.value, tvSeries),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.MOVIE.value, movie),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.PERFORMANCE.value, performance),
+                ComposeZenOption(SubjectCategory.SubjectRealCategory.VARIETY.value, variety),
+            )
+            else -> persistentListOf(ComposeZenOption(0, all))
         }
     }
 }
@@ -783,10 +1000,15 @@ private fun rememberBrowserActiveFilters(
     val userTagLabel = stringResource(Res.string.search_filter_tag_title)
     val seriesLabel = stringResource(Res.string.zen_filter_series)
 
+    val catOptions = rememberBrowserCategoryOptions(body.subjectType)
+    val catLabel = remember(catOptions, body.cat, catPrefix) {
+        catOptions.firstOrNull { it.value == body.cat }?.label ?: "$catPrefix ${body.cat}"
+    }
+
     return remember(
         body,
         allDateLabel,
-        catPrefix,
+        catLabel,
         bookLabel,
         seriesLabel,
         rankPrefix,
@@ -800,7 +1022,7 @@ private fun rememberBrowserActiveFilters(
                 add(ComposeZenActiveFilter(FILTER_KEY_DATE, allDateLabel))
             }
             if (body.cat > 0) {
-                add(ComposeZenActiveFilter(FILTER_KEY_CAT, "$catPrefix ${body.cat}"))
+                add(ComposeZenActiveFilter(FILTER_KEY_CAT, catLabel))
             }
             if (body.series) {
                 add(ComposeZenActiveFilter(FILTER_KEY_SERIES, "$bookLabel · $seriesLabel"))
@@ -896,11 +1118,3 @@ private fun SubjectBrowserLoadingSkeleton(
         }
     }
 }
-
-@Composable
-private fun browserFilterChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    labelColor = MaterialTheme.colorScheme.onSurface,
-    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-)

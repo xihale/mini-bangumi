@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,7 +46,12 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKe
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.calendarWeekDays
@@ -94,10 +100,16 @@ private fun CalendarScreen(
     onUiEvent: (CalendarEvent.UI) -> Unit,
     onActionEvent: (CalendarEvent.Action) -> Unit,
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
+
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                 title = uiState.data.run { if (isToday) stringResource(Res.string.calendar_today_title) else stringResource(Res.string.calendar_tomorrow_title) },
                 actions = {
                     IconButton(onClick = { onActionEvent(CalendarEvent.Action.OnChangeLayoutMode) }) {
@@ -111,6 +123,7 @@ private fun CalendarScreen(
                 },
                 onNavigationClick = { onUiEvent(CalendarEvent.UI.OnNavUp) }
             )
+            }
         }
     ) {
         StateLayout(
@@ -126,6 +139,7 @@ private fun CalendarScreen(
             CalendarScreenContent(state, onUiEvent, onActionEvent)
         }
     }
+    }
 }
 
 
@@ -139,6 +153,7 @@ private fun CalendarScreenContent(
         modifier = Modifier.fillMaxSize(),
         tabs = calendarWeekDays,
         initialPage = currentWeekDay().let { if (state.isToday) it - 1 else if (it == 7) 0 else it },
+        collapseTabBar = true,
     ) {
         val type = calendarWeekDays[it].type.toString()
         val sections = state.calendarMap[type].orEmpty()

@@ -43,6 +43,7 @@ import top.xihale.bangumi.mini.shared.core.types.HomeTab
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
@@ -53,6 +54,11 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectC
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
+import androidx.compose.runtime.CompositionLocalProvider
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.mainHomeTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -96,11 +102,16 @@ private fun HomeScreen(
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     val sharedState = LocalSharedState.current
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                 titleContent = {
                     BadgedBox(
                         badge = {
@@ -139,6 +150,7 @@ private fun HomeScreen(
                     }
                 }
             )
+            }
         }
     ) {
         StateLayout(
@@ -151,6 +163,7 @@ private fun HomeScreen(
         ) { state ->
             HomeScreenContent(uiState, state, onUiEvent, onActionEvent)
         }
+    }
     }
 }
 
@@ -165,6 +178,7 @@ private fun HomeScreenContent(
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = mainHomeTabs,
+        collapseTabBar = true,
     ) {
         when (mainHomeTabs[it].type) {
             HomeTab.HOME -> HomeMainScreen(uiState, onUiEvent, onActionEvent)

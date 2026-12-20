@@ -10,6 +10,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,7 +34,12 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
@@ -72,17 +78,24 @@ private fun SearchResultScreen(
     onUiEvent: (SearchResultEvent.UI) -> Unit,
     onActionEvent: (SearchResultEvent.Action) -> Unit,
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            uiState.data.run {
-                SearchResultTopBar(
-                    state = this,
-                    onUiEvent = onUiEvent,
-                )
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
+
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    uiState.data.run {
+                        SearchResultTopBar(
+                            state = this,
+                            onUiEvent = onUiEvent,
+                        )
+                    }
+                }
             }
-        }
-    ) {
+        ) {
         val skeletonColumns = if (isExtraSmallScreen) 3 else 4
         StateLayout(
             modifier = Modifier
@@ -118,6 +131,7 @@ private fun SearchResultScreen(
             SearchResultScreenContent(state, onUiEvent, onActionEvent)
         }
     }
+    }
 }
 
 
@@ -130,6 +144,7 @@ private fun SearchResultScreenContent(
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = state.tabs,
+        collapseTabBar = true,
     ) {
         when (state.tabs[it].type) {
             SearchType.SUBJECT -> SearchResultSubject(state, onUiEvent, onActionEvent)

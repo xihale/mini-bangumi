@@ -27,6 +27,7 @@ import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalHideNavIcon
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalScrollUpState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -62,6 +63,7 @@ fun BgmTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     val scrollTopState = LocalScrollUpState.current
+    val zenChromeState = LocalZenChromeState.current
     val scrollUpEnabled = currentSettings().ui.topAppBarScrollUp
     val scope = rememberCoroutineScope()
 
@@ -71,6 +73,7 @@ fun BgmTopAppBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickWithoutRipped {
+                        zenChromeState?.expand()
                         if (scrollUpEnabled) scope.launch { scrollTopState.scrollTop() }
                     },
                 content = titleContent

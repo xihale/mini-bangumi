@@ -15,9 +15,11 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -26,11 +28,14 @@ import top.xihale.bangumi.mini.features.main.business.MainState
 import top.xihale.bangumi.mini.features.main.business.MainViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalHideNavIcon
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.navigation.PagerNavHost
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.current
 import top.xihale.bangumi.mini.shared.ui.component.navigation.moveTop
 import top.xihale.bangumi.mini.shared.ui.component.navigation.stateConfiguration
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberZenChromeState
 import top.xihale.bangumi.mini.shared.ui.kts.isWideScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import org.jetbrains.compose.resources.painterResource
@@ -73,6 +78,7 @@ fun MainScreen(
     }
     val backStack = rememberNavBackStack(stateConfiguration, startDestination.first)
     val isWideScreen = isWideScreen
+    val zenChromeState = rememberZenChromeState(enabled = currentSettings().ui.zenMode)
     val navigationContentMargin = ContentMargin
     val indicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val bottomNavItemColors = NavigationSuiteDefaults.itemColors(
@@ -81,7 +87,16 @@ fun MainScreen(
         ),
     )
 
+    LaunchedEffect(backStack.current) {
+        zenChromeState.expand()
+    }
+
     NavigationSuiteScaffold(
+        visibleFraction = if (isWideScreen) {
+            null
+        } else {
+            { 1f - zenChromeState.collapseFraction }
+        },
         navigationSuiteItems = {
             bottomTabs.forEach { item ->
                 val selected = backStack.current == item.first
@@ -126,9 +141,14 @@ fun MainScreen(
             }
         },
         content = {
-            CompositionLocalProvider(LocalHideNavIcon provides true) {
+            CompositionLocalProvider(
+                LocalHideNavIcon provides true,
+                LocalZenChromeState provides zenChromeState,
+            ) {
                 PagerNavHost(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(zenChromeState.nestedScrollConnection),
                     backStack = backStack,
                     onBack = {
                         if (backStack.current != startDestination.first) {

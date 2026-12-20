@@ -97,7 +97,9 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenTagOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterRatingSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterScrollChipRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSortDirectionSection
@@ -147,6 +149,15 @@ fun ZenCollectionContent(
 
     val sortLabel = resolveSortLabel(state.query.sortField)
     val activeFilters = rememberActiveFilters(state)
+    val sortMenuOptions = listOf(
+        ComposeZenOption(CollectionSortField.UPDATED.toString(), stringResource(Res.string.global_sort_update)),
+        ComposeZenOption(CollectionSortField.RATE.toString(), stringResource(Res.string.global_sort_rate)),
+        ComposeZenOption(CollectionSortField.DATE.toString(), stringResource(Res.string.global_sort_date)),
+        ComposeZenOption(CollectionSortField.TITLE.toString(), stringResource(Res.string.global_sort_title)),
+        ComposeZenOption(CollectionSortField.RANK.toString(), stringResource(Res.string.global_sort_rank)),
+        ComposeZenOption(CollectionSortField.SCORE.toString(), stringResource(Res.string.global_sort_rating)),
+        ComposeZenOption(CollectionSortField.PROGRESS.toString(), stringResource(Res.string.global_progress)),
+    ).toImmutableList()
 
     Column(modifier = modifier.fillMaxSize()) {
         ZenFilterToolbar(
@@ -160,6 +171,11 @@ fun ZenCollectionContent(
             sortAscending = state.query.sortDirection == SortDirection.ASC,
             onSortClick = { showFilterSheet = true },
             onToggleSortDirection = { onAction(ZenCollectionAction.OnToggleSortDirection) },
+            sortMenuOptions = sortMenuOptions,
+            selectedSortKey = state.query.sortField,
+            onSelectSortOption = { field ->
+                onAction(ZenCollectionAction.OnChangeSortField(field))
+            },
             activeFilters = activeFilters,
             onRemoveActiveFilter = { onAction(ZenCollectionAction.OnRemoveActiveFilter(it)) },
             onClearAllFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },
@@ -696,7 +712,7 @@ private fun ZenCollectionFilterSheet(
         onApply = onDismiss,
     ) {
         ZenFilterSection(title = stringResource(Res.string.zen_filter_status)) {
-            ZenFilterChipGroup(
+            ZenFilterScrollChipRow(
                 options = statusOptions,
                 selected = state.collectionType,
                 onSelect = { onAction(ZenCollectionAction.OnChangeCollectionType(it)) },
@@ -704,7 +720,7 @@ private fun ZenCollectionFilterSheet(
         }
 
         ZenFilterSection(title = stringResource(Res.string.zen_filter_type)) {
-            ZenFilterChipGroup(
+            ZenFilterScrollChipRow(
                 options = subjectTypeOptions,
                 selected = state.subjectType,
                 onSelect = { onAction(ZenCollectionAction.OnChangeSubjectType(it)) },
@@ -712,7 +728,7 @@ private fun ZenCollectionFilterSheet(
         }
 
         ZenFilterSection(title = stringResource(Res.string.zen_filter_sort)) {
-            ZenFilterChipGroup(
+            ZenFilterScrollChipRow(
                 options = sortOptions,
                 selected = state.query.sortField,
                 onSelect = { onAction(ZenCollectionAction.OnChangeSortField(it)) },
@@ -741,7 +757,7 @@ private fun ZenCollectionFilterSheet(
 
         if (state.facets.years.isNotEmpty()) {
             ZenFilterSection(title = stringResource(Res.string.zen_filter_year)) {
-                ZenFilterChipGroup(
+                ZenFilterScrollChipRow(
                     options = yearOptions,
                     selected = state.query.year,
                     onSelect = { onAction(ZenCollectionAction.OnChangeYear(it)) },
@@ -762,7 +778,10 @@ private fun ZenCollectionFilterSheet(
             onViewModeChange = { onAction(ZenCollectionAction.OnChangeViewMode(it)) },
         )
 
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
+        ZenFilterCollapsibleSection(
+            title = stringResource(Res.string.zen_filter_display),
+            initiallyExpanded = false,
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
                 ZenFilterToggleRow(
                     label = stringResource(Res.string.zen_filter_show_rank),

@@ -37,7 +37,13 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import androidx.compose.runtime.CompositionLocalProvider
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.timelineTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
@@ -75,6 +81,9 @@ private fun TimelineScreen(
     onUiEvent: (TimelineEvent.UI) -> Unit,
     onActionEvent: (TimelineEvent.Action) -> Unit,
 ) {
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
+
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
     StateLayout(
         modifier = Modifier.fillMaxSize(),
         uiState = uiState,
@@ -83,9 +92,12 @@ private fun TimelineScreen(
         },
     ) { state ->
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
             topBar = {
-                BgmTopAppBar(
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                     title = stringResource(Res.string.timeline_title) + "-" + when (state.selectedMode) {
                         TimelineTab.TIMELINE_ANYONE -> stringResource(Res.string.global_all)
                         TimelineTab.TIMELINE_FRIEND -> stringResource(Res.string.global_friend)
@@ -108,6 +120,7 @@ private fun TimelineScreen(
                         )
                     }
                 )
+                }
             }
         ) {
             TimelineScreenContent(
@@ -117,6 +130,7 @@ private fun TimelineScreen(
                 onActionEvent = onActionEvent
             )
         }
+    }
     }
 }
 
@@ -131,6 +145,7 @@ private fun TimelineScreenContent(
     BgmTabHorizontalPager(
         modifier = modifier.fillMaxSize(),
         tabs = timelineTabs,
+        collapseTabBar = true,
     ) {
         val cat = timelineTabs[it].type
         val username = currentUser().username

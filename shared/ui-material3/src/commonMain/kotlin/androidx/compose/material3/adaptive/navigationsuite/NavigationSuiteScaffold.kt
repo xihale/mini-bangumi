@@ -294,6 +294,7 @@ fun NavigationSuiteScaffold(
     containerColor: Color = NavigationSuiteScaffoldDefaults.containerColor,
     contentColor: Color = NavigationSuiteScaffoldDefaults.contentColor,
     state: NavigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState(),
+    visibleFraction: (() -> Float)? = null,
     content: @Composable () -> Unit = {},
 ) {
     with(LocalNavigationSuiteScaffoldOverride.current) {
@@ -305,6 +306,7 @@ fun NavigationSuiteScaffold(
             containerColor = containerColor,
             contentColor = contentColor,
             state = state,
+            visibleFraction = visibleFraction,
             content = content,
         )
             .NavigationSuiteScaffold()
@@ -330,11 +332,13 @@ object DefaultNavigationSuiteScaffoldOverride : NavigationSuiteScaffoldOverride 
                     )
                 },
                 state = state,
-                layoutType = layoutType,
+                navigationSuiteType = layoutType,
+                visibleFraction = visibleFraction,
                 content = {
                     Box(
                         Modifier.consumeWindowInsets(
                             if (
+                                visibleFraction == null &&
                                 state.currentValue == NavigationSuiteScaffoldValue.Hidden &&
                                 !state.isAnimating
                             ) {
@@ -439,13 +443,17 @@ fun NavigationSuiteScaffoldLayout(
     primaryActionContent: @Composable (() -> Unit) = {},
     primaryActionContentHorizontalAlignment: Alignment.Horizontal =
         NavigationSuiteScaffoldDefaults.primaryActionContentAlignment,
+    visibleFraction: (() -> Float)? = null,
     content: @Composable () -> Unit,
 ) {
-    val animationProgress by
-    animateFloatAsState(
-        targetValue = if (state.currentValue == NavigationSuiteScaffoldValue.Hidden) 0f else 1f,
-        animationSpec = AnimationSpec,
-    )
+    val stateAnimationProgress =
+        animateFloatAsState(
+            targetValue = if (state.currentValue == NavigationSuiteScaffoldValue.Hidden) 0f else 1f,
+            animationSpec = AnimationSpec,
+        )
+    val effectiveProgress: () -> Float = remember(visibleFraction, stateAnimationProgress) {
+        visibleFraction ?: { stateAnimationProgress.value }
+    }
 
     Layout({
         // Wrap the navigation suite and content composables each in a Box to not propagate the
@@ -454,6 +462,7 @@ fun NavigationSuiteScaffoldLayout(
         Box(Modifier.layoutId(PrimaryActionContentLayoutIdTag)) { primaryActionContent() }
         Box(Modifier.layoutId(ContentLayoutIdTag)) { content() }
     }) { measurables, constraints ->
+        val animationProgress = effectiveProgress().coerceIn(0f, 1f)
         val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         // Find the navigation suite composable through it's layoutId tag
         val navigationPlaceable =
@@ -1686,6 +1695,7 @@ internal constructor(
     val containerColor: Color,
     val contentColor: Color,
     val state: NavigationSuiteScaffoldState,
+    val visibleFraction: (() -> Float)? = null,
     val content: @Composable () -> Unit = {},
 )
 

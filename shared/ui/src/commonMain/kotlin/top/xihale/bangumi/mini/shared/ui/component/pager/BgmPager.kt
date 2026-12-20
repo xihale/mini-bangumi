@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.lerp
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalScrollUpState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpPagerState
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -87,6 +89,7 @@ fun <Key : Any> BgmTabHorizontalPager(
         pageCount = { tabs.size }
     ),
     minTabWidth: Dp = MinTabWidth,
+    collapseTabBar: Boolean = false,
     divider: @Composable () -> Unit = @Composable { BgmHorizontalDivider() },
     pageContent: @Composable (page: Int) -> Unit,
 ) {
@@ -97,9 +100,17 @@ fun <Key : Any> BgmTabHorizontalPager(
     val scrollUpPagerState = rememberScrollUpPagerState(tabs.size, currentPage)
     var inputType by remember { mutableStateOf(PointerType.Touch) }
 
+    if (collapseTabBar) {
+        val zenChromeState = LocalZenChromeState.current
+        LaunchedEffect(currentPage, zenChromeState) {
+            zenChromeState?.expand()
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         if (tabs.size > 1) {
-            SecondaryScrollableTabRow(
+            val tabRowContent: @Composable () -> Unit = {
+                SecondaryScrollableTabRow(
                 modifier = Modifier.fillMaxWidth(),
                 selectedTabIndex = currentPage,
                 edgePadding = edgePadding,
@@ -203,6 +214,17 @@ fun <Key : Any> BgmTabHorizontalPager(
                     }
                 }
             )
+            }
+            if (collapseTabBar) {
+                ZenCollapsibleHeader(preserveStatusBarInset = false) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        tabRowContent()
+                        divider()
+                    }
+                }
+            } else {
+                tabRowContent()
+            }
         }
 
         if (tabs.size == 1) {
@@ -210,7 +232,9 @@ fun <Key : Any> BgmTabHorizontalPager(
                 pageContent(0)
             }
         } else {
-            divider()
+            if (!collapseTabBar) {
+                divider()
+            }
             HorizontalPager(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -39,7 +39,13 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import androidx.compose.runtime.CompositionLocalProvider
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
+import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -81,11 +87,16 @@ private fun TrackingScreen(
     onActionEvent: (TrackingEvent.Action) -> Unit,
 ) {
     val quickCollect = LocalSubjectQuickCollect.current
+    val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
+    CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .zenScrollSource(zenScope),
+            topBar = {
+                ZenCollapsibleHeader(state = zenScope.state) {
+                    BgmTopAppBar(
                 title = stringResource(Res.string.title_process),
                 actions = {
                     IconButton(onClick = { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SearchInput())) }) {
@@ -97,6 +108,7 @@ private fun TrackingScreen(
                 },
                 onNavigationClick = { onUiEvent(TrackingEvent.UI.OnNavUp) }
             )
+            }
         }
     ) {
         StateLayout(
@@ -121,6 +133,7 @@ private fun TrackingScreen(
             )
         }
     }
+    }
 }
 
 
@@ -134,6 +147,7 @@ private fun TrackingScreenContent(
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = state.tabs,
+        collapseTabBar = true,
     ) {
         TrackingPageScreen(
             subjectType = state.tabs[it].type,

@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -161,6 +163,9 @@ fun ZenFilterToolbar(
     sortAscending: Boolean = false,
     onSortClick: (() -> Unit)? = null,
     onToggleSortDirection: (() -> Unit)? = null,
+    sortMenuOptions: SerializeList<ComposeZenOption<String>> = persistentListOf(),
+    selectedSortKey: String? = null,
+    onSelectSortOption: ((String) -> Unit)? = null,
     activeFilters: SerializeList<ComposeZenActiveFilter> = persistentListOf(),
     onRemoveActiveFilter: ((String) -> Unit)? = null,
     onClearAllFilters: (() -> Unit)? = null,
@@ -233,6 +238,9 @@ fun ZenFilterToolbar(
                                 ascending = sortAscending,
                                 onLabelClick = onSortClick ?: onFilterClick,
                                 onToggleDirection = onToggleSortDirection,
+                                sortMenuOptions = sortMenuOptions,
+                                selectedSortKey = selectedSortKey,
+                                onSelectSortOption = onSelectSortOption,
                             )
                         }
                     }
@@ -570,54 +578,127 @@ private fun ZenSortPill(
     ascending: Boolean,
     onLabelClick: (() -> Unit)?,
     onToggleDirection: (() -> Unit)?,
+    sortMenuOptions: SerializeList<ComposeZenOption<String>> = persistentListOf(),
+    selectedSortKey: String? = null,
+    onSelectSortOption: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val hasQuickMenu = sortMenuOptions.isNotEmpty() && onSelectSortOption != null
     val rotation by animateFloatAsState(
         targetValue = if (ascending) 180f else 0f,
         label = "zenSortArrowRotation",
     )
+    val labelClickAction: (() -> Unit)? = when {
+        hasQuickMenu -> { { menuExpanded = true } }
+        else -> onLabelClick
+    }
+    val showInlineDropdownArrow = onToggleDirection == null && labelClickAction != null
 
-    Row(
-        modifier = modifier
-            .height(ToolbarPillHeight)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
+    Box(modifier = modifier) {
+        Row(
             modifier = Modifier
-                .weight(1f, fill = false)
-                .clickable(enabled = onLabelClick != null) { onLabelClick?.invoke() }
-                .padding(
-                    start = ContentMarginHalf + 2.dp,
-                    end = if (onToggleDirection != null) 4.dp else ContentMarginHalf + 2.dp,
-                    top = 6.dp,
-                    bottom = 6.dp,
-                ),
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (onToggleDirection != null) {
-            Box(
+                .height(ToolbarPillHeight)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
                 modifier = Modifier
-                    .height(ToolbarPillHeight)
-                    .width(28.dp)
-                    .clickable(onClick = onToggleDirection),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .rotate(rotation),
-                    imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
-                    contentDescription = stringResource(
-                        if (ascending) Res.string.zen_filter_sort_asc else Res.string.zen_filter_sort_desc
+                    .weight(1f, fill = false)
+                    .clickable(enabled = labelClickAction != null) { labelClickAction?.invoke() }
+                    .padding(
+                        start = ContentMarginHalf + 2.dp,
+                        end = if (onToggleDirection != null) 4.dp else ContentMarginHalf,
+                        top = 6.dp,
+                        bottom = 6.dp,
                     ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (showInlineDropdownArrow) {
+                    Icon(
+                        modifier = Modifier.size(16.dp),
+                        imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onToggleDirection != null) {
+                Box(
+                    modifier = Modifier
+                        .height(ToolbarPillHeight)
+                        .width(28.dp)
+                        .clickable(onClick = onToggleDirection),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .rotate(rotation),
+                        imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
+                        contentDescription = stringResource(
+                            if (ascending) Res.string.zen_filter_sort_asc else Res.string.zen_filter_sort_desc
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (hasQuickMenu && onSelectSortOption != null) {
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                sortMenuOptions.fastForEach { option ->
+                    val selected = option.value == selectedSortKey
+                    DropdownMenuItem(
+                        modifier = if (selected) {
+                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                        } else {
+                            Modifier
+                        },
+                        text = {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        trailingIcon = if (selected) {
+                            {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectSortOption(option.value)
+                        },
+                    )
+                }
             }
         }
     }
