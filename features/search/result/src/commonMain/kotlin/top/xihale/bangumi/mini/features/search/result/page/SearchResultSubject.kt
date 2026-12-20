@@ -1,50 +1,33 @@
 package top.xihale.bangumi.mini.features.search.result.page
 
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_done
-import top.xihale.bangumi.mini.core_resource.resources.global_nsfw
-import top.xihale.bangumi.mini.core_resource.resources.global_sort
-import top.xihale.bangumi.mini.core_resource.resources.global_type
-import top.xihale.bangumi.mini.core_resource.resources.search_advanced_filter
+import top.xihale.bangumi.mini.core_resource.resources.global_all
+import top.xihale.bangumi.mini.core_resource.resources.global_date
+import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
+import top.xihale.bangumi.mini.core_resource.resources.global_score
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_title
@@ -60,28 +43,53 @@ import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_title
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_title
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_score
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_tags
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_type
+import top.xihale.bangumi.mini.core_resource.resources.zen_nsfw_filter
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultEvent
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultState
 import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
+import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
-import top.xihale.bangumi.mini.shared.core.utils.resetSize
-import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuChip
-import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
-import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
-import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.filterNsfw
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectTypeTabs
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectAdvanceFilterTextField
 import top.xihale.bangumi.mini.shared.ui.view.subject.splitValue
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
+import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
+import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
 
+private const val SEARCH_FILTER_KEY_DATE = "date"
+private const val SEARCH_FILTER_KEY_RANK = "rank"
+private const val SEARCH_FILTER_KEY_RATING = "rating"
+private const val SEARCH_FILTER_KEY_NSFW = "nsfw"
+private const val SEARCH_FILTER_KEY_TAG_PREFIX = "tag:"
+private const val SEARCH_FILTER_KEY_META_PREFIX = "meta:"
+
+private val SearchRankPresets = persistentListOf("<=100", "<=500", "<=1000")
+private val SearchRatingPresets = persistentListOf(6, 7, 8, 9)
 
 /**
- * 搜索结果：条目
+ * 搜索结果页：条目标签页，集成 Zen 筛选工具栏、底部筛选面板与多种视图模式。
+ *
+ * @param state 搜索结果页状态
+ * @param onUiEvent UI 导航事件回调
+ * @param onActionEvent 业务操作事件回调
  */
 @Composable
 fun SearchResultSubject(
@@ -90,306 +98,464 @@ fun SearchResultSubject(
     onActionEvent: (SearchResultEvent.Action) -> Unit,
 ) {
     val param = state.subjectParam
+    val searchBody = param.search
+    val filter = searchBody.filter
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    val sortLabel = state.filterSubjectSort
+        .firstOrNull { it.type == searchBody.sort }
+        ?.label
+        ?.let { stringResource(it) }
+        .orEmpty()
+    val activeFilters = rememberSearchActiveFilters(filter)
+    val displayOptions = remember(
+        state.showSubjectRank,
+        state.showSubjectScore,
+        state.showSubjectDate,
+        state.showSubjectComment,
+        state.showSubjectTags,
+    ) {
+        ComposeZenSubjectDisplayOptions.BrowseDefault.copy(
+            showRank = state.showSubjectRank,
+            showScore = state.showSubjectScore,
+            showDate = state.showSubjectDate,
+            showComment = state.showSubjectComment,
+            showTags = state.showSubjectTags,
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = ContentMarginHalf, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val advanceDialogState = rememberSheetDialogState()
-
-            SearchResultSubjectAdvanceFilter(
-                state = state,
-                dialogState = advanceDialogState,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
-            )
-
-            AssistChip(
-                onClick = { advanceDialogState.show() },
-                label = { Text(stringResource(Res.string.search_advanced_filter)) }
-            )
-
-            DropMenuChip(
-                labelPrefix = stringResource(Res.string.global_type),
-                current = param.search.filter.type?.firstOrNull(),
-                options = subjectTypeTabs,
-                onOptionClick = {
-                    onActionEvent(
-                        SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                            body = param.search.copy(
-                                filter = param.search.filter.copy(
-                                    type = persistentListOf(it.type)
-                                )
-                            )
-                        )
+        ZenFilterToolbar(
+            viewMode = state.subjectViewMode,
+            onViewModeChange = { nextMode ->
+                onActionEvent(SearchResultEvent.Action.OnUpdateSubjectViewMode(nextMode))
+            },
+            searchEnabled = false,
+            activeFilterCount = activeFilters.size,
+            onFilterClick = { showFilterSheet = true },
+            sortLabel = sortLabel,
+            onSortClick = { showFilterSheet = true },
+            activeFilters = activeFilters,
+            onRemoveActiveFilter = { key ->
+                val updatedFilter = removeSearchFilterByKey(filter, key)
+                onActionEvent(
+                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                        body = searchBody.copy(filter = updatedFilter),
                     )
-                }
-            )
-
-            DropMenuChip(
-                labelPrefix = stringResource(Res.string.global_sort),
-                current = param.search.sort,
-                options = state.filterSubjectSort,
-                onOptionClick = {
-                    onActionEvent(
-                        SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                            body = param.search.copy(sort = it.type)
-                        )
+                )
+            },
+            onClearAllFilters = {
+                onActionEvent(
+                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                        body = searchBody.copy(
+                            filter = SubjectSearchBody.SubjectSearchFilter(
+                                type = filter.type,
+                                nsfw = true,
+                            ),
+                        ),
                     )
-                }
-            )
-
-            DropMenuChip(
-                labelPrefix = stringResource(Res.string.global_nsfw),
-                current = param.search.filter.nsfw,
-                options = filterNsfw,
-                onOptionClick = {
-                    onActionEvent(
-                        SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                            body = param.search.copy(filter = param.search.filter.copy(nsfw = it.type))
-                        )
-                    )
-                }
-            )
-
-        }
+                )
+            },
+        )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .weight(1f),
         ) {
             SubjectPageRoute(
                 param = param,
-                onNavScreen = { onUiEvent(SearchResultEvent.UI.OnNavScreen(it)) }
+                viewMode = state.subjectViewMode,
+                displayOptions = displayOptions,
+                onNavScreen = { onUiEvent(SearchResultEvent.UI.OnNavScreen(it)) },
             )
+        }
+    }
+
+    if (showFilterSheet) {
+        SearchResultSubjectFilterSheet(
+            state = state,
+            onDismissRequest = { showFilterSheet = false },
+            onApply = { updatedBody, viewMode, showRank, showScore, showDate, showComment, showTags ->
+                showFilterSheet = false
+                onActionEvent(
+                    SearchResultEvent.Action.OnApplySubjectPreferences(
+                        body = updatedBody,
+                        viewMode = viewMode,
+                        showRank = showRank,
+                        showScore = showScore,
+                        showDate = showDate,
+                        showComment = showComment,
+                        showTags = showTags,
+                    )
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 条目搜索结果 Zen 筛选与视图配置底部面板。
+ *
+ * @param state 当前搜索结果状态
+ * @param onDismissRequest 关闭面板回调
+ * @param onApply 应用筛选与视图配置回调
+ */
+@Composable
+private fun SearchResultSubjectFilterSheet(
+    state: SearchResultState,
+    onDismissRequest: () -> Unit,
+    onApply: (
+        body: SubjectSearchBody,
+        viewMode: Int,
+        showRank: Boolean,
+        showScore: Boolean,
+        showDate: Boolean,
+        showComment: Boolean,
+        showTags: Boolean,
+    ) -> Unit,
+) {
+    val initialBody = state.subjectParam.search
+    val initialFilter = initialBody.filter
+
+    var draftSort by remember(state) { mutableStateOf(initialBody.sort) }
+    var draftType by remember(state) { mutableStateOf(initialFilter.type?.firstOrNull() ?: SubjectType.UNKNOWN) }
+    var draftNsfw by remember(state) { mutableStateOf(initialFilter.nsfw) }
+    var draftViewMode by remember(state) { mutableStateOf(state.subjectViewMode) }
+    var draftShowRank by remember(state) { mutableStateOf(state.showSubjectRank) }
+    var draftShowScore by remember(state) { mutableStateOf(state.showSubjectScore) }
+    var draftShowDate by remember(state) { mutableStateOf(state.showSubjectDate) }
+    var draftShowComment by remember(state) { mutableStateOf(state.showSubjectComment) }
+    var draftShowTags by remember(state) { mutableStateOf(state.showSubjectTags) }
+
+    var dateText by remember(state) {
+        mutableStateOf(initialFilter.date.orEmpty().joinToString(" ").asTextFieldValue())
+    }
+    var metaTagsText by remember(state) {
+        mutableStateOf(initialFilter.metaTags.orEmpty().joinToString(" ").asTextFieldValue())
+    }
+    var tagsText by remember(state) {
+        mutableStateOf(initialFilter.tags.orEmpty().joinToString(" ").asTextFieldValue())
+    }
+    var rankText by remember(state) {
+        mutableStateOf(initialFilter.rank.orEmpty().joinToString(" ").asTextFieldValue())
+    }
+    var ratingText by remember(state) {
+        mutableStateOf(initialFilter.rating.orEmpty().joinToString(" ").asTextFieldValue())
+    }
+
+    val draftFilter = remember(
+        draftType,
+        draftNsfw,
+        dateText.text,
+        metaTagsText.text,
+        tagsText.text,
+        rankText.text,
+        ratingText.text,
+    ) {
+        SubjectSearchBody.SubjectSearchFilter(
+            date = dateText.text.splitValue(),
+            metaTags = metaTagsText.text.splitValue(),
+            nsfw = draftNsfw,
+            rank = rankText.text.splitValue(),
+            rating = ratingText.text.splitValue(),
+            type = if (draftType != SubjectType.UNKNOWN) persistentListOf(draftType) else null,
+            tags = tagsText.text.splitValue(),
+        )
+    }
+
+    val allLabel = stringResource(Res.string.global_all)
+    val typeOptions = buildList {
+        add(ComposeZenOption(value = SubjectType.UNKNOWN, label = allLabel))
+        subjectTypeTabs.forEach { tab ->
+            val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+            add(ComposeZenOption(value = tab.type, label = label))
+        }
+    }.toPersistentList()
+    val sortOptions = state.filterSubjectSort.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type, label = label)
+    }.toPersistentList()
+
+    ZenFilterSheet(
+        onDismissRequest = onDismissRequest,
+        activeCount = draftFilter.activeFilterCount,
+        onReset = {
+            draftType = SubjectType.UNKNOWN
+            draftNsfw = true
+            dateText = TextFieldValue()
+            metaTagsText = TextFieldValue()
+            tagsText = TextFieldValue()
+            rankText = TextFieldValue()
+            ratingText = TextFieldValue()
+            draftViewMode = CollectionViewMode.MINIMAL
+            draftShowRank = true
+            draftShowScore = true
+            draftShowDate = true
+            draftShowComment = true
+            draftShowTags = false
+        },
+        onApply = {
+            onApply(
+                initialBody.copy(
+                    sort = draftSort,
+                    filter = draftFilter,
+                ),
+                draftViewMode,
+                draftShowRank,
+                draftShowScore,
+                draftShowDate,
+                draftShowComment,
+                draftShowTags,
+            )
+        },
+    ) {
+        ZenFilterViewModeSection(
+            viewMode = draftViewMode,
+            onViewModeChange = { draftViewMode = it },
+        )
+
+        ZenFilterSection(title = stringResource(Res.string.zen_filter_type)) {
+            ZenFilterChipGroup(
+                options = typeOptions,
+                selected = draftType,
+                onSelect = { draftType = it },
+            )
+        }
+
+        ZenFilterSection(title = stringResource(Res.string.zen_filter_sort)) {
+            ZenFilterChipGroup(
+                options = sortOptions,
+                selected = draftSort,
+                onSelect = { draftSort = it },
+            )
+        }
+
+        ZenFilterToggleRow(
+            label = stringResource(Res.string.zen_nsfw_filter),
+            checked = draftNsfw,
+            onCheckedChange = { draftNsfw = it },
+        )
+
+        SubjectAdvanceFilterTextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = dateText,
+            onValueChange = { dateText = it },
+            title = stringResource(Res.string.search_filter_date_title),
+            hint = stringResource(Res.string.search_filter_date_hint),
+            description = stringResource(Res.string.search_filter_date_desc),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next,
+            ),
+        )
+
+        SubjectAdvanceFilterTextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = metaTagsText,
+            onValueChange = { metaTagsText = it },
+            title = stringResource(Res.string.search_filter_public_tag_title),
+            hint = stringResource(Res.string.search_filter_public_tag_hint),
+            description = stringResource(Res.string.search_filter_public_tag_desc),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next,
+            ),
+        )
+
+        SubjectAdvanceFilterTextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = tagsText,
+            onValueChange = { tagsText = it },
+            title = stringResource(Res.string.search_filter_tag_title),
+            hint = stringResource(Res.string.search_filter_tag_hint),
+            description = stringResource(Res.string.search_filter_tag_desc),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next,
+            ),
+        )
+
+        ZenFilterSection(title = stringResource(Res.string.search_filter_rank_title)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
+            ) {
+                FilterChip(
+                    selected = rankText.text.isBlank(),
+                    onClick = { rankText = TextFieldValue() },
+                    border = null,
+                    shape = MaterialTheme.shapes.small,
+                    colors = searchFilterChipColors(),
+                    label = { Text(stringResource(Res.string.global_all)) },
+                )
+                SearchRankPresets.forEach { preset ->
+                    val selected = rankText.text.trim() == preset
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            rankText = if (selected) TextFieldValue() else preset.asTextFieldValue()
+                        },
+                        border = null,
+                        shape = MaterialTheme.shapes.small,
+                        colors = searchFilterChipColors(),
+                        label = { Text(preset) },
+                    )
+                }
+            }
+            SubjectAdvanceFilterTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = rankText,
+                onValueChange = { rankText = it },
+                title = stringResource(Res.string.search_filter_rank_title),
+                hint = stringResource(Res.string.search_filter_rank_hint),
+                description = stringResource(Res.string.search_filter_rank_desc),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next,
+                ),
+            )
+        }
+
+        ZenFilterSection(title = stringResource(Res.string.search_filter_score_title)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
+            ) {
+                FilterChip(
+                    selected = ratingText.text.isBlank(),
+                    onClick = { ratingText = TextFieldValue() },
+                    border = null,
+                    shape = MaterialTheme.shapes.small,
+                    colors = searchFilterChipColors(),
+                    label = { Text(stringResource(Res.string.global_all)) },
+                )
+                SearchRatingPresets.forEach { threshold ->
+                    val expr = ">=$threshold"
+                    val selected = ratingText.text.trim() == expr
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            ratingText = if (selected) TextFieldValue() else expr.asTextFieldValue()
+                        },
+                        border = null,
+                        shape = MaterialTheme.shapes.small,
+                        colors = searchFilterChipColors(),
+                        label = { Text(stringResource(Res.string.zen_filter_rating_gte, threshold)) },
+                    )
+                }
+            }
+            SubjectAdvanceFilterTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = ratingText,
+                onValueChange = { ratingText = it },
+                title = stringResource(Res.string.search_filter_score_title),
+                hint = stringResource(Res.string.search_filter_score_hint),
+                description = stringResource(Res.string.search_filter_score_desc),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+        }
+
+        ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
+                ZenFilterToggleRow(
+                    label = stringResource(Res.string.zen_filter_show_rank),
+                    checked = draftShowRank,
+                    onCheckedChange = { draftShowRank = it },
+                )
+                ZenFilterToggleRow(
+                    label = stringResource(Res.string.zen_filter_show_score),
+                    checked = draftShowScore,
+                    onCheckedChange = { draftShowScore = it },
+                )
+                ZenFilterToggleRow(
+                    label = stringResource(Res.string.zen_filter_show_comment),
+                    checked = draftShowComment,
+                    onCheckedChange = { draftShowComment = it },
+                )
+                ZenFilterToggleRow(
+                    label = stringResource(Res.string.zen_filter_show_tags),
+                    checked = draftShowTags,
+                    onCheckedChange = { draftShowTags = it },
+                )
+                ZenFilterToggleRow(
+                    label = stringResource(Res.string.global_date),
+                    checked = draftShowDate,
+                    onCheckedChange = { draftShowDate = it },
+                )
+            }
         }
     }
 }
 
+/**
+ * 将当前 [SubjectSearchBody.SubjectSearchFilter] 转换为工具栏展示的活跃筛选胶囊列表。
+ *
+ * @param filter 当前搜索筛选条件
+ */
+@Composable
+private fun rememberSearchActiveFilters(
+    filter: SubjectSearchBody.SubjectSearchFilter,
+): SerializeList<ComposeZenActiveFilter> {
+    val datePrefix = stringResource(Res.string.global_date)
+    val rankPrefix = stringResource(Res.string.global_rank_no)
+    val scorePrefix = stringResource(Res.string.global_score)
+    val nsfwLabel = stringResource(Res.string.zen_nsfw_filter)
+
+    return remember(filter, datePrefix, rankPrefix, scorePrefix, nsfwLabel) {
+        buildList {
+            if (!filter.date.isNullOrEmpty()) {
+                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_DATE, "$datePrefix ${filter.date.orEmpty().joinToString(" ")}"))
+            }
+            filter.tags.orEmpty().forEach { tag ->
+                add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_TAG_PREFIX$tag", "#$tag"))
+            }
+            filter.metaTags.orEmpty().forEach { tag ->
+                add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_META_PREFIX$tag", tag))
+            }
+            if (!filter.rank.isNullOrEmpty()) {
+                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RANK, "$rankPrefix ${filter.rank.orEmpty().joinToString(" ")}"))
+            }
+            if (!filter.rating.isNullOrEmpty()) {
+                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RATING, "$scorePrefix ${filter.rating.orEmpty().joinToString(" ")}"))
+            }
+            if (!filter.nsfw) {
+                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_NSFW, "-$nsfwLabel"))
+            }
+        }.toPersistentList()
+    }
+}
+
+private fun removeSearchFilterByKey(
+    filter: SubjectSearchBody.SubjectSearchFilter,
+    key: String,
+): SubjectSearchBody.SubjectSearchFilter = when {
+    key == SEARCH_FILTER_KEY_DATE -> filter.copy(date = null)
+    key == SEARCH_FILTER_KEY_RANK -> filter.copy(rank = null)
+    key == SEARCH_FILTER_KEY_RATING -> filter.copy(rating = null)
+    key == SEARCH_FILTER_KEY_NSFW -> filter.copy(nsfw = true)
+    key.startsWith(SEARCH_FILTER_KEY_TAG_PREFIX) -> {
+        val target = key.removePrefix(SEARCH_FILTER_KEY_TAG_PREFIX)
+        val remaining = filter.tags.orEmpty().filterNot { it == target }.toPersistentList()
+        filter.copy(tags = remaining.takeIf { it.isNotEmpty() })
+    }
+    key.startsWith(SEARCH_FILTER_KEY_META_PREFIX) -> {
+        val target = key.removePrefix(SEARCH_FILTER_KEY_META_PREFIX)
+        val remaining = filter.metaTags.orEmpty().filterNot { it == target }.toPersistentList()
+        filter.copy(metaTags = remaining.takeIf { it.isNotEmpty() })
+    }
+    else -> filter
+}
 
 @Composable
-fun SearchResultSubjectAdvanceFilter(
-    state: SearchResultState,
-    dialogState: BottomSheetDialogState,
-    onUiEvent: (SearchResultEvent.UI) -> Unit,
-    onActionEvent: (SearchResultEvent.Action) -> Unit,
-) {
-    BottomSheetDialog(state = dialogState) {
-        val filter = state.subjectParam.search.filter
-
-        val airdateState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(filter.date.orEmpty().joinToString(" ").asTextFieldValue())
-        }
-        val publicTagsState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(filter.metaTags.orEmpty().joinToString(" ").asTextFieldValue())
-        }
-        val tagsState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(filter.tags.orEmpty().joinToString(" ").asTextFieldValue())
-        }
-        val rankState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(filter.rank.orEmpty().joinToString(" ").asTextFieldValue())
-        }
-        val scoreState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(filter.rating.orEmpty().joinToString(" ").asTextFieldValue())
-        }
-
-        val fieldStates = remember(
-            airdateState,
-            publicTagsState,
-            tagsState,
-            rankState,
-            scoreState,
-        ) {
-            listOf(
-                airdateState,
-                publicTagsState,
-                tagsState,
-                rankState,
-                scoreState
-            )
-        }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ContentMargin)
-                .padding(bottom = ContentMargin),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                modifier = Modifier.weight(1f),
-                text = stringResource(Res.string.search_advanced_filter),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Button(
-                modifier = Modifier.resetSize(),
-                onClick = {
-                    dialogState.dismiss()
-                    onActionEvent(
-                        SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                            body = state.subjectParam.search.copy(
-                                filter = filter.copy(
-                                    date = airdateState.value.text.splitValue(),
-                                    metaTags = publicTagsState.value.text.splitValue(),
-                                    tags = tagsState.value.text.splitValue(),
-                                    rank = rankState.value.text.splitValue(),
-                                    rating = scoreState.value.text.splitValue(),
-                                )
-                            )
-                        )
-                    )
-                },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = ContentMarginHalf),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Text(text = stringResource(Res.string.global_done))
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val scrollState = rememberScrollState()
-            val density = LocalDensity.current
-            val imeInsets = WindowInsets.ime
-            val isImeVisible by remember(imeInsets, density) {
-                derivedStateOf { imeInsets.getBottom(density) > 0 }
-            }
-            var focusedIndex by remember { mutableStateOf(-1) }
-
-            // 靠近底部输入框，弹起键盘自动滑动
-            LaunchedEffect(isImeVisible, focusedIndex) {
-                if (isImeVisible && focusedIndex >= 2) {
-                    delay(50)
-                    scrollState.animateScrollTo(scrollState.maxValue, tween(500))
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = ContentMargin)
-                    .padding(bottom = 60.dp),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
-            ) {
-                SubjectAdvanceFilterTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = fieldStates[0].value,
-                    onValueChange = { fieldStates[0].value = it },
-                    title = stringResource(Res.string.search_filter_date_title),
-                    hint = stringResource(Res.string.search_filter_date_hint),
-                    description = stringResource(Res.string.search_filter_date_desc),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Next
-                    ),
-                    onFocusChanged = { if (it) focusedIndex = 0 }
-                )
-
-                SubjectAdvanceFilterTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = fieldStates[1].value,
-                    onValueChange = { fieldStates[1].value = it },
-                    title = stringResource(Res.string.search_filter_public_tag_title),
-                    hint = stringResource(Res.string.search_filter_public_tag_hint),
-                    description = stringResource(Res.string.search_filter_public_tag_desc),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Next
-                    ),
-                    onFocusChanged = { if (it) focusedIndex = 1 }
-                )
-
-                SubjectAdvanceFilterTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = fieldStates[2].value,
-                    onValueChange = { fieldStates[2].value = it },
-                    title = stringResource(Res.string.search_filter_tag_title),
-                    hint = stringResource(Res.string.search_filter_tag_hint),
-                    description = stringResource(Res.string.search_filter_tag_desc),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Next
-                    ),
-                    onFocusChanged = { if (it) focusedIndex = 2 }
-                )
-
-                SubjectAdvanceFilterTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = fieldStates[3].value,
-                    onValueChange = { fieldStates[3].value = it },
-                    title = stringResource(Res.string.search_filter_rank_title),
-                    hint = stringResource(Res.string.search_filter_rank_hint),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Next
-                    ),
-                    description = stringResource(Res.string.search_filter_rank_desc),
-                    onFocusChanged = { if (it) focusedIndex = 3 }
-                )
-
-                SubjectAdvanceFilterTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = fieldStates[4].value,
-                    onValueChange = { fieldStates[4].value = it },
-                    title = stringResource(Res.string.search_filter_score_title),
-                    hint = stringResource(Res.string.search_filter_score_hint),
-                    description = stringResource(Res.string.search_filter_score_desc),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                    ),
-                    onFocusChanged = { if (it) focusedIndex = 4 }
-                )
-            }
-
-            // 底部运算符栏
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceBright)
-                    .padding(horizontal = ContentMargin)
-                    .imePadding(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val operators = remember { listOf(">", ">=", "=", "<", "<=", "-") }
-
-                operators.forEach { op ->
-                    Text(
-                        modifier = Modifier
-                            .widthIn(min = 40.dp)
-                            .clickable {
-                                if (focusedIndex != -1) {
-                                    val oldValue = fieldStates[focusedIndex].value
-                                    val selection = oldValue.selection
-                                    val newText = buildString {
-                                        append(oldValue.text.substring(0, selection.start))
-                                        append(op)
-                                        append(oldValue.text.substring(selection.end))
-                                    }
-                                    val newSelection = selection.start + op.length
-                                    fieldStates[focusedIndex].value = TextFieldValue(
-                                        text = newText,
-                                        selection = TextRange(newSelection)
-                                    )
-                                }
-                            }
-                            .padding(ContentMarginHalf),
-                        text = op,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            }
-        }
-    }
-}
+private fun searchFilterChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+)

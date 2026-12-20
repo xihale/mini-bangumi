@@ -4,6 +4,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
+import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
@@ -17,12 +18,13 @@ import top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenViewMode
 
 /**
- * [SubjectBrowserViewModel]
+ * 条目浏览页 ViewModel，负责维护筛选参数、Zen 视图偏好与 [MultiLevelCache] 持久化。
  *
- * @author why
- * @since 2025/1/12
+ * @param args 路由入参
+ * @param multiLevelCache 多级缓存实例
  */
 class SubjectBrowserViewModel(
     private val args: Screen.SubjectBrowser,
@@ -67,7 +69,8 @@ class SubjectBrowserViewModel(
                     sort = SubjectSortBrowserType.COLLECTS,
                 )
             }
-        )
+        ),
+        viewMode = CollectionViewMode.MINIMAL,
     )
 
     override fun onEvent(event: SubjectBrowserEvent.Action) {
@@ -75,20 +78,49 @@ class SubjectBrowserViewModel(
             is SubjectBrowserEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
             is SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam -> onUpdateBrowserSubjectParam(event.body)
             SubjectBrowserEvent.Action.OnChangeLayoutMode -> onChangeLayoutMode()
+            is SubjectBrowserEvent.Action.OnUpdateViewMode -> onUpdateViewMode(event.viewMode)
+            is SubjectBrowserEvent.Action.OnUpdateDisplayOptions -> onUpdateDisplayOptions(event)
+            is SubjectBrowserEvent.Action.OnApplyPreferences -> onApplyPreferences(event)
         }
     }
 
     private fun onChangeLayoutMode() = intent {
         reduceData {
+            state.copy(viewMode = ZenViewMode.next(state.viewMode))
+        }
+        saveCache()
+    }
+
+    private fun onUpdateViewMode(@CollectionViewMode viewMode: Int) = intent {
+        reduceData { state.copy(viewMode = viewMode) }
+        saveCache()
+    }
+
+    private fun onUpdateDisplayOptions(event: SubjectBrowserEvent.Action.OnUpdateDisplayOptions) = intent {
+        reduceData {
             state.copy(
-                param = state.param.copy(
-                    ui = state.param.ui.copy(
-                        gridLayout = !state.param.ui.gridLayout
-                    )
-                )
+                showRank = event.showRank,
+                showScore = event.showScore,
+                showDate = event.showDate,
+                showComment = event.showComment,
+                showTags = event.showTags,
             )
         }
+        saveCache()
+    }
 
+    private fun onApplyPreferences(event: SubjectBrowserEvent.Action.OnApplyPreferences) = intent {
+        reduceData {
+            state.copy(
+                param = state.param.copy(browser = event.body),
+                viewMode = event.viewMode,
+                showRank = event.showRank,
+                showScore = event.showScore,
+                showDate = event.showDate,
+                showComment = event.showComment,
+                showTags = event.showTags,
+            )
+        }
         saveCache()
     }
 

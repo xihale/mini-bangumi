@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,17 +21,19 @@ import androidx.compose.ui.text.input.TextFieldValue
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.publish_add_subject_hint
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineItem
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalItem
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.orbitmvi.orbit.compose.collectAsState
+
+private const val CONTENT_TYPE_SEARCH_SUBJECT = "SearchSubjectItem"
 
 /**
  * 搜索并选择条目的半屏弹窗。
@@ -101,16 +102,21 @@ fun SearchSubjectDialogContent(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            items(state.subjects) {
-                SubjectLineItem(
-                    contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginGrid),
-                    display = ComposeSubjectRelation(subject = it),
+            itemsIndexed(
+                items = state.subjects,
+                key = { index, subject -> if (subject.id > 0L) subject.id else "empty-$index" },
+                contentType = { _, _ -> CONTENT_TYPE_SEARCH_SUBJECT },
+            ) { _, subject ->
+                ZenSubjectMinimalItem(
+                    contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                    subject = subject,
+                    displayOptions = ComposeZenSubjectDisplayOptions.BrowseDefault,
                     onClick = {
                         onQueryChange(TextFieldValue())
-                        onSelectSubject(it)
+                        onSelectSubject(subject)
                     },
+                    onLongClick = {},
                 )
-                HorizontalDivider()
             }
         }
 

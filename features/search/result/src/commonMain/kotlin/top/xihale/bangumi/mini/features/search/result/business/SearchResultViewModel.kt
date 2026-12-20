@@ -12,6 +12,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_subject
 import top.xihale.bangumi.mini.core_resource.resources.global_tag
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
+import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.SearchType
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortSearchType
@@ -115,6 +116,8 @@ class SearchResultViewModel(
             is SearchResultEvent.Action.OnRefresh -> refresh(event.loading)
             is SearchResultEvent.Action.OnUpdateLayout -> onUpdateLayout(event.ui)
             is SearchResultEvent.Action.OnUpdateSearchSubjectParam -> onUpdateSearchSubjectParam(event.body)
+            is SearchResultEvent.Action.OnUpdateSubjectViewMode -> onUpdateSubjectViewMode(event.viewMode)
+            is SearchResultEvent.Action.OnApplySubjectPreferences -> onApplySubjectPreferences(event)
             is SearchResultEvent.Action.OnUpdateSearchMonoParam -> onUpdateSearchCharacterParam(event.body, event.type)
             is SearchResultEvent.Action.OnUpdateSearchTopicParam -> onUpdateSearchTopicParam(event.body)
             is SearchResultEvent.Action.OnUpdateSearchIndexParam -> onUpdateSearchIndexParam(event.body)
@@ -156,5 +159,23 @@ class SearchResultViewModel(
 
     private fun onUpdateSearchSubjectParam(body: SubjectSearchBody) = intent {
         reduceData { state.copy(subjectParam = state.subjectParam.copy(search = body)) }
+    }
+
+    private fun onUpdateSubjectViewMode(@CollectionViewMode viewMode: Int) = intent {
+        reduceData { state.copy(subjectViewMode = viewMode) }
+    }
+
+    private fun onApplySubjectPreferences(event: SearchResultEvent.Action.OnApplySubjectPreferences) = intent {
+        reduceData {
+            state.copy(
+                subjectParam = state.subjectParam.copy(search = event.body),
+                subjectViewMode = event.viewMode,
+                showSubjectRank = event.showRank,
+                showSubjectScore = event.showScore,
+                showSubjectDate = event.showDate,
+                showSubjectComment = event.showComment,
+                showSubjectTags = event.showTags,
+            )
+        }
     }
 }
