@@ -39,11 +39,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
+import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
+import top.xihale.bangumi.mini.features.user.collection.ZenCollectionAction
+import top.xihale.bangumi.mini.features.user.collection.ZenCollectionController
+import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
+import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
+import top.xihale.bangumi.mini.shared.core.utils.errMsg
 
 /**
  * [UserViewModel]
@@ -55,6 +62,7 @@ class UserViewModel(
     private val args: Screen.UserDetail,
     private val multiLevelCache: MultiLevelCache,
     private val userRepository: UserRepository,
+    private val subjectRepository: SubjectRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<UserState, UserSideEffect, UserEvent.Action>() {
@@ -64,7 +72,12 @@ class UserViewModel(
         scope = CacheScope.USER,
         tags = setOf("user:${args.username}"),
     )
+    private val collectionController = ZenCollectionController(
+        subjectRepository = subjectRepository,
+        multiLevelCache = multiLevelCache,
+    )
     private var timeMachineJob: Job? = null
+    private var collectionJob: Job? = null
 
     init {
         loadMultiLevelCacheIntoState(
@@ -73,15 +86,46 @@ class UserViewModel(
             options = cacheOptions,
             canApply = { it.data.user == ComposeUser.Empty },
             transform = {
-                it.copy(timeMachine = it.timeMachine.distinctBy { item -> item.key }.toPersistentList())
+                it.copy(
+                    timeMachine = it.timeMachine.distinctBy { item -> item.key }.toPersistentList(),
+                    collection = it.collection.copy(
+                        subjectType = it.selectedSubjectType,
+                        collectionType = it.selectedCollectType,
+                    ),
+                )
             },
         )
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val prefs = collectionController.loadPreferences()
+            intent {
+                reduceData {
+                    state.copy(
+                        collection = collectionController.applyPreferences(state.collection, prefs)
+                    )
+                }
+            }
+        }
 
         personalStateStore.state
             .drop(1)
             .onEach {
-
                 saveCache()
+            }
+            .launchIn(viewModelScope)
+
+        personalStateStore.events
+            .filterIsInstance<AppEvent.SubjectUpdated>()
+            .onEach { event ->
+                if (isViewingSelf()) {
+                    intent {
+                        reduceData {
+                            state.copy(
+                                collection = collectionController.applySubjectUpdate(state.collection, event.data)
+                            )
+                        }
+                    }
+                }
             }
             .launchIn(viewModelScope)
     }
@@ -105,9 +149,10 @@ class UserViewModel(
     override fun onEvent(event: UserEvent.Action) {
         when (event) {
             is UserEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
-            is UserEvent.Action.OnChangeSubjectTypeFilter -> onChangeSubjectTypeFilter(event.type)
-            is UserEvent.Action.OnChangeCollectionTypeFilter -> onChangeCollectionTypeFilter(event.type)
-            is UserEvent.Action.OnChangeCollectionSortFilter -> onChangeCollectionSortFilter(event.type)
+            is UserEvent.Action.OnChangeSubjectTypeFilter -> onCollectionAction(
+                ZenCollectionAction.OnChangeSubjectType(event.type)
+            )
+            is UserEvent.Action.OnCollectionAction -> onCollectionAction(event.action)
         }
     }
 
@@ -123,20 +168,149 @@ class UserViewModel(
             }
     }
 
-    private fun onChangeCollectionSortFilter(type: String) = intent {
-        reduceData { state.copy(selectedCollectSort = type) }
-        saveCache()
+    private fun onCollectionAction(action: ZenCollectionAction) {
+        when (action) {
+            is ZenCollectionAction.EnsureLoaded -> loadCollection(
+                username = action.username,
+                forceRefresh = false,
+                skipIfLoaded = true,
+            )
+
+            is ZenCollectionAction.OnRefresh -> loadCollection(
+                username = action.username,
+                forceRefresh = action.forceRefresh,
+                skipIfLoaded = false,
+            )
+
+            is ZenCollectionAction.OnChangeSubjectType -> intent {
+                reduceData {
+                    state.copy(
+                        selectedSubjectType = action.subjectType,
+                        collection = state.collection.copy(
+                            subjectType = action.subjectType,
+                            rawSnapshotItems = kotlinx.collections.immutable.persistentListOf(),
+                            filteredItems = kotlinx.collections.immutable.persistentListOf(),
+                            facets = top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets.Empty,
+                            isPartial = false,
+                            errorMessage = null,
+                            loadedKey = "",
+                        ),
+                    )
+                }
+                saveCache()
+                loadCollection(username = state.data.username, forceRefresh = false, skipIfLoaded = false)
+            }
+
+            is ZenCollectionAction.OnChangeCollectionType -> intent {
+                reduceData {
+                    state.copy(
+                        selectedCollectType = action.collectionType,
+                        collection = state.collection.copy(
+                            collectionType = action.collectionType,
+                            rawSnapshotItems = kotlinx.collections.immutable.persistentListOf(),
+                            filteredItems = kotlinx.collections.immutable.persistentListOf(),
+                            facets = top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets.Empty,
+                            isPartial = false,
+                            errorMessage = null,
+                            loadedKey = "",
+                        ),
+                    )
+                }
+                saveCache()
+                loadCollection(username = state.data.username, forceRefresh = false, skipIfLoaded = false)
+            }
+
+            else -> intent {
+                val (updated, shouldPersist) = collectionController.reduceLocalAction(state.data.collection, action)
+                reduceData { state.copy(collection = updated) }
+                if (shouldPersist) {
+                    val prefs = updated.toPreferences()
+                    viewModelScope.launch(Dispatchers.IO) {
+                        collectionController.savePreferences(prefs)
+                    }
+                }
+            }
+        }
     }
 
-    private fun onChangeCollectionTypeFilter(type: Int) = intent {
-        reduceData { state.copy(selectedCollectType = type) }
-        saveCache()
+    /**
+     * 异步加载用户收藏快照，复用持久化缓存并在本人主页启用 `since` 增量同步。
+     *
+     * @param username 目标用户名。
+     * @param forceRefresh 是否强制跳过增量状态全量刷新。
+     * @param skipIfLoaded 当前维度已加载成功时是否跳过重复请求。
+     */
+    private fun loadCollection(
+        username: String,
+        forceRefresh: Boolean,
+        skipIfLoaded: Boolean,
+    ) = intent {
+        val targetUsername = username.ifBlank { state.data.username }
+        if (targetUsername.isBlank()) return@intent
+        val subjectType = state.data.collection.subjectType
+        val collectionType = state.data.collection.collectionType
+        val targetKey = ComposeZenCollectionState.snapshotKey(targetUsername, subjectType, collectionType)
+
+        if (skipIfLoaded && state.data.collection.loadedKey == targetKey && state.data.collection.errorMessage == null) {
+            return@intent
+        }
+
+        val hasData = state.data.collection.loadedKey == targetKey && state.data.collection.rawSnapshotItems.isNotEmpty()
+        reduceData {
+            state.copy(
+                collection = state.collection.copy(
+                    isLoading = !forceRefresh && !hasData,
+                    isRefreshing = forceRefresh || hasData,
+                    errorMessage = null,
+                )
+            )
+        }
+
+        collectionJob?.cancel()
+        collectionJob = viewModelScope.launch(Dispatchers.IO) {
+            val result = collectionController.fetchSnapshot(
+                username = targetUsername,
+                isMyCollection = isViewingSelf(targetUsername),
+                subjectType = subjectType,
+                collectionType = collectionType,
+                forceRefresh = forceRefresh,
+            )
+            intent {
+                val currentKey = ComposeZenCollectionState.snapshotKey(
+                    targetUsername,
+                    state.data.collection.subjectType,
+                    state.data.collection.collectionType,
+                )
+                if (currentKey != targetKey) return@intent
+                result
+                    .onSuccess { snapshot ->
+                        reduceData {
+                            state.copy(
+                                collection = collectionController.applySnapshot(
+                                    state = state.collection,
+                                    snapshot = snapshot,
+                                    key = targetKey,
+                                )
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        reduceData {
+                            state.copy(
+                                collection = state.collection.copy(
+                                    isLoading = false,
+                                    isRefreshing = false,
+                                    errorMessage = error.errMsg,
+                                )
+                            )
+                        }
+                    }
+            }
+        }
     }
 
-    private fun onChangeSubjectTypeFilter(type: Int) = intent {
-        reduceData { state.copy(selectedSubjectType = type) }
-        saveCache()
-    }
+    private fun isViewingSelf(username: String = args.username): Boolean =
+        userManager.isLogin && username.isNotBlank() && userManager.userInfo.username == username
 
     /**
      * 在后台 IO 调度器并行刷新用户时光机各分类收藏，并允许单分类失败独立降级。

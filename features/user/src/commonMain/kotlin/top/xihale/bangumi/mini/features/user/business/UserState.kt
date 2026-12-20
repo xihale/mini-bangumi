@@ -3,6 +3,10 @@ package top.xihale.bangumi.mini.features.user.business
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
@@ -10,27 +14,25 @@ import top.xihale.bangumi.mini.core_resource.resources.global_timeline
 import top.xihale.bangumi.mini.core_resource.resources.profile_bio
 import top.xihale.bangumi.mini.core_resource.resources.profile_state
 import top.xihale.bangumi.mini.core_resource.resources.profile_time_machine
+import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
-import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
-import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectCollectionBody
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeSection
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 /**
- * [UserState]
+ * 用户主页不可变状态模型。
  *
- * @author why
- * @since 2025/1/12
+ * @param username 目标用户名。
+ * @param user 用户基础资料与统计信息。
+ * @param timeMachine 时光机分组展示条目。
+ * @param selectedCollectType 持久化的默认收藏状态维度，取值见 [CollectionType]。
+ * @param selectedSubjectType 持久化的默认条目类型维度，取值见 [SubjectType]。
+ * @param collection 瞬态 Zen 收藏视图状态（快照与展示偏好由各自独立缓存管理，避免重复落盘）。
  */
 @Immutable
 @Serializable
@@ -38,33 +40,18 @@ data class UserState(
     @SerialName("username") val username: String = "",
     @SerialName("user") val user: ComposeUser = ComposeUser.Empty,
     @SerialName("time_machine") val timeMachine: SerializeList<ComposeSection<ComposeSubject>> = persistentListOf(),
-
-    /**
-     * 收藏 TAB 过滤项目
-     */
     @field:CollectionType
     @SerialName("selectedCollectType") val selectedCollectType: Int = CollectionType.DONE,
     @field:SubjectType
     @SerialName("selectedSubjectType") val selectedSubjectType: Int = SubjectType.ANIME,
-    @field:CollectionWebSortType
-    @SerialName("selectedCollectSort") val selectedCollectSort: String = CollectionWebSortType.COLLECT_TIME,
+    @Transient val collection: ComposeZenCollectionState = ComposeZenCollectionState(
+        subjectType = selectedSubjectType,
+        collectionType = selectedCollectType,
+    ),
 ) {
-
-    @Composable
-    fun rememberListSubjectParam(username: String): ListSubjectParam {
-        return remember(selectedCollectType, selectedSubjectType, selectedCollectSort, username) {
-            ListSubjectParam(
-                type = ListSubjectType.USER_COLLECTION,
-                collection = SubjectCollectionBody(
-                    username = username,
-                    subjectType = selectedSubjectType,
-                    collectionType = selectedCollectType,
-                    collectionSort = selectedCollectSort
-                )
-            )
-        }
-    }
-
+    /**
+     * 构造用户主页固定标签页集合。
+     */
     @Composable
     fun rememberTabs() = remember {
         persistentListOf(
