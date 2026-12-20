@@ -62,6 +62,7 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
@@ -93,7 +94,10 @@ fun TrackingPageScreen(
             contentType = { CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
         ) { item ->
             val onClickSubject = remember(item.subject.id, onUiEvent) {
-                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                {
+                    SharedTransitionOrigins.selectSubject(item.subject.id)
+                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                }
             }
             val onLongClickSubjectItem = remember(item, onLongClickSubject) {
                 {

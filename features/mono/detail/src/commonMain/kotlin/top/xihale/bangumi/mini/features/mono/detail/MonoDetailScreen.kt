@@ -85,6 +85,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectC
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberMonoOriginTag
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
@@ -150,11 +151,12 @@ private fun MonoDetailScreen(
             }
     }
 
+    val originTag = rememberMonoOriginTag(uiState.data.id, uiState.data.type.toString())
     BgmCollapsingScaffold(
         modifier = Modifier
             .fillMaxSize()
             .sharedContainerBounds(
-                key = SharedTransitionKeys.monoCard(uiState.data.id, uiState.data.type.toString()),
+                key = SharedTransitionKeys.monoCard(uiState.data.id, uiState.data.type.toString(), originTag),
                 shape = MaterialTheme.shapes.small,
                 enabled = uiState.data.id > 0L,
             )
@@ -333,7 +335,7 @@ private fun MonoDetailScreenHeader(
                         .fillMaxHeight()
                         .aspectRatio(3 / 4f)
                         .sharedCoverElement(
-                            key = SharedTransitionKeys.monoAvatar(state.id, state.type.toString()),
+                            key = SharedTransitionKeys.monoAvatar(state.id, state.type.toString(), rememberMonoOriginTag(state.id, state.type.toString())),
                             enabled = state.id > 0L,
                         )
                         .clickable { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewMain(state.mono.images.displayOriginalUrl))) },

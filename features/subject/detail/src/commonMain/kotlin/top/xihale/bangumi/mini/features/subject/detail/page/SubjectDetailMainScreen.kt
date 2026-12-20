@@ -88,7 +88,9 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.box.MaxHeightFadeBox
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalHalfBlackToTransparent
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.component.space.LayoutGridWidth
@@ -715,16 +717,22 @@ private fun SubjectDetailCharacter(
             }
 
             items.fastForEach {
+                val originTag = "subj_char_${state.id}"
                 MonoCardItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.monoCard(it.id, it.type.toString()),
+                            key = SharedTransitionKeys.monoCard(it.id, it.type.toString(), originTag),
                             shape = MaterialTheme.shapes.small,
                             enabled = it.id > 0L,
                         ),
+                    avatarModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.monoAvatar(it.id, it.type.toString(), originTag),
+                        enabled = it.id > 0L,
+                    ),
                     item = it,
                     onClick = { id, type ->
+                        SharedTransitionOrigins.selectMono(id, type.toString(), originTag)
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
                     }
                 )
@@ -754,17 +762,25 @@ private fun SubjectDetailRelated(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             items(state.related, key = { it.subject.id }, contentType = { "Subject" }) {
+                val originTag = "subj_rel_${state.id}"
                 SubjectCardItem(
                     modifier = Modifier
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id),
+                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
                             shape = MaterialTheme.shapes.small,
                             enabled = it.subject.id > 0L && it.subject.id != state.id,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        enabled = it.subject.id > 0L && it.subject.id != state.id,
+                    ),
                     display = it,
                     maxLine = 1,
-                    onClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) },
+                    onClick = {
+                        SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                        onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
+                    },
                 )
             }
         }
@@ -797,17 +813,19 @@ private fun SubjectDetailIndexList(
                 key = { it.id },
                 contentType = { "Index" }
             ) {
+                val originTag = "subj_idx_${state.id}"
                 IndexCardItem(
                     modifier = Modifier
                         .width(180.dp)
                         .fillParentMaxHeight()
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.indexCard(it.id.toString()),
+                            key = SharedTransitionKeys.indexCard(it.id.toString(), originTag),
                             shape = MaterialTheme.shapes.medium,
                             enabled = it.id > 0L,
                         ),
                     item = it,
                     onClick = {
+                        SharedTransitionOrigins.selectIndex(it.id.toString(), originTag)
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.IndexDetail(it.id)))
                     }
                 )

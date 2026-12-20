@@ -42,7 +42,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectG
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -178,10 +180,17 @@ private fun CalendarScreenPage(
                             shape = MaterialTheme.shapes.small,
                             enabled = item.subject.id > 0L,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(item.subject.id),
+                        enabled = item.subject.id > 0L,
+                    ),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     style = MaterialTheme.typography.bodyMedium,
                     onClick = remember(item.subject.id, onUiEvent) {
-                        { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(item.subject.id)
+                            onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                        }
                     }
                 )
             }
@@ -206,10 +215,17 @@ private fun CalendarScreenPage(
                             shape = MaterialTheme.shapes.small,
                             enabled = item.subject.id > 0L,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(item.subject.id),
+                        enabled = item.subject.id > 0L,
+                    ),
                     contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     onClick = remember(item.subject.id, onUiEvent) {
-                        { onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(item.subject.id)
+                            onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                        }
                     }
                 )
             }

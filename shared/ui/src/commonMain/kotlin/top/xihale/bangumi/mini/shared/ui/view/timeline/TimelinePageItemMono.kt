@@ -15,6 +15,9 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 
@@ -23,7 +26,7 @@ internal const val CONTENT_TYPE_TIMELINE_MONO = "CONTENT_TYPE_TIMELINE_MONO"
 @Composable
 internal fun TimelinePageItemMono(
     item: ComposeTimeline,
-    onClick: (ComposeMono, Int) -> Unit,
+    onClick: (ComposeMono, Int, String) -> Unit,
 ) {
     OutlinedCard {
         LazyRow(
@@ -35,15 +38,26 @@ internal fun TimelinePageItemMono(
                     items = item.memo.mono.persons,
                     key = { index, mono -> "p_${mono.id}_$index" },
                     contentType = { _, _ -> CONTENT_TYPE_TIMELINE_MONO }
-                ) { _, mono ->
+                ) { index, mono ->
+                    val originTag = "tl_${item.id}_p_$index"
                     InfoImage(
-                        modifier = Modifier.width(ContentCoverWidth),
+                        modifier = Modifier
+                            .width(ContentCoverWidth)
+                            .sharedContainerBounds(
+                                key = SharedTransitionKeys.monoCard(mono.id, MonoType.PERSON.toString(), originTag),
+                                shape = MaterialTheme.shapes.small,
+                                enabled = mono.id > 0L,
+                            )
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.monoAvatar(mono.id, MonoType.PERSON.toString(), originTag),
+                                enabled = mono.id > 0L,
+                            ),
                         model = mono.images.displayMediumImage,
                         text = mono.displayName,
                         textPadding = 4.dp,
                         textMaxLines = 1,
                         textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
-                        onClick = { onClick(mono, MonoType.PERSON) }
+                        onClick = { onClick(mono, MonoType.PERSON, originTag) }
                     )
                 }
             }
@@ -52,15 +66,26 @@ internal fun TimelinePageItemMono(
                     items = item.memo.mono.characters,
                     key = { index, mono -> "c_${mono.id}_$index" },
                     contentType = { _, _ -> CONTENT_TYPE_TIMELINE_MONO }
-                ) { _, mono ->
+                ) { index, mono ->
+                    val originTag = "tl_${item.id}_c_$index"
                     InfoImage(
-                        modifier = Modifier.width(ContentCoverWidth),
+                        modifier = Modifier
+                            .width(ContentCoverWidth)
+                            .sharedContainerBounds(
+                                key = SharedTransitionKeys.monoCard(mono.id, MonoType.CHARACTER.toString(), originTag),
+                                shape = MaterialTheme.shapes.small,
+                                enabled = mono.id > 0L,
+                            )
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.monoAvatar(mono.id, MonoType.CHARACTER.toString(), originTag),
+                                enabled = mono.id > 0L,
+                            ),
                         model = mono.images.displayMediumImage,
                         text = mono.displayName,
                         textPadding = 4.dp,
                         textMaxLines = 1,
                         textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
-                        onClick = { onClick(mono, MonoType.CHARACTER) }
+                        onClick = { onClick(mono, MonoType.CHARACTER, originTag) }
                     )
                 }
             }

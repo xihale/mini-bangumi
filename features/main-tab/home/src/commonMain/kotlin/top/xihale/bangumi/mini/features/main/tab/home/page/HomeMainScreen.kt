@@ -74,7 +74,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectCardRow
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.space.LayoutGridWidth
 import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
@@ -114,48 +116,6 @@ fun HomeMainScreen(
     }
 
     val state = uiState.data
-    val transitionOwners = remember(
-        state.hotSubjects,
-        state.todayCalendar,
-        state.tomorrowCalendar,
-        state.sections,
-    ) {
-        val seen = HashSet<Long>()
-        val bannerOwned = HashSet<Long>()
-        state.hotSubjects.forEach { rel ->
-            if (rel.subject.id > 0L && seen.add(rel.subject.id)) {
-                bannerOwned.add(rel.subject.id)
-            }
-        }
-        val todayOwned = HashSet<Long>()
-        state.todayCalendar.forEach { section ->
-            if (section.subject.id > 0L && seen.add(section.subject.id)) {
-                todayOwned.add(section.subject.id)
-            }
-        }
-        val tomorrowOwned = HashSet<Long>()
-        state.tomorrowCalendar.forEach { section ->
-            if (section.subject.id > 0L && seen.add(section.subject.id)) {
-                tomorrowOwned.add(section.subject.id)
-            }
-        }
-        val sectionOwned = HashMap<Int, Set<Long>>()
-        state.sections.forEach { card ->
-            val owned = HashSet<Long>()
-            card.subjects.forEach { subject ->
-                if (subject.id > 0L && seen.add(subject.id)) {
-                    owned.add(subject.id)
-                }
-            }
-            sectionOwned[card.type] = owned
-        }
-        HomeTransitionOwnership(
-            banner = bannerOwned,
-            today = todayOwned,
-            tomorrow = tomorrowOwned,
-            sections = sectionOwned,
-        )
-    }
     PullToRefreshBox(
         modifier = Modifier.fillMaxSize(),
         state = pullRefreshState,
@@ -181,7 +141,6 @@ fun HomeMainScreen(
             item(key = CONTENT_TYPE_BANNER, contentType = CONTENT_TYPE_BANNER) {
                 HomeMainBanner(
                     hotSubjects = state.hotSubjects,
-                    ownedTransitionIds = transitionOwners.banner,
                     onUiEvent = onUiEvent,
                 )
             }
@@ -193,7 +152,6 @@ fun HomeMainScreen(
                     todayCalendar = state.todayCalendar,
                     todayTotal = state.todayTotal,
                     isEmpty = state.todayCalendar.isEmpty() && state.tomorrowCalendar.isEmpty(),
-                    ownedTransitionIds = transitionOwners.today,
                     onUiEvent = onUiEvent,
                 )
             }
@@ -201,7 +159,6 @@ fun HomeMainScreen(
                 HomeMainCalendarTomorrow(
                     tomorrowCalendar = state.tomorrowCalendar,
                     isEmpty = state.todayCalendar.isEmpty() && state.tomorrowCalendar.isEmpty(),
-                    ownedTransitionIds = transitionOwners.tomorrow,
                     onUiEvent = onUiEvent,
                 )
             }
@@ -213,7 +170,6 @@ fun HomeMainScreen(
             ) {
                 HomeMainOverview(
                     entity = it,
-                    ownedTransitionIds = transitionOwners.sections[it.type].orEmpty(),
                     onUiEvent = onUiEvent,
                 )
             }
@@ -221,17 +177,9 @@ fun HomeMainScreen(
     }
 }
 
-private class HomeTransitionOwnership(
-    val banner: Set<Long>,
-    val today: Set<Long>,
-    val tomorrow: Set<Long>,
-    val sections: Map<Int, Set<Long>>,
-)
-
 @Composable
 fun HomeMainBanner(
     hotSubjects: SerializeList<ComposeSubjectRelation>,
-    ownedTransitionIds: Set<Long> = emptySet(),
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
     if (hotSubjects.isEmpty()) {
@@ -240,15 +188,6 @@ fun HomeMainBanner(
     }
     val carouselState = rememberCarouselState { hotSubjects.size }
     val quickCollect = LocalSubjectQuickCollect.current
-    val firstIndexById = remember(hotSubjects) {
-        HashMap<Long, Int>(hotSubjects.size).apply {
-            hotSubjects.forEachIndexed { idx, rel ->
-                if (!containsKey(rel.subject.id)) {
-                    put(rel.subject.id, idx)
-                }
-            }
-        }
-    }
     HorizontalCenteredHeroCarousel(
         modifier = Modifier.fillMaxWidth()
             .padding(top = ContentMarginHalf)
@@ -263,18 +202,20 @@ fun HomeMainBanner(
         contentPadding = PaddingValues(horizontal = ContentMargin),
     ) { index ->
         val subject = hotSubjects[index].subject
-        val canShareBounds = subject.id > 0L &&
-            subject.id in ownedTransitionIds &&
-            firstIndexById[subject.id] == index
+        val originTag = "home_banner_$index"
         InfoImage(
             modifier = Modifier
                 .fillMaxSize()
                 .sharedContainerBounds(
-                    key = SharedTransitionKeys.subjectCard(subject.id),
+                    key = SharedTransitionKeys.subjectCard(subject.id, originTag),
                     shape = MaterialTheme.shapes.medium,
-                    enabled = canShareBounds,
+                    enabled = subject.id > 0L,
                 )
-                .maskClip(MaterialTheme.shapes.medium),
+                .maskClip(MaterialTheme.shapes.medium)
+                .sharedCoverElement(
+                    key = SharedTransitionKeys.subjectCover(subject.id, originTag),
+                    enabled = subject.id > 0L,
+                ),
             model = subject.images.displayMediumImage,
             text = subject.displayName,
             textMaxLines = 1,
@@ -285,8 +226,11 @@ fun HomeMainBanner(
             textAutoSize = null,
             shape = MaterialTheme.shapes.medium,
             contentScale = ContentScale.Crop,
-            onClick = remember(subject.id, onUiEvent) {
-                { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id))) }
+            onClick = remember(subject.id, originTag, onUiEvent) {
+                {
+                    SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                    onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
+                }
             },
             onLongClick = remember(subject, quickCollect) {
                 { quickCollect(subject) }
@@ -426,7 +370,6 @@ private fun HomeMainCalendarToday(
     todayCalendar: SerializeList<ComposeHomeSection>,
     todayTotal: Int,
     isEmpty: Boolean,
-    ownedTransitionIds: Set<Long>,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -474,18 +417,26 @@ private fun HomeMainCalendarToday(
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_CALENDAR_ITEM }
             ) {
+                val originTag = "home_today"
                 SubjectCardItem(
                     modifier = Modifier
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id),
+                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
                             shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L && it.subject.id in ownedTransitionIds,
+                            enabled = it.subject.id > 0L,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        enabled = it.subject.id > 0L,
+                    ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
                     onClick = remember(it.subject.id, onUiEvent) {
-                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
+                        }
                     },
                 )
             }
@@ -504,7 +455,6 @@ private fun HomeMainCalendarToday(
 private fun HomeMainCalendarTomorrow(
     tomorrowCalendar: SerializeList<ComposeHomeSection>,
     isEmpty: Boolean,
-    ownedTransitionIds: Set<Long>,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -534,18 +484,26 @@ private fun HomeMainCalendarTomorrow(
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_CALENDAR_ITEM }
             ) {
+                val originTag = "home_tomorrow"
                 SubjectCardItem(
                     modifier = Modifier
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id),
+                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
                             shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L && it.subject.id in ownedTransitionIds,
+                            enabled = it.subject.id > 0L,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        enabled = it.subject.id > 0L,
+                    ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
                     maxLine = 1,
                     onClick = remember(it.subject.id, onUiEvent) {
-                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
+                        }
                     },
                 )
             }
@@ -594,7 +552,6 @@ private fun HomeMainBannerSkeleton() {
 @Composable
 fun HomeMainOverview(
     entity: ComposeHomepageCard,
-    ownedTransitionIds: Set<Long> = emptySet(),
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -627,18 +584,26 @@ fun HomeMainOverview(
                 key = { it.id },
                 contentType = { CONTENT_TYPE_OVERVIEW_ITEM }
             ) {
+                val originTag = "home_overview_${entity.type}"
                 SubjectCardItem(
                     modifier = Modifier
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.id),
+                            key = SharedTransitionKeys.subjectCard(it.id, originTag),
                             shape = MaterialTheme.shapes.small,
-                            enabled = it.id > 0L && it.id in ownedTransitionIds,
+                            enabled = it.id > 0L,
                         ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(it.id, originTag),
+                        enabled = it.id > 0L,
+                    ),
                     display = remember(it) { ComposeSubjectRelation(it) },
                     maxLine = 1,
-                    onClick = remember(it.id, onUiEvent) {
-                        { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id))) }
+                    onClick = remember(it.id, originTag, onUiEvent) {
+                        {
+                            SharedTransitionOrigins.selectSubject(it.id, originTag)
+                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id)))
+                        }
                     },
                 )
             }

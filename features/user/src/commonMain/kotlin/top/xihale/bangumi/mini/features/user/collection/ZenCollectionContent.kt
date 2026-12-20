@@ -85,6 +85,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRef
 import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -190,7 +191,10 @@ fun ZenCollectionContent(
             ) {
                 ZenCollectionBody(
                     state = state,
-                    onNavSubject = { subject -> onNavScreen(Screen.SubjectDetail(subject.id)) },
+                    onNavSubject = { subject ->
+                        SharedTransitionOrigins.selectSubject(subject.id)
+                        onNavScreen(Screen.SubjectDetail(subject.id))
+                    },
                     onClearFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },
                     onRetry = { onAction(ZenCollectionAction.OnRefresh(username, forceRefresh = true)) },
                 )

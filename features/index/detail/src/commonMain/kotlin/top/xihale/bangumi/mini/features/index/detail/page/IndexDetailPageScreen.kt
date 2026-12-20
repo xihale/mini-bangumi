@@ -36,7 +36,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
@@ -164,18 +166,24 @@ fun IndexPageItemContent(
 ) {
     when (item.cat) {
         IndexCatType.SUBJECT -> {
+            val originTag = "idx_sub_${item.id}"
             SubjectLineItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sharedContainerBounds(
-                        key = SharedTransitionKeys.subjectCard(item.subject.id),
+                        key = SharedTransitionKeys.subjectCard(item.subject.id, originTag),
                         shape = MaterialTheme.shapes.small,
                         enabled = item.subject.id > 0L,
                     ),
+                coverModifier = Modifier.sharedCoverElement(
+                    key = SharedTransitionKeys.subjectCover(item.subject.id, originTag),
+                    enabled = item.subject.id > 0L,
+                ),
                 display = ComposeSubjectRelation(subject = item.subject),
                 contentPadding = PaddingValues(ContentMargin),
                 onClick = {
                     if (item.subject != ComposeSubject.Empty) {
+                        SharedTransitionOrigins.selectSubject(item.subject.id, originTag)
                         onNavScreen(Screen.SubjectDetail(item.subject.id))
                     }
                 }
@@ -183,40 +191,52 @@ fun IndexPageItemContent(
         }
 
         IndexCatType.CHARACTER -> {
+            val originTag = "idx_char_${item.id}"
             MonoLineItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sharedContainerBounds(
-                        key = SharedTransitionKeys.monoCard(item.character.id, MonoType.CHARACTER.toString()),
+                        key = SharedTransitionKeys.monoCard(item.character.id, MonoType.CHARACTER.toString(), originTag),
                         shape = MaterialTheme.shapes.small,
                         enabled = item.character.id > 0L,
                     ),
+                avatarModifier = Modifier.sharedCoverElement(
+                    key = SharedTransitionKeys.monoAvatar(item.character.id, MonoType.CHARACTER.toString(), originTag),
+                    enabled = item.character.id > 0L,
+                ),
                 item = ComposeMonoDisplay(
                     type = MonoType.CHARACTER,
                     info = ComposeMonoInfo(mono = item.character)
                 ),
                 showDivider = false,
                 onClick = { id, type ->
+                    SharedTransitionOrigins.selectMono(id, type.toString(), originTag)
                     onNavScreen(Screen.MonoDetail(id, type))
                 }
             )
         }
 
         IndexCatType.PERSON -> {
+            val originTag = "idx_person_${item.id}"
             MonoLineItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sharedContainerBounds(
-                        key = SharedTransitionKeys.monoCard(item.person.id, MonoType.PERSON.toString()),
+                        key = SharedTransitionKeys.monoCard(item.person.id, MonoType.PERSON.toString(), originTag),
                         shape = MaterialTheme.shapes.small,
                         enabled = item.person.id > 0L,
                     ),
+                avatarModifier = Modifier.sharedCoverElement(
+                    key = SharedTransitionKeys.monoAvatar(item.person.id, MonoType.PERSON.toString(), originTag),
+                    enabled = item.person.id > 0L,
+                ),
                 item = ComposeMonoDisplay(
                     type = MonoType.PERSON,
                     info = ComposeMonoInfo(mono = item.person)
                 ),
                 showDivider = false,
                 onClick = { id, type ->
+                    SharedTransitionOrigins.selectMono(id, type.toString(), originTag)
                     onNavScreen(Screen.MonoDetail(id, type))
                 }
             )

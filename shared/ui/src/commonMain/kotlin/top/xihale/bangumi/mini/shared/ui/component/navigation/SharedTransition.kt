@@ -239,6 +239,138 @@ class SharedBoundsRegistry {
 }
 
 /**
+ * 共享元素来源标签协调器（仅存内存，不参与路由序列化）。
+ *
+ * 用于解决首页（Banner / 今日放送 / 明日放送 / 热门分区）、时间胶囊、详情页关联列表等
+ * 同屏出现多个相同实体时的冲突与被屏蔽问题：每个来源节点绑定唯一 `originTag`，
+ * 点击时记录该实体当前激活的 `originTag`，目标详情页在自身 `NavEntry` 内 `remember` 该标签，
+ * 确保永远从**实际被点击的那一张卡片**原位放大并精确回弹到原位。
+ */
+object SharedTransitionOrigins {
+
+    private val subjectOrigins = mutableMapOf<Long, String>()
+    private val monoOrigins = mutableMapOf<String, String>()
+    private val indexOrigins = mutableMapOf<String, String>()
+    private val timelineOrigins = mutableMapOf<Long, String>()
+
+    /**
+     * 记录指定条目即将跳转时使用的来源标签。
+     *
+     * @param subjectId 条目 ID。
+     * @param originTag 来源标签；默认空字符串用于单实例列表页。
+     */
+    fun selectSubject(subjectId: Long, originTag: String = "") {
+        if (subjectId <= 0L) return
+        if (originTag.isEmpty()) subjectOrigins.remove(subjectId) else subjectOrigins[subjectId] = originTag
+    }
+
+    /**
+     * 查询指定条目最近一次点击记录的来源标签。
+     *
+     * @param subjectId 条目 ID。
+     */
+    fun subjectOrigin(subjectId: Long): String = subjectOrigins[subjectId].orEmpty()
+
+    /**
+     * 记录指定人物或角色即将跳转时使用的来源标签。
+     *
+     * @param id 人物或角色 ID。
+     * @param type 人物类型标识。
+     * @param originTag 来源标签。
+     */
+    fun selectMono(id: Long, type: String, originTag: String = "") {
+        if (id <= 0L) return
+        val key = "${type}_$id"
+        if (originTag.isEmpty()) monoOrigins.remove(key) else monoOrigins[key] = originTag
+    }
+
+    /**
+     * 查询指定人物或角色最近一次点击记录的来源标签。
+     *
+     * @param id 人物或角色 ID。
+     * @param type 人物类型标识。
+     */
+    fun monoOrigin(id: Long, type: String): String = monoOrigins["${type}_$id"].orEmpty()
+
+    /**
+     * 记录指定目录即将跳转时使用的来源标签。
+     *
+     * @param indexId 目录 ID。
+     * @param originTag 来源标签。
+     */
+    fun selectIndex(indexId: String, originTag: String = "") {
+        if (indexId.isBlank()) return
+        if (originTag.isEmpty()) indexOrigins.remove(indexId) else indexOrigins[indexId] = originTag
+    }
+
+    /**
+     * 查询指定目录最近一次点击记录的来源标签。
+     *
+     * @param indexId 目录 ID。
+     */
+    fun indexOrigin(indexId: String): String = indexOrigins[indexId].orEmpty()
+
+    /**
+     * 记录指定时间胶囊即将跳转时使用的来源标签。
+     *
+     * @param timelineId 时间线条目 ID。
+     * @param originTag 来源标签。
+     */
+    fun selectTimeline(timelineId: Long, originTag: String = "") {
+        if (timelineId <= 0L) return
+        if (originTag.isEmpty()) timelineOrigins.remove(timelineId) else timelineOrigins[timelineId] = originTag
+    }
+
+    /**
+     * 查询指定时间胶囊最近一次点击记录的来源标签。
+     *
+     * @param timelineId 时间线条目 ID。
+     */
+    fun timelineOrigin(timelineId: Long): String = timelineOrigins[timelineId].orEmpty()
+}
+
+/**
+ * 在详情页组合作用域内固化条目来源标签，避免后续其他页面跳转覆盖当前返回动画目标。
+ *
+ * @param subjectId 条目 ID。
+ */
+@Composable
+fun rememberSubjectOriginTag(subjectId: Long): String = remember(subjectId) {
+    SharedTransitionOrigins.subjectOrigin(subjectId)
+}
+
+/**
+ * 在详情页组合作用域内固化人物/角色来源标签。
+ *
+ * @param id 人物或角色 ID。
+ * @param type 人物类型标识。
+ */
+@Composable
+fun rememberMonoOriginTag(id: Long, type: String): String = remember(id, type) {
+    SharedTransitionOrigins.monoOrigin(id, type)
+}
+
+/**
+ * 在详情页组合作用域内固化目录来源标签。
+ *
+ * @param indexId 目录 ID。
+ */
+@Composable
+fun rememberIndexOriginTag(indexId: String): String = remember(indexId) {
+    SharedTransitionOrigins.indexOrigin(indexId)
+}
+
+/**
+ * 在详情页组合作用域内固化时间胶囊来源标签。
+ *
+ * @param timelineId 时间线条目 ID。
+ */
+@Composable
+fun rememberTimelineOriginTag(timelineId: Long): String = remember(timelineId) {
+    SharedTransitionOrigins.timelineOrigin(timelineId)
+}
+
+/**
  * 容器展开共享边界修饰符（适用于列表卡片 -> 详情页容器展开）。
  *
  * 当顶层 [LocalSharedTransitionScope] 或 [LocalRootAnimatedContentScope] 不存在，

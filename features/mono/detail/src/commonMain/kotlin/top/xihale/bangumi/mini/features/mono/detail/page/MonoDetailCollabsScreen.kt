@@ -28,6 +28,10 @@ import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoCollab
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -80,9 +84,20 @@ fun MonoDetailCollabsScreen(
             key = { it.id },
             contentType = { "Collab" }
         ) { collab ->
+            val originTag = "mono_collabs_${state.id}"
             CollabItem(
+                modifier = Modifier.sharedContainerBounds(
+                    key = SharedTransitionKeys.monoCard(collab.id, MonoType.PERSON.toString(), originTag),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = collab.id > 0L,
+                ),
+                avatarModifier = Modifier.sharedCoverElement(
+                    key = SharedTransitionKeys.monoAvatar(collab.id, MonoType.PERSON.toString(), originTag),
+                    enabled = collab.id > 0L,
+                ),
                 collab = collab,
                 onClick = {
+                    SharedTransitionOrigins.selectMono(collab.id, MonoType.PERSON.toString(), originTag)
                     onUiEvent(
                         MonoDetailEvent.UI.OnNavScreen(
                             Screen.MonoDetail(collab.id, MonoType.PERSON)
@@ -97,10 +112,12 @@ fun MonoDetailCollabsScreen(
 @Composable
 private fun CollabItem(
     collab: ComposeMonoCollab,
+    modifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clickWithoutRipped(onClick = onClick)
             .width(100.dp)
             .padding(vertical = ContentMarginHalf),
@@ -108,7 +125,9 @@ private fun CollabItem(
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         InfoImage(
-            modifier = Modifier.width(ContentCoverWidth),
+            modifier = Modifier
+                .width(ContentCoverWidth)
+                .then(avatarModifier),
             model = collab.images.displayMediumImage,
             onClick = onClick,
         )

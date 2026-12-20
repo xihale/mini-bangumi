@@ -18,16 +18,28 @@ import top.xihale.bangumi.mini.core_resource.resources.timeline_index_content_up
 import top.xihale.bangumi.mini.shared.core.utils.formatAgo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun TimelinePageItemIndex(
     item: ComposeTimeline,
+    originTag: String = "",
     onClick: (ComposeIndex) -> Unit,
     contentPaddings: PaddingValues = PaddingValues(12.dp),
 ) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth(), onClick = { onClick(item.memo.index) }) {
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.indexCard(item.memo.index.id.toString(), originTag),
+                shape = MaterialTheme.shapes.medium,
+                enabled = item.memo.index.id > 0L,
+            ),
+        onClick = { onClick(item.memo.index) },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

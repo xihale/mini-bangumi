@@ -34,7 +34,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionH
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
@@ -80,18 +82,6 @@ private fun HomeMonoScreenContent(
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     val gridCells = if (isExtraSmallScreen) GridCells.Fixed(3) else GridCells.Adaptive(120.dp)
-    val firstMonoIndexByKey = remember(state.sections) {
-        HashMap<String, Int>().apply {
-            state.sections.forEachIndexed { idx, section ->
-                if (!section.isHeader && section.item.id > 0L) {
-                    val key = "${section.item.type}_${section.item.id}"
-                    if (!containsKey(key)) {
-                        put(key, idx)
-                    }
-                }
-            }
-        }
-    }
 
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
@@ -109,12 +99,10 @@ private fun HomeMonoScreenContent(
                 if (it.isHeader) CONTENT_TYPE_MONO_HEADER else CONTENT_TYPE_MONO_ITEM
             }
         ) { index, it ->
-            val enableSharedTransition = !it.isHeader &&
-                it.item.id > 0L &&
-                firstMonoIndexByKey["${it.item.type}_${it.item.id}"] == index
+            val originTag = "home_mono_$index"
             HomeMonoScreenSection(
                 item = it,
-                enableSharedTransition = enableSharedTransition,
+                originTag = originTag,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent
             )
@@ -125,7 +113,7 @@ private fun HomeMonoScreenContent(
 @Composable
 private fun HomeMonoScreenSection(
     item: ComposeSection<ComposeMonoDisplay>,
-    enableSharedTransition: Boolean,
+    originTag: String,
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
@@ -152,13 +140,18 @@ private fun HomeMonoScreenSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .sharedContainerBounds(
-                    key = SharedTransitionKeys.monoCard(item.item.id, item.item.type.toString()),
+                    key = SharedTransitionKeys.monoCard(item.item.id, item.item.type.toString(), originTag),
                     shape = MaterialTheme.shapes.small,
-                    enabled = enableSharedTransition,
+                    enabled = item.item.id > 0L,
                 ),
+            avatarModifier = Modifier.sharedCoverElement(
+                key = SharedTransitionKeys.monoAvatar(item.item.id, item.item.type.toString(), originTag),
+                enabled = item.item.id > 0L,
+            ),
             item = item.item,
-            onClick = remember(onUiEvent) {
+            onClick = remember(originTag, onUiEvent) {
                 { id: Long, type: Int ->
+                    SharedTransitionOrigins.selectMono(id, type.toString(), originTag)
                     onUiEvent(HomeEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
                 }
             }

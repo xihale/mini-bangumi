@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -67,7 +68,10 @@ private fun IndexPageScreenContent(
                     enabled = item.id > 0L,
                 ),
             item = item,
-            onClick = { onNavScreen(Screen.IndexDetail(item.id)) }
+            onClick = {
+                SharedTransitionOrigins.selectIndex(item.id.toString())
+                onNavScreen(Screen.IndexDetail(item.id))
+            }
         )
     }
 }

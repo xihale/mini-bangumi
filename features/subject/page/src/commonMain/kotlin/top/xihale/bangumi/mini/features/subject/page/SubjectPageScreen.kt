@@ -34,6 +34,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -204,7 +205,10 @@ private fun SubjectPageScreenContent(
                     subject = item.subject,
                     displayOptions = displayOptions,
                     onClick = remember(subjectId, onUiEvent) {
-                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(subjectId)
+                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
+                        }
                     },
                 )
             }
@@ -243,7 +247,10 @@ private fun SubjectPageScreenContent(
                     subject = item.subject,
                     displayOptions = displayOptions,
                     onClick = remember(subjectId, onUiEvent) {
-                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(subjectId)
+                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
+                        }
                     },
                 )
             }
@@ -278,7 +285,10 @@ private fun SubjectPageScreenContent(
                     subject = item.subject,
                     displayOptions = displayOptions,
                     onClick = remember(subjectId, onUiEvent) {
-                        { onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId))) }
+                        {
+                            SharedTransitionOrigins.selectSubject(subjectId)
+                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
+                        }
                     },
                 )
             }

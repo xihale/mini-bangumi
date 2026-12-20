@@ -44,20 +44,21 @@ import org.jetbrains.compose.resources.stringResource
 fun MonoLineItemPerson(
     display: ComposeMonoDisplay,
     modifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
     showDivider: Boolean = true,
     onClick: (Long, Int) -> Unit = { _, _ -> },
 ) {
     val item = display.info
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clickable { onClick(item.mono.id, MonoType.PERSON) }
-            .then(modifier)
     ) {
         InfoImage(
             modifier = Modifier
                 .padding(ContentMargin)
-                .width(ContentCoverWidth),
+                .width(ContentCoverWidth)
+                .then(avatarModifier),
             model = item.mono.images.displayMediumImage,
             onClick = { onClick(item.mono.id, MonoType.PERSON) }
         )
@@ -159,6 +160,7 @@ fun MonoLineItemPerson(
 fun MonoCardItemPerson(
     item: ComposeMonoDisplay,
     modifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
     onClick: (Long, Int) -> Unit = { _, _ -> },
 ) {
     val smallShape = MaterialTheme.shapes.small
@@ -183,7 +185,9 @@ fun MonoCardItemPerson(
         onClick = { onClick(item.mono.id, MonoType.PERSON) }
     ) {
         InfoImage(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(avatarModifier),
             model = item.mono.images.displayMediumImage,
             aspectRatio = 1f,
             shape = coverShape

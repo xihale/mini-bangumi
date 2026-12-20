@@ -47,6 +47,9 @@ import top.xihale.bangumi.mini.shared.ui.component.emoji.ReactionGroup
 import top.xihale.bangumi.mini.shared.ui.component.emoji.rememberPopupReactionState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -64,12 +67,20 @@ fun TimelinePageItem(
     onDeleteClick: (ComposeTimeline) -> Unit,
     enableDetailNavigation: Boolean = true,
 ) {
+    val timelineOriginTag = "tl_status_${item.id}"
     ListItem(
-        modifier = modifier.clickable(enabled = enableDetailNavigation) {
-            if (item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT) {
-                onNavigate(Screen.TimelineDetail(item))
-            }
-        },
+        modifier = modifier
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.timelineCard(item.id, timelineOriginTag),
+                shape = MaterialTheme.shapes.small,
+                enabled = enableDetailNavigation && item.id > 0L && item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT,
+            )
+            .clickable(enabled = enableDetailNavigation) {
+                if (item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT) {
+                    SharedTransitionOrigins.selectTimeline(item.id, timelineOriginTag)
+                    onNavigate(Screen.TimelineDetail(item))
+                }
+            },
         leadingContent = {
             StateImage(
                 modifier = Modifier
@@ -111,17 +122,46 @@ fun TimelinePageItem(
                 }
 
                 when (item.cat) {
-                    TimelineCat.SUBJECT -> TimelinePageItemSubject(item) { onNavigate(Screen.SubjectDetail(it.id)) }
+                    TimelineCat.SUBJECT -> TimelinePageItemSubject(item) { subject, originTag ->
+                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        onNavigate(Screen.SubjectDetail(subject.id))
+                    }
                     TimelineCat.PROGRESS if (item.memo.progress.single != ComposeTimelineSingle.Empty) -> {
-                        TimelinePageItemSubjectItem(item.memo.progress.single.subject) { onNavigate(Screen.SubjectDetail(it.id)) }
+                        val originTag = "tl_${item.id}_prog_s"
+                        TimelinePageItemSubjectItem(
+                            subject = item.memo.progress.single.subject,
+                            originTag = originTag,
+                        ) { subject ->
+                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                            onNavigate(Screen.SubjectDetail(subject.id))
+                        }
                     }
 
                     TimelineCat.PROGRESS if (item.memo.progress.batch != ComposeTimelineBatch.Empty) -> {
-                        TimelinePageItemSubjectItem(item.memo.progress.batch.subject) { onNavigate(Screen.SubjectDetail(it.id)) }
+                        val originTag = "tl_${item.id}_prog_b"
+                        TimelinePageItemSubjectItem(
+                            subject = item.memo.progress.batch.subject,
+                            originTag = originTag,
+                        ) { subject ->
+                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                            onNavigate(Screen.SubjectDetail(subject.id))
+                        }
                     }
 
-                    TimelineCat.WIKI -> TimelinePageItemSubjectItem(item.memo.wiki.subject) { onNavigate(Screen.SubjectDetail(it.id)) }
-                    TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) }
+                    TimelineCat.WIKI -> {
+                        val originTag = "tl_${item.id}_wiki"
+                        TimelinePageItemSubjectItem(
+                            subject = item.memo.wiki.subject,
+                            originTag = originTag,
+                        ) { subject ->
+                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                            onNavigate(Screen.SubjectDetail(subject.id))
+                        }
+                    }
+                    TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type, originTag ->
+                        SharedTransitionOrigins.selectMono(mono.id, type.toString(), originTag)
+                        onNavigate(Screen.MonoDetail(mono.id, type))
+                    }
                     TimelineCat.DAILY -> TimelinePageItemDaily(
                         item = item,
                         onClickGroup = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
@@ -135,7 +175,11 @@ fun TimelinePageItem(
 
                     TimelineCat.INDEX -> TimelinePageItemIndex(
                         item = item,
-                        onClick = { onNavigate(Screen.IndexDetail(it.id)) },
+                        originTag = "tl_idx_${item.id}",
+                        onClick = {
+                            SharedTransitionOrigins.selectIndex(it.id.toString(), "tl_idx_${item.id}")
+                            onNavigate(Screen.IndexDetail(it.id))
+                        },
                     )
                 }
             }

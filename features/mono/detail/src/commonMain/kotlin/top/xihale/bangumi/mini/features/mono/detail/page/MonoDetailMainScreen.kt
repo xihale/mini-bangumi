@@ -42,6 +42,10 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.box.MaxHeightFadeBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.CommentNoDataTip
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.itemKey
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.tab.DetailSectionTitle
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
@@ -132,10 +136,18 @@ fun MonoDetailMainScreen(
                 key = { it.subject.id },
                 contentType = { ItemCharacterSubject }
             ) {
+                val originTag = "mono_work_${state.id}"
                 SubjectWorkItem(
-                    modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                    modifier = Modifier
+                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf)
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = it.subject.id > 0L,
+                        ),
                     display = it,
                     onClick = {
+                        SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
                         onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
                     }
                 )
@@ -167,9 +179,20 @@ fun MonoDetailMainScreen(
                         key = { it.id },
                         contentType = { "Collab" }
                     ) { collab ->
+                        val originTag = "mono_collab_${state.id}"
                         MonoDetailCollabPreviewItem(
+                            modifier = Modifier.sharedContainerBounds(
+                                key = SharedTransitionKeys.monoCard(collab.id, MonoType.PERSON.toString(), originTag),
+                                shape = MaterialTheme.shapes.small,
+                                enabled = collab.id > 0L,
+                            ),
+                            avatarModifier = Modifier.sharedCoverElement(
+                                key = SharedTransitionKeys.monoAvatar(collab.id, MonoType.PERSON.toString(), originTag),
+                                enabled = collab.id > 0L,
+                            ),
                             collab = collab,
                             onClick = {
+                                SharedTransitionOrigins.selectMono(collab.id, MonoType.PERSON.toString(), originTag)
                                 onUiEvent(
                                     MonoDetailEvent.UI.OnNavScreen(
                                         Screen.MonoDetail(collab.id, MonoType.PERSON)
@@ -308,12 +331,19 @@ private fun MonoDetailIndexList(
                 key = { it.id },
                 contentType = { "Index" }
             ) {
+                val originTag = "mono_idx_${state.id}"
                 IndexCardItem(
                     modifier = Modifier
                         .width(180.dp)
-                        .fillParentMaxHeight(),
+                        .fillParentMaxHeight()
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.indexCard(it.id.toString(), originTag),
+                            shape = MaterialTheme.shapes.medium,
+                            enabled = it.id > 0L,
+                        ),
                     item = it,
                     onClick = {
+                        SharedTransitionOrigins.selectIndex(it.id.toString(), originTag)
                         onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.IndexDetail(it.id)))
                     }
                 )
@@ -325,17 +355,21 @@ private fun MonoDetailIndexList(
 @Composable
 private fun MonoDetailCollabPreviewItem(
     collab: ComposeMonoCollab,
+    modifier: Modifier = Modifier,
+    avatarModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clickWithoutRipped(onClick = onClick)
             .width(80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         InfoImage(
-            modifier = Modifier.width(ContentCoverWidth),
+            modifier = Modifier
+                .width(ContentCoverWidth)
+                .then(avatarModifier),
             model = collab.images.displayMediumImage,
             onClick = onClick,
         )

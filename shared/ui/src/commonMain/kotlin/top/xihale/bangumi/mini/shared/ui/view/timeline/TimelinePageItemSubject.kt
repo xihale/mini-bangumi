@@ -23,6 +23,9 @@ import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -32,16 +35,18 @@ internal const val CONTENT_TYPE_TIMELINE_SUBJECT = "CONTENT_TYPE_TIMELINE_SUBJEC
 @Composable
 internal fun TimelinePageItemSubject(
     item: ComposeTimeline,
-    onClick: (ComposeSubject) -> Unit,
+    onClick: (ComposeSubject, String) -> Unit,
 ) {
     when {
         item.memo.subject.size == 1 -> {
             val entry = item.memo.subject.first()
             val subject = entry.subject
+            val originTag = "tl_${item.id}_sub_0"
 
             TimelinePageItemSubjectItem(
                 subject = subject,
-                onClick = onClick
+                originTag = originTag,
+                onClick = { onClick(it, originTag) }
             )
 
             // 收藏吐槽或打分
@@ -64,15 +69,26 @@ internal fun TimelinePageItemSubject(
                         items = item.memo.subject,
                         key = { index, entry -> "${entry.subject.id}_$index" },
                         contentType = { _, _ -> CONTENT_TYPE_TIMELINE_SUBJECT }
-                    ) { _, entry ->
+                    ) { index, entry ->
+                        val originTag = "tl_${item.id}_sub_$index"
                         InfoImage(
-                            modifier = Modifier.width(ContentCoverWidth),
+                            modifier = Modifier
+                                .width(ContentCoverWidth)
+                                .sharedContainerBounds(
+                                    key = SharedTransitionKeys.subjectCard(entry.subject.id, originTag),
+                                    shape = MaterialTheme.shapes.small,
+                                    enabled = entry.subject.id > 0L,
+                                )
+                                .sharedCoverElement(
+                                    key = SharedTransitionKeys.subjectCover(entry.subject.id, originTag),
+                                    enabled = entry.subject.id > 0L,
+                                ),
                             model = entry.subject.images.displayMediumImage,
                             text = entry.subject.displayName,
                             textPadding = 4.dp,
                             textMaxLines = 1,
                             textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
-                            onClick = { onClick(entry.subject) }
+                            onClick = { onClick(entry.subject, originTag) }
                         )
                     }
                 }
@@ -84,12 +100,18 @@ internal fun TimelinePageItemSubject(
 @Composable
 internal fun TimelinePageItemSubjectItem(
     subject: ComposeSubject,
+    originTag: String = "",
     onClick: (ComposeSubject) -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier
             .widthIn(max = 600.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.subjectCard(subject.id, originTag),
+                shape = MaterialTheme.shapes.medium,
+                enabled = subject.id > 0L,
+            ),
         onClick = { onClick(subject) }
     ) {
         Row(
@@ -99,7 +121,12 @@ internal fun TimelinePageItemSubjectItem(
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
         ) {
             InfoImage(
-                modifier = Modifier.width(ContentCoverWidth),
+                modifier = Modifier
+                    .width(ContentCoverWidth)
+                    .sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(subject.id, originTag),
+                        enabled = subject.id > 0L,
+                    ),
                 model = subject.images.displayMediumImage,
                 onClick = { onClick(subject) }
             )

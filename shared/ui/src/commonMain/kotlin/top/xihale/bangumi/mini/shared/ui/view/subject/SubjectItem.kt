@@ -114,6 +114,7 @@ private val RankBadgeShape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6
 fun SubjectCardItem(
     display: ComposeSubjectRelation,
     modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
     maxLine: Int = 2,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     onLongClick: (() -> Unit)? = null,
@@ -151,7 +152,9 @@ fun SubjectCardItem(
                 )
         ) {
             InfoImage(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(coverModifier),
                 model = subject.images.displayMediumImage,
                 shape = MaterialTheme.shapes.small,
                 text = scoreLabel,
@@ -292,6 +295,7 @@ fun SubjectLineSkeletonItem(
 fun SubjectLineItem(
     display: ComposeSubjectRelation,
     modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -347,6 +351,7 @@ fun SubjectLineItem(
 
             SubjectInfoCover(
                 subject = display.subject,
+                modifier = coverModifier,
                 showDate = !isUserCollection,
                 showRankLabel = !isUserCollection,
                 showEpsBadge = !isUserCollection,

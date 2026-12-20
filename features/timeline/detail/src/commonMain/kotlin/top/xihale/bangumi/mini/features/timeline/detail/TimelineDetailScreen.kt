@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,9 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonListItem
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberTimelineOriginTag
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -109,8 +113,15 @@ private fun TimelineDetailScreen(
         },
     )
 
+    val timelineOriginTag = rememberTimelineOriginTag(uiState.data.timeline.id)
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.timelineCard(uiState.data.timeline.id, timelineOriginTag),
+                shape = MaterialTheme.shapes.small,
+                enabled = uiState.data.timeline.id > 0L,
+            ),
         topBar = {
             BgmTopAppBar(
                 title = stringResource(Res.string.timeline_title),

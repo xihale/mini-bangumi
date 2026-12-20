@@ -39,6 +39,10 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.ui.component.button.collectionButtonColors
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
 import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
@@ -105,14 +109,27 @@ private fun UserMainScreenSection(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
             val quickCollect = LocalSubjectQuickCollect.current
-            Box {
+            Box(
+                modifier = Modifier.sharedContainerBounds(
+                    key = SharedTransitionKeys.subjectCard(item.item.id),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = item.item.id > 0L,
+                )
+            ) {
                 StateImage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
+                        .sharedCoverElement(
+                            key = SharedTransitionKeys.subjectCover(item.item.id),
+                            enabled = item.item.id > 0L,
+                        )
                         .combinedClickable(
                             onClick = remember(item.item.id, onUiEvent) {
-                                { onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id))) }
+                                {
+                                    SharedTransitionOrigins.selectSubject(item.item.id)
+                                    onUiEvent(UserEvent.UI.OnNavScreen(Screen.SubjectDetail(item.item.id)))
+                                }
                             },
                             onLongClick = remember(item.item, quickCollect) {
                                 { quickCollect(item.item) }

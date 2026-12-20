@@ -99,6 +99,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateEmptyLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberIndexOriginTag
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
@@ -227,11 +228,12 @@ private fun IndexDetailScreen(
     )
 
     val indexId = uiState.data.id.takeIf { it > 0L } ?: uiState.data.index.id
+    val originTag = rememberIndexOriginTag(indexId.toString())
     Box(
         modifier = Modifier
             .fillMaxSize()
             .sharedContainerBounds(
-                key = SharedTransitionKeys.indexCard(indexId.toString()),
+                key = SharedTransitionKeys.indexCard(indexId.toString(), originTag),
                 shape = MaterialTheme.shapes.medium,
                 enabled = indexId > 0L,
             )

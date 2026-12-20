@@ -42,6 +42,10 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
@@ -139,10 +143,19 @@ private fun MonoCharacterCastItem(
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
     val quickCollect = LocalSubjectQuickCollect.current
+    val subjectOriginTag = "cast_char_sub_${item.subject.id}_${item.hashCode()}"
     Row(
         modifier = Modifier
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.subjectCard(item.subject.id, subjectOriginTag),
+                shape = MaterialTheme.shapes.small,
+                enabled = item.subject.id > 0L,
+            )
             .combinedClickable(
-                onClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id))) },
+                onClick = {
+                    SharedTransitionOrigins.selectSubject(item.subject.id, subjectOriginTag)
+                    onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                },
                 onLongClick = { quickCollect(item.subject) },
             )
             .fillMaxWidth()
@@ -155,7 +168,12 @@ private fun MonoCharacterCastItem(
         ) {
             // 角色出演
             InfoImage(
-                modifier = Modifier.width(ContentCoverWidth),
+                modifier = Modifier
+                    .width(ContentCoverWidth)
+                    .sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(item.subject.id, subjectOriginTag),
+                        enabled = item.subject.id > 0L,
+                    ),
                 model = item.subject.images.displayMediumImage,
                 text = stringResource(SubjectType.string(item.subject.type)),
                 textStyle = MaterialTheme.typography.bodySmall,
@@ -207,10 +225,22 @@ private fun MonoCharacterCastItem(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    val cvOriginTag = "cast_cv_${item.subject.id}_${cast.person.id}"
                     InfoImage(
-                        modifier = Modifier.width(ContentCoverWidth),
+                        modifier = Modifier
+                            .width(ContentCoverWidth)
+                            .sharedContainerBounds(
+                                key = SharedTransitionKeys.monoCard(cast.person.id, MonoType.PERSON.toString(), cvOriginTag),
+                                shape = MaterialTheme.shapes.small,
+                                enabled = cast.person.id > 0L,
+                            )
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.monoAvatar(cast.person.id, MonoType.PERSON.toString(), cvOriginTag),
+                                enabled = cast.person.id > 0L,
+                            ),
                         model = cast.person.images.displayMediumImage,
                         onClick = {
+                            SharedTransitionOrigins.selectMono(cast.person.id, MonoType.PERSON.toString(), cvOriginTag)
                             onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.MonoDetail(cast.person.id, MonoType.PERSON)))
                         }
                     )
@@ -225,9 +255,18 @@ private fun MonoPersonCastItem(
     item: ComposeMonoInfo,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
+    val charOriginTag = "cast_per_char_${item.mono.id}"
     Row(
         modifier = Modifier
-            .clickable { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.MonoDetail(item.mono.id, MonoType.CHARACTER))) }
+            .sharedContainerBounds(
+                key = SharedTransitionKeys.monoCard(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag),
+                shape = MaterialTheme.shapes.small,
+                enabled = item.mono.id > 0L,
+            )
+            .clickable {
+                SharedTransitionOrigins.selectMono(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag)
+                onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.MonoDetail(item.mono.id, MonoType.CHARACTER)))
+            }
             .fillMaxWidth()
             .padding(ContentMargin),
         horizontalArrangement = Arrangement.spacedBy(ContentMargin)
@@ -238,11 +277,17 @@ private fun MonoPersonCastItem(
         ) {
             // 人物出演
             InfoImage(
-                modifier = Modifier.width(ContentCoverWidth),
+                modifier = Modifier
+                    .width(ContentCoverWidth)
+                    .sharedCoverElement(
+                        key = SharedTransitionKeys.monoAvatar(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag),
+                        enabled = item.mono.id > 0L,
+                    ),
                 model = item.mono.images.displayMediumImage,
                 text = item.mono.name,
                 textStyle = MaterialTheme.typography.bodySmall,
                 onClick = {
+                    SharedTransitionOrigins.selectMono(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag)
                     onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.MonoDetail(item.mono.id, MonoType.CHARACTER)))
                 }
             )
@@ -293,10 +338,22 @@ private fun MonoPersonCastItem(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
+                    val relOriginTag = "cast_per_sub_${item.mono.id}_${it.subject.id}"
                     InfoImage(
-                        modifier = Modifier.width(ContentCoverWidth),
+                        modifier = Modifier
+                            .width(ContentCoverWidth)
+                            .sharedContainerBounds(
+                                key = SharedTransitionKeys.subjectCard(it.subject.id, relOriginTag),
+                                shape = MaterialTheme.shapes.small,
+                                enabled = it.subject.id > 0L,
+                            )
+                            .sharedCoverElement(
+                                key = SharedTransitionKeys.subjectCover(it.subject.id, relOriginTag),
+                                enabled = it.subject.id > 0L,
+                            ),
                         model = it.subject.images.displayMediumImage,
                         onClick = {
+                            SharedTransitionOrigins.selectSubject(it.subject.id, relOriginTag)
                             onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
                         }
                     )
