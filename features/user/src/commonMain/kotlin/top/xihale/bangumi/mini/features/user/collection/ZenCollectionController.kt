@@ -416,6 +416,22 @@ class ZenCollectionController(
                 state.withRecomputedQuery(cleared) to false
             }
 
+            is ZenCollectionAction.OnApplySheetFilters -> {
+                val mergedQuery = action.query.copy(
+                    subjectType = state.subjectType,
+                    collectionType = state.collectionType,
+                    keyword = state.query.keyword,
+                    sortField = state.query.sortField,
+                    sortDirection = state.query.sortDirection,
+                )
+                state.copy(
+                    viewMode = action.viewMode,
+                    showRank = action.showRank,
+                    showComment = action.showComment,
+                    showTags = action.showTags,
+                ).withRecomputedQuery(mergedQuery) to true
+            }
+
             ZenCollectionAction.OnResetSheetFilters -> {
                 val reset = ComposeCollectionQuery(
                     subjectType = state.subjectType,

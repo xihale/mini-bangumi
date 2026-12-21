@@ -177,6 +177,7 @@ private fun ProfileScreen(
             val surfaceColor = MaterialTheme.colorScheme.surface
             val onSurfaceColor = MaterialTheme.colorScheme.onSurface
             BgmTopAppBar(
+                expandedHeight = 48.dp,
                 modifier = Modifier.drawBehind {
                     val scrimAlpha = ((progressProvider() - 0.35f) / 0.65f).coerceIn(0f, 1f)
                     if (scrimAlpha > 0f) {

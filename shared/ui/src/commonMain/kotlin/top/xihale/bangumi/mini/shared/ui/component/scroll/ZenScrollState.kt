@@ -7,10 +7,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -350,7 +353,7 @@ fun Modifier.zenScrollSource(scope: ZenChromeScope): Modifier {
  * @param modifier 外部修饰符。
  * @param state 沉浸式滚动控制器；为空时回退至普通静态容器。
  * @param preserveStatusBarInset 是否保留顶部系统状态栏高度并绘制遮罩。
- * @param windowInsets 需要保留的系统边距，默认取 [TopAppBarDefaults.windowInsets]。
+ * @param windowInsets 需要保留的系统边距，默认取可见状态栏顶部与水平边距。
  * @param content 需要随滚动收起的顶部栏内容。
  */
 @Composable
@@ -358,7 +361,7 @@ fun ZenCollapsibleHeader(
     modifier: Modifier = Modifier,
     state: ZenChromeState? = LocalZenChromeState.current,
     preserveStatusBarInset: Boolean = true,
-    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    windowInsets: WindowInsets = WindowInsets.statusBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
     content: @Composable () -> Unit,
 ) {
     if (state == null) {

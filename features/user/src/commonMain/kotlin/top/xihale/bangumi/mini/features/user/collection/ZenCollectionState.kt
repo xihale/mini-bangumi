@@ -303,6 +303,23 @@ sealed class ZenCollectionAction {
     data object OnClearAllFilters : ZenCollectionAction()
 
     /**
+     * 一次性提交筛选面板内的草稿条件与展示偏好，仅在点击“应用”后执行过滤与持久化。
+     *
+     * @param query 草稿查询条件（保留当前 `subjectType`、`collectionType`、`keyword` 与排序）。
+     * @param viewMode 目标视图模式，取值见 [CollectionViewMode]。
+     * @param showRank 是否显示排名。
+     * @param showComment 是否显示吐槽。
+     * @param showTags 是否显示标签。
+     */
+    data class OnApplySheetFilters(
+        val query: ComposeCollectionQuery,
+        @field:CollectionViewMode val viewMode: Int,
+        val showRank: Boolean,
+        val showComment: Boolean,
+        val showTags: Boolean,
+    ) : ZenCollectionAction()
+
+    /**
      * 重置筛选面板内的条件与排序至默认值（保留当前快照状态与类型）。
      */
     data object OnResetSheetFilters : ZenCollectionAction()
