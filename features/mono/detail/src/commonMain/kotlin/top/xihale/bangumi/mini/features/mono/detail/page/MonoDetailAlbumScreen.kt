@@ -9,7 +9,7 @@ import top.xihale.bangumi.mini.shared.core.types.list.ListAlbumType
 import top.xihale.bangumi.mini.shared.data.model.request.list.album.ListAlbumParam
 
 /**
- * [MonoDetailPicturesScreen]
+ * [MonoDetailAlbumScreen]
  *
  * @since 2025/5/18
  */

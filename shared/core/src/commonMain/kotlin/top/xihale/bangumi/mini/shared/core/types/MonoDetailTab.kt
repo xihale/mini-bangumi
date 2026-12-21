@@ -13,7 +13,6 @@ import androidx.annotation.IntDef
     MonoDetailTab.CASTS,
     MonoDetailTab.COLLABS,
     MonoDetailTab.COLLECTIONS,
-    MonoDetailTab.ANIME_PICTURES,
     MonoDetailTab.ALBUM,
     MonoDetailTab.INDEX,
 )
@@ -25,7 +24,6 @@ annotation class MonoDetailTab {
         const val WORKS = 2
         const val COLLABS = 3
         const val COLLECTIONS = 4
-        const val ANIME_PICTURES = 5
         const val ALBUM = 7
         const val INDEX = 8
     }

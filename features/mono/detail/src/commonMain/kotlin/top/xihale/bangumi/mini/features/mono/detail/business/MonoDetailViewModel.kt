@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.features.mono.detail.business
 
 import androidx.lifecycle.viewModelScope
-import androidx.paging.cachedIn
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_success
 import top.xihale.bangumi.mini.core_resource.resources.collect_success
@@ -21,7 +20,6 @@ import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
-import top.xihale.bangumi.mini.shared.core.utils.mutableStateFlowOf
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
@@ -33,20 +31,15 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
-import top.xihale.bangumi.mini.shared.data.repository.ImageRepository
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.usecase.MonoRepoUseCase
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import org.jetbrains.compose.resources.getString
@@ -62,7 +55,6 @@ class MonoDetailViewModel(
     private val args: Screen.MonoDetail,
     private val monoRepoUseCase: MonoRepoUseCase,
     private val multiLevelCache: MultiLevelCache,
-    private val imageRepository: ImageRepository,
     private val monoRepository: MonoRepository,
     private val collectionRepository: CollectionRepository,
     private val personalStateStore: PersonalStateStore,
@@ -75,17 +67,6 @@ class MonoDetailViewModel(
         scope = CacheScope.USER,
         tags = setOf("mono:${args.type}:${args.id}"),
     )
-
-    /**
-     * 来自 anime-pictures.net 的图片数据
-     */
-    private val animePicTag = mutableStateFlowOf<String?>(null)
-    internal val animePicImages = animePicTag
-        .filterNotNull()
-        .flatMapLatest { tags ->
-            imageRepository.fetchAnimePictures(searchTags = tags).flow
-        }
-        .cachedIn(viewModelScope)
 
     init {
         loadMultiLevelCacheIntoState(
@@ -150,7 +131,6 @@ class MonoDetailViewModel(
     override suspend fun Syntax<UiState<MonoDetailState>, UiSideEffect<MonoDetailSideEffect>>.refreshSync() {
         val generation = ++refreshGeneration
         secondaryJob?.cancel()
-        val detailDeferred = CompletableDeferred<ComposeMono?>()
 
         secondaryJob = viewModelScope.launch(Dispatchers.IO) {
             supervisorScope {
@@ -196,11 +176,6 @@ class MonoDetailViewModel(
                             }
                     }
                 }
-                launch {
-                    val detail = detailDeferred.await() ?: return@launch
-                    if (generation != refreshGeneration) return@launch
-                    fetchSearchImageTags(detail)
-                }
             }
         }
 
@@ -208,7 +183,6 @@ class MonoDetailViewModel(
             monoRepoUseCase.fetchMonoDetail(args.id, args.type)
         }
             .onFailure { error ->
-                detailDeferred.complete(null)
                 if (generation != refreshGeneration) return@onFailure
                 if (state.data.mono == ComposeMono.Empty) {
                     reduceError { error }
@@ -217,7 +191,6 @@ class MonoDetailViewModel(
                 }
             }
             .onSuccess { detail ->
-                detailDeferred.complete(detail)
                 if (generation != refreshGeneration) return@onSuccess
                 reduceData { state.copy(mono = detail) }
                 if (state.status == PageStatus.Loading) {
@@ -250,16 +223,6 @@ class MonoDetailViewModel(
         monoRepository.fetchPersonWorkPosition(args.id)
             .onSuccess {
                 reduceData { state.copy(positions = it.toPersistentList()) }
-            }
-    }
-
-    /**
-     * 获取搜索TAG
-     */
-    private fun fetchSearchImageTags(data: ComposeMono) = intent {
-        imageRepository.fetchAnimePictureTag(data)
-            .onSuccess { tags ->
-                animePicTag.update { tags.joinToString("||") }
             }
     }
 

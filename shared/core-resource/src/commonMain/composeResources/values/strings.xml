@@ -45,7 +45,6 @@
     <string name="global_xbox">Xbox Live</string>
     <string name="global_pixiv">Pixiv</string>
     <string name="global_album">相册</string>
-    <string name="global_anime_pictures">AnimePic</string>
     <string name="global_github">Github</string>
     <string name="global_twitter">Twitter</string>
     <string name="global_ins">Instagram</string>
@@ -693,8 +692,6 @@
     <string name="anime_gallery_action_share">分享</string>
     <string name="anime_gallery_action_wallpaper">设置为壁纸</string>
     <string name="anime_gallery_subject">条目预览</string>
-    <string name="anime_gallery_ap">Anime-Pictures</string>
-    <string name="anime_gallery_about">列表显示的缩略图，滑动停止时才会开始加载图片，点击可以查看大图。\n\n数据来源：anime-pictures.net</string>
 
     <!-- MAGI 页面 -->
     <string name="magi_title">Magi 问答</string>

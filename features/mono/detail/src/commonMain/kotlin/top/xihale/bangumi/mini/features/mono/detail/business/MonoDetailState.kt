@@ -5,7 +5,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_album
-import top.xihale.bangumi.mini.core_resource.resources.global_anime_pictures
 import top.xihale.bangumi.mini.core_resource.resources.global_character
 import top.xihale.bangumi.mini.core_resource.resources.global_collabs
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
@@ -65,7 +64,6 @@ data class MonoDetailState(
                 ComposeTextTab(MonoDetailTab.CASTS, Res.string.global_character),
                 ComposeTextTab(MonoDetailTab.COLLECTIONS, Res.string.global_collection),
                 ComposeTextTab(MonoDetailTab.ALBUM, Res.string.global_album),
-                ComposeTextTab(MonoDetailTab.ANIME_PICTURES, Res.string.global_anime_pictures),
                 ComposeTextTab(MonoDetailTab.INDEX, Res.string.global_index),
             )
         }

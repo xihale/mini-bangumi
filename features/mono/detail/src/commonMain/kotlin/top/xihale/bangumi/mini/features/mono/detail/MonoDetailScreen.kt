@@ -38,8 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_image
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_add
@@ -56,7 +54,6 @@ import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailCollabsScreen
 import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailCollectionsScreen
 import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailIndexScreen
 import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailMainScreen
-import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailPicturesScreen
 import top.xihale.bangumi.mini.features.mono.detail.page.MonoDetailWorksScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.rememberInterceptEvent
@@ -68,7 +65,6 @@ import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
-import top.xihale.bangumi.mini.shared.data.model.response.image.ComposeGallery
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
@@ -110,7 +106,6 @@ fun MonoDetailRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
-    val animePicImageItems = viewModel.animePicImages.collectAsLazyPagingItems()
 
     viewModel.collectBaseSideEffect {
 
@@ -118,7 +113,6 @@ fun MonoDetailRoute(
 
     MonoDetailScreen(
         uiState = baseState,
-        animePicImageItems = animePicImageItems,
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
@@ -133,7 +127,6 @@ fun MonoDetailRoute(
 @Composable
 private fun MonoDetailScreen(
     uiState: UiState<MonoDetailState>,
-    animePicImageItems: LazyPagingItems<ComposeGallery>,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
     onActionEvent: (MonoDetailEvent.Action) -> Unit,
 ) {
@@ -283,7 +276,6 @@ private fun MonoDetailScreen(
             ) { state ->
                 MonoDetailScreenContent(
                     state = state,
-                    animePicImageItems = animePicImageItems,
                     pagerState = pagerState,
                     onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent
@@ -419,7 +411,6 @@ private fun MonoDetailScreenHeader(
 @Composable
 private fun MonoDetailScreenContent(
     state: MonoDetailState,
-    animePicImageItems: LazyPagingItems<ComposeGallery>,
     pagerState: androidx.compose.foundation.pager.PagerState,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
     onActionEvent: (MonoDetailEvent.Action) -> Unit,
@@ -472,13 +463,6 @@ private fun MonoDetailScreenContent(
 
             MonoDetailTab.COLLECTIONS -> MonoDetailCollectionsScreen(
                 state = state,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
-            )
-
-            MonoDetailTab.ANIME_PICTURES -> MonoDetailPicturesScreen(
-                state = state,
-                imageItems = animePicImageItems,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent
             )

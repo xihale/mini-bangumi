@@ -7,7 +7,6 @@ import top.xihale.bangumi.mini.shared.data.api.AuthApi
 import top.xihale.bangumi.mini.shared.data.api.BgmWebApi
 import top.xihale.bangumi.mini.shared.data.api.ChoreApi
 import top.xihale.bangumi.mini.shared.data.api.DouBanApi
-import top.xihale.bangumi.mini.shared.data.api.ImageApi
 import top.xihale.bangumi.mini.shared.data.api.TraceApi
 import top.xihale.bangumi.mini.shared.data.api.anilist.AniListApi
 import top.xihale.bangumi.mini.shared.data.api.anilist.createAniListApi
@@ -20,7 +19,6 @@ import top.xihale.bangumi.mini.shared.data.api.createAuthApi
 import top.xihale.bangumi.mini.shared.data.api.createBgmWebApi
 import top.xihale.bangumi.mini.shared.data.api.createChoreApi
 import top.xihale.bangumi.mini.shared.data.api.createDouBanApi
-import top.xihale.bangumi.mini.shared.data.api.createImageApi
 import top.xihale.bangumi.mini.shared.data.api.createTraceApi
 import top.xihale.bangumi.mini.shared.data.api.next.BlogApi
 import top.xihale.bangumi.mini.shared.data.api.next.CharacterApi
@@ -244,7 +242,6 @@ class ApiClient(
      */
     val appApi: AppApi by lazy { appApiKtorfit.createAppApi() }
     val traceApi: TraceApi by lazy { appApiKtorfit.createTraceApi() }
-    val imageApi: ImageApi by lazy { appApiKtorfit.createImageApi() }
     val dbApi: DouBanApi by lazy { dbApiKtorfit.createDouBanApi() }
     val choreApi: ChoreApi by lazy { appApiKtorfit.createChoreApi() }
     val aniListApi: AniListApi by lazy { appApiKtorfit.createAniListApi() }
