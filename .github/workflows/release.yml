@@ -28,6 +28,9 @@ jobs:
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -61,6 +64,14 @@ jobs:
           VERSION_CODE="$(TZ=Asia/Shanghai date -d "@${COMMIT_TIMESTAMP}" +%Y%m%d%H)"
           VERSION_NAME="${GITHUB_REF_NAME#v}"
           ./gradlew :android:assembleRelease \
+            --build-cache \
+            --configuration-cache \
+            --parallel \
+            --no-daemon \
+            -Dorg.gradle.vfs.watch=false \
+            -Dorg.gradle.workers.max=4 \
+            "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            "-Dkotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC" \
             "-PappVersionCode=${VERSION_CODE}" \
             "-PappVersionName=${VERSION_NAME}"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -71,6 +82,7 @@ jobs:
         with:
           name: android-release-apk-arm64-v8a
           path: android/build/outputs/apk/release/*-arm64-v8a-release.apk
+          retention-days: 7
           if-no-files-found: error
 
       - name: Upload R8 mapping
@@ -78,6 +90,7 @@ jobs:
         with:
           name: android-release-r8-mapping
           path: android/build/outputs/mapping/release/mapping.txt
+          retention-days: 7
           if-no-files-found: error
 
       - name: Publish GitHub Release
