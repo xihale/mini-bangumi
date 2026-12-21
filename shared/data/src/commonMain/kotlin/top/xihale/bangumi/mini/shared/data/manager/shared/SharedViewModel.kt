@@ -8,11 +8,13 @@ import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppReleas
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
+import top.xihale.bangumi.mini.shared.libnative.AppForegroundState
 import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
@@ -59,11 +61,14 @@ class SharedViewModel(
             }
             .launchIn(viewModelScope)
 
-        // 消息通知轮询（先延迟，避免冷启动与 UserManager 重复请求）
+        // 消息通知轮询：仅在前台可见时按低频周期轮询，避免后台唤醒网络与连接池
         viewModelScope.launch {
-            while (isActive) {
-                delay(10000.milliseconds)
-                if (userManager.isLogin) onRefreshUserUnreadNotification()
+            AppForegroundState.isForeground.collectLatest { isForeground ->
+                if (!isForeground) return@collectLatest
+                while (isActive) {
+                    delay(UNREAD_POLL_INTERVAL_MILLIS.milliseconds)
+                    if (userManager.isLogin) onRefreshUserUnreadNotification()
+                }
             }
         }
     }
@@ -137,6 +142,7 @@ class SharedViewModel(
     }
 
     private companion object {
+        const val UNREAD_POLL_INTERVAL_MILLIS = 60_000L
         const val APP_RELEASE_CHECK_DELAY_MILLIS = 3_000L
         const val AUTO_CF_OPTIMIZE_DELAY_MILLIS = 6_000L
     }

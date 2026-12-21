@@ -32,6 +32,13 @@ class AntiSniDns(
     private val systemDnsCache = ConcurrentHashMap<String, CacheEntry>()
 
     /**
+     * 清空临时的系统 DNS 解析缓存。
+     */
+    fun clearSystemDnsCache() {
+        systemDnsCache.clear()
+    }
+
+    /**
      * 动态设置或更新单个域名的 IP 映射，并清理对应系统 DNS 缓存。
      *
      * @param hostname 目标域名。

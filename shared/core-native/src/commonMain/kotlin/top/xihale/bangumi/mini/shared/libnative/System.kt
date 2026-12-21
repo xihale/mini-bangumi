@@ -8,6 +8,9 @@ import top.xihale.bangumi.mini.shared.native.AppDatabase
 import io.github.vinceglb.filekit.PlatformFile
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -30,6 +33,27 @@ const val DEFAULT_HTTP_POOL_KEY = "api_critical"
 const val DEFAULT_HTTP_MAX_REQUESTS = 32
 const val DEFAULT_HTTP_MAX_REQUESTS_PER_HOST = 12
 const val DEFAULT_HTTP_MAX_IDLE_CONNECTIONS = 8
+
+/**
+ * 全局应用前后台状态跟踪器，用于控制后台轮询等非必要任务。
+ */
+object AppForegroundState {
+    private val _isForeground = MutableStateFlow(true)
+
+    /**
+     * 当前应用是否处于前台可见状态。
+     */
+    val isForeground: StateFlow<Boolean> = _isForeground.asStateFlow()
+
+    /**
+     * 更新应用前后台状态。
+     *
+     * @param foreground 是否处于前台可见状态。
+     */
+    fun setForeground(foreground: Boolean) {
+        _isForeground.value = foreground
+    }
+}
 
 val systemDevice by lazy { SystemDevice() }
 expect val platformContext: coil3.PlatformContext
@@ -103,6 +127,13 @@ expect object System {
      * @param hosts 最新的域名到 IPv4 列表映射。
      */
     fun updateSniHosts(hosts: Map<String, List<String>>)
+
+    /**
+     * 回收所有 HTTP 连接池中的空闲连接及临时系统 DNS 缓存。
+     *
+     * 建议在应用切入后台或收到系统内存回收信号时调用，不创建新的网络对象。
+     */
+    fun evictIdleConnections()
 
     /**
      * 复用 TLS 分片策略并发探测指定 Cloudflare 候选 IP 的真实业务请求耗时。

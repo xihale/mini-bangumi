@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.features.web.internal
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -47,7 +48,10 @@ actual fun NativeWebView(
     DisposableEffect(Unit) {
         onDispose {
             webViewRef?.apply {
+                (parent as? ViewGroup)?.removeView(this)
                 stopLoading()
+                webViewClient = WebViewClient()
+                webChromeClient = null
                 destroy()
             }
             webViewRef = null

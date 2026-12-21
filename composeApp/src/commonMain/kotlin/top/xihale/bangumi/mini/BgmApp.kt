@@ -35,6 +35,7 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.data.manager.shared.SharedEvent
 import top.xihale.bangumi.mini.shared.data.manager.shared.SharedViewModel
+import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.libnative.cache.CacheStoragePaths
 import top.xihale.bangumi.mini.shared.libnative.gif.addPlatformGifSupport
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
@@ -95,12 +96,17 @@ fun trimAppMemory(clearAll: Boolean) {
             imageMemoryCache.trimToSize(imageMemoryCache.maxSize / 2L)
         }
     }
-    val l1Cache = KoinPlatform.getKoinOrNull()?.getOrNull<MemoryLruCache>() ?: return
+    val l1Cache = KoinPlatform.getKoinOrNull()?.getOrNull<MemoryLruCache>()
+    if (l1Cache != null) {
+        if (clearAll) {
+            l1Cache.clear()
+        } else {
+            l1Cache.pruneExpired()
+            l1Cache.trimToBytes(CacheDefaults.DEFAULT_L1_MAX_BYTES / 2L)
+        }
+    }
     if (clearAll) {
-        l1Cache.clear()
-    } else {
-        l1Cache.pruneExpired()
-        l1Cache.trimToBytes(CacheDefaults.DEFAULT_L1_MAX_BYTES / 2L)
+        System.evictIdleConnections()
     }
 }
 
@@ -160,7 +166,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.15)
+                    .maxSizePercent(context, 0.08)
                     .strongReferencesEnabled(true)
                     .weakReferencesEnabled(true)
                     .build()
@@ -168,7 +174,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
             .diskCache {
                 DiskCache.Builder()
                     .directory(CacheStoragePaths.imageCacheDir().toPath())
-                    .maxSizeBytes(512L * 1024 * 1024)
+                    .maxSizeBytes(128L * 1024 * 1024)
                     .build()
             }
             .build()

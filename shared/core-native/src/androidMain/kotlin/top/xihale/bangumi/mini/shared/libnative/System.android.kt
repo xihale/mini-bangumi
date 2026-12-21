@@ -155,6 +155,13 @@ actual object System {
 
     private val sharedAntiSniDns = AntiSniDns()
 
+    private val sharedDispatcher: Dispatcher by lazy {
+        Dispatcher().apply {
+            this.maxRequests = DEFAULT_HTTP_MAX_REQUESTS
+            this.maxRequestsPerHost = DEFAULT_HTTP_MAX_REQUESTS_PER_HOST
+        }
+    }
+
     private val connectionPools = ConcurrentHashMap<String, ConnectionPool>()
 
     private fun getOrCreateConnectionPool(
@@ -197,15 +204,10 @@ actual object System {
             engine {
                 config {
                     connectionPool(getOrCreateConnectionPool(poolKey, maxIdleConnections))
-                    if (enableKeepAlivePing) {
+                    if (enableKeepAlivePing && H2_PING_INTERVAL_SECONDS > 0L) {
                         pingInterval(H2_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
                     }
-                    dispatcher(
-                        Dispatcher().apply {
-                            this.maxRequests = maxRequests
-                            this.maxRequestsPerHost = maxRequestsPerHost
-                        }
-                    )
+                    dispatcher(sharedDispatcher)
                     if (isDebugType && enableDebugEventListener) {
                         eventListenerFactory { call -> DebugNetworkEventListener(call) }
                     }
@@ -227,6 +229,32 @@ actual object System {
         sharedAntiSniDns.updateHosts(hosts)
         // 清理所有连接池的空闲连接，确保新优选的 IP 立即生效而不继续复用旧节点长连接
         connectionPools.values.forEach { it.evictAll() }
+    }
+
+    /**
+     * 异步驱逐所有连接池中的空闲连接并清理系统 DNS 缓存。
+     *
+     * OkHttp 的 [ConnectionPool.evictAll] 在关闭 TLS socket 时可能触发同步写出，
+     * 不能在主线程执行，因此统一切换到后台线程池中逐个驱逐。
+     */
+    actual fun evictIdleConnections() {
+        val pools = connectionPools.values.toList()
+        if (pools.isNotEmpty()) {
+            try {
+                sharedDispatcher.executorService.execute {
+                    pools.forEach { pool ->
+                        try {
+                            pool.evictAll()
+                        } catch (e: Throwable) {
+                            Log.w(TAG, "evictAll failed for connection pool", e)
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to schedule connection pool eviction", e)
+            }
+        }
+        sharedAntiSniDns.clearSystemDnsCache()
     }
 
     actual suspend fun probeCloudflareIps(
@@ -497,8 +525,9 @@ actual object System {
         }
     }
 
+    private const val TAG = "System"
     private const val MAX_CF_PROBE_CONCURRENCY = 12
     private const val CF_WARM_VERIFY_COUNT = 8
-    private const val CONNECTION_KEEP_ALIVE_MINUTES = 10L
-    private const val H2_PING_INTERVAL_SECONDS = 30L
+    private const val CONNECTION_KEEP_ALIVE_MINUTES = 2L
+    private const val H2_PING_INTERVAL_SECONDS = 0L
 }
