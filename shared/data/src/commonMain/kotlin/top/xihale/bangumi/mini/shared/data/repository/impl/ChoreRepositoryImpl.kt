@@ -302,7 +302,16 @@ class ChoreRepositoryImpl(
         return client.requestChoreApi {
             try {
                 when (channel) {
-                    SettingUpdateChannel.PREVIEW -> fetchPreReleaseAppRelease()
+                    SettingUpdateChannel.PREVIEW -> {
+                        val candidates = fetchAppReleases().filterNot { it.isDraft }
+                        candidates.maxWithOrNull(
+                            compareBy<ComposeAppRelease>(
+                                { it.releaseVersionCode() },
+                                { it.publishedAt },
+                            )
+                        ) ?: throw ApiHttpException(code = HttpStatusCode.NotFound.value)
+                    }
+
                     else -> fetchLatestAppRelease()
                 }
             } catch (e: ApiHttpException) {

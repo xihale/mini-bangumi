@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,6 +119,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_source
 import top.xihale.bangumi.mini.core_resource.resources.settings_source_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_title
 import top.xihale.bangumi.mini.core_resource.resources.settings_ui
+import top.xihale.bangumi.mini.core_resource.resources.settings_version
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheBreakdown
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheNamespaceItem
 import top.xihale.bangumi.mini.features.settings.main.business.SettingsMainEvent
@@ -128,6 +130,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
@@ -381,7 +384,15 @@ private fun SettingsMainScreenContent(
                 shape = ListItemDefaults.segmentedShapes(0, 3),
                 leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_app) },
                 supportingContent = { Text(text = stringResource(Res.string.settings_about_app_desc)) },
-                trailingContent = null,
+                trailingContent = AppVersion.versionName.takeIf { it.isNotBlank() }?.let { version ->
+                    {
+                        Text(
+                            text = version,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 onClick = { showAboutSheet = true }
             )
             SettingItem(
@@ -467,6 +478,7 @@ private fun AboutAppBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
+        HideDialogStatusBar()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -481,6 +493,13 @@ private fun AboutAppBottomSheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
+            AppVersion.versionName.takeIf { it.isNotBlank() }?.let { version ->
+                Text(
+                    text = stringResource(Res.string.settings_version, version),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -607,6 +626,7 @@ private fun CacheDetailBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
+        HideDialogStatusBar()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

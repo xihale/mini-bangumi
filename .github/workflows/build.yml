@@ -111,7 +111,6 @@ jobs:
             VERSION_NAME="$(awk -F= '/^appVersionName=/{print $2; exit}' gradle.properties)"
           fi
           ./gradlew :android:assembleRelease \
-            -PenableIos=false \
             "-PappVersionCode=${VERSION_CODE}" \
             "-PappVersionName=${VERSION_NAME}"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -177,9 +176,13 @@ jobs:
           RELEASE_TAG="${GITHUB_REF_NAME}"
           RELEASE_NAME="Release ${VERSION_NAME}"
           RELEASE_BODY="$(bash .github/scripts/release-notes.sh release "${RELEASE_TAG}")"
+          RELEASE_FLAGS=(--latest)
+          if [[ "${VERSION_NAME}" == *-* ]]; then
+            RELEASE_FLAGS=(--prerelease --latest=false)
+          fi
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            gh release edit "${RELEASE_TAG}" --title "${RELEASE_NAME}" --latest --notes "${RELEASE_BODY}"
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_NAME}" "${RELEASE_FLAGS[@]}" --notes "${RELEASE_BODY}"
           else
-            gh release create "${RELEASE_TAG}" --title "${RELEASE_NAME}" --latest --target "${GITHUB_SHA}" --notes "${RELEASE_BODY}"
+            gh release create "${RELEASE_TAG}" --title "${RELEASE_NAME}" "${RELEASE_FLAGS[@]}" --target "${GITHUB_SHA}" --notes "${RELEASE_BODY}"
           fi
           gh release upload "${RELEASE_TAG}" android/build/outputs/apk/release/*-release.apk android/build/outputs/mapping/release/mapping.txt --clobber

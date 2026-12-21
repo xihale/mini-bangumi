@@ -110,7 +110,12 @@ class SharedViewModel(
      */
     suspend fun onRefreshAppRelease() = subIntent {
         choreRepository.fetchAppRelease(state.settings.network.updateChannel).onSuccess { release ->
-            if (release.isNewerThan(currentVersionCode = AppVersion.versionCode)) {
+            if (
+                release.isNewerThan(
+                    currentVersionCode = AppVersion.versionCode,
+                    currentVersionName = AppVersion.versionName,
+                )
+            ) {
                 reduce { state.copy(appRelease = release) }
                 if (state.settings.network.updateNotify) {
                     postSideEffect(SharedEvent.OnShowAppUpdate)

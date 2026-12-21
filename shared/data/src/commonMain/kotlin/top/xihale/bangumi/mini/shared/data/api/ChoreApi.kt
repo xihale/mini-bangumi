@@ -26,6 +26,12 @@ interface ChoreApi {
     suspend fun fetchPreReleaseAppRelease(): ComposeAppRelease
 
     /**
+     * 获取近期发布列表（含预发布版本，如 `v0.0.1-beta.1`）。
+     */
+    @GET(WebConstant.URL_GITHUB_RELEASES)
+    suspend fun fetchAppReleases(): List<ComposeAppRelease>
+
+    /**
      * 获取条目巡礼
      *
      * @param subjectId 条目 ID

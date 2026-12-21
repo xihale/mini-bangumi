@@ -97,6 +97,13 @@ mini-bangumi/
 - Android SDK（需配置 `ANDROID_HOME` 环境变量或项目根目录 `local.properties`）
 - Android Studio（支持 Kotlin 2.5 与 AGP 9.x 的较新版本）
 
+### 环境变量与凭据配置
+
+构建前可复制 `.env.example` 为 `.env` 并填入自己的凭据（`.env` 已被 `.gitignore` 忽略）：
+
+- **Bangumi OAuth（登录后必需）**：前往 [bgm.tv/dev/app](https://bgm.tv/dev/app) 创建应用，填写 `BGM_APP_ID`、`BGM_APP_SECRET`、`BGM_APP_CALLBACK`。未配置时仍可编译，但 OAuth 登录不可用。
+- **豆瓣 API（可选）**：`DOUBAN_API_KEY`、`DOUBAN_KEY`、`DOUBAN_UA`。
+
 ### Gradle 构建命令
 
 ```bash

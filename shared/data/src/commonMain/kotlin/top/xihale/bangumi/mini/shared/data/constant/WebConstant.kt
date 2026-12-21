@@ -28,6 +28,7 @@ object WebConstant {
     const val URL_UPSTREAM_AUTHOR = "https://github.com/xiaoyvyv"
     const val URL_GITHUB_RELEASE_LATEST = "https://api.github.com/repos/xihale/mini-bangumi/releases/latest"
     const val URL_GITHUB_RELEASE_PRE_RELEASE = "https://api.github.com/repos/xihale/mini-bangumi/releases/tags/pre-release"
+    const val URL_GITHUB_RELEASES = "https://api.github.com/repos/xihale/mini-bangumi/releases?per_page=10"
 
     const val CLOUDFLARE_DNS_ENDPOINT_1 = "https://xwfpeb16ii.cloudflare-gateway.com/dns-query"
     const val CLOUDFLARE_DNS_ENDPOINT_2 = "${URL_BGM_PROXY}dns-query"
