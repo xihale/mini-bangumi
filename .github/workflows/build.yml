@@ -156,4 +156,6 @@ jobs:
           else
             gh release create "${RELEASE_TAG}" --title "${RELEASE_NAME}" --prerelease --latest=false --target "${GITHUB_SHA}" --notes "${RELEASE_BODY}"
           fi
-          gh release upload "${RELEASE_TAG}" android/build/outputs/apk/release/*-release.apk android/build/outputs/mapping/release/mapping.txt --clobber
+          MAPPING_GZ="android/build/outputs/mapping/release/mapping.txt.gz"
+          gzip -9 -c android/build/outputs/mapping/release/mapping.txt > "${MAPPING_GZ}"
+          gh release upload "${RELEASE_TAG}" android/build/outputs/apk/release/*-release.apk "${MAPPING_GZ}" --clobber
