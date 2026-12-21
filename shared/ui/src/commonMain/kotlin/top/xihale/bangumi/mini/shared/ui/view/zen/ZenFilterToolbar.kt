@@ -239,13 +239,6 @@ fun ZenFilterToolbar(
                 ) {
                     leadingContent?.invoke()
 
-                    if (onFilterClick != null) {
-                        ZenFilterTriggerPill(
-                            activeCount = activeFilterCount,
-                            onClick = onFilterClick,
-                        )
-                    }
-
                     if (sortLabel.isNotBlank()) {
                         ZenSortPill(
                             modifier = Modifier.weight(1f, fill = false),
@@ -266,6 +259,13 @@ fun ZenFilterToolbar(
                         style = MaterialTheme.typography.labelMedium.tabularNums(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                    )
+                }
+
+                if (onFilterClick != null) {
+                    ZenToolbarFilterIconButton(
+                        activeCount = activeFilterCount,
+                        onClick = onFilterClick,
                     )
                 }
 
@@ -711,7 +711,7 @@ private fun ZenSortPill(
         targetValue = if (ascending) 180f else 0f,
         label = "zenSortArrowRotation",
     )
-    val showInlineDropdownArrow = onToggleDirection == null && (hasQuickMenu || onLabelClick != null)
+    val showInlineDropdownArrow = false
 
     val controlShape = ZenControlDefaults.shape()
 

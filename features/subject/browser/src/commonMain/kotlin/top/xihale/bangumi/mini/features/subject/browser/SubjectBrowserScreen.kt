@@ -133,7 +133,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterTextPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickChipRow
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
@@ -212,8 +212,6 @@ private fun SubjectBrowserScreen(
                             append(title)
                         } else {
                             append(stringResource(Res.string.type_path_browser))
-                            append(" - ")
-                            append(stringResource(SubjectSortBrowserType.string(param.browser.sort)))
                             if (param.browser.tags.isNotEmpty()) {
                                 append(" - ")
                                 append(param.browser.tags.joinToString("，"))
@@ -297,95 +295,86 @@ private fun SubjectBrowserScreenContent(
         ComposeZenOption(value = tab.type.toString(), label = label)
     }.toPersistentList()
 
+    val quickTypeOptions = TabTokens.subjectTypeTabs.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type, label = label)
+    }.toPersistentList()
+
     Column(modifier = Modifier.fillMaxSize()) {
         ZenCollapsibleHeader(preserveStatusBarInset = false) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 ZenFilterToolbar(
-            viewMode = state.viewMode,
-            onViewModeChange = { nextMode ->
-                onActionEvent(SubjectBrowserEvent.Action.OnUpdateViewMode(nextMode))
-            },
-            searchEnabled = false,
-            activeFilterCount = activeFilters.size,
-            onFilterClick = { showFilterSheet = true },
-            sortLabel = if (!body.hideSortFilter) {
-                stringResource(SubjectSortBrowserType.string(body.sort))
-            } else {
-                ""
-            },
-            sortMenuOptions = if (!body.hideSortFilter) quickSortOptions else persistentListOf(),
-            selectedSortKey = body.sort,
-            onSelectSortOption = if (!body.hideSortFilter) {
-                { nextSort ->
-                    if (nextSort != body.sort) {
-                        onActionEvent(
-                            SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(body.copy(sort = nextSort))
+                    viewMode = state.viewMode,
+                    onViewModeChange = { nextMode ->
+                        onActionEvent(SubjectBrowserEvent.Action.OnUpdateViewMode(nextMode))
+                    },
+                    searchEnabled = false,
+                    activeFilterCount = activeFilters.size,
+                    onFilterClick = { showFilterSheet = true },
+                    leadingContent = {
+                        ZenQuickDropdownPill(
+                            options = quickTypeOptions,
+                            selected = body.subjectType,
+                            showChevron = false,
+                            onSelect = { newType ->
+                                onActionEvent(
+                                    SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
+                                        body.copy(
+                                            subjectType = newType,
+                                            cat = 0,
+                                            series = if (newType == SubjectType.BOOK) body.series else false,
+                                        )
+                                    )
+                                )
+                            },
                         )
-                    }
-                }
-            } else {
-                null
-            },
-            onSortClick = if (!body.hideSortFilter) {
-                { showFilterSheet = true }
-            } else {
-                null
-            },
-            activeFilters = activeFilters,
-            onRemoveActiveFilter = { key ->
-                val updated = removeBrowserFilterByKey(body, key)
-                onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(updated))
-            },
-            onClearAllFilters = {
-                val cleared = body.copy(
-                    cat = 0,
-                    series = false,
-                    year = 0,
-                    yearEnd = 0,
-                    month = 0,
-                    tags = persistentListOf(),
-                    metaTags = persistentListOf(),
-                    rankFilter = persistentListOf(),
-                    ratingFilter = persistentListOf(),
-                    includeNsfw = true,
-                    tagsCat = null,
-                )
-                onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(cleared))
-            },
-        )
-
-        AnimatedVisibility(visible = showSortFallbackNote) {
-            SortFallbackNoticeBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ContentMargin)
-                    .padding(bottom = ContentMarginHalf),
-            )
-        }
-
-        val quickTypeOptions = TabTokens.subjectTypeTabs.map { tab ->
-            val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-            ComposeZenOption(value = tab.type, label = label)
-        }.toPersistentList()
-        ZenQuickChipRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ContentMargin)
-                .padding(bottom = ContentMarginHalf),
-            options = quickTypeOptions,
-            selected = body.subjectType,
-            onSelect = { newType ->
-                onActionEvent(
-                    SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
-                        body.copy(
-                            subjectType = newType,
+                        if (!body.hideSortFilter) {
+                            ZenQuickDropdownPill(
+                                options = quickSortOptions,
+                                selected = body.sort,
+                                showChevron = false,
+                                onSelect = { nextSort ->
+                                    if (nextSort != body.sort) {
+                                        onActionEvent(
+                                            SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(body.copy(sort = nextSort))
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    },
+                    sortLabel = "",
+                    activeFilters = activeFilters,
+                    onRemoveActiveFilter = { key ->
+                        val updated = removeBrowserFilterByKey(body, key)
+                        onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(updated))
+                    },
+                    onClearAllFilters = {
+                        val cleared = body.copy(
                             cat = 0,
-                            series = if (newType == SubjectType.BOOK) body.series else false,
+                            series = false,
+                            year = 0,
+                            yearEnd = 0,
+                            month = 0,
+                            tags = persistentListOf(),
+                            metaTags = persistentListOf(),
+                            rankFilter = persistentListOf(),
+                            ratingFilter = persistentListOf(),
+                            includeNsfw = true,
+                            tagsCat = null,
                         )
-                    )
+                        onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(cleared))
+                    },
                 )
-            },
-        )
+
+                AnimatedVisibility(visible = showSortFallbackNote) {
+                    SortFallbackNoticeBar(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ContentMargin)
+                            .padding(bottom = ContentMarginHalf),
+                    )
+                }
             }
         }
 
