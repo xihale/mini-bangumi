@@ -34,11 +34,13 @@ import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
@@ -68,7 +70,7 @@ private const val UNKNOWN_TOTAL_SLIDE_STEPS = 5
 private const val TRACKING_EPISODE_COLLAPSED_ROWS = 2
 private val TrackingItemSpacing = 24.dp
 private val TrackingCoverWidth = 72.dp
-private val TrackingEpisodeMinSize = 30.dp
+private val TrackingEpisodeMinSize = 40.dp
 private val TrackingEpisodeSpacing = 6.dp
 
 @Composable
@@ -133,6 +135,16 @@ fun TrackingPageScreen(
                     onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
                 }
             }
+            val onMarkSubjectDone = remember(item.subject, onActionEvent) {
+                {
+                    onActionEvent(
+                        TrackingEvent.Action.OnUpdateSubjectCollection(
+                            subject = item.subject,
+                            param = CollectionSubjectParam(type = CollectionType.DONE),
+                        )
+                    )
+                }
+            }
             TrackingPageItem(
                 item = item,
                 subjectType = subjectType,
@@ -142,6 +154,7 @@ fun TrackingPageScreen(
                 onScheduleEpisodeProgress = onScheduleEpisodeProgress,
                 onScheduleSubjectProgress = onScheduleSubjectProgress,
                 onUpdateEpisode = onUpdateEpisode,
+                onMarkSubjectDone = onMarkSubjectDone,
             )
         }
     }
@@ -158,6 +171,7 @@ fun TrackingPageScreen(
  * @param onUpdateEpisode 通过剧集格子直接更新剧集状态的回调。
  * @param onScheduleEpisodeProgress 通过 `+` 按钮或长按滑动预约提交剧集进度的回调。
  * @param onScheduleSubjectProgress 通过 `+` 按钮或长按滑动预约提交书籍章节/卷数进度的回调。
+ * @param onMarkSubjectDone 全部进度完成后点击勾号按钮将条目移至已看的回调。
  * @param subjectType 当前分页对应的条目类型。
  */
 @Composable
@@ -169,6 +183,7 @@ private fun TrackingPageItem(
     onUpdateEpisode: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
     onScheduleEpisodeProgress: (List<ComposeEpisode>, String) -> Unit = { _, _ -> },
     onScheduleSubjectProgress: (CollectionSubjectProgressParam, String, Boolean) -> Unit = { _, _, _ -> },
+    onMarkSubjectDone: () -> Unit = {},
     subjectType: Int,
 ) {
     val subject = item.subject
@@ -262,6 +277,7 @@ private fun TrackingPageItem(
                         total = subject.eps,
                         slideOptions = slideOptions,
                         canIncrease = canIncrease,
+                        onClickComplete = onMarkSubjectDone,
                         increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
                         onClickIncrease = {
                             val firstEp = unwatchedEps.firstOrNull()
@@ -289,6 +305,7 @@ private fun TrackingPageItem(
                         total = subject.eps,
                         slideOptions = epSlideOptions,
                         canIncrease = canIncreaseEp,
+                        onClickComplete = onMarkSubjectDone,
                         prefixLabel = "Chp.",
                         increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
                         onInputChangeConfirm = { target ->
@@ -329,6 +346,7 @@ private fun TrackingPageItem(
                         total = subject.volumes,
                         slideOptions = volSlideOptions,
                         canIncrease = canIncreaseVol,
+                        onClickComplete = onMarkSubjectDone,
                         prefixLabel = "Vol.",
                         increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
                         onInputChangeConfirm = { target ->

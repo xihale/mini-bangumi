@@ -75,6 +75,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_track_dialog_titl
 import top.xihale.bangumi.mini.core_resource.resources.subject_track_input_disable_tip
 import top.xihale.bangumi.mini.core_resource.resources.tracking_all_done_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_mark_done_cd
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertInputDialogState
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
@@ -266,8 +267,9 @@ private class SlidePopupGeometryHolder {
 }
 
 /**
- * 极简追番进度条组件：左侧为细进度条与等宽 `status / total` 文案，
- * 右侧为紧凑 `+` 按钮（支持轻点推进一集、长按单手势下滑逆序选择目标集数）。
+ * 极简追番进度条组件：左侧为等宽 `status / total` 文案与细进度条，
+ * 右侧为无边框紧凑 `+` 按钮（支持轻点推进一集、长按单手势下滑逆序选择目标集数）；
+ * 当全部完成时切换为勾号按钮，若提供 [onClickComplete] 则点击后执行完成操作。
  *
  * @param status 当前已完成进度。
  * @param total 总话数或章节数，`0` 表示未知。
@@ -275,11 +277,13 @@ private class SlidePopupGeometryHolder {
  * @param onClickIncrease 轻点 `+` 推进一集的回调。
  * @param onSelectOption 长按滑动松开选中某个目标选项的回调。
  * @param modifier 外部修饰符。
- * @param canIncrease 是否允许继续推进进度；为 `false` 时展示完成态并禁用点击。
+ * @param canIncrease 是否允许继续推进进度；为 `false` 时展示完成态勾号按钮。
+ * @param onClickComplete 完成态下点击勾号按钮的回调；为空时禁用点击。
  * @param inputDisabledText 禁止手动输入进度时的提示文本。
  * @param onInputChangeConfirm 手动输入进度确认回调，为空时禁止编辑。
  * @param prefixLabel 进度数字前的可选简短前缀（如书籍的 `话` / `卷` 提示）。
  * @param increaseContentDescription `+` 按钮无障碍说明文本。
+ * @param completedContentDescription 完成态勾号按钮无障碍说明文本。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -291,10 +295,14 @@ fun SubjectQuickTrackingBar(
     onSelectOption: (ComposeTrackingStepOption) -> Unit,
     modifier: Modifier = Modifier,
     canIncrease: Boolean = total == 0 || status < total,
+    onClickComplete: (() -> Unit)? = null,
     inputDisabledText: String = stringResource(Res.string.subject_track_input_disable_tip),
     onInputChangeConfirm: ((Int) -> Unit)? = null,
     prefixLabel: String? = null,
     increaseContentDescription: String = stringResource(Res.string.tracking_increase_ep_cd),
+    completedContentDescription: String = stringResource(
+        if (onClickComplete != null) Res.string.tracking_mark_done_cd else Res.string.tracking_all_done_cd
+    ),
 ) {
     val inputDialogState = rememberAlertInputDialogState()
     val popupTipState = LocalPopupTipState.current
@@ -309,7 +317,6 @@ fun SubjectQuickTrackingBar(
         label = "QuickTrackingProgress",
     )
     val dialogTitle = stringResource(Res.string.subject_track_dialog_title)
-    val completedContentDescription = stringResource(Res.string.tracking_all_done_cd)
 
     BgmAlertInputDialog(
         state = inputDialogState,
@@ -344,18 +351,6 @@ fun SubjectQuickTrackingBar(
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(BgmPillShape),
-                gapSize = 0.dp,
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                strokeCap = StrokeCap.Round,
-                drawStopIndicator = {},
-                progress = { animatedProgress },
-            )
             Text(
                 text = buildString {
                     if (!prefixLabel.isNullOrBlank()) {
@@ -370,6 +365,18 @@ fun SubjectQuickTrackingBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(BgmPillShape),
+                gapSize = 0.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeCap = StrokeCap.Round,
+                drawStopIndicator = {},
+                progress = { animatedProgress },
+            )
         }
 
         QuickAddSlideButton(
@@ -377,6 +384,7 @@ fun SubjectQuickTrackingBar(
             slideOptions = slideOptions,
             onClickIncrease = onClickIncrease,
             onSelectOption = onSelectOption,
+            onClickComplete = onClickComplete,
             contentDescription = if (canIncrease) increaseContentDescription else completedContentDescription,
         )
     }
@@ -392,6 +400,7 @@ fun SubjectQuickTrackingBar(
  * @param slideOptions 长按滑出的逆序选项列表。
  * @param onClickIncrease 轻点 `+` 回调。
  * @param onSelectOption 滑动松开选中某项的回调。
+ * @param onClickComplete 完成态下点击勾号按钮的回调；为空时禁用点击。
  * @param contentDescription 按钮无障碍描述。
  */
 @Composable
@@ -400,14 +409,17 @@ private fun QuickAddSlideButton(
     slideOptions: ImmutableList<ComposeTrackingStepOption>,
     onClickIncrease: () -> Unit,
     onSelectOption: (ComposeTrackingStepOption) -> Unit,
+    onClickComplete: (() -> Unit)? = null,
     contentDescription: String,
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val currentOnClickIncrease by rememberUpdatedState(onClickIncrease)
     val currentOnSelectOption by rememberUpdatedState(onSelectOption)
+    val currentOnClickComplete by rememberUpdatedState(onClickComplete)
     val currentSlideOptions by rememberUpdatedState(slideOptions)
     val currentHaptic by rememberUpdatedState(haptic)
+    val isCompleteClickable = !canIncrease && onClickComplete != null
 
     var isPressed by remember { mutableStateOf(false) }
     var isPopupVisible by remember { mutableStateOf(false) }
@@ -426,19 +438,15 @@ private fun QuickAddSlideButton(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            !canIncrease -> MaterialTheme.colorScheme.surfaceContainerLow
+            !canIncrease && !isCompleteClickable -> MaterialTheme.colorScheme.surfaceContainerLow
             isPressed || isPopupVisible -> MaterialTheme.colorScheme.surfaceContainerHighest
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
         label = "QuickAddContainerColor",
     )
-    val borderColor = when {
-        !canIncrease -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        isPopupVisible || isPressed -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
-        else -> MaterialTheme.colorScheme.outlineVariant
-    }
     val iconTint = when {
-        !canIncrease -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        !canIncrease && !isCompleteClickable -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        isCompleteClickable -> MaterialTheme.colorScheme.primary
         isPopupVisible || isPressed -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -558,6 +566,11 @@ private fun QuickAddSlideButton(
                 }
             }
         }
+    } else if (isCompleteClickable) {
+        Modifier.clickable {
+            currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            currentOnClickComplete?.invoke()
+        }
     } else {
         Modifier
     }
@@ -566,6 +579,7 @@ private fun QuickAddSlideButton(
         Surface(
             modifier = Modifier
                 .size(QuickAddButtonSize)
+                .clip(MaterialTheme.shapes.small)
                 .onSizeChanged { anchorSize = it }
                 .semantics {
                     role = Role.Button
@@ -575,12 +589,16 @@ private fun QuickAddSlideButton(
                             currentOnClickIncrease()
                             true
                         }
+                    } else if (isCompleteClickable) {
+                        onClick {
+                            currentOnClickComplete?.invoke()
+                            true
+                        }
                     }
                 }
                 .then(gestureModifier),
             shape = MaterialTheme.shapes.small,
             color = containerColor,
-            border = BorderStroke(0.5.dp, borderColor),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(

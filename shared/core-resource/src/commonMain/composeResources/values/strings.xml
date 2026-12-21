@@ -1046,6 +1046,7 @@
     <string name="tracking_increase_ep_cd">推进一话，长按选择话数</string>
     <string name="tracking_increase_vol_cd">推进一卷，长按选择卷数</string>
     <string name="tracking_all_done_cd">已全部看完</string>
+    <string name="tracking_mark_done_cd">标记为已看</string>
 
     <!-- 消息中心 -->
     <string name="message_unread_by_recipient">对方未读</string>

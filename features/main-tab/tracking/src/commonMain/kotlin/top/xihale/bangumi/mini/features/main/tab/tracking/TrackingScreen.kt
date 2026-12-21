@@ -471,12 +471,12 @@ private fun TrackingItemSkeleton() {
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        SkeletonLine(height = 4.dp, fraction = 1f)
                         SkeletonLine(
                             height = 10.dp,
                             fraction = 0.28f,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
+                        SkeletonLine(height = 4.dp, fraction = 1f)
                     }
                     SkeletonBox(
                         modifier = Modifier.size(40.dp),
@@ -502,11 +502,11 @@ private fun TrackingItemSkeleton() {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    repeat(8) {
+                    repeat(7) {
                         SkeletonBox(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(30.dp),
+                                .height(40.dp),
                             shape = MaterialTheme.shapes.extraSmall,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
