@@ -190,6 +190,7 @@ fun <Key : Any> ZenPillTabBar(
  * @param pagerState 分页状态。
  * @param minTabWidth 兼容保留的最小标签宽度参数。
  * @param collapseTabBar 标签栏是否随滚动收起。
+ * @param expandOnPageChange 切换分页时是否自动展开收起的顶部栏与标签栏。
  * @param divider 可选底部分隔线插槽，默认无边框留白。
  * @param pageContent 分页内容构建器。
  */
@@ -210,6 +211,7 @@ fun <Key : Any> BgmTabHorizontalPager(
     ),
     minTabWidth: Dp = MinTabWidth,
     collapseTabBar: Boolean = false,
+    expandOnPageChange: Boolean = true,
     divider: @Composable () -> Unit = {},
     pageContent: @Composable (page: Int) -> Unit,
 ) {
@@ -221,7 +223,7 @@ fun <Key : Any> BgmTabHorizontalPager(
     val tabListState = rememberLazyListState()
     var inputType by remember { mutableStateOf(PointerType.Touch) }
 
-    if (collapseTabBar) {
+    if (collapseTabBar && expandOnPageChange) {
         val zenChromeState = LocalZenChromeState.current
         LaunchedEffect(currentPage, zenChromeState) {
             zenChromeState?.expand()

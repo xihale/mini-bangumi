@@ -223,6 +223,7 @@ private fun CalendarScreenContent(
         tabs = calendarWeekDays,
         initialPage = currentWeekDay().let { if (state.isToday) it - 1 else if (it == 7) 0 else it },
         collapseTabBar = true,
+        expandOnPageChange = false,
     ) {
         val type = calendarWeekDays[it].type.toString()
         val sections = state.calendarMap[type].orEmpty()
