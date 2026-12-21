@@ -546,22 +546,22 @@ fun ZenFilterSortDirectionSection(
         title = stringResource(Res.string.zen_filter_sort_direction),
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        ) {
-            ZenDirectionPill(
+        ZenSegmentedBar(height = 40.dp) {
+            ZenSegmentedItem(
                 modifier = Modifier.weight(1f),
                 label = stringResource(Res.string.zen_filter_sort_desc),
-                ascendingArrow = false,
                 selected = !isAscending,
+                trailingIcon = Res.drawable.ic_arrow_down,
+                trailingIconRotation = 0f,
                 onClick = { onChangeAscending(false) },
             )
-            ZenDirectionPill(
+            ZenSegmentedDivider()
+            ZenSegmentedItem(
                 modifier = Modifier.weight(1f),
                 label = stringResource(Res.string.zen_filter_sort_asc),
-                ascendingArrow = true,
                 selected = isAscending,
+                trailingIcon = Res.drawable.ic_arrow_down,
+                trailingIconRotation = 180f,
                 onClick = { onChangeAscending(true) },
             )
         }
@@ -799,54 +799,21 @@ fun <T> ZenFilterSegmentedChoiceRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ZenSegmentedBar(
+        modifier = modifier,
+        height = 38.dp,
     ) {
-        options.fastForEach { option ->
-            val isSelected = option.value == selected
-            val segBg by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    Color.Transparent
-                },
-                animationSpec = effectsSpec,
-                label = "ZenFilterSegmentBg",
-            )
-            val segFg by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = effectsSpec,
-                label = "ZenFilterSegmentFg",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(segBg)
-                    .clickable { onSelect(option.value) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = option.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = segFg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        options.forEachIndexed { index, option ->
+            if (index > 0) {
+                ZenSegmentedDivider()
             }
+            ZenSegmentedItem(
+                modifier = Modifier.weight(1f),
+                label = option.label,
+                selected = option.value == selected,
+                onClick = { onSelect(option.value) },
+                horizontalPadding = 8.dp,
+            )
         }
     }
 }

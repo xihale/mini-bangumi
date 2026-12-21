@@ -420,59 +420,22 @@ fun ZenViewModeSegmentedPicker(
         listOf(ZenViewMode.MINIMAL, ZenViewMode.GRID, ZenViewMode.DETAILED)
     }
 
-    val controlShape = ZenControlDefaults.shape()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(controlShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(
-                width = ZenControlDefaults.BorderWidth,
-                color = ZenControlDefaults.borderColor(),
-                shape = controlShape,
-            )
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ZenSegmentedBar(
+        modifier = modifier,
+        height = 40.dp,
     ) {
-        modes.fastForEach { mode ->
-            val selected = mode == viewMode
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(
-                        if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .clickable { onViewModeChange(mode) },
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    modifier = Modifier.size(16.dp),
-                    imageVector = vectorResource(zenViewModeIcon(mode)),
-                    contentDescription = null,
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-                Text(
-                    text = zenViewModeLabel(mode),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                )
+        modes.forEachIndexed { index, mode ->
+            if (index > 0) {
+                ZenSegmentedDivider()
             }
+            ZenSegmentedItem(
+                modifier = Modifier.weight(1f),
+                label = zenViewModeLabel(mode),
+                selected = mode == viewMode,
+                leadingIcon = zenViewModeIcon(mode),
+                onClick = { onViewModeChange(mode) },
+                horizontalPadding = 8.dp,
+            )
         }
     }
 }

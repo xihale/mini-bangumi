@@ -59,8 +59,11 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenMetricTile
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPillHeight
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionCard
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import kotlin.math.roundToInt
 
 /**
@@ -97,22 +100,25 @@ fun UserStateScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberComposeScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ZenSegmentedBar(
+            modifier = Modifier.fillMaxWidth(),
+            height = ZenPillHeight,
         ) {
-            filterTypes.forEach { subjectType ->
+            filterTypes.forEachIndexed { index, subjectType ->
+                if (index > 0) {
+                    ZenSegmentedDivider()
+                }
                 val label = if (subjectType == SubjectType.UNKNOWN) {
                     allLabel
                 } else {
                     stringResource(SubjectType.string(subjectType))
                 }
-                ZenSelectablePill(
+                ZenSegmentedItem(
+                    modifier = Modifier.weight(1f),
                     label = label,
                     selected = current == subjectType,
                     onClick = { current = subjectType },
+                    horizontalPadding = 4.dp,
                 )
             }
         }

@@ -83,6 +83,9 @@ import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
 import top.xihale.bangumi.mini.shared.ui.component.text.textFieldTransparentColors
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
@@ -434,52 +437,21 @@ private fun CollectionStatusSegmentedBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(MaterialTheme.shapes.small)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
-        verticalAlignment = Alignment.CenterVertically,
+    ZenSegmentedBar(
+        modifier = modifier,
+        height = 40.dp,
     ) {
         CollectionTypeOptions.forEachIndexed { index, option ->
             if (index > 0) {
-                Box(
-                    modifier = Modifier
-                        .width(0.5.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
+                ZenSegmentedDivider()
             }
-
-            val selected = selectedType == option
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-                        } else {
-                            Color.Transparent
-                        },
-                    )
-                    .clickable { onSelect(option) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = CollectionType.string(subjectType, option),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            ZenSegmentedItem(
+                modifier = Modifier.weight(1f),
+                label = CollectionType.string(subjectType, option),
+                selected = selectedType == option,
+                onClick = { onSelect(option) },
+                horizontalPadding = 6.dp,
+            )
         }
     }
 }

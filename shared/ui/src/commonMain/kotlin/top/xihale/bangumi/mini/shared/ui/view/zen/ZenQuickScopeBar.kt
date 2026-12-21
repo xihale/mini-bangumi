@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -231,32 +232,19 @@ fun <T> ZenQuickChipRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrollState = rememberScrollState()
-    Row(
-        modifier = modifier
-            .clipToBounds()
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                if (scrollState.canScrollForward) {
-                    val fadeWidthPx = ZenQuickChipTrailingFadeWidth.toPx()
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Black, Color.Transparent),
-                            startX = (size.width - fadeWidthPx).coerceAtLeast(0f),
-                            endX = size.width,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            }
-            .horizontalScroll(scrollState),
-        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        verticalAlignment = Alignment.CenterVertically,
+    val useScrollable = options.size > 6
+    ZenSegmentedBar(
+        modifier = modifier,
+        height = ZenPillHeight,
+        scrollable = useScrollable,
     ) {
-        options.forEach { option ->
+        options.forEachIndexed { index, option ->
+            if (index > 0) {
+                ZenSegmentedDivider()
+            }
             val isSelected = option.value == selected
             ZenQuickScrubPicker(
+                modifier = if (useScrollable) Modifier else Modifier.weight(1f),
                 options = options,
                 selected = selected,
                 onSelect = onSelect,
@@ -267,11 +255,12 @@ fun <T> ZenQuickChipRow(
                     }
                 },
             ) { _, expanded ->
-                ZenSelectablePill(
+                ZenSegmentedItem(
+                    modifier = if (useScrollable) Modifier else Modifier.fillMaxWidth(),
                     label = option.label,
                     selected = isSelected,
                     highlighted = !isSelected && expanded,
-                    showActiveRing = expanded,
+                    horizontalPadding = if (useScrollable) 12.dp else 4.dp,
                 )
             }
         }

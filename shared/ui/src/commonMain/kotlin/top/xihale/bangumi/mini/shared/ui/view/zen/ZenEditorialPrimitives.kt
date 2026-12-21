@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -37,9 +40,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -557,6 +564,178 @@ fun ZenSelectablePill(
                 )
             }
         }
+        if (trailingIcon != null) {
+            Icon(
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(trailingIconRotation),
+                imageVector = vectorResource(trailingIcon),
+                contentDescription = null,
+                tint = contentColor,
+            )
+        }
+    }
+}
+
+/**
+ * 统一的连体分段选择条容器，采用外圆角细边框 + 内部竖直分割线的紧凑造型，
+ * 适用于一组紧挨在一起的同类互斥选项（如收藏状态、视图模式、分类维度、线程切换等）。
+ *
+ * @param modifier 外部修饰符。
+ * @param height 整体高度，默认 `38.dp`。
+ * @param shape 外容器圆角形状，默认 `MaterialTheme.shapes.small`。
+ * @param scrollable 是否允许横向滚动；为 `true` 时保留固定外框并在右侧显示渐隐提示。
+ * @param content 分段内容，子项之间建议放置 [ZenSegmentedDivider]。
+ */
+@Composable
+fun ZenSegmentedBar(
+    modifier: Modifier = Modifier,
+    height: Dp = 38.dp,
+    shape: Shape = MaterialTheme.shapes.small,
+    scrollable: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    if (scrollable) {
+        val scrollState = rememberScrollState()
+        Box(
+            modifier = modifier
+                .height(height)
+                .clip(shape)
+                .border(0.5.dp, borderColor, shape),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        if (scrollState.canScrollForward) {
+                            val fadeWidthPx = 16.dp.toPx()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = (size.width - fadeWidthPx).coerceAtLeast(0f),
+                                    endX = size.width,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    }
+                    .horizontalScroll(scrollState),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(shape)
+                .border(0.5.dp, borderColor, shape),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+/**
+ * [ZenSegmentedBar] 内部相邻分段之间的竖直分割线。
+ *
+ * @param modifier 外部修饰符。
+ */
+@Composable
+fun ZenSegmentedDivider(
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .width(0.5.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+/**
+ * [ZenSegmentedBar] 中的单个连体分段按钮，与相邻选项无缝衔接，无额外间距。
+ *
+ * @param label 文案内容。
+ * @param selected 当前是否选中。
+ * @param onClick 点击回调；为 null 时由外层容器（如手势浮层）处理点击。
+ * @param modifier 外部修饰符，等宽布局时可传入 `Modifier.weight(1f)`。
+ * @param highlighted 次级高亮态（如手势展开预览）。
+ * @param leadingIcon 可选前置图标资源。
+ * @param trailingIcon 可选后置图标资源。
+ * @param trailingIconRotation 后置图标旋转角度。
+ * @param useTabularNums 是否启用等宽数字排版。
+ * @param horizontalPadding 水平内边距。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ZenSegmentedItem(
+    label: String,
+    selected: Boolean,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    leadingIcon: DrawableResource? = null,
+    trailingIcon: DrawableResource? = null,
+    trailingIconRotation: Float = 0f,
+    useTabularNums: Boolean = false,
+    horizontalPadding: Dp = 12.dp,
+) {
+    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+            highlighted -> MaterialTheme.colorScheme.secondaryContainer
+            else -> Color.Transparent
+        },
+        animationSpec = effectsSpec,
+        label = "ZenSegmentedItemBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            selected -> MaterialTheme.colorScheme.onPrimaryContainer
+            highlighted -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = effectsSpec,
+        label = "ZenSegmentedItemFg",
+    )
+    val textStyle = if (useTabularNums) {
+        MaterialTheme.typography.labelLarge.tabularNums()
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(bgColor)
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = horizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                imageVector = vectorResource(leadingIcon),
+                contentDescription = null,
+                tint = contentColor,
+            )
+        }
+        Text(
+            text = label,
+            style = textStyle,
+            fontWeight = if (selected || highlighted) FontWeight.Medium else FontWeight.Normal,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (trailingIcon != null) {
             Icon(
                 modifier = Modifier

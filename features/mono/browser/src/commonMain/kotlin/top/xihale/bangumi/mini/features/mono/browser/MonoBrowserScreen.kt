@@ -2,14 +2,13 @@ package top.xihale.bangumi.mini.features.mono.browser
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,7 +52,10 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPillHeight
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 
 private const val CONTENT_TYPE_FILTER_HEADER = "FilterHeader"
 private const val CONTENT_TYPE_FILTER_CHIP = "FilterChip"
@@ -239,51 +241,38 @@ private fun MonoBrowserChipGroup(
     modifier: Modifier = Modifier,
     onClick: (ComposeTextTab<String>) -> Unit = {},
 ) {
-    val selectedIndex = remember(items, current) {
-        items.indexOfFirst { it.type == current }.coerceAtLeast(0)
-    }
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = selectedIndex
-    )
-
-    LaunchedEffect(current, selectedIndex) {
-        if (!current.isNullOrBlank()) {
-            listState.animateScrollToItem(selectedIndex)
-        }
-    }
-
-    LazyRow(
+    Row(
         modifier = modifier,
-        state = listState,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        stickyHeader(
-            key = CONTENT_TYPE_FILTER_HEADER,
-            contentType = CONTENT_TYPE_FILTER_HEADER,
-        ) {
-            Text(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(vertical = 4.dp)
-                    .padding(end = ContentMarginHalf / 2),
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        items(
-            items = items,
-            key = { it.type },
-            contentType = { CONTENT_TYPE_FILTER_CHIP },
-        ) { item ->
-            ZenSelectablePill(
-                label = item.displayText(),
-                selected = current == item.type,
-                onClick = { onClick(item) },
-                useTabularNums = true,
-            )
+        Text(
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(vertical = 4.dp)
+                .padding(end = ContentMarginHalf / 2),
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            ZenSegmentedBar(
+                height = ZenPillHeight,
+                scrollable = true,
+            ) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        ZenSegmentedDivider()
+                    }
+                    ZenSegmentedItem(
+                        label = item.displayText(),
+                        selected = current == item.type,
+                        onClick = { onClick(item) },
+                        useTabularNums = true,
+                    )
+                }
+            }
         }
     }
 }

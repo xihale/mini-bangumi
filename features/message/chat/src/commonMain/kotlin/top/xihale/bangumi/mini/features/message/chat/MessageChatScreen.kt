@@ -85,7 +85,10 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickScopeChip
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPillHeight
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -367,16 +370,15 @@ private fun MessageChatThreadBar(
 ) {
     if (state.message.threads.isEmpty()) return
 
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ZenSegmentedBar(
+        height = ZenPillHeight,
+        scrollable = true,
     ) {
-        items(
-            items = state.message.threads,
-            key = { it.id },
-            contentType = { CONTENT_TYPE_THREAD_CHIP },
-        ) { thread ->
-            ZenQuickScopeChip(
+        state.message.threads.forEachIndexed { index, thread ->
+            if (index > 0) {
+                ZenSegmentedDivider()
+            }
+            ZenSegmentedItem(
                 label = thread.name,
                 selected = state.thread.id == thread.id,
                 onClick = { onActionEvent(MessageChatEvent.Action.OnThreadChange(thread)) },
