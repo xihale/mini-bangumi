@@ -57,6 +57,8 @@ private const val ZenQuickSortArrowDescRotation = -90f
  * @param selected 当前选中的值。
  * @param onSelect 选中新值回调。
  * @param modifier 外部修饰符。
+ * @param enabled 是否启用交互。
+ * @param labelPrefix 可选的按钮展示前缀（如“类型”“职位”），仅作用于锚点文案，不影响浮层选项文案。
  * @param alignEnd 浮层卡片是否优先与锚点右缘对齐。
  * @param useTabularNums 是否启用等宽数字排版（适用于年份、数值选项）。
  * @param showChevron 是否在标签右侧展示向下指示箭头。
@@ -68,6 +70,8 @@ fun <T> ZenQuickDropdownPill(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    labelPrefix: String? = null,
     alignEnd: Boolean = false,
     useTabularNums: Boolean = false,
     showChevron: Boolean = true,
@@ -77,18 +81,26 @@ fun <T> ZenQuickDropdownPill(
         options.firstOrNull { it.value == selected }?.label
             ?: options.firstOrNull()?.label.orEmpty()
     }
+    val displayLabel = remember(labelPrefix, currentLabel) {
+        when {
+            labelPrefix.isNullOrBlank() -> currentLabel
+            currentLabel.isNotBlank() -> "$labelPrefix · $currentLabel"
+            else -> labelPrefix
+        }
+    }
 
     ZenQuickScrubPicker(
         modifier = modifier,
         options = options,
         selected = selected,
         onSelect = onSelect,
-        contentDescription = currentLabel,
+        enabled = enabled,
+        contentDescription = displayLabel,
         alignEnd = alignEnd,
         iconProvider = iconProvider,
     ) { pressed, expanded ->
         ZenSelectorButton(
-            label = currentLabel,
+            label = displayLabel,
             active = expanded || pressed,
             useTabularNums = useTabularNums,
             trailingIcon = if (showChevron) Res.drawable.ic_action_arrow_drop_down else null,
