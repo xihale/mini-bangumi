@@ -73,20 +73,6 @@ jobs:
           path: android/build/outputs/apk/release/*-arm64-v8a-release.apk
           if-no-files-found: error
 
-      - name: Upload x86 APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-release-apk-x86
-          path: android/build/outputs/apk/release/*-x86-release.apk
-          if-no-files-found: error
-
-      - name: Upload x86_64 APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-release-apk-x86_64
-          path: android/build/outputs/apk/release/*-x86_64-release.apk
-          if-no-files-found: error
-
       - name: Upload R8 mapping
         uses: actions/upload-artifact@v7
         with:

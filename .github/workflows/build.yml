@@ -110,26 +110,12 @@ jobs:
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
 
-      # 按 ABI 分别上传 APK，避免合并为同一个下载包。
+      # 仅保留 arm64-v8a 产物。
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
           name: android-release-apk-arm64-v8a
           path: android/build/outputs/apk/release/*-arm64-v8a-release.apk
-          if-no-files-found: error
-
-      - name: Upload x86 APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-release-apk-x86
-          path: android/build/outputs/apk/release/*-x86-release.apk
-          if-no-files-found: error
-
-      - name: Upload x86_64 APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-release-apk-x86_64
-          path: android/build/outputs/apk/release/*-x86_64-release.apk
           if-no-files-found: error
 
       # 保留 R8 mapping，供发布版本的崩溃堆栈反混淆使用。
