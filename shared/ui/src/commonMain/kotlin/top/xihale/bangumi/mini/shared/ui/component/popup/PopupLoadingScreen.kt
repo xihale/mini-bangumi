@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 
 /**
  * [PopupLoadingScreen]
@@ -33,6 +34,7 @@ fun PopupLoadingScreen(state: PopupLoadingState) {
                 dismissOnBackPress = false,
             )
         ) {
+            HideDialogStatusBar()
             Box(
                 modifier = Modifier
                     .size(100.dp)

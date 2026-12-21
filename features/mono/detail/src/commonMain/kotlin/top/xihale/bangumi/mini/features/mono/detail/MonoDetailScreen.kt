@@ -1,5 +1,7 @@
 package top.xihale.bangumi.mini.features.mono.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -83,6 +85,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberMonoOriginTag
+import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberMonoPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
@@ -294,12 +297,40 @@ private fun MonoDetailScreenHeader(
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
     onActionEvent: (MonoDetailEvent.Action) -> Unit,
 ) {
+    val previewSeed = rememberMonoPreviewSeed(state.id, state.type.toString())
+    val isSkeleton = state.mono == ComposeMono.Empty
+    val seedCacheKey = previewSeed?.avatarUrl?.takeIf { it.isNotBlank() }
+    val avatarModel = if (isSkeleton) {
+        previewSeed?.avatarUrl.orEmpty()
+    } else {
+        state.mono.images.displayMediumImage.ifBlank { previewSeed?.avatarUrl.orEmpty() }
+    }
+    val displayName = state.mono.displayName.ifBlank { previewSeed?.name.orEmpty() }
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val hasAvatar = avatarModel.isNotBlank()
+    val targetScrimColor = if (imageColorState.contentColor == Color.White) {
+        Color.Black
+    } else {
+        Color.White
+    }
+    val headerScrimColor by animateColorAsState(
+        targetValue = if (hasAvatar) targetScrimColor else surfaceColor,
+        animationSpec = tween(durationMillis = 220),
+        label = "MonoHeaderScrim",
+    )
+    val headerContentColor by animateColorAsState(
+        targetValue = imageColorState.contentColor,
+        animationSpec = tween(durationMillis = 220),
+        label = "MonoHeaderContentColor",
+    )
+
     Box(modifier = modifier) {
         BlurImage(
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.FillBounds,
-            model = state.mono.images.displayMediumImage,
-            contentDescription = state.mono.displayName,
+            model = avatarModel,
+            contentDescription = displayName,
+            placeholderMemoryCacheKey = seedCacheKey,
             onState = imageColorState.onImageState
         )
 
@@ -308,16 +339,14 @@ private fun MonoDetailScreenHeader(
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.24f),
-                            Color.Black.copy(alpha = 0.44f),
-                        ),
+                        0f to headerScrimColor.copy(alpha = if (hasAvatar) 0.24f else 0f),
+                        1f to headerScrimColor.copy(alpha = if (hasAvatar) 0.44f else 0f),
                     ),
                 ),
         )
 
         CompositionLocalProvider(
-            LocalContentColor provides imageColorState.contentColor
+            LocalContentColor provides headerContentColor
         ) {
             Row(
                 modifier = Modifier
@@ -326,6 +355,7 @@ private fun MonoDetailScreenHeader(
             ) {
                 val monoOriginalUrl = state.mono.images.displayOriginalUrl
                     .ifBlank { state.mono.images.displayLargeImage }
+                    .ifBlank { previewSeed?.avatarUrl.orEmpty() }
                 val monoShape = MaterialTheme.shapes.medium
                 Box(
                     modifier = Modifier
@@ -349,9 +379,10 @@ private fun MonoDetailScreenHeader(
                     StateImage(
                         modifier = Modifier.matchParentSize(),
                         shape = monoShape,
-                        model = state.mono.images.displayMediumImage,
+                        model = avatarModel,
                         alignment = Alignment.TopCenter,
                         contentDescription = stringResource(Res.string.global_image),
+                        placeholderMemoryCacheKey = seedCacheKey,
                         sharedBoundsKey = monoOriginalUrl.takeIf { it.isNotBlank() },
                         trackImageSource = monoOriginalUrl.isNotBlank(),
                         sourceCornerRadius = 14.dp,
@@ -370,7 +401,7 @@ private fun MonoDetailScreenHeader(
                         ),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
                 ) {
-                    if (state.mono == ComposeMono.Empty) {
+                    if (isSkeleton && displayName.isBlank()) {
                         Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
                         SkeletonLine(height = 22.dp, fraction = 0.78f)
                         SkeletonLine(height = 16.dp, fraction = 0.54f)
@@ -378,7 +409,7 @@ private fun MonoDetailScreenHeader(
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
                         Text(
-                            text = state.mono.displayName,
+                            text = displayName,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis

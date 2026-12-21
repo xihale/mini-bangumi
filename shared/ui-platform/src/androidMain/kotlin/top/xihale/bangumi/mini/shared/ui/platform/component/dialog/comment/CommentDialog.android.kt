@@ -9,6 +9,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
+
 @Composable
 actual fun TransparentDialog(
     onDismissRequest: () -> Unit,
@@ -25,6 +27,7 @@ actual fun TransparentDialog(
             decorFitsSystemWindows = false
         ),
         content = {
+            HideDialogStatusBar()
             dialogWindow()?.let { window ->
                 SideEffect {
                     window.setDimAmount(0f)

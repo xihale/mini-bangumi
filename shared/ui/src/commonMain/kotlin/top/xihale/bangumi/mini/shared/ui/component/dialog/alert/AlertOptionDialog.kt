@@ -21,6 +21,7 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.theme.BgmAppTheme
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 
 /**
  * 统一风格的选项列表弹窗，采用 `MaterialTheme.shapes.extraLarge` 圆角与柔和色阶底色。
@@ -40,6 +41,7 @@ fun <Key : Any> AlertOptionDialog(
     onClick: (ComposeTextTab<Key>, Int) -> Unit,
 ) {
     if (state.showing) BasicAlertDialog(onDismissRequest = { state.dismiss() }) {
+        HideDialogStatusBar()
         BgmAppTheme(
             modifier = Modifier
                 .height(IntrinsicSize.Min)
@@ -109,6 +111,7 @@ fun AlertContentDialog(
         properties = properties,
         onDismissRequest = { state.dismiss() }
     ) {
+        HideDialogStatusBar()
         BgmAppTheme(
             modifier = Modifier
                 .clip(MaterialTheme.shapes.extraLarge)

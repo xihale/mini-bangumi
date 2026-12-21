@@ -19,6 +19,18 @@ import kotlinx.serialization.encodeToString
  */
 interface MultiLevelCache {
     /**
+     * 仅从 L1 内存缓存同步读取数据，不触发磁盘 IO 或线程切换。
+     *
+     * @param key 缓存键。
+     * @param options 缓存选项。
+     * @return 未过期且 schema 匹配时返回 [CacheResult]，否则返回 `null`。
+     */
+    fun getMemoryEntry(
+        key: String,
+        options: CacheOptions = CacheOptions(),
+    ): CacheResult<Any>? = null
+
+    /**
      * 仅从缓存（L1 -> L2）读取数据，不触发网络回源。
      *
      * @param T 业务数据类型。
@@ -137,6 +149,31 @@ interface MultiLevelCache {
      * @return 总字节数。
      */
     suspend fun diskSizeBytes(): Long
+}
+
+/**
+ * 同步尝试从 L1 内存缓存读取指定类型对象，用于在 ViewModel 首帧初始化阶段零延迟回填。
+ *
+ * @param T 业务数据类型。
+ * @param key 缓存键。
+ * @param options 缓存选项。
+ * @return 命中且类型匹配时返回 [CacheResult]，否则返回 `null`。
+ */
+inline fun <reified T : Any> MultiLevelCache.peekMemory(
+    key: String,
+    options: CacheOptions = CacheOptions(),
+): CacheResult<T>? {
+    val result = getMemoryEntry(key = key, options = options) ?: return null
+    val value = result.data as? T ?: return null
+    return CacheResult(
+        data = value,
+        layer = result.layer,
+        isStale = result.isStale,
+        createdAt = result.createdAt,
+        staleAt = result.staleAt,
+        expiresAt = result.expiresAt,
+        schemaVersion = result.schemaVersion,
+    )
 }
 
 /**

@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.core_resource.resources.index_form_title_hint
 import top.xihale.bangumi.mini.core_resource.resources.index_form_title_label
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 
 private const val MAX_INDEX_TITLE_LENGTH = 80
 
@@ -74,6 +75,7 @@ fun IndexEditDialog(
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
+            HideDialogStatusBar()
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,

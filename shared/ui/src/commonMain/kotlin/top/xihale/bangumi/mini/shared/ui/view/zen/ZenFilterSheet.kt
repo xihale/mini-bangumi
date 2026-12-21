@@ -90,6 +90,7 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags_more
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_view_mode
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
@@ -172,6 +173,7 @@ fun ZenFilterSheet(
             )
         },
     ) {
+        HideDialogStatusBar()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

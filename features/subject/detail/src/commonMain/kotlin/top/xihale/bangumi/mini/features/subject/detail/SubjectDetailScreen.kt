@@ -1,5 +1,7 @@
 package top.xihale.bangumi.mini.features.subject.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -322,6 +324,7 @@ private fun SubjectDetailScreenHeader(
 ) {
     val previewSeed = rememberSubjectPreviewSeed(state.id)
     val isSkeleton = state.subject == ComposeSubject.Empty
+    val seedCacheKey = previewSeed?.coverUrl?.takeIf { it.isNotBlank() }
     val coverModel = if (isSkeleton) {
         previewSeed?.coverUrl.orEmpty()
     } else {
@@ -343,23 +346,35 @@ private fun SubjectDetailScreenHeader(
             filterQuality = FilterQuality.Low,
             contentDescription = displayTitle,
             androidSampling = 2f,
+            placeholderMemoryCacheKey = seedCacheKey,
             onState = imageColorState.onImageState
         )
 
         val surfaceColor = MaterialTheme.colorScheme.surface
-        val headerScrimColor = if (imageColorState.contentColor == Color.White) {
+        val hasCover = coverModel.isNotBlank()
+        val targetScrimColor = if (imageColorState.contentColor == Color.White) {
             Color.Black
         } else {
             Color.White
         }
+        val headerScrimColor by animateColorAsState(
+            targetValue = if (hasCover) targetScrimColor else surfaceColor,
+            animationSpec = tween(durationMillis = 220),
+            label = "SubjectHeaderScrim",
+        )
+        val headerContentColor by animateColorAsState(
+            targetValue = imageColorState.contentColor,
+            animationSpec = tween(durationMillis = 220),
+            label = "SubjectHeaderContentColor",
+        )
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to headerScrimColor.copy(alpha = 0.28f),
-                        0.6f to headerScrimColor.copy(alpha = 0.44f),
-                        1f to headerScrimColor.copy(alpha = 0.56f),
+                        0f to headerScrimColor.copy(alpha = if (hasCover) 0.28f else 0f),
+                        0.6f to headerScrimColor.copy(alpha = if (hasCover) 0.44f else 0f),
+                        1f to headerScrimColor.copy(alpha = if (hasCover) 0.56f else 0f),
                     ),
                 ),
         )
@@ -378,7 +393,7 @@ private fun SubjectDetailScreenHeader(
                 ),
         )
 
-        CompositionLocalProvider(LocalContentColor provides imageColorState.contentColor) {
+        CompositionLocalProvider(LocalContentColor provides headerContentColor) {
             Row(
                 modifier = Modifier
                     .matchParentSize()
@@ -410,6 +425,7 @@ private fun SubjectDetailScreenHeader(
                         model = coverModel,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         contentDescription = stringResource(Res.string.global_image),
+                        placeholderMemoryCacheKey = seedCacheKey,
                         sharedBoundsKey = previewOriginalUrl.takeIf { it.isNotBlank() },
                         trackImageSource = previewOriginalUrl.isNotBlank(),
                         sourceCornerRadius = 14.dp,

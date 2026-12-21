@@ -26,6 +26,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_download
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -51,6 +52,7 @@ fun PopupUpdateDialog(
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             confirmButton = {
+                HideDialogStatusBar()
                 Button(
                     shape = MaterialTheme.shapes.small,
                     onClick = {

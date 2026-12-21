@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -75,6 +76,7 @@ fun BgmAlertInputDialog(
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             confirmButton = {
+                HideDialogStatusBar()
                 Button(
                     shape = MaterialTheme.shapes.small,
                     onClick = {

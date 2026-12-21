@@ -52,6 +52,28 @@ class MultiLevelCacheImpl(
     private val swrInFlightLock = SynchronizedObject()
     private val swrInFlightKeys = mutableSetOf<String>()
 
+    override fun getMemoryEntry(
+        key: String,
+        options: CacheOptions,
+    ): CacheResult<Any>? {
+        val now = nowMillis()
+        val memoryEntry = memoryCache.get(key) ?: return null
+        if (memoryEntry.meta.schemaVersion != options.schemaVersion) {
+            memoryCache.remove(key)
+            return null
+        }
+        l1Hits.incrementAndGet()
+        return CacheResult(
+            data = memoryEntry.value,
+            layer = CacheLayer.MEMORY,
+            isStale = memoryEntry.meta.isStale(now),
+            createdAt = memoryEntry.meta.createdAt,
+            staleAt = memoryEntry.meta.staleAt,
+            expiresAt = memoryEntry.meta.expiresAt,
+            schemaVersion = memoryEntry.meta.schemaVersion,
+        )
+    }
+
     override suspend fun <T : Any> get(
         key: String,
         options: CacheOptions,

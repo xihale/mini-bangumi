@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 
 /**
  * 统一风格的底部弹出面板，默认采用 `extraLarge` 顶部圆角与 `surfaceContainerLow` 色阶底色。
@@ -65,7 +66,10 @@ fun BottomSheetDialog(
             dragHandle = dragHandle,
             contentWindowInsets = contentWindowInsets,
             properties = ModalBottomSheetProperties(state.cancelable),
-            content = content
+            content = {
+                HideDialogStatusBar()
+                content()
+            }
         )
     }
 }

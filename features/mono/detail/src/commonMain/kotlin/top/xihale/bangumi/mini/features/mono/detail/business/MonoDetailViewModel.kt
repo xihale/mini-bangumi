@@ -24,6 +24,7 @@ import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.loadMultiLevelCacheIntoState
+import top.xihale.bangumi.mini.shared.data.cache.peekMemory
 import top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -102,10 +103,22 @@ class MonoDetailViewModel(
     private var secondaryJob: Job? = null
     private var refreshGeneration: Long = 0L
 
-    override fun initBaseState() = UiState(
-        data = createInitialState(),
-        status = PageStatus.Loading,
-    )
+    override fun initBaseState(): UiState<MonoDetailState> {
+        val cached = multiLevelCache.peekMemory<MonoDetailState>(
+            key = cacheKey,
+            options = cacheOptions,
+        )
+        if (cached != null && cached.data.mono != ComposeMono.Empty) {
+            return UiState(
+                data = cached.data,
+                status = PageStatus.Idle,
+            )
+        }
+        return UiState(
+            data = createInitialState(),
+            status = PageStatus.Loading,
+        )
+    }
 
     override fun createInitialState() = MonoDetailState(
         id = args.id,

@@ -29,6 +29,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -285,6 +286,7 @@ private fun ProfileScreen(
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
+                HideDialogStatusBar()
                 Text(
                     text = stringResource(Res.string.settings_logout),
                     style = MaterialTheme.typography.titleLarge,

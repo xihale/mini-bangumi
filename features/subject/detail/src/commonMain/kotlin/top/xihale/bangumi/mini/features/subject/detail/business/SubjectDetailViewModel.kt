@@ -26,6 +26,7 @@ import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.loadMultiLevelCacheIntoState
+import top.xihale.bangumi.mini.shared.data.cache.peekMemory
 import top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -112,10 +113,24 @@ class SubjectDetailViewModel(
     }
 
 
-    override fun initBaseState() = UiState(
-        data = createInitialState(),
-        status = PageStatus.Loading,
-    )
+    override fun initBaseState(): UiState<SubjectDetailState> {
+        if (userManager.settings.ui.cacheState) {
+            val cached = multiLevelCache.peekMemory<SubjectDetailState>(
+                key = cacheKey,
+                options = cacheOptions,
+            )
+            if (cached != null && cached.data.subject != ComposeSubject.Empty) {
+                return UiState(
+                    data = cached.data.copy(selectedTab = args.selectedTab),
+                    status = PageStatus.Idle,
+                )
+            }
+        }
+        return UiState(
+            data = createInitialState(),
+            status = PageStatus.Loading,
+        )
+    }
 
     override fun createInitialState(): SubjectDetailState {
         return SubjectDetailState(

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -47,7 +48,10 @@ fun BgmAlertDialog(
             onDismissRequest = { state.dismiss() },
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            confirmButton = confirm,
+            confirmButton = {
+                HideDialogStatusBar()
+                confirm()
+            },
             dismissButton = cancel,
             icon = icon,
             title = title,
@@ -90,6 +94,7 @@ fun BgmAlertDialog(
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             confirmButton = {
+                HideDialogStatusBar()
                 Button(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
