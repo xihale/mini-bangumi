@@ -10,6 +10,13 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmChipHorizontalPager
 
 
+/**
+ * 个人中心“我的 -> 目录” Tab 页面，使用统一的 [BgmChipHorizontalPager] 胶囊标签切换创建与收藏目录。
+ *
+ * @param state 当前个人中心状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 fun ProfileIndexScreen(
     state: ProfileState,

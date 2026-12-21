@@ -243,7 +243,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
                 SnackbarHost(
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .padding(bottom = 56.dp)
+                        .padding(bottom = 92.dp)
                         .align(Alignment.BottomCenter),
                     hostState = popupTipState.state,
                     snackbar = { PopupTipContent(it) }

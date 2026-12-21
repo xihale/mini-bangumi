@@ -10,3 +10,15 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 expect fun SideEffectForStatusBar(darkTheme: Boolean)
+
+/**
+ * 局部覆盖当前页面的系统状态栏图标明暗，并在离开组合时恢复应用主题默认值。
+ *
+ * @param useLightIcons 为 `true` 时使用浅色（白色）状态栏图标，适用于深色背景区域。
+ * @param restoreUseLightIcons 离开页面时恢复的状态栏图标明暗。
+ */
+@Composable
+expect fun StatusBarIconAppearanceEffect(
+    useLightIcons: Boolean,
+    restoreUseLightIcons: Boolean,
+)

@@ -13,19 +13,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.collections.immutable.persistentListOf
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
+import top.xihale.bangumi.mini.core_resource.resources.topic_flag_hot
+import top.xihale.bangumi.mini.core_resource.resources.topic_flag_new
+import top.xihale.bangumi.mini.core_resource.resources.topic_flag_old
+import top.xihale.bangumi.mini.core_resource.resources.topic_flag_oldest
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.RakuenFlagType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
@@ -42,11 +47,11 @@ import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.component.text.HighlightedText
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import kotlinx.collections.immutable.persistentListOf
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 
 @Composable
 fun TopicPageItem(
@@ -84,7 +89,7 @@ fun TopicPageItem(
             val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
             Text(
                 text = updatedAgo,
-                style = MaterialTheme.typography.bodySmall.copy(
+                style = MaterialTheme.typography.bodySmall.tabularNums().copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
@@ -125,14 +130,15 @@ fun TopicPageItemHeadline(item: ComposeTopicDetail) {
         val param = LocalListTopicParam.current
         val keyword = param.search.keyword
 
+        val starGold = MaterialTheme.semanticColors.starGold
         val replyFontSize = MaterialTheme.typography.bodyMedium.fontSize
-        val headlineText = remember(title, item.replyCount, replyFontSize) {
+        val headlineText = remember(title, item.replyCount, replyFontSize, starGold) {
             buildAnnotatedString {
                 append(title)
                 if (item.replyCount > 0) {
                     withSpanStyle(
-                        color = StarColor,
-                        fontWeight = FontWeight.Normal,
+                        color = starGold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = replyFontSize
                     ) {
                         append(" (+${item.replyCount})")
@@ -143,20 +149,25 @@ fun TopicPageItemHeadline(item: ComposeTopicDetail) {
         HighlightedText(
             modifier = Modifier.fillMaxWidth(),
             text = headlineText,
+            style = MaterialTheme.typography.bodyLarge.tabularNums(),
             highlights = remember(keyword) { persistentListOf(keyword) },
-            highlightColor = Color.Green.copy(green = 0.8f)
+            highlightColor = MaterialTheme.colorScheme.primary
         )
 
         // 搜索的条目会填充
         if (item.summary.isNotBlank() && param.ui.showSummary) {
-            OutlinedCard(Modifier.fillMaxWidth()) {
+            ZenEditorialCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
                 HighlightedText(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
                     text = item.summary,
                     highlights = remember(keyword) { persistentListOf(keyword) },
-                    highlightColor = Color.Green.copy(green = 0.8f),
+                    highlightColor = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
@@ -269,62 +280,48 @@ private fun TopicPageItemOverline(
             }
         }
 
-        Text(
+        ZenStatusPill(
             text = stringResource(TopicType.string(item.topicType)),
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
-                .padding(vertical = 2.dp, horizontal = 4.dp),
-            style = MaterialTheme.typography.bodySmall.copy(
-                color = MaterialTheme.colorScheme.onPrimary
-            )
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
 
         TopicPageFlag(item)
     }
 }
 
+/**
+ * 渲染话题状态徽章胶囊（火热、旧贴、坟贴、新帖）。
+ *
+ * @param item 话题详情数据。
+ */
 @Composable
 private fun TopicPageFlag(item: ComposeTopicDetail) {
+    val semantic = MaterialTheme.semanticColors
     item.flags.forEach {
         when (it) {
-            RakuenFlagType.TYPE_HOT -> Text(
-                text = "🔥火热",
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.extraSmall)
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onError
-                )
+            RakuenFlagType.TYPE_HOT -> ZenStatusPill(
+                text = stringResource(Res.string.topic_flag_hot),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
 
-            RakuenFlagType.TYPE_OLD -> Text(
-                text = "旧贴",
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.extraSmall)
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.surface
-                )
+            RakuenFlagType.TYPE_OLD -> ZenStatusPill(
+                text = stringResource(Res.string.topic_flag_old),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            RakuenFlagType.TYPE_OLDEST -> Text(
-                text = "坟贴",
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.extraSmall)
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.surface
-                )
+            RakuenFlagType.TYPE_OLDEST -> ZenStatusPill(
+                text = stringResource(Res.string.topic_flag_oldest),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            RakuenFlagType.TYPE_NEW -> Text(
-                text = "新帖",
-                modifier = Modifier
-                    .background(Color.Green.copy(green = 0.8f), MaterialTheme.shapes.extraSmall)
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color.White
-                )
+            RakuenFlagType.TYPE_NEW -> ZenStatusPill(
+                text = stringResource(Res.string.topic_flag_new),
+                containerColor = semantic.airingContainer,
+                contentColor = semantic.airing,
             )
         }
     }

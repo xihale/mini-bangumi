@@ -13,6 +13,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
+import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
@@ -36,9 +37,14 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -58,6 +64,38 @@ class TrackingViewModel(
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<TrackingState, TrackingSideEffect, TrackingEvent.Action>() {
+
+    private val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var pendingCommit: PendingCommit? = null
+    private var activeOptimisticItem: ComposeHomeProgress? = null
+    private var pendingCommitJob: Job? = null
+    private var undoIdSeed: Long = 0L
+
+    private sealed class PendingCommit {
+        abstract val id: Long
+        abstract val subject: ComposeSubject
+        abstract val previousItem: ComposeHomeProgress
+        abstract val targetLabel: String
+        abstract val isVolume: Boolean
+
+        data class EpisodeBatch(
+            override val id: Long,
+            override val subject: ComposeSubject,
+            override val previousItem: ComposeHomeProgress,
+            val episodes: List<ComposeEpisode>,
+            override val targetLabel: String,
+            override val isVolume: Boolean = false,
+        ) : PendingCommit()
+
+        data class SubjectProgress(
+            override val id: Long,
+            override val subject: ComposeSubject,
+            override val previousItem: ComposeHomeProgress,
+            val param: CollectionSubjectProgressParam,
+            override val targetLabel: String,
+            override val isVolume: Boolean,
+        ) : PendingCommit()
+    }
 
     init {
         viewModelScope.launch {
@@ -89,6 +127,18 @@ class TrackingViewModel(
                 fromDialog = event.fromDialog,
             )
             is TrackingEvent.Action.OnUpdateSubjectProgress -> onUpdateSubjectProgress(event.subject, event.param)
+            is TrackingEvent.Action.OnScheduleEpisodeProgress -> onScheduleEpisodeProgress(
+                subject = event.subject,
+                episodes = event.episodes,
+                targetLabel = event.targetLabel,
+            )
+            is TrackingEvent.Action.OnScheduleSubjectProgress -> onScheduleSubjectProgress(
+                subject = event.subject,
+                param = event.param,
+                targetLabel = event.targetLabel,
+                isVolume = event.isVolume,
+            )
+            is TrackingEvent.Action.OnUndoPendingProgress -> onUndoPendingProgress(event.undoId)
             is TrackingEvent.Action.OnLoadSubjectTags -> onLoadSubjectTags(event.subjectId)
         }
     }
@@ -137,6 +187,7 @@ class TrackingViewModel(
         param: CollectionSubjectParam,
         fromDialog: Boolean = false,
     ) = intent {
+        flushPendingNow()
         if (fromDialog) {
             reduceData { state.copy(collectionLoading = LoadingState.Loading) }
         }
@@ -162,6 +213,7 @@ class TrackingViewModel(
     }
 
     private fun onUpdateSubjectProgress(subject: ComposeSubject, param: CollectionSubjectProgressParam) = intent {
+        flushPendingNow()
         withActionLoading {
             collectionRepository.submitUpdateSubjectProgress(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
@@ -178,6 +230,7 @@ class TrackingViewModel(
 
 
     private fun onUpdateEpisode(subject: ComposeSubject, episodes: List<ComposeEpisode>, type: Int) = intent {
+        flushPendingNow()
         withActionLoading {
             collectionRepository.submitUpdateUserEpisode(subject.id, episodes, type)
                 .mapCatching { queryTrackingData().getOrThrow() }
@@ -189,6 +242,317 @@ class TrackingViewModel(
             personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
             personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
         }
+    }
+
+    /**
+     * 乐观更新剧集进度并启动延迟提交计时器；同条目连续操作会合并至同一次撤销窗口。
+     */
+    private fun onScheduleEpisodeProgress(
+        subject: ComposeSubject,
+        episodes: List<ComposeEpisode>,
+        targetLabel: String,
+    ) = intent {
+        if (episodes.isEmpty()) return@intent
+        val currentItem = findProgressItem(state.data, subject.id) ?: return@intent
+        val existing = pendingCommit
+
+        val newCommit: PendingCommit.EpisodeBatch
+        val nextId = ++undoIdSeed
+        if (existing is PendingCommit.EpisodeBatch && existing.subject.id == subject.id) {
+            pendingCommitJob?.cancel()
+            val mergedEps = (existing.episodes + episodes)
+                .distinctBy { it.id }
+                .sortedBy { it.sortOrder }
+            newCommit = existing.copy(
+                id = nextId,
+                episodes = mergedEps,
+                targetLabel = targetLabel,
+            )
+        } else {
+            flushPendingNow()
+            newCommit = PendingCommit.EpisodeBatch(
+                id = nextId,
+                subject = subject,
+                previousItem = currentItem,
+                episodes = episodes.sortedBy { it.sortOrder },
+                targetLabel = targetLabel,
+            )
+        }
+
+        val optimisticItem = applyEpisodeOptimistic(newCommit.previousItem, newCommit.episodes)
+        pendingCommit = newCommit
+        activeOptimisticItem = optimisticItem
+        reduceData(forceRefresh = true) {
+            state.replaceItem(subject.id, optimisticItem).copy(
+                pendingUndo = ComposePendingProgressUndo(
+                    id = newCommit.id,
+                    subjectId = subject.id,
+                    targetLabel = newCommit.targetLabel,
+                    isVolume = false,
+                ),
+            )
+        }
+        startPendingCommitTimer(newCommit.id)
+    }
+
+    /**
+     * 乐观更新书籍章节或卷数进度并启动延迟提交计时器；同条目同维度连续操作会合并。
+     */
+    private fun onScheduleSubjectProgress(
+        subject: ComposeSubject,
+        param: CollectionSubjectProgressParam,
+        targetLabel: String,
+        isVolume: Boolean,
+    ) = intent {
+        val currentItem = findProgressItem(state.data, subject.id) ?: return@intent
+        val existing = pendingCommit
+
+        val newCommit: PendingCommit.SubjectProgress
+        val nextId = ++undoIdSeed
+        if (existing is PendingCommit.SubjectProgress &&
+            existing.subject.id == subject.id &&
+            existing.isVolume == isVolume
+        ) {
+            pendingCommitJob?.cancel()
+            newCommit = existing.copy(
+                id = nextId,
+                param = param,
+                targetLabel = targetLabel,
+            )
+        } else {
+            flushPendingNow()
+            newCommit = PendingCommit.SubjectProgress(
+                id = nextId,
+                subject = subject,
+                previousItem = currentItem,
+                param = param,
+                targetLabel = targetLabel,
+                isVolume = isVolume,
+            )
+        }
+
+        val optimisticItem = applySubjectProgressOptimistic(newCommit.previousItem, newCommit.param)
+        pendingCommit = newCommit
+        activeOptimisticItem = optimisticItem
+        reduceData(forceRefresh = true) {
+            state.replaceItem(subject.id, optimisticItem).copy(
+                pendingUndo = ComposePendingProgressUndo(
+                    id = newCommit.id,
+                    subjectId = subject.id,
+                    targetLabel = newCommit.targetLabel,
+                    isVolume = isVolume,
+                ),
+            )
+        }
+        startPendingCommitTimer(newCommit.id)
+    }
+
+    /**
+     * 取消尚未提交的进度变更并恢复至操作前快照，不触发任何网络请求。
+     */
+    private fun onUndoPendingProgress(undoId: Long) = intent {
+        val commit = pendingCommit ?: return@intent
+        if (commit.id != undoId) return@intent
+        pendingCommitJob?.cancel()
+        pendingCommitJob = null
+        pendingCommit = null
+        activeOptimisticItem = null
+        reduceData(forceRefresh = true) {
+            state.replaceItem(commit.subject.id, commit.previousItem).copy(
+                pendingUndo = null,
+            )
+        }
+    }
+
+    private fun startPendingCommitTimer(commitId: Long) {
+        pendingCommitJob?.cancel()
+        pendingCommitJob = viewModelScope.launch {
+            delay(ComposePendingProgressUndo.UNDO_TIMEOUT_MS)
+            commitPendingById(commitId)
+        }
+    }
+
+    private fun flushPendingNow() {
+        val commit = pendingCommit ?: return
+        pendingCommitJob?.cancel()
+        pendingCommitJob = null
+        pendingCommit = null
+        activeOptimisticItem = null
+        executeCommitAsync(commit)
+    }
+
+    private fun commitPendingById(commitId: Long) {
+        val commit = pendingCommit ?: return
+        if (commit.id != commitId) return
+        pendingCommitJob = null
+        pendingCommit = null
+        activeOptimisticItem = null
+        intent {
+            reduceData {
+                if (state.pendingUndo?.id == commitId) state.copy(pendingUndo = null) else state
+            }
+        }
+        executeCommitAsync(commit)
+    }
+
+    private fun executeCommitAsync(commit: PendingCommit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = when (commit) {
+                is PendingCommit.EpisodeBatch -> collectionRepository.submitUpdateUserEpisode(
+                    subjectId = commit.subject.id,
+                    episodes = commit.episodes,
+                    type = CollectionEpisodeType.DONE,
+                )
+                is PendingCommit.SubjectProgress -> collectionRepository.submitUpdateSubjectProgress(
+                    subjectId = commit.subject.id,
+                    update = commit.param,
+                )
+            }
+            result.onFailure { error ->
+                intent {
+                    // 仅当当前没有针对该条目的新待提交操作时才回滚至旧快照
+                    if (pendingCommit?.subject?.id != commit.subject.id) {
+                        reduceData(forceRefresh = true) {
+                            state.replaceItem(commit.subject.id, commit.previousItem)
+                        }
+                    }
+                    postToast { error.errMsg }
+                }
+            }.onSuccess {
+                val refreshed = queryTrackingData()
+                refreshed.onSuccess { data ->
+                    intent {
+                        updateTrackingState(data)
+                        val updatedSubject = findUpdatedSubject(data, commit.subject)
+                            ?: if (commit is PendingCommit.SubjectProgress) {
+                                commit.subject.copy(interest = commit.subject.interest.updateFrom(commit.param))
+                            } else {
+                                commit.subject
+                            }
+                        personalStateStore.emitSubjectUpdated(commit.subject.id, updatedSubject, isMutation = true)
+                        personalStateStore.emitUpdateTrackingSuccess(commit.subject.id, source = TRACKING_EVENT_SOURCE)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        val pending = pendingCommit
+        pendingCommit = null
+        pendingCommitJob?.cancel()
+        pendingCommitJob = null
+        activeOptimisticItem = null
+        if (pending != null) {
+            val repo = collectionRepository
+            val scope = flushScope
+            scope.launch {
+                try {
+                    when (pending) {
+                        is PendingCommit.EpisodeBatch -> repo.submitUpdateUserEpisode(
+                            subjectId = pending.subject.id,
+                            episodes = pending.episodes,
+                            type = CollectionEpisodeType.DONE,
+                        )
+                        is PendingCommit.SubjectProgress -> repo.submitUpdateSubjectProgress(
+                            subjectId = pending.subject.id,
+                            update = pending.param,
+                        )
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        } else {
+            flushScope.cancel()
+        }
+        super.onCleared()
+    }
+
+    private fun findProgressItem(state: TrackingState, subjectId: Long): ComposeHomeProgress? {
+        return state.progressAnime.firstOrNull { it.subject.id == subjectId }
+            ?: state.progressBook.firstOrNull { it.subject.id == subjectId }
+            ?: state.progressReal.firstOrNull { it.subject.id == subjectId }
+    }
+
+    private fun TrackingState.replaceItem(
+        subjectId: Long,
+        replacement: ComposeHomeProgress,
+    ): TrackingState = copy(
+        progressAnime = progressAnime.replaceById(subjectId, replacement),
+        progressBook = progressBook.replaceById(subjectId, replacement),
+        progressReal = progressReal.replaceById(subjectId, replacement),
+    )
+
+    private fun ImmutableList<ComposeHomeProgress>.replaceById(
+        subjectId: Long,
+        replacement: ComposeHomeProgress,
+    ): ImmutableList<ComposeHomeProgress> {
+        val index = indexOfFirst { it.subject.id == subjectId }
+        if (index < 0) return this
+        return toMutableList().apply { set(index, replacement) }.toImmutableList()
+    }
+
+    private fun applyEpisodeOptimistic(
+        baseItem: ComposeHomeProgress,
+        episodes: List<ComposeEpisode>,
+    ): ComposeHomeProgress {
+        val episodeIds = episodes.mapTo(HashSet(episodes.size)) { it.id }
+        val updatedEps = baseItem.eps.map { ep ->
+            if (ep.id in episodeIds) {
+                ep.copy(collection = ep.collection.copy(status = CollectionEpisodeType.DONE))
+            } else {
+                ep
+            }
+        }.toImmutableList()
+        val hasMainEps = updatedEps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+        val mainEps = if (hasMainEps) {
+            updatedEps.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+        } else {
+            updatedEps
+        }
+        val watchedCount = if (hasMainEps) {
+            mainEps.count { it.collection.status == CollectionEpisodeType.DONE }
+        } else {
+            val newlyDoneCount = baseItem.eps.count {
+                it.id in episodeIds && it.collection.status != CollectionEpisodeType.DONE
+            }
+            val raw = baseItem.interest.epStatus + newlyDoneCount
+            if (baseItem.subject.eps > 0) raw.coerceAtMost(baseItem.subject.eps) else raw
+        }
+        val nextUnwatched = mainEps.firstOrNull { it.collection.status != CollectionEpisodeType.DONE }
+            ?: ComposeEpisode.Empty
+        val newPercent = if (baseItem.subject.eps > 0) {
+            (watchedCount.toDouble() / baseItem.subject.eps).coerceIn(0.0, 1.0)
+        } else {
+            baseItem.percent
+        }
+        return baseItem.copy(
+            interest = baseItem.interest.copy(epStatus = watchedCount),
+            percent = newPercent,
+            lastUnwatchedEp = nextUnwatched,
+            eps = updatedEps,
+        )
+    }
+
+    private fun applySubjectProgressOptimistic(
+        baseItem: ComposeHomeProgress,
+        param: CollectionSubjectProgressParam,
+    ): ComposeHomeProgress {
+        val newEpStatus = param.epStatus ?: baseItem.interest.epStatus
+        val newVolStatus = param.volStatus ?: baseItem.interest.volStatus
+        val newPercent = if (baseItem.subject.eps > 0) {
+            (newEpStatus.toDouble() / baseItem.subject.eps).coerceIn(0.0, 1.0)
+        } else {
+            baseItem.percent
+        }
+        return baseItem.copy(
+            interest = baseItem.interest.copy(
+                epStatus = newEpStatus,
+                volStatus = newVolStatus,
+            ),
+            percent = newPercent,
+        )
     }
 
     private fun findUpdatedSubject(
@@ -212,11 +576,22 @@ class TrackingViewModel(
     private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.updateTrackingState(
         data: Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>,
     ) {
+        val activePending = pendingCommit
+        val optimistic = activeOptimisticItem
+        val overlaid = if (activePending != null && optimistic != null) {
+            Triple(
+                data.first.replaceById(activePending.subject.id, optimistic),
+                data.second.replaceById(activePending.subject.id, optimistic),
+                data.third.replaceById(activePending.subject.id, optimistic),
+            )
+        } else {
+            data
+        }
         reduceData(forceRefresh = true) {
             // 对每一类数据进行稳定排序，保证条目位置不会因状态更新而乱跳
-            val (anime, animeOrder) = data.first.stableSort(state.animeOrder)
-            val (book, bookOrder) = data.second.stableSort(state.bookOrder)
-            val (real, realOrder) = data.third.stableSort(state.realOrder)
+            val (anime, animeOrder) = overlaid.first.stableSort(state.animeOrder)
+            val (book, bookOrder) = overlaid.second.stableSort(state.bookOrder)
+            val (real, realOrder) = overlaid.third.stableSort(state.realOrder)
 
             state.copy(
                 progressAnime = anime,

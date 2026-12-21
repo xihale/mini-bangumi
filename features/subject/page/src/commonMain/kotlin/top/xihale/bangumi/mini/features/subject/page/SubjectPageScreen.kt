@@ -40,6 +40,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBou
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
@@ -183,7 +184,12 @@ private fun SubjectPageScreenContent(
                 },
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
-                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                contentPadding = PaddingValues(
+                    start = ContentMargin,
+                    end = ContentMargin,
+                    top = ContentMarginHalf,
+                    bottom = zenContentBottomPadding(),
+                ),
                 key = { item, index ->
                     if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
                 },
@@ -237,7 +243,12 @@ private fun SubjectPageScreenContent(
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                contentPadding = PaddingValues(
+                    start = ContentMargin,
+                    end = ContentMargin,
+                    top = ContentMarginHalf,
+                    bottom = zenContentBottomPadding(),
+                ),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 key = { item, index ->
                     if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
@@ -288,6 +299,7 @@ private fun SubjectPageScreenContent(
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
                 key = { item, index ->
                     if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
                 },

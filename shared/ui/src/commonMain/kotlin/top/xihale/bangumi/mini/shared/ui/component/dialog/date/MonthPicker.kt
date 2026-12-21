@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,19 +25,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_all
+import top.xihale.bangumi.mini.core_resource.resources.global_cancel
+import top.xihale.bangumi.mini.core_resource.resources.global_confirm
+import top.xihale.bangumi.mini.core_resource.resources.month_picker_month_fmt
+import top.xihale.bangumi.mini.core_resource.resources.month_picker_title
+import top.xihale.bangumi.mini.core_resource.resources.month_picker_year_fmt
 import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
-import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 
 @Composable
 fun <T> WheelPicker(
@@ -116,7 +125,16 @@ fun <T> WheelPicker(
                     Text(
                         text = onItemLabel(item),
                         textAlign = TextAlign.Center,
-                        style = if (index == centeredFirstVisibleItemIndex) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+                        color = if (index == centeredFirstVisibleItemIndex) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        style = if (index == centeredFirstVisibleItemIndex) {
+                            MaterialTheme.typography.titleMedium.tabularNums().copy(fontWeight = FontWeight.SemiBold)
+                        } else {
+                            MaterialTheme.typography.bodyMedium.tabularNums()
+                        },
                     )
                 }
             }
@@ -129,17 +147,28 @@ fun <T> WheelPicker(
             }
         }
 
-        // 中心高亮条（可按需要自定义样式）
+        // 中心高亮条
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
                 .height(itemHeight)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
         )
     }
 }
 
+/**
+ * 年月滚轮选择弹窗，统一使用 `strings.xml` 文案、等宽数字与胶囊按钮。
+ *
+ * @param dialogState 弹窗显示状态。
+ * @param currentMonth 初始月份（0 表示全部）。
+ * @param currentYear 初始年份（0 表示全部）。
+ * @param onConfirm 确认选择回调，参数依次为年份与月份。
+ * @param wheelHeight 滚轮总高度。
+ * @param wheelVisibleCount 滚轮可见行数（需为奇数）。
+ */
 @Composable
 fun MonthPicker(
     dialogState: AlertDialogState,
@@ -163,8 +192,9 @@ fun MonthPicker(
         state = dialogState,
         title = {
             Text(
-                modifier = Modifier.padding(vertical = 12.dp),
-                text = "选择日期"
+                modifier = Modifier.padding(vertical = 8.dp),
+                text = stringResource(Res.string.month_picker_title),
+                style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
@@ -182,7 +212,10 @@ fun MonthPicker(
                     onItemSelected = { year = it },
                     visibleCount = wheelVisibleCount,
                     itemHeight = wheelHeight / wheelVisibleCount,
-                    onItemLabel = { if (it == 0) stringResource(Res.string.global_all) else "${it}年" }
+                    onItemLabel = {
+                        if (it == 0) stringResource(Res.string.global_all)
+                        else stringResource(Res.string.month_picker_year_fmt, it)
+                    }
                 )
 
                 WheelPicker(
@@ -192,30 +225,34 @@ fun MonthPicker(
                     onItemSelected = { month = it },
                     visibleCount = wheelVisibleCount,
                     itemHeight = wheelHeight / wheelVisibleCount,
-                    onItemLabel = { if (it == 0) stringResource(Res.string.global_all) else "${it}月" }
+                    onItemLabel = {
+                        if (it == 0) stringResource(Res.string.global_all)
+                        else stringResource(Res.string.month_picker_month_fmt, it)
+                    }
                 )
             }
         },
         cancel = {
             TextButton(
+                shape = MaterialTheme.shapes.small,
                 onClick = {
-                    // reset
                     month = currentMonth
                     year = currentYear
                     dialogState.dismiss()
                 }
             ) {
-                Text(text = "取消")
+                Text(text = stringResource(Res.string.global_cancel))
             }
         },
         confirm = {
-            TextButton(
+            Button(
+                shape = MaterialTheme.shapes.small,
                 onClick = {
                     onConfirm(year, month)
                     dialogState.dismiss()
                 }
             ) {
-                Text(text = "确定")
+                Text(text = stringResource(Res.string.global_confirm))
             }
         }
     )

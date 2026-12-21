@@ -32,7 +32,7 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_star
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_star_border
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_star_half
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import org.jetbrains.compose.resources.vectorResource
 import kotlin.math.roundToInt
 
@@ -51,7 +51,7 @@ private data class HalfCutoutShape(private val ratio: Float) : Shape {
 fun RatingBar(
     @FloatRange(from = 0.0, to = 10.0) value: Double,
     modifier: Modifier = Modifier,
-    activeColor: Color = Color(0xFFFFAA00),
+    activeColor: Color = MaterialTheme.semanticColors.starGold,
     inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
     starSize: Dp = 24.dp,
 ) {
@@ -155,7 +155,7 @@ fun RatingSeekBar(
                     .size(starSize)
                     .clip(CircleShape)
                     .clickable { onRatingChanged(i * 2) },
-                tint = StarColor
+                tint = MaterialTheme.semanticColors.starGold
             )
         }
     }

@@ -4,13 +4,17 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -23,11 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +66,7 @@ import top.xihale.bangumi.mini.core_resource.resources.type_score_unset
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.appendText
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
@@ -227,9 +229,8 @@ fun SubjectCollectionDialogContent(
         BmgTextField(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             value = tagInput,
             singleLine = true,
             onValueChange = { tagInput = it },
@@ -253,7 +254,7 @@ fun SubjectCollectionDialogContent(
                     }
                 },
                 text = stringResource(Res.string.subject_tag_normal),
-                color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (tagPanelIndex == 0) FontWeight.Medium else FontWeight.Normal,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -271,7 +272,7 @@ fun SubjectCollectionDialogContent(
                     }
                 },
                 text = stringResource(Res.string.subject_tag_mine),
-                color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (tagPanelIndex == 1) FontWeight.Medium else FontWeight.Normal,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -331,9 +332,8 @@ fun SubjectCollectionDialogContent(
         BmgTextField(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             value = commentInput,
             maxLines = 4,
             minLines = 4,
@@ -345,26 +345,14 @@ fun SubjectCollectionDialogContent(
         )
 
         val haptic = LocalHapticFeedback.current
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            CollectionTypeOptions.forEachIndexed { index, t ->
-                SegmentedButton(
-                    selected = type == t,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        type = t
-                    },
-                    icon = {},
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    shape = SegmentedButtonDefaults.itemShape(index, CollectionTypeOptions.size, baseShape = MaterialTheme.shapes.small),
-                    label = {
-                        Text(text = CollectionType.string(subject.type, t))
-                    }
-                )
-            }
-        }
+        CollectionStatusSegmentedBar(
+            subjectType = subject.type,
+            selectedType = type,
+            onSelect = { selected ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                type = selected
+            },
+        )
 
         Row(
             Modifier
@@ -372,8 +360,10 @@ fun SubjectCollectionDialogContent(
                 .padding(bottom = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
+            FilledTonalButton(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp),
                 shape = MaterialTheme.shapes.small,
                 onClick = { private = !private }
             ) {
@@ -384,8 +374,10 @@ fun SubjectCollectionDialogContent(
                 }
             }
             Button(
-                modifier = Modifier.weight(2f),
-                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .weight(2f)
+                    .heightIn(min = 44.dp),
+                shape = MaterialTheme.shapes.medium,
                 enabled = loadState != LoadingState.Loading && type != CollectionType.UNKNOWN,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -426,6 +418,71 @@ fun SubjectCollectionDialogContent(
     }
 }
 
+
+/**
+ * 条目收藏状态五段连体选择器（想看 | 看过 | 在看 | 搁置 | 抛弃）。
+ *
+ * @param subjectType 条目类型，用于解析状态文案
+ * @param selectedType 当前选中的收藏状态
+ * @param onSelect 选中某个收藏状态时的回调
+ * @param modifier 外部修饰符
+ */
+@Composable
+private fun CollectionStatusSegmentedBar(
+    @SubjectType subjectType: Int,
+    @CollectionType selectedType: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(MaterialTheme.shapes.small)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CollectionTypeOptions.forEachIndexed { index, option ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+
+            val selected = selectedType == option
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                        } else {
+                            Color.Transparent
+                        },
+                    )
+                    .clickable { onSelect(option) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = CollectionType.string(subjectType, option),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 @Preview(widthDp = 320, heightDp = 842)
 @Composable

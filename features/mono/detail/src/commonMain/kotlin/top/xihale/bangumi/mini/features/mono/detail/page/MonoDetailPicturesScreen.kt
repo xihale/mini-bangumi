@@ -5,12 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,8 +34,10 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalStaggeredGrid
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -53,6 +55,14 @@ fun MonoDetailPicturesScreen(
     StateLazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(180.dp),
         pagingItems = imageItems,
+        contentPadding = PaddingValues(
+            start = ContentMarginHalf,
+            end = ContentMarginHalf,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
+        verticalItemSpacing = ContentMarginHalf,
+        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, _ -> item.id },
         contentType = { "GalleryItem" },
         loadLayout = { MonoPicturesSkeletonGrid() },
@@ -75,7 +85,12 @@ private fun MonoDetailPictureItem(
     item: ComposeGallery,
     onClick: () -> Unit,
 ) {
-    Box(modifier = Modifier.clickable(onClick = onClick).then(modifier)) {
+    Box(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .then(modifier),
+    ) {
         StateImage(
             modifier = Modifier
                 .matchParentSize()
@@ -87,12 +102,12 @@ private fun MonoDetailPictureItem(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(ContentMarginHalf)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color.Black.copy(0.5f))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(Color.Black.copy(0.55f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
             color = Color.White,
             text = item.count.formatShort(1),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall.tabularNums()
         )
         Text(
             modifier = Modifier
@@ -100,7 +115,7 @@ private fun MonoDetailPictureItem(
                 .fillMaxWidth()
                 .background(BrushVerticalTransparentToHalfBlack)
                 .padding(ContentMarginHalf),
-            style = MaterialTheme.typography.bodySmall.copy(
+            style = MaterialTheme.typography.bodySmall.tabularNums().copy(
                 shadow = Shadow(
                     color = if (item.uiColor != Color.Unspecified) item.uiColor else Color.White,
                     offset = Offset(2f, 2f),

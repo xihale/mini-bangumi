@@ -55,10 +55,10 @@ data class ComposeTimelineProgress(
                         listener = { onSubjectClickListener(batch.subject) }
                     )
                     if (batch.volsUpdate > 0) {
-                        append(" ${batch.volsUpdate} of ${batch.volsTotal} 卷")
+                        append(" ${batch.volsUpdate}/${batch.volsTotal} 卷")
                     }
                     if (batch.epsUpdate > 0) {
-                        append(" ${batch.epsUpdate} of ${batch.epsTotal} 话")
+                        append(" ${batch.epsUpdate}/${batch.epsTotal} 话")
                     }
                 }
 

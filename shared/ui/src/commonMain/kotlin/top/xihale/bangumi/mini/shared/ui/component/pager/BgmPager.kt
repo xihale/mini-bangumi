@@ -1,15 +1,20 @@
 package top.xihale.bangumi.mini.shared.ui.component.pager
 
 import androidx.annotation.FloatRange
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,23 +22,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -42,18 +46,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalScrollUpState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpPagerState
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.BgmPillShape
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.MinTabWidth
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
@@ -73,6 +76,123 @@ fun rememberPagerState(
     return pagerState
 }
 
+/**
+ * 统一的编辑风下划线标签条，使用纯文字与居中短圆角 `3.5dp` 主题色指示条，
+ * 避免胶囊堆积与多余分隔线并自动滚动至选中项。函数签名保持兼容。
+ *
+ * @param tabs 标签列表。
+ * @param selectedIndex 当前选中索引。
+ * @param onTabClick 点击标签回调。
+ * @param modifier 外部修饰符。
+ * @param listState 横向滚动状态。
+ * @param horizontalPadding 左右边缘留白，默认 [ContentMargin]。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun <Key : Any> ZenPillTabBar(
+    tabs: SerializeList<ComposeTextTab<Key>>,
+    selectedIndex: Int,
+    onTabClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    horizontalPadding: Dp = ContentMargin,
+) {
+    LaunchedEffect(selectedIndex, tabs.size) {
+        if (selectedIndex in tabs.indices) {
+            listState.animateScrollToItem(selectedIndex)
+        }
+    }
+
+    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            itemsIndexed(
+                items = tabs,
+                key = { _, tab -> tab.type },
+                contentType = { _, _ -> "zen_editorial_tab" },
+            ) { index, tab ->
+                val text = tab.displayText()
+                val selected = index == selectedIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = effectsSpec,
+                    label = "ZenTabTextColor",
+                )
+                val indicatorColor by animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = effectsSpec,
+                    label = "ZenTabIndicatorColor",
+                )
+
+                Column(
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .clickable { onTabClick(index) }
+                        .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp)
+                        .semantics { contentDescription = text },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                        color = textColor,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(30.dp)
+                            .height(3.5.dp)
+                            .clip(BgmPillShape)
+                            .background(indicatorColor),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 带编辑风下划线标签栏的水平分页容器，兼容原有参数签名并统一全应用标签栏样式。
+ *
+ * @param tabs 标签列表。
+ * @param modifier 外部修饰符。
+ * @param initialPage 初始页索引。
+ * @param userScrollEnabled 是否允许手势左右滑动切换。
+ * @param edgePadding 水平边缘留白（传入 `0.dp` 时默认使用 [ContentMargin]）。
+ * @param beyondViewportPageCount 预加载页数。
+ * @param style 兼容保留的文字样式参数。
+ * @param key 页面唯一键生成器。
+ * @param onTabSelected 点击切换标签回调。
+ * @param pagerState 分页状态。
+ * @param minTabWidth 兼容保留的最小标签宽度参数。
+ * @param collapseTabBar 标签栏是否随滚动收起。
+ * @param divider 可选底部分隔线插槽，默认无边框留白。
+ * @param pageContent 分页内容构建器。
+ */
 @Composable
 fun <Key : Any> BgmTabHorizontalPager(
     tabs: SerializeList<ComposeTextTab<Key>>,
@@ -90,7 +210,7 @@ fun <Key : Any> BgmTabHorizontalPager(
     ),
     minTabWidth: Dp = MinTabWidth,
     collapseTabBar: Boolean = false,
-    divider: @Composable () -> Unit = @Composable { BgmHorizontalDivider() },
+    divider: @Composable () -> Unit = {},
     pageContent: @Composable (page: Int) -> Unit,
 ) {
     if (tabs.isEmpty()) return
@@ -98,6 +218,7 @@ fun <Key : Any> BgmTabHorizontalPager(
     val scope = rememberCoroutineScope()
     val currentPage = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
     val scrollUpPagerState = rememberScrollUpPagerState(tabs.size, currentPage)
+    val tabListState = rememberLazyListState()
     var inputType by remember { mutableStateOf(PointerType.Touch) }
 
     if (collapseTabBar) {
@@ -109,111 +230,26 @@ fun <Key : Any> BgmTabHorizontalPager(
 
     Column(modifier = modifier.fillMaxSize()) {
         if (tabs.size > 1) {
+            val resolvedEdgePadding = if (edgePadding > 0.dp) edgePadding else ContentMargin
             val tabRowContent: @Composable () -> Unit = {
-                SecondaryScrollableTabRow(
-                modifier = Modifier.fillMaxWidth(),
-                selectedTabIndex = currentPage,
-                edgePadding = edgePadding,
-                divider = {},
-                minTabWidth = minTabWidth,
-                indicator = {
-                    val indicatorHeight = 4.dp
-                    val currentPage by remember { derivedStateOf { pagerState.currentPage } }
-                    val fraction by remember { derivedStateOf { pagerState.currentPageOffsetFraction } }
-
-                    Box(
-                        Modifier
-                            .tabIndicatorLayout { measurable, constraints, tabPositions ->
-                                if (tabPositions.isEmpty()) {
-                                    return@tabIndicatorLayout layout(0, 0) {}
-                                }
-
-                                val currentTab = tabPositions.getOrNull(currentPage)
-                                    ?: return@tabIndicatorLayout layout(0, 0) {}
-                                val nextTab = tabPositions.getOrNull(currentPage + 1)
-                                val preTab = tabPositions.getOrNull(currentPage - 1)
-
-                                val targetWidth = when {
-                                    fraction > 0 -> lerp(
-                                        currentTab.contentWidth,
-                                        requireNotNull(nextTab).contentWidth,
-                                        fraction
-                                    )
-
-                                    fraction < 0 -> lerp(
-                                        requireNotNull(preTab).contentWidth,
-                                        currentTab.contentWidth,
-                                        1 + fraction
-                                    )
-
-                                    else -> currentTab.contentWidth
-                                }
-
-                                // === 偏移平滑过渡计算 (关键!) ===
-                                val targetOffset = if (nextTab != null) {
-                                    lerp(currentTab.left, nextTab.left, fraction)
-                                } else if (preTab != null) {
-                                    lerp(preTab.left, currentTab.left, 1 + fraction)
-                                } else {
-                                    currentTab.left
-                                }
-
-                                // 测量指示器 Box
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = targetWidth.roundToPx(),
-                                        maxWidth = targetWidth.roundToPx(),
-                                    )
-                                )
-
-                                // 布局并放置指示器
-                                layout(targetWidth.roundToPx(), indicatorHeight.roundToPx()) {
-                                    placeable.placeRelative(targetOffset.roundToPx(), 0)
-                                }
+                ZenPillTabBar(
+                    tabs = tabs,
+                    selectedIndex = currentPage,
+                    listState = tabListState,
+                    horizontalPadding = resolvedEdgePadding,
+                    onTabClick = { index ->
+                        scope.launch {
+                            if (index != currentPage) {
+                                onTabSelected(index)
                             }
-                            .fillMaxWidth()
-                            .height(indicatorHeight)
-                            .background(
-                                MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                            )
-                    )
-                },
-                tabs = {
-                    val selectedTextStyle = remember(style) { style.copy(fontWeight = FontWeight.SemiBold) }
-                    val unselectedTextStyle = remember(style) { style.copy(fontWeight = FontWeight.Medium) }
-                    tabs.forEachIndexed { index, tab ->
-                        val text = tab.displayText()
-                        val selected = currentPage == index
-                        Tab(
-                            modifier = Modifier.semantics { contentDescription = text },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selected = selected,
-                            onClick = {
-                                scope.launch {
-                                    // callback
-                                    if (index != currentPage) {
-                                        onTabSelected(index)
-                                    }
-
-                                    // Only use smooth animation when switching between two adjacent pages, otherwise select directly
-                                    if (abs(currentPage - index) > 1) {
-                                        pagerState.scrollToPage(index)
-                                    } else {
-                                        pagerState.animateScrollToPage(index)
-                                    }
-                                }
-                            },
-                            text = {
-                                Text(
-                                    text = text,
-                                    style = if (selected) selectedTextStyle else unselectedTextStyle,
-                                )
+                            if (abs(currentPage - index) > 1) {
+                                pagerState.scrollToPage(index)
+                            } else {
+                                pagerState.animateScrollToPage(index)
                             }
-                        )
-                    }
-                }
-            )
+                        }
+                    },
+                )
             }
             if (collapseTabBar) {
                 ZenCollapsibleHeader(preserveStatusBarInset = false) {
@@ -299,28 +335,17 @@ fun <Key : Any> BgmChipHorizontalPager(
     val scrollUpPagerState = rememberScrollUpPagerState(tabs.size, currentPage)
 
     Column(modifier = modifier) {
-        if (tabs.size > 1) LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = ContentMarginHalf, horizontal = 12.dp),
-            state = listState,
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
-        ) {
-            itemsIndexed(
-                items = tabs,
-                key = { _, tab -> tab.type },
-                contentType = { _, _ -> "chip_tab" },
-            ) { index, tab ->
-                FilterChip(
-                    selected = index == currentPage,
-                    label = { Text(text = tab.displayText()) },
-                    onClick = {
-                        onTabSelected(index)
-                        scope.launch { pagerState.scrollToPage(index) }
-                    }
-                )
-            }
+        if (tabs.size > 1) {
+            ZenPillTabBar(
+                tabs = tabs,
+                selectedIndex = currentPage,
+                listState = listState,
+                horizontalPadding = ContentMargin,
+                onTabClick = { index ->
+                    onTabSelected(index)
+                    scope.launch { pagerState.scrollToPage(index) }
+                },
+            )
         }
 
         if (extra != null) extra()

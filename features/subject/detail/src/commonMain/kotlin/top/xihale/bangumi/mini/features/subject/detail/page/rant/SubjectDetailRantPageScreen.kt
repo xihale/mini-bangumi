@@ -1,8 +1,10 @@
 package top.xihale.bangumi.mini.features.subject.detail.page.rant
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,12 +22,16 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeRe
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import kotlinx.coroutines.flow.flowOf
 
 private const val ItemCommentItem = "KeyCommentTip"
@@ -78,6 +84,13 @@ fun SubjectDetailRantPageScreen(
         pagingItems = commentPagingItems,
         state = rememberScrollUpLazyListState(),
         userScrollEnabled = true,
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, _ -> item.id },
         contentType = { _ -> ItemCommentItem },
         loadLayout = { SubjectDetailRantSkeleton() },
@@ -89,16 +102,20 @@ fun SubjectDetailRantPageScreen(
             val onClickReaction = remember(displayItem.id, displayItem.reactions, onActionEvent) {
                 { reaction: ComposeReaction -> onActionEvent(SubjectDetailRantEvent.OnReactionClick(displayItem, reaction)) }
             }
-            CommentReplyItem(
+            ZenEditorialCard(
                 modifier = Modifier.fillMaxWidth(),
-                item = displayItem,
-                level = 0,
-                isLikeable = true,
-                onClickUser = onClickUser,
-                onClickReport = onClickReport,
-                onClickReaction = onClickReaction,
-            )
-            HorizontalDivider(thickness = 0.5.dp)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                CommentReplyItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    item = displayItem,
+                    level = 0,
+                    isLikeable = true,
+                    onClickUser = onClickUser,
+                    onClickReport = onClickReport,
+                    onClickReaction = onClickReaction,
+                )
+            }
         }
     )
 }
@@ -110,7 +127,7 @@ fun SubjectDetailRantPageScreen(
 private fun SubjectDetailRantSkeleton() {
     SkeletonList(
         count = 8,
-        showDivider = true,
+        showDivider = false,
         showMedia = true,
         mediaSize = 40.dp,
         lineCount = 3,

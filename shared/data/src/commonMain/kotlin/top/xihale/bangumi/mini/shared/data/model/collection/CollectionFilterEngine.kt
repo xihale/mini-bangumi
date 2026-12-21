@@ -295,6 +295,11 @@ object CollectionFilterEngine {
         query.year?.let { targetYear ->
             if (airYear != targetYear) return false
         }
+        if (query.yearStart != null || query.yearEnd != null) {
+            if (airYear <= 0) return false
+            query.yearStart?.let { start -> if (airYear < start) return false }
+            query.yearEnd?.let { end -> if (airYear > end) return false }
+        }
         query.decade?.let { targetDecade ->
             val base = (targetDecade / 10) * 10
             if (airYear !in base..(base + 9)) return false

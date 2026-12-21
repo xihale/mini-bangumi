@@ -37,4 +37,30 @@ data class TrackingState(
     val editingSubjectId: Long = 0L,
     val editingCommonTags: SerializeList<ComposeTag> = persistentListOf(),
     val editingMyTags: SerializeList<ComposeTag> = persistentListOf(),
+    /**
+     * 当前等待延迟提交的进度更新撤销提示信息；为空时不展示撤销条。
+     */
+    val pendingUndo: ComposePendingProgressUndo? = null,
 )
+
+/**
+ * 追番进度延迟提交时的撤销提示数据模型。
+ *
+ * @param id 本次待提交操作的唯一标识，用于匹配撤销与重置倒计时动画。
+ * @param subjectId 对应条目 ID。
+ * @param targetLabel 目标话数或卷数展示文本（如 `"8"`）。
+ * @param isVolume 是否为书籍卷数进度。
+ * @param durationMillis 延迟提交倒计时总时长（毫秒）。
+ */
+@Immutable
+data class ComposePendingProgressUndo(
+    val id: Long,
+    val subjectId: Long,
+    val targetLabel: String,
+    val isVolume: Boolean = false,
+    val durationMillis: Long = UNDO_TIMEOUT_MS,
+) {
+    companion object {
+        const val UNDO_TIMEOUT_MS = 3500L
+    }
+}

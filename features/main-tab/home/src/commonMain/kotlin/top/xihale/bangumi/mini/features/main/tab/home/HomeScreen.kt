@@ -1,16 +1,20 @@
 package top.xihale.bangumi.mini.features.main.tab.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -19,12 +23,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
+import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.app_name
 import top.xihale.bangumi.mini.core_resource.resources.global_search
@@ -46,7 +57,6 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
@@ -58,17 +68,20 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
-import androidx.compose.runtime.CompositionLocalProvider
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.mainHomeTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
-import org.orbitmvi.orbit.compose.collectAsState
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPillHeight
 
+/**
+ * 首页主入口路由，绑定 [HomeViewModel] 并处理导航与更新弹窗事件。
+ *
+ * @param viewModel 首页状态控制器。
+ * @param onNavUp 返回上一级回调。
+ * @param onNavScreen 跳转目标页面回调。
+ */
 @Composable
 fun HomeRoute(
     viewModel: HomeViewModel,
@@ -104,66 +117,100 @@ private fun HomeScreen(
     val sharedState = LocalSharedState.current
     val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
 
+    val surfaceColor = MaterialTheme.colorScheme.surface
+
     CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
-        Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .zenScrollSource(zenScope),
-            topBar = {
-                ZenCollapsibleHeader(state = zenScope.state) {
-                    BgmTopAppBar(
-                titleContent = {
-                    BadgedBox(
-                        badge = {
-                            if (sharedState.appRelease != ComposeAppRelease.Empty) {
-                                Badge { Text(text = stringResource(Res.string.update_badge_new)) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zenScrollSource(zenScope),
+                topBar = {
+                    ZenCollapsibleHeader(state = zenScope.state) {
+                        BgmTopAppBar(
+                            titleContent = {
+                                BadgedBox(
+                                    badge = {
+                                        if (sharedState.appRelease != ComposeAppRelease.Empty) {
+                                            Badge { Text(text = stringResource(Res.string.update_badge_new)) }
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        modifier = Modifier
+                                            .clickWithoutRipped { onUiEvent(HomeEvent.UI.OnShowAppUpdate) }
+                                            .height(28.dp)
+                                            .aspectRatio(27 / 7f),
+                                        painter = painterResource(Res.drawable.ic_logo_riff),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        contentDescription = stringResource(Res.string.app_name),
+                                    )
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SearchInput())) }) {
+                                    Icon(
+                                        imageVector = vectorResource(Res.drawable.ic_action_search),
+                                        contentDescription = stringResource(Res.string.global_search)
+                                    )
+                                }
                             }
-                        }
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(
-                                modifier = Modifier
-                                    .clickWithoutRipped { onUiEvent(HomeEvent.UI.OnShowAppUpdate) }
-                                    .height(28.dp)
-                                    .aspectRatio(27 / 7f),
-                                painter = painterResource(Res.drawable.ic_logo_riff),
-                                tint = MaterialTheme.colorScheme.primary,
-                                contentDescription = stringResource(Res.string.app_name),
-                            )
-                            if (uiState.data.onlineCount > 0) Text(
-                                text = "Online: " + uiState.data.onlineCount.toString(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.sp,
-                                    lineHeight = 8.sp
-                                ),
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SearchInput())) }) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.ic_action_search),
-                            contentDescription = stringResource(Res.string.global_search)
                         )
                     }
                 }
-            )
+            ) { innerPadding ->
+                StateLayout(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    onRefresh = { onActionEvent(HomeEvent.Action.OnRefresh(it)) },
+                    uiState = uiState,
+                    loadingContent = { HomeScreenSkeleton() },
+                ) { state ->
+                    HomeScreenContent(uiState, state, onUiEvent, onActionEvent)
+                }
+            }
+
+            // 折叠态状态栏保护遮罩与柔化过渡，防止快捷入口卡片紧贴状态栏图标生硬裁切
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .drawBehind {
+                            val fraction = zenScope.state.collapseFraction.coerceIn(0f, 1f)
+                            if (fraction > 0f) {
+                                drawRect(
+                                    color = surfaceColor,
+                                    alpha = 0.96f * fraction,
+                                )
+                            }
+                        },
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ContentMarginHalf)
+                        .drawBehind {
+                            val fraction = zenScope.state.collapseFraction.coerceIn(0f, 1f)
+                            if (fraction > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            surfaceColor.copy(alpha = 0.85f * fraction),
+                                            Color.Transparent,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
+                )
             }
         }
-    ) {
-        StateLayout(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(it),
-            onRefresh = { onActionEvent(HomeEvent.Action.OnRefresh(it)) },
-            uiState = uiState,
-            loadingContent = { HomeScreenSkeleton() },
-        ) { state ->
-            HomeScreenContent(uiState, state, onUiEvent, onActionEvent)
-        }
-    }
     }
 }
 
@@ -199,20 +246,19 @@ private fun HomeScreenSkeleton() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = ContentMargin),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin * 2),
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(mainHomeTabs.size) { index ->
                 SkeletonBox(
                     modifier = Modifier
-                        .width(if (index == 0) 44.dp else 36.dp)
-                        .height(16.dp),
+                        .width(if (index == 0) 64.dp else 56.dp)
+                        .height(ZenPillHeight),
+                    shape = MaterialTheme.shapes.extraSmall,
                 )
             }
         }
-        BgmHorizontalDivider()
         Spacer(modifier = Modifier.height(ContentMarginHalf))
         Row(
             modifier = Modifier

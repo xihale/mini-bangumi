@@ -27,15 +27,18 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoCollab
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -54,20 +57,11 @@ fun MonoDetailCollabsScreen(
     val collabs = state.mono.webInfo.collabs
 
     if (collabs.isEmpty()) {
-        // 无合作数据时显示空状态
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(ContentMargin),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(Res.string.mono_detail_no_collab),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ZenEmptyState(
+            modifier = Modifier.fillMaxSize(),
+            title = stringResource(Res.string.mono_detail_no_collab),
+            actionText = null,
+        )
         return
     }
 
@@ -75,7 +69,12 @@ fun MonoDetailCollabsScreen(
         state = rememberScrollUpLazyGridState(),
         modifier = Modifier.fillMaxSize(),
         columns = GridCells.Adaptive(minSize = 100.dp),
-        contentPadding = PaddingValues(ContentMargin),
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        ),
         horizontalArrangement = Arrangement.spacedBy(ContentMargin),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
@@ -144,7 +143,7 @@ private fun CollabItem(
         if (collab.count.isNotBlank()) {
             Text(
                 text = stringResource(Res.string.mono_detail_collab_count, collab.count),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

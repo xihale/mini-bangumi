@@ -32,6 +32,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -90,11 +91,12 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -227,7 +229,7 @@ private fun MonoDetailScreen(
                             Icon(
                                 imageVector = if (mono.collectedAt > 0) vectorResource(Res.drawable.ic_action_bookmark_added) else vectorResource(Res.drawable.ic_action_bookmark_add),
                                 contentDescription = stringResource(Res.string.global_image),
-                                tint = if (mono.collectedAt > 0) StarColor else LocalContentColor.current
+                                tint = if (mono.collectedAt > 0) MaterialTheme.semanticColors.starGold else LocalContentColor.current
                             )
                         }
 
@@ -309,6 +311,19 @@ private fun MonoDetailScreenHeader(
             onState = imageColorState.onImageState
         )
 
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.44f),
+                        ),
+                    ),
+                ),
+        )
+
         CompositionLocalProvider(
             LocalContentColor provides imageColorState.contentColor
         ) {
@@ -319,7 +334,7 @@ private fun MonoDetailScreenHeader(
             ) {
                 val monoOriginalUrl = state.mono.images.displayOriginalUrl
                     .ifBlank { state.mono.images.displayLargeImage }
-                val monoShape = MaterialTheme.shapes.small
+                val monoShape = MaterialTheme.shapes.medium
                 Box(
                     modifier = Modifier
                         .padding(
@@ -347,7 +362,7 @@ private fun MonoDetailScreenHeader(
                         contentDescription = stringResource(Res.string.global_image),
                         sharedBoundsKey = monoOriginalUrl.takeIf { it.isNotBlank() },
                         trackImageSource = monoOriginalUrl.isNotBlank(),
-                        sourceCornerRadius = 8.dp,
+                        sourceCornerRadius = 14.dp,
                     )
                 }
 
@@ -485,7 +500,7 @@ private fun MonoDetailLoadingSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = ContentMargin),
+            .padding(bottom = zenContentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
         SkeletonChipRow(
@@ -516,10 +531,10 @@ private fun MonoDetailLoadingSkeleton() {
         )
         SkeletonList(
             count = 3,
-            showDivider = true,
+            showDivider = false,
             showMedia = true,
             mediaSize = 56.dp,
-            mediaShape = MaterialTheme.shapes.small,
+            mediaShape = MaterialTheme.shapes.medium,
             lineCount = 3,
         )
         SkeletonSectionHeader(

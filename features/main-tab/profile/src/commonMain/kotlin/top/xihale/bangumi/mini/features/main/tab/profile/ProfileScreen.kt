@@ -7,30 +7,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,19 +45,37 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
+import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_cancel
+import top.xihale.bangumi.mini.core_resource.resources.global_confirm
 import top.xihale.bangumi.mini.core_resource.resources.global_edit
-import top.xihale.bangumi.mini.core_resource.resources.global_image
 import top.xihale.bangumi.mini.core_resource.resources.global_message
 import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.global_notification
 import top.xihale.bangumi.mini.core_resource.resources.global_settings
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_manage_accounts
+import top.xihale.bangumi.mini.core_resource.resources.ic_history
+import top.xihale.bangumi.mini.core_resource.resources.ic_person
+import top.xihale.bangumi.mini.core_resource.resources.ic_process
+import top.xihale.bangumi.mini.core_resource.resources.ic_section_appearance
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_edit
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_mail
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_menu
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_notification
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_settings
+import top.xihale.bangumi.mini.core_resource.resources.ic_time
 import top.xihale.bangumi.mini.core_resource.resources.login_first_tip
+import top.xihale.bangumi.mini.core_resource.resources.profile_default_username
+import top.xihale.bangumi.mini.core_resource.resources.settings_logout
+import top.xihale.bangumi.mini.core_resource.resources.settings_logout_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_theme
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileEvent
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileState
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileViewModel
@@ -61,18 +84,14 @@ import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileFriendScree
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileIndexScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
-import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
-import top.xihale.bangumi.mini.shared.ui.component.image.ImageColorState
-import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.image.rememberImageColorState
+import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
@@ -81,18 +100,21 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
+import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
-import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
-import org.orbitmvi.orbit.compose.collectAsState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenProfileHeroHeader
 
+/**
+ * 个人中心“我的”主路由入口，绑定 [ProfileViewModel] 状态与副作用。
+ *
+ * @param viewModel 个人中心 ViewModel。
+ * @param onNavUp 返回上一页回调。
+ * @param onNavScreen 跳转目标页面回调。
+ */
 @Composable
 fun ProfileRoute(
     viewModel: ProfileViewModel,
@@ -117,6 +139,13 @@ fun ProfileRoute(
     )
 }
 
+/**
+ * 个人中心主界面，采用紧凑 [ZenProfileHeroHeader] 折叠头部与统一胶囊标签分页容器。
+ *
+ * @param uiState 页面状态包装器。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 private fun ProfileScreen(
     uiState: UiState<ProfileState>,
@@ -126,9 +155,9 @@ private fun ProfileScreen(
     val scrollState = rememberScrollState()
     val user = currentUser()
     val sharedState = LocalSharedState.current
-    val imageColorState = rememberImageColorState()
     val collapsingState = rememberCollapsingScaffoldState()
     val pagerState = rememberPagerState { uiState.data.tabs.size }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState, collapsingState) {
         snapshotFlow { pagerState.currentPage }
@@ -147,21 +176,18 @@ private fun ProfileScreen(
         topBar = { progressProvider ->
             val surfaceColor = MaterialTheme.colorScheme.surface
             val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            val isCollapsed by remember(progressProvider) {
-                derivedStateOf { progressProvider() > 0.5f }
-            }
-            val iconColor = if (isCollapsed) onSurfaceColor else imageColorState.contentColor
             BgmTopAppBar(
                 modifier = Modifier.drawBehind {
-                    val alpha = progressProvider().coerceIn(0f, 1f)
-                    if (alpha > 0f) {
-                        drawRect(color = surfaceColor, alpha = alpha)
+                    val scrimAlpha = ((progressProvider() - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                    if (scrimAlpha > 0f) {
+                        drawRect(color = surfaceColor, alpha = scrimAlpha)
                     }
                 },
                 titleContent = {
                     Text(
                         modifier = Modifier.graphicsLayer {
-                            alpha = progressProvider().coerceIn(0f, 1f)
+                            // 仅在头部折叠过半后再淡入顶栏昵称，避免初始状态出现重影
+                            alpha = ((progressProvider() - 0.65f) / 0.35f).coerceIn(0f, 1f)
                         },
                         text = user.nickname,
                         maxLines = 1,
@@ -171,22 +197,25 @@ private fun ProfileScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                     titleContentColor = onSurfaceColor,
-                    navigationIconContentColor = iconColor,
-                    actionIconContentColor = iconColor.copy(alpha = 0.75f)
+                    navigationIconContentColor = onSurfaceColor,
+                    actionIconContentColor = onSurfaceColor.copy(alpha = 0.8f),
                 ),
                 navigationIcon = {
-                    DropMenuActionButton(
-                        iconPainter = painterResource(Res.drawable.ic_section_menu),
-                        iconContentDescription = stringResource(Res.string.global_more),
-                        options = uiState.data.topBarMenu
-                    ) { item ->
-                        val target = if (sharedState.isLogin) {
-                            Screen.UserDetail(user.username, tab = item.type)
-                        } else {
-                            Screen.SignIn
-                        }
-                        onUiEvent(ProfileEvent.UI.OnNavScreen(target))
-                    }
+                    ProfileTopMenuButton(
+                        menuItems = uiState.data.topBarMenu,
+                        isLogin = sharedState.isLogin,
+                        onSelectUserSpace = { menuType ->
+                            val target = if (sharedState.isLogin) {
+                                Screen.UserDetail(user.username, tab = menuType)
+                            } else {
+                                Screen.SignIn
+                            }
+                            onUiEvent(ProfileEvent.UI.OnNavScreen(target))
+                        },
+                        onOpenTheme = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsUi)) },
+                        onOpenSettings = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsMain)) },
+                        onRequestLogout = { showLogoutDialog = true },
+                    )
                 },
                 actions = {
                     BadgedBox(
@@ -204,7 +233,6 @@ private fun ProfileScreen(
                             }
                         }
                     )
-                    Spacer(Modifier.width(ContentMarginHalf))
                     BadgedBox(
                         badge = {
                             if (sharedState.unread.pmCount > 0) {
@@ -220,7 +248,6 @@ private fun ProfileScreen(
                             }
                         }
                     )
-                    Spacer(Modifier.width(ContentMarginHalf))
                     IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsMain)) }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_section_settings),
@@ -230,10 +257,11 @@ private fun ProfileScreen(
                 },
             )
         },
-        collapse = {
-            uiState.data.run {
-                ProfileScreenHeader(state = this, it, imageColorState, onUiEvent, onActionEvent)
-            }
+        collapse = { padding ->
+            ProfileScreenHeader(
+                padding = padding,
+                onUiEvent = onUiEvent,
+            )
         }
     ) { _ ->
         StateLayout(
@@ -249,94 +277,241 @@ private fun ProfileScreen(
             }
         }
     }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    text = stringResource(Res.string.settings_logout),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(Res.string.settings_logout_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    onClick = {
+                        showLogoutDialog = false
+                        onActionEvent(ProfileEvent.Action.OnLogout)
+                    },
+                ) {
+                    Text(text = stringResource(Res.string.global_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { showLogoutDialog = false },
+                ) {
+                    Text(text = stringResource(Res.string.global_cancel))
+                }
+            },
+        )
+    }
 }
 
+/**
+ * 个人中心顶栏精简菜单按钮，移除与 Tab 重复的收藏/好友项，集中提供用户空间、外观、设置与退出登录入口。
+ *
+ * @param menuItems 精简后的用户空间菜单项列表。
+ * @param isLogin 当前是否已登录。
+ * @param onSelectUserSpace 选择用户空间子页回调。
+ * @param onOpenTheme 打开外观主题设置回调。
+ * @param onOpenSettings 打开设置中心回调。
+ * @param onRequestLogout 点击退出登录回调。
+ */
 @Composable
-private fun ProfileScreenHeader(
-    state: ProfileState,
-    padding: PaddingValues,
-    imageColorState: ImageColorState,
-    onUiEvent: (ProfileEvent.UI) -> Unit,
-    onActionEvent: (ProfileEvent.Action) -> Unit,
+private fun ProfileTopMenuButton(
+    menuItems: List<ComposeTextTab<Int>>,
+    isLogin: Boolean,
+    onSelectUserSpace: (Int) -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRequestLogout: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(300.dp)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        val currentUser = currentUser()
-        val avatar = currentUser.avatar.displayMediumImage
+    var expanded by remember { mutableStateOf(false) }
 
-        BlurImage(
-            modifier = Modifier.fillMaxSize(),
-            model = avatar,
-            contentDescription = stringResource(Res.string.global_image),
-            androidSampling = if (avatar.isBlank()) 20f else 5f,
-            onState = imageColorState.onImageState
-        )
-
-        CompositionLocalProvider(
-            LocalContentColor provides imageColorState.contentColor
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_section_menu),
+                contentDescription = stringResource(Res.string.global_more),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            shape = MaterialTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            onDismissRequest = { expanded = false },
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.CenterVertically)
-            ) {
-                Box(modifier = Modifier.clickWithoutRipped { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsAccount)) }) {
-                    StateImage(
-                        modifier = Modifier
-                            .size(80.dp)
-                            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                        model = avatar,
-                        shape = CircleShape,
-                    )
-                    Icon(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(24.dp)
-                            .background(MaterialTheme.colorScheme.surface, CircleShape)
-                            .padding(4.dp),
-                        painter = painterResource(Res.drawable.ic_section_edit),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        contentDescription = stringResource(Res.string.global_edit)
-                    )
-                }
-                Text(
-                    modifier = Modifier.padding(top = ContentMarginHalf),
-                    text = currentUser.nickname.ifBlank { stringResource(Res.string.login_first_tip) },
-                    style = MaterialTheme.typography.titleLarge
+            menuItems.forEach { item ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            modifier = Modifier.size(20.dp),
+                            imageVector = vectorResource(profileMenuIcon(item.type)),
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(text = item.displayText()) },
+                    onClick = {
+                        expanded = false
+                        onSelectUserSpace(item.type)
+                    },
                 )
-                Text(
-                    text = "@" + currentUser.username.ifBlank { "bangumi" },
-                    style = MaterialTheme.typography.bodyMedium
+            }
+            if (menuItems.isNotEmpty()) {
+                BgmHorizontalDivider(modifier = Modifier.padding(vertical = ContentMarginHalf / 2))
+            }
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        imageVector = vectorResource(Res.drawable.ic_section_appearance),
+                        contentDescription = null,
+                    )
+                },
+                text = { Text(text = stringResource(Res.string.settings_theme)) },
+                onClick = {
+                    expanded = false
+                    onOpenTheme()
+                },
+            )
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        imageVector = vectorResource(Res.drawable.ic_section_settings),
+                        contentDescription = null,
+                    )
+                },
+                text = { Text(text = stringResource(Res.string.global_settings)) },
+                onClick = {
+                    expanded = false
+                    onOpenSettings()
+                },
+            )
+            if (isLogin) {
+                BgmHorizontalDivider(modifier = Modifier.padding(vertical = ContentMarginHalf / 2))
+                DropdownMenuItem(
+                    colors = MenuDefaults.itemColors(
+                        textColor = MaterialTheme.colorScheme.error,
+                        leadingIconColor = MaterialTheme.colorScheme.error,
+                    ),
+                    leadingIcon = {
+                        Icon(
+                            modifier = Modifier.size(20.dp),
+                            imageVector = vectorResource(Res.drawable.ic_action_manage_accounts),
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(text = stringResource(Res.string.settings_logout)) },
+                    onClick = {
+                        expanded = false
+                        onRequestLogout()
+                    },
                 )
             }
         }
     }
 }
 
+private fun profileMenuIcon(@ProfileMenu menuType: Int): DrawableResource = when (menuType) {
+    ProfileMenu.TIME_MACHINE -> Res.drawable.ic_history
+    ProfileMenu.BIO -> Res.drawable.ic_person
+    ProfileMenu.TIMELINE -> Res.drawable.ic_time
+    else -> Res.drawable.ic_process
+}
+
+/**
+ * 个人中心紧凑型折叠头部，复用统一的 [ZenProfileHeroHeader] 并提供编辑账号入口。
+ *
+ * @param padding 折叠脚手架提供的顶部安全区内边距。
+ * @param onUiEvent UI 导航事件回调。
+ */
+@Composable
+private fun ProfileScreenHeader(
+    padding: PaddingValues,
+    onUiEvent: (ProfileEvent.UI) -> Unit,
+) {
+    val currentUser = currentUser()
+    val isLogin = LocalSharedState.current.isLogin
+    val avatar = currentUser.avatar.displayMediumImage
+    val defaultUsername = stringResource(Res.string.profile_default_username)
+
+    val compactPadding = PaddingValues(
+        top = (padding.calculateTopPadding() - ContentMarginHalf).coerceAtLeast(0.dp),
+    )
+
+    ZenProfileHeroHeader(
+        bannerModel = avatar,
+        avatarModel = avatar,
+        title = currentUser.nickname.ifBlank { stringResource(Res.string.login_first_tip) },
+        subtitle = "@${currentUser.username.ifBlank { defaultUsername }}",
+        contentPadding = compactPadding,
+        minHeight = 136.dp,
+        avatarSize = 52.dp,
+        onAvatarClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsAccount)) },
+        avatarOverlay = if (isLogin) {
+            {
+                Icon(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(20.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                        .padding(3.5.dp),
+                    painter = painterResource(Res.drawable.ic_section_edit),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    contentDescription = stringResource(Res.string.global_edit),
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/**
+ * 个人中心登录守卫与分页主体容器。
+ *
+ * @param state 当前个人中心状态。
+ * @param pagerState 标签页分页状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ * @param onTabSelected 切换标签回调。
+ */
 @Composable
 private fun ProfileScreenContent(
     state: ProfileState,
-    pagerState: androidx.compose.foundation.pager.PagerState,
+    pagerState: PagerState,
     onUiEvent: (ProfileEvent.UI) -> Unit,
     onActionEvent: (ProfileEvent.Action) -> Unit,
     onTabSelected: (Int) -> Unit,
 ) {
+    // 移除外层 verticalScroll，避免与 HorizontalPager 及内部 LazyColumn/LazyVerticalGrid 产生嵌套滚动冲突
     BgmRequireLogin(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize(),
     ) {
         BgmTabHorizontalPager(
             modifier = Modifier.fillMaxSize(),
             pagerState = pagerState,
             onTabSelected = onTabSelected,
             tabs = state.tabs,
+            collapseTabBar = true,
         ) {
             when (state.tabs[it].type) {
                 ProfileTab.COLLECTION -> ProfileCollectionScreen(state, onUiEvent, onActionEvent)
@@ -349,9 +524,9 @@ private fun ProfileScreenContent(
 }
 
 /**
- * 个人页内容区的静态骨架兜底，匹配标签栏、筛选条及收藏网格排布。
+ * 个人页内容区的静态骨架兜底，匹配胶囊标签栏、筛选条及收藏网格排布。
  *
- * @param tabCount 顶部标签占位数量
+ * @param tabCount 顶部标签占位数量。
  */
 @Composable
 private fun ProfileScreenSkeleton(
@@ -361,21 +536,20 @@ private fun ProfileScreenSkeleton(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = ContentMargin),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin * 2),
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(tabCount) { index ->
                 SkeletonBox(
                     modifier = Modifier
-                        .width(if (index == 0) 44.dp else 36.dp)
-                        .height(16.dp),
+                        .width(if (index == 0) 64.dp else 56.dp)
+                        .height(34.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                 )
             }
         }
-        BgmHorizontalDivider()
-        SkeletonChipRow(count = 3)
+        SkeletonChipRow(count = 4)
         SkeletonSubjectGrid(columns = 3, rows = 3)
     }
 }

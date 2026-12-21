@@ -1,6 +1,8 @@
 package top.xihale.bangumi.mini.features.subject.detail.page
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +22,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
@@ -28,17 +36,26 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import top.xihale.bangumi.mini.shared.ui.theme.BgmPillShape
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import androidx.compose.ui.util.fastForEach
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_message
@@ -60,6 +77,8 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_action_more
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_score
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation_tip
+import top.xihale.bangumi.mini.core_resource.resources.subject_track_dialog_title
+import top.xihale.bangumi.mini.core_resource.resources.subject_track_input_disable_tip
 import top.xihale.bangumi.mini.core_resource.resources.tracking_chap_all_completed
 import top.xihale.bangumi.mini.core_resource.resources.tracking_ep_all_watched
 import top.xihale.bangumi.mini.core_resource.resources.tracking_vol_all_read
@@ -79,10 +98,11 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectPr
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.ui.component.button.collectionButtonColors
 import top.xihale.bangumi.mini.shared.ui.component.chart.RatingBarChart
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertInputDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.box.MaxHeightFadeBox
@@ -91,32 +111,34 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKe
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
+import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalHalfBlackToTransparent
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.component.space.LayoutGridWidth
-import top.xihale.bangumi.mini.shared.ui.component.tab.DetailSectionTitle
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.isMediumScreen
 import top.xihale.bangumi.mini.shared.ui.kts.isSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodePager
 import top.xihale.bangumi.mini.shared.ui.view.index.IndexCardItem
 import top.xihale.bangumi.mini.shared.ui.view.mono.MonoCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCollectionDialog
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTagColumn
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTrackingBar
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 
 /**
- * [SubjectDetailMainScreen]
+ * 条目详情概览页，以无卡片边框的开放编辑风画布与充足纵向留白组织收藏、进度、简介、标签与关联内容。
  *
- * @since 2025/5/11
+ * @param state 条目详情页面状态。
+ * @param onUiEvent 页面导航与切换 Tab 等 UI 事件回调。
+ * @param onActionEvent 收藏与进度变更等业务动作回调。
  */
 @Composable
 fun SubjectDetailMainScreen(
@@ -133,14 +155,19 @@ fun SubjectDetailMainScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
+        contentPadding = PaddingValues(top = ContentMargin, bottom = zenContentBottomPadding()),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         // 收藏
         item(key = "collection", contentType = "collection") {
             SubjectDetailCollection(state, onUiEvent, onActionEvent)
         }
 
-        // 章节
-        if (hasEpisodeSection) {
+        // 章节（未加载出章节且无收藏进度条时隐藏空标题）
+        val showEpisodeSection = hasEpisodeSection && (
+            state.subject.episodes.isNotEmpty() || state.subject.interest.type != CollectionType.UNKNOWN
+        )
+        if (showEpisodeSection) {
             item(key = "episode", contentType = "episode") {
                 SubjectDetailEpisode(state, onUiEvent, onActionEvent)
             }
@@ -190,6 +217,49 @@ fun SubjectDetailMainScreen(
     }
 }
 
+/**
+ * 根据条目收藏状态返回对应的状态实心背景色与高对比度前景文字色，保持与原始收藏按钮语义色一致。
+ *
+ * @param type 收藏状态类型。
+ * @return 与当前收藏状态及明暗主题匹配的 [ButtonColors]。
+ */
+@Composable
+private fun subjectCollectionButtonColors(@CollectionType type: Int): ButtonColors {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = MaterialTheme.semanticColors
+    return when (type) {
+        CollectionType.WISH -> ButtonDefaults.textButtonColors(
+            containerColor = semantic.statusWish,
+            contentColor = colorScheme.onPrimary,
+        )
+
+        CollectionType.DOING -> ButtonDefaults.textButtonColors(
+            containerColor = semantic.statusDoing,
+            contentColor = colorScheme.onPrimary,
+        )
+
+        CollectionType.DONE -> ButtonDefaults.textButtonColors(
+            containerColor = semantic.statusDone,
+            contentColor = colorScheme.onPrimary,
+        )
+
+        CollectionType.ASIDE -> ButtonDefaults.textButtonColors(
+            containerColor = semantic.statusOnHold,
+            contentColor = colorScheme.onPrimary,
+        )
+
+        CollectionType.DROP -> ButtonDefaults.textButtonColors(
+            containerColor = semantic.statusDropped,
+            contentColor = colorScheme.onPrimary,
+        )
+
+        else -> ButtonDefaults.textButtonColors(
+            containerColor = colorScheme.primary,
+            contentColor = colorScheme.onPrimary,
+        )
+    }
+}
+
 @Composable
 private fun SubjectDetailCollection(
     state: SubjectDetailState,
@@ -219,41 +289,56 @@ private fun SubjectDetailCollection(
         }
     )
 
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_collection),
-        action = if (state.subject.interest.type == CollectionType.UNKNOWN) null else stringResource(Res.string.subject_action_deleted),
-        onActionClick = { deleteConfirmDialogState.show() }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_collection),
+            actionText = if (state.subject.interest.type != CollectionType.UNKNOWN) {
+                stringResource(Res.string.subject_action_deleted)
+            } else {
+                null
+            },
+            onActionClick = if (state.subject.interest.type != CollectionType.UNKNOWN) {
+                { deleteConfirmDialogState.show() }
+            } else {
+                null
+            },
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin),
-            verticalArrangement = Arrangement.spacedBy(ContentMargin)
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 2.dp),
         ) {
             val sharedState = LocalSharedState.current
 
             TextButton(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
-                colors = collectionButtonColors(state.subject.interest.type),
-                shape = MaterialTheme.shapes.small,
+                    .height(46.dp),
+                colors = subjectCollectionButtonColors(state.subject.interest.type),
+                shape = MaterialTheme.shapes.medium,
                 onClick = {
                     if (sharedState.isLogin) collectionDialogState.show() else {
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SignIn))
                     }
                 },
             ) {
-                Text(text = state.subject.rememberDisplayMyCollectionText())
+                Text(
+                    text = state.subject.rememberDisplayMyCollectionText(),
+                    style = MaterialTheme.typography.labelLarge.tabularNums(),
+                )
             }
 
             Text(
                 text = state.subject.rememberDisplayCollectionInfo(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall.tabularNums(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -265,13 +350,11 @@ private fun SubjectDetailEpisode(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_episode),
-        onActionClick = {}
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(title = stringResource(Res.string.global_episode))
         val subject = state.subject
         if (subject.interest.type != CollectionType.UNKNOWN) {
             val doneActionText = CollectionType.string(subject.type, CollectionType.DONE)
@@ -282,7 +365,7 @@ private fun SubjectDetailEpisode(
                         subject.episodes.firstOrNull { it.collection.status == CollectionEpisodeType.UNKNOWN }
                     }
 
-                    SubjectTrackingBar(
+                    SubjectEpisodeTrackingRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ContentMargin),
@@ -320,7 +403,7 @@ private fun SubjectDetailEpisode(
                     val nextEp = subject.interest.epStatus + 1
                     val nextVol = subject.interest.volStatus + 1
 
-                    SubjectTrackingBar(
+                    SubjectEpisodeTrackingRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ContentMargin),
@@ -351,7 +434,7 @@ private fun SubjectDetailEpisode(
                         }
                     )
 
-                    SubjectTrackingBar(
+                    SubjectEpisodeTrackingRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ContentMargin),
@@ -385,63 +468,193 @@ private fun SubjectDetailEpisode(
             }
         }
 
-        EpisodePager(
-            modifier = Modifier.fillMaxWidth(),
-            episodes = state.subject.episodes,
-            onEpisodeChange = { eps, type ->
-                onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
-            },
-            onClickEpisode = { }
-        )
+        if (state.subject.episodes.isNotEmpty()) {
+            EpisodePager(
+                modifier = Modifier.fillMaxWidth(),
+                episodes = state.subject.episodes,
+                onEpisodeChange = { eps, type ->
+                    onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
+                },
+                onClickEpisode = { }
+            )
+        }
     }
 }
+
+/**
+ * 详情页专用精简追番进度行，采用细圆角进度条与右侧轻描边操作按钮，避免厚重胶囊挤压。
+ *
+ * @param status 当前已完成进度。
+ * @param total 总话数或章节数，`0` 表示未知。
+ * @param button 操作按钮文案。
+ * @param onClickIncrease 点击推进进度回调。
+ * @param modifier 外部修饰符。
+ * @param onInputChangeConfirm 手动输入进度确认回调，为空时点击提示使用格子批量标记。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SubjectEpisodeTrackingRow(
+    status: Int,
+    total: Int,
+    button: String,
+    onClickIncrease: () -> Unit,
+    modifier: Modifier = Modifier,
+    onInputChangeConfirm: ((Int) -> Unit)? = null,
+) {
+    val inputDialogState = rememberAlertInputDialogState()
+    val popupTipState = LocalPopupTipState.current
+    val haptic = LocalHapticFeedback.current
+    val dialogTitle = stringResource(Res.string.subject_track_dialog_title)
+    val inputDisabledText = stringResource(Res.string.subject_track_input_disable_tip)
+
+    val targetProgress = when {
+        total > 0 -> (status / total.toFloat()).coerceIn(0f, 1f)
+        status > 0 -> 1f
+        else -> 0f
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "SubjectDetailEpisodeProgress",
+    )
+
+    BgmAlertInputDialog(
+        state = inputDialogState,
+        onConfirm = {
+            onInputChangeConfirm?.invoke(it.value.toIntOrNull() ?: 0)
+        },
+    )
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .clickable {
+                    if (onInputChangeConfirm != null) {
+                        inputDialogState.show {
+                            it.copy(
+                                title = dialogTitle,
+                                singleLine = true,
+                                onlyNumber = true,
+                                value = status.toString(),
+                            )
+                        }
+                    } else {
+                        popupTipState.showToast(inputDisabledText)
+                    }
+                }
+                .padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "$status/${if (total == 0) "*" else total}",
+                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(BgmPillShape),
+                gapSize = 0.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                strokeCap = StrokeCap.Round,
+                drawStopIndicator = {},
+                progress = { animatedProgress },
+            )
+        }
+
+        Surface(
+            modifier = Modifier.height(32.dp),
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClickIncrease()
+            },
+            shape = MaterialTheme.shapes.small,
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = button,
+                    style = MaterialTheme.typography.labelMedium.tabularNums().copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SubjectDetailSummary(
     state: SubjectDetailState,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_summary),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_summary),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
+        )
         MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickWithoutRipped { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
-            maxHeight = 300.dp,
+                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
+            maxHeight = 240.dp,
         ) {
             BgmLinkedText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = ContentMargin),
                 text = state.subject.summary.ifBlank { stringResource(Res.string.global_no_summary) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 23.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                ),
             )
         }
     }
 }
+
 @Composable
 private fun SubjectDetailTag(
     state: SubjectDetailState,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_tag),
-        onActionClick = {}
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(title = stringResource(Res.string.global_tag))
         SubjectTagColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ContentMargin),
+                .padding(horizontal = ContentMargin)
+                .animateContentSize(),
             subject = state.subject,
+            initialMaxTags = 9,
             onClick = {
                 onUiEvent(
                     SubjectDetailEvent.UI.OnNavScreen(
@@ -464,14 +677,15 @@ private fun SubjectDetailPreview(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_preview),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.PREVIEW)) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_preview),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.PREVIEW)) },
+        )
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -520,16 +734,17 @@ private fun SubjectDetailParade(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_parade),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = {
-            onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(state.subject.paradeUrl)))
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_parade),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = {
+                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(state.subject.paradeUrl)))
+            },
+        )
         val photos = state.parade.litePoints.orEmpty()
 
         LazyRow(
@@ -565,7 +780,7 @@ private fun SubjectDetailParade(
                         text = item.displayEp,
                         textAlign = TextAlign.End,
                         color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.tabularNums(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -594,25 +809,30 @@ private fun SubjectDetailInfo(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_detail),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_detail),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
+        )
         MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickWithoutRipped { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
-            maxHeight = 300.dp,
+                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
+            maxHeight = 260.dp,
         ) {
             BgmLinkedText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = ContentMargin),
                 text = state.subject.webInfo.shortInfo,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 23.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                ),
             )
         }
     }
@@ -623,16 +843,17 @@ private fun SubjectDetailScore(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_score),
-        action = stringResource(Res.string.subject_action_score),
-        onActionClick = {
-            onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.CHART))
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_score),
+            actionText = stringResource(Res.string.subject_action_score),
+            onActionClick = {
+                onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.CHART))
+            },
+        )
         val standardDeviation = state.subject.rememberDisplayStandardDeviation()
         if (standardDeviation > 0) {
             val tooltipState = rememberTooltipState(isPersistent = true)
@@ -664,12 +885,11 @@ private fun SubjectDetailScore(
                             if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
                         }
                     },
-                    textDecoration = TextDecoration.Underline,
                     text = stringResource(
                         Res.string.subject_standard_deviation,
                         standardDeviation.toTrimString()
                     ),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -679,9 +899,9 @@ private fun SubjectDetailScore(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin)
-                .padding(top = ContentMargin)
+                .padding(top = ContentMarginHalf)
                 .height(200.dp),
-            rating = state.subject.displayRateCountMap
+            rating = state.subject.displayRateCountMap,
         )
     }
 }
@@ -691,14 +911,15 @@ private fun SubjectDetailCharacter(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_character),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.CHARACTER)) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_character),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.CHARACTER)) },
+        )
         val column = if (isSmallScreen) 3 else if (isMediumScreen) 5 else 7
         val row = if (isSmallScreen) 3 else if (isMediumScreen) 2 else 1
 
@@ -746,16 +967,17 @@ private fun SubjectDetailRelated(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_related_subject),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = {
-            onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.RELATED))
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_related_subject),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = {
+                onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.RELATED))
+            },
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),
@@ -793,16 +1015,17 @@ private fun SubjectDetailIndexList(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_related_index),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = {
-            onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.INDEX))
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_related_index),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = {
+                onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.INDEX))
+            },
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),

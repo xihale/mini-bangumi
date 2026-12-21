@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.features.index.detail
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,7 +83,6 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDia
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogAnchor
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageColorState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.image.rememberImageColorState
@@ -95,8 +93,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateEmptyLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberIndexOriginTag
@@ -104,17 +102,21 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBou
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
 import top.xihale.bangumi.mini.shared.ui.view.comment.LocalCommentTargetAuthorUsername
 import top.xihale.bangumi.mini.shared.ui.view.index.IndexEditDialog
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
@@ -284,7 +286,7 @@ private fun IndexDetailScreen(
                                         vectorResource(Res.drawable.ic_action_bookmark_add)
                                     },
                                     contentDescription = stringResource(Res.string.global_bookmark),
-                                    tint = if (uiState.data.index.isBookmarked) StarColor else LocalContentColor.current
+                                    tint = if (uiState.data.index.isBookmarked) MaterialTheme.semanticColors.starGold else LocalContentColor.current
                                 )
                             }
 
@@ -350,6 +352,9 @@ private fun IndexDetailScreen(
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(ContentMargin),
+                shape = MaterialTheme.shapes.small,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 onClick = {
                     replyTarget = ComposeReply.Empty
                     commentDialogState.show()
@@ -425,10 +430,9 @@ private fun IndexDetailScreenHeader(
                                                 Screen.UserDetail(state.index.creator.username)
                                             )
                                         )
-                                    }
-                                    .border(2.dp, MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
+                                    },
                                 model = state.index.creator.avatar.displayMediumImage,
-                                shape = MaterialTheme.shapes.small,
+                                shape = MaterialTheme.shapes.medium,
                             )
                         }
                     },
@@ -457,16 +461,10 @@ private fun IndexDetailScreenHeader(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (state.index.private) {
-                                    Text(
-                                        modifier = Modifier
-                                            .background(
-                                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-                                                shape = MaterialTheme.shapes.small,
-                                            )
-                                            .padding(horizontal = ContentMarginHalf, vertical = 2.dp),
+                                    ZenStatusPill(
                                         text = stringResource(Res.string.index_detail_private_badge),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -493,6 +491,7 @@ private fun IndexDetailScreenHeader(
                             Column {
                                 Text(
                                     modifier = Modifier.padding(vertical = ContentMarginHalf),
+                                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                                     text = if (state.index == ComposeIndex.Empty) "\u3000" else buildString {
                                         append(stringResource(Res.string.index_detail_collect_suffix, state.index.total))
                                         append("\u3000")
@@ -500,6 +499,7 @@ private fun IndexDetailScreenHeader(
                                     }
                                 )
                                 Text(
+                                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                                     text = if (state.index == ComposeIndex.Empty) "\u3000" else buildString {
                                         append(
                                             stringResource(
@@ -574,8 +574,9 @@ private fun IndexDetailScreenContent(
     onReplyClick: (ComposeReply) -> Unit,
 ) {
     if (state.tabs.isEmpty()) {
-        StateEmptyLayout(
-            onRefresh = { onActionEvent(IndexDetailEvent.Action.OnRefresh(true)) }
+        ZenEmptyState(
+            modifier = Modifier.fillMaxSize(),
+            onAction = { onActionEvent(IndexDetailEvent.Action.OnRefresh(true)) },
         )
         return
     }
@@ -623,31 +624,39 @@ private fun IndexDetailCommentsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = rememberScrollUpLazyListState(),
-            contentPadding = PaddingValues(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            contentPadding = PaddingValues(
+                top = ContentMarginHalf,
+                bottom = zenContentBottomPadding(extra = 76.dp),
+            ),
         ) {
             nodesIndexed(
                 nodes = state.replies,
                 key = { it.id },
                 contentType = { CONTENT_TYPE_INDEX_COMMENT_ITEM },
-            ) { reply, level, index ->
-                if (index > 0 && reply.relatedID == 0L) {
-                    BgmHorizontalDivider(
-                        modifier = Modifier.padding(start = if (level == 0) 0.dp else 76.dp),
+            ) { reply, level, _ ->
+                ZenEditorialCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (level == 0) ContentMargin else ContentMargin + 24.dp,
+                            end = ContentMargin,
+                        ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    CommentReplyItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        item = reply,
+                        level = 0,
+                        onClickUser = { username ->
+                            if (username.isNotBlank()) {
+                                onUiEvent(IndexDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+                            }
+                        },
+                        onClickReport = { },
+                        onClick = { onReplyClick(reply) },
                     )
                 }
-
-                CommentReplyItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    item = reply,
-                    level = level,
-                    onClickUser = { username ->
-                        if (username.isNotBlank()) {
-                            onUiEvent(IndexDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
-                        }
-                    },
-                    onClickReport = { },
-                    onClick = { onReplyClick(reply) },
-                )
             }
 
             item(key = CONTENT_TYPE_INDEX_COMMENT_END, contentType = CONTENT_TYPE_INDEX_COMMENT_END) {
@@ -670,12 +679,11 @@ private fun IndexDetailBodySkeleton() {
             chipHeight = 32.dp,
             contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
         )
-        BgmHorizontalDivider()
         SkeletonList(
             count = 7,
-            showDivider = true,
+            showDivider = false,
             mediaSize = 64.dp,
-            mediaShape = MaterialTheme.shapes.small,
+            mediaShape = MaterialTheme.shapes.medium,
             lineCount = 3,
         )
     }

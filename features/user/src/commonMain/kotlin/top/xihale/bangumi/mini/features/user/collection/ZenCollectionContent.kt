@@ -4,17 +4,20 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,9 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,10 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -62,6 +64,14 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_clear_all
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_global_score
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_personal_pair
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_personal_single
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_score_max
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_score_min
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_score_pair
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_year_pair
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_range_year_single
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
@@ -80,9 +90,13 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.utils.currentYear
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRefresh
 import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenErrorState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -91,14 +105,17 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBou
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenTagOption
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickSortDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterRatingSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterScrollChipRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
@@ -107,12 +124,15 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterTagSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPersonalRatingRangeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedSkeletonItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridSkeletonCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalSkeletonItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenYearRangeSection
 
 private const val ZenGridColumns = 3
 private const val MinimalSkeletonCount = 8
@@ -147,7 +167,6 @@ fun ZenCollectionContent(
         }
     }
 
-    val sortLabel = resolveSortLabel(state.query.sortField)
     val activeFilters = rememberActiveFilters(state)
     val sortMenuOptions = listOf(
         ComposeZenOption(CollectionSortField.UPDATED.toString(), stringResource(Res.string.global_sort_update)),
@@ -159,7 +178,27 @@ fun ZenCollectionContent(
         ComposeZenOption(CollectionSortField.PROGRESS.toString(), stringResource(Res.string.global_progress)),
     ).toImmutableList()
 
+    val resolvedResultCount = if (state.isPartial) state.totalCount else state.filteredItems.size
+    val showResultCount = !(state.isLoading && state.rawSnapshotItems.isEmpty())
+    val isSyncing = state.isRefreshing || (state.isLoading && state.rawSnapshotItems.isNotEmpty())
+
     Column(modifier = modifier.fillMaxSize()) {
+        // 保持三个呼吸感描边下拉按钮（状态 / 类型 / 排序）并列排布，短按展开菜单、长按下拉滑选提交，无分割线
+        ZenCollectionScopeBar(
+            collectionType = state.collectionType,
+            subjectType = state.subjectType,
+            sortField = state.query.sortField,
+            sortDirection = state.query.sortDirection,
+            sortOptions = sortMenuOptions,
+            resultCount = resolvedResultCount,
+            showCount = showResultCount,
+            isSyncing = isSyncing,
+            onSelectCollectionType = { onAction(ZenCollectionAction.OnChangeCollectionType(it)) },
+            onSelectSubjectType = { onAction(ZenCollectionAction.OnChangeSubjectType(it)) },
+            onSelectSortField = { onAction(ZenCollectionAction.OnChangeSortField(it)) },
+            onToggleSortDirection = { onAction(ZenCollectionAction.OnToggleSortDirection) },
+        )
+
         ZenFilterToolbar(
             viewMode = state.viewMode,
             onViewModeChange = { onAction(ZenCollectionAction.OnChangeViewMode(it)) },
@@ -167,28 +206,17 @@ fun ZenCollectionContent(
             onSearchQueryChange = { onAction(ZenCollectionAction.OnChangeKeyword(it)) },
             activeFilterCount = state.query.activeFilterCount,
             onFilterClick = { showFilterSheet = true },
-            sortLabel = sortLabel,
-            sortAscending = state.query.sortDirection == SortDirection.ASC,
-            onSortClick = { showFilterSheet = true },
-            onToggleSortDirection = { onAction(ZenCollectionAction.OnToggleSortDirection) },
-            sortMenuOptions = sortMenuOptions,
-            selectedSortKey = state.query.sortField,
-            onSelectSortOption = { field ->
-                onAction(ZenCollectionAction.OnChangeSortField(field))
-            },
+            sortLabel = "",
             activeFilters = activeFilters,
             onRemoveActiveFilter = { onAction(ZenCollectionAction.OnRemoveActiveFilter(it)) },
             onClearAllFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },
-            resultCount = if (state.isPartial) state.totalCount else state.filteredItems.size,
-        )
-
-        ZenCollectionScopeBar(
-            subjectType = state.subjectType,
-            collectionType = state.collectionType,
-            resultCount = if (state.isPartial) state.totalCount else state.filteredItems.size,
-            showCount = activeFilters.isEmpty() && !(state.isLoading && state.rawSnapshotItems.isEmpty()),
-            isSyncing = state.isRefreshing || (state.isLoading && state.rawSnapshotItems.isNotEmpty()),
-            onClick = { showFilterSheet = true },
+            resultCount = null,
+            contentPadding = PaddingValues(
+                start = ContentMargin,
+                end = ContentMargin,
+                top = 2.dp,
+                bottom = ContentMarginHalf / 2,
+            ),
         )
 
         if (state.isPartial) {
@@ -238,56 +266,127 @@ fun ZenCollectionContent(
 }
 
 /**
- * 静默上下文栏，展示当前集合范围（如“动画 · 看过”）与筛选后的结果数量。
+ * 外置呼吸感描边下拉范围栏，无分割线排布状态、类型与带升降序快捷切换的排序选择器。
+ * 状态与类型按钮仅展示当前选中值且不显示向下箭头，排序按钮右侧箭头点击即刻翻转升降序。
  *
- * @param subjectType 当前条目类型。
  * @param collectionType 当前收藏状态。
+ * @param subjectType 当前条目类型。
+ * @param sortField 当前排序字段。
+ * @param sortDirection 当前排序方向，取值见 [SortDirection]。
+ * @param sortOptions 可选排序项列表。
  * @param resultCount 当前展示或总结果数。
- * @param showCount 是否在右侧显示结果数（活跃筛选胶囊条展示时已内含计数，避免重复）。
+ * @param showCount 是否展示结果总数。
  * @param isSyncing 是否正在后台同步。
- * @param onClick 点击整行打开筛选面板回调。
+ * @param onSelectCollectionType 切换收藏状态回调。
+ * @param onSelectSubjectType 切换条目类型回调。
+ * @param onSelectSortField 切换排序字段回调。
+ * @param onToggleSortDirection 快捷切换排序升降序回调。
  */
 @Composable
 private fun ZenCollectionScopeBar(
-    @SubjectType subjectType: Int,
     @CollectionType collectionType: Int,
+    @SubjectType subjectType: Int,
+    @CollectionSortField sortField: String,
+    @SortDirection sortDirection: Int,
+    sortOptions: ImmutableList<ComposeZenOption<String>>,
     resultCount: Int,
     showCount: Boolean,
     isSyncing: Boolean,
-    onClick: () -> Unit,
+    onSelectCollectionType: (Int) -> Unit,
+    onSelectSubjectType: (Int) -> Unit,
+    onSelectSortField: (String) -> Unit,
+    onToggleSortDirection: () -> Unit,
 ) {
-    val typeLabel = resolveSubjectTypeLabel(subjectType)
-    val statusLabel = CollectionType.string(subjectType, collectionType)
+    val statusOptions = listOf(
+        ComposeZenOption(CollectionType.WISH, CollectionType.string(subjectType, CollectionType.WISH)),
+        ComposeZenOption(CollectionType.DOING, CollectionType.string(subjectType, CollectionType.DOING)),
+        ComposeZenOption(CollectionType.DONE, CollectionType.string(subjectType, CollectionType.DONE)),
+        ComposeZenOption(CollectionType.ASIDE, CollectionType.string(subjectType, CollectionType.ASIDE)),
+        ComposeZenOption(CollectionType.DROP, CollectionType.string(subjectType, CollectionType.DROP)),
+        ComposeZenOption(CollectionType.UNKNOWN, stringResource(Res.string.global_all)),
+    ).toImmutableList()
+
+    val typeOptions = listOf(
+        ComposeZenOption(SubjectType.ANIME, stringResource(Res.string.global_anime)),
+        ComposeZenOption(SubjectType.BOOK, stringResource(Res.string.global_book)),
+        ComposeZenOption(SubjectType.MUSIC, stringResource(Res.string.global_music)),
+        ComposeZenOption(SubjectType.GAME, stringResource(Res.string.global_game)),
+        ComposeZenOption(SubjectType.REAL, stringResource(Res.string.global_real)),
+        ComposeZenOption(SubjectType.UNKNOWN, stringResource(Res.string.global_all)),
+    ).toImmutableList()
+
+    val scrollState = rememberScrollState()
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = ContentMargin)
-            .padding(bottom = ContentMarginHalf),
+            .padding(
+                start = ContentMargin,
+                end = ContentMargin,
+                top = ContentMarginHalf,
+                bottom = ContentMarginHalf,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        Text(
-            text = "$typeLabel · $statusLabel",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (isSyncing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(12.dp),
-                strokeWidth = 1.5.dp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clipToBounds()
+                .horizontalScroll(scrollState),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ) {
+            ZenQuickDropdownPill(
+                options = statusOptions,
+                selected = collectionType,
+                onSelect = onSelectCollectionType,
+                showChevron = false,
+            )
+
+            ZenQuickDropdownPill(
+                options = typeOptions,
+                selected = subjectType,
+                onSelect = onSelectSubjectType,
+                showChevron = false,
+            )
+
+            ZenQuickSortDropdownPill(
+                options = sortOptions,
+                selected = sortField,
+                ascending = sortDirection == SortDirection.ASC,
+                onSelect = onSelectSortField,
+                onToggleDirection = onToggleSortDirection,
+                alignEnd = true,
             )
         }
-        Spacer(modifier = Modifier.weight(1f))
-        if (showCount) {
-            Text(
-                text = stringResource(Res.string.zen_result_count, resultCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+        if (showCount || isSyncing) {
+            // 将同步指示器叠加在计数槽位上，确保切换 syncing 状态时零水平抖动且计数永不被裁切
+            Box(
+                modifier = Modifier
+                    .clipToBounds()
+                    .padding(start = ContentMarginHalf / 2),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (showCount) {
+                    Text(
+                        modifier = Modifier.graphicsLayer { alpha = if (isSyncing) 0f else 1f },
+                        text = stringResource(Res.string.zen_result_count, resultCount),
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }
@@ -376,7 +475,7 @@ private fun ZenCollectionMinimalList(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(bottom = ContentMargin),
+        contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
     ) {
         itemsIndexed(
             items = items,
@@ -425,7 +524,7 @@ private fun ZenCollectionGrid(
             start = ContentMargin,
             end = ContentMargin,
             top = ContentMarginHalf,
-            bottom = ContentMargin,
+            bottom = zenContentBottomPadding(),
         ),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
@@ -476,7 +575,7 @@ private fun ZenCollectionDetailedList(
             start = ContentMargin,
             end = ContentMargin,
             top = ContentMarginHalf,
-            bottom = ContentMargin,
+            bottom = zenContentBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
@@ -577,40 +676,23 @@ private fun ZenCollectionEmptyState(
     onClearFilters: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = ContentMargin * 2, vertical = ContentMargin * 3),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.CenterVertically),
+            .padding(bottom = zenContentBottomPadding()),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(
+        ZenEmptyState(
+            title = stringResource(
                 if (filtered) Res.string.zen_empty_filtered_title else Res.string.global_empty_tip
             ),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
+            subtitle = if (filtered) stringResource(Res.string.zen_empty_filtered_desc) else null,
+            actionText = stringResource(
+                if (filtered) Res.string.zen_filter_clear_all else Res.string.global_refresh
+            ),
+            onAction = if (filtered) onClearFilters else onRefresh,
         )
-        if (filtered) {
-            Text(
-                text = stringResource(Res.string.zen_empty_filtered_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(ContentMarginHalf))
-            TextButton(onClick = onClearFilters) {
-                Text(text = stringResource(Res.string.zen_filter_clear_all))
-            }
-        } else {
-            Spacer(modifier = Modifier.height(ContentMarginHalf))
-            OutlinedButton(onClick = onRefresh) {
-                Text(text = stringResource(Res.string.global_refresh))
-            }
-        }
     }
 }
 
@@ -625,24 +707,17 @@ private fun ZenCollectionErrorState(
     message: String,
     onRetry: () -> Unit,
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = ContentMargin * 2, vertical = ContentMargin * 3),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.CenterVertically),
+            .padding(bottom = zenContentBottomPadding()),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+        ZenErrorState(
+            message = message,
+            onRetry = onRetry,
         )
-        Spacer(modifier = Modifier.height(ContentMarginHalf))
-        OutlinedButton(onClick = onRetry) {
-            Text(text = stringResource(Res.string.global_refresh))
-        }
     }
 }
 
@@ -661,8 +736,8 @@ private fun ZenCollectionFilterSheet(
 ) {
     val statusOptions = listOf(
         ComposeZenOption(CollectionType.WISH, CollectionType.string(state.subjectType, CollectionType.WISH)),
-        ComposeZenOption(CollectionType.DONE, CollectionType.string(state.subjectType, CollectionType.DONE)),
         ComposeZenOption(CollectionType.DOING, CollectionType.string(state.subjectType, CollectionType.DOING)),
+        ComposeZenOption(CollectionType.DONE, CollectionType.string(state.subjectType, CollectionType.DONE)),
         ComposeZenOption(CollectionType.ASIDE, CollectionType.string(state.subjectType, CollectionType.ASIDE)),
         ComposeZenOption(CollectionType.DROP, CollectionType.string(state.subjectType, CollectionType.DROP)),
         ComposeZenOption(CollectionType.UNKNOWN, stringResource(Res.string.global_all)),
@@ -746,22 +821,59 @@ private fun ZenCollectionFilterSheet(
             },
         )
 
-        ZenFilterRatingSection(
-            minRating = state.query.minRating ?: 0,
+        ZenPersonalRatingRangeSection(
+            minRating = state.query.minRating,
+            maxRating = state.query.maxRating,
             unratedOnly = state.query.unratedOnly,
             hasCommentOnly = state.query.hasComment == true,
-            onSelectMinRating = { onAction(ZenCollectionAction.OnChangeMinRating(it)) },
+            onRangeChange = { min, max ->
+                onAction(ZenCollectionAction.OnChangeRatingRange(minRating = min, maxRating = max))
+            },
             onToggleUnratedOnly = { onAction(ZenCollectionAction.OnToggleUnratedOnly) },
             onToggleHasCommentOnly = { onAction(ZenCollectionAction.OnToggleHasComment) },
         )
 
+        ZenScoreRangeSection(
+            title = stringResource(Res.string.zen_filter_global_score),
+            startScore = state.query.minGlobalScore?.toFloat() ?: SubjectFilterRange.MIN_RATING,
+            endScore = state.query.maxGlobalScore?.toFloat() ?: SubjectFilterRange.MAX_RATING,
+            commitOnFinish = true,
+            onRangeChange = { start, end ->
+                val minVal = start.takeIf { it > SubjectFilterRange.MIN_RATING + 0.01f }?.toDouble()
+                val maxVal = end.takeIf { it < SubjectFilterRange.MAX_RATING - 0.01f }?.toDouble()
+                onAction(ZenCollectionAction.OnChangeGlobalScoreRange(minScore = minVal, maxScore = maxVal))
+            },
+        )
+
         if (state.facets.years.isNotEmpty()) {
-            ZenFilterSection(title = stringResource(Res.string.zen_filter_year)) {
-                ZenFilterScrollChipRow(
-                    options = yearOptions,
-                    selected = state.query.year,
-                    onSelect = { onAction(ZenCollectionAction.OnChangeYear(it)) },
+            val minYear = state.facets.years.minOrNull() ?: 0
+            val maxYear = state.facets.years.maxOrNull() ?: 0
+            if (minYear > 0 && maxYear > minYear) {
+                val activeStart = state.query.yearStart ?: state.query.year ?: minYear
+                val activeEnd = state.query.yearEnd ?: state.query.year ?: maxYear
+                ZenYearRangeSection(
+                    startYear = activeStart,
+                    endYear = activeEnd,
+                    minYear = minYear,
+                    maxYear = maxYear,
+                    currentYear = currentYear(),
+                    commitOnFinish = true,
+                    onRangeChange = { start, end ->
+                        if (start <= minYear && end >= maxYear) {
+                            onAction(ZenCollectionAction.OnChangeYearRange(startYear = null, endYear = null))
+                        } else {
+                            onAction(ZenCollectionAction.OnChangeYearRange(startYear = start, endYear = end))
+                        }
+                    },
                 )
+            } else {
+                ZenFilterSection(title = stringResource(Res.string.zen_filter_year)) {
+                    ZenFilterScrollChipRow(
+                        options = yearOptions,
+                        selected = state.query.year,
+                        onSelect = { onAction(ZenCollectionAction.OnChangeYear(it)) },
+                    )
+                }
             }
         }
 
@@ -807,63 +919,79 @@ private fun ZenCollectionFilterSheet(
 private fun rememberActiveFilters(
     state: ComposeZenCollectionState,
 ) = run {
+    val q = state.query
     val unratedLabel = stringResource(Res.string.zen_unrated)
     val hasCommentLabel = stringResource(Res.string.zen_has_comment)
-    val minRatingLabel = state.query.minRating?.let {
-        stringResource(Res.string.zen_filter_rating_gte, it)
+    val globalScorePrefix = stringResource(Res.string.zen_filter_global_score)
+    val ratingLabel = when {
+        q.unratedOnly -> unratedLabel
+        q.minRating != null && q.maxRating != null && q.minRating == q.maxRating ->
+            stringResource(Res.string.zen_filter_range_personal_single, q.minRating!!)
+        q.minRating != null && q.maxRating != null ->
+            stringResource(Res.string.zen_filter_range_personal_pair, q.minRating!!, q.maxRating!!)
+        q.minRating != null ->
+            stringResource(Res.string.zen_filter_rating_gte, q.minRating!!)
+        q.maxRating != null ->
+            stringResource(Res.string.zen_filter_range_personal_pair, 1, q.maxRating!!)
+        else -> null
+    }
+    val globalScoreLabel = when {
+        q.minGlobalScore != null && q.maxGlobalScore != null ->
+            "$globalScorePrefix ${stringResource(
+                Res.string.zen_filter_range_score_pair,
+                SubjectFilterRange.formatScore(q.minGlobalScore!!.toFloat()),
+                SubjectFilterRange.formatScore(q.maxGlobalScore!!.toFloat()),
+            )}"
+        q.minGlobalScore != null ->
+            "$globalScorePrefix ${stringResource(
+                Res.string.zen_filter_range_score_min,
+                SubjectFilterRange.formatScore(q.minGlobalScore!!.toFloat()),
+            )}"
+        q.maxGlobalScore != null ->
+            "$globalScorePrefix ${stringResource(
+                Res.string.zen_filter_range_score_max,
+                SubjectFilterRange.formatScore(q.maxGlobalScore!!.toFloat()),
+            )}"
+        else -> null
+    }
+    val yearLabel = when {
+        q.year != null -> stringResource(Res.string.zen_filter_range_year_single, q.year!!)
+        q.yearStart != null && q.yearEnd != null && q.yearStart == q.yearEnd ->
+            stringResource(Res.string.zen_filter_range_year_single, q.yearStart!!)
+        q.yearStart != null && q.yearEnd != null ->
+            stringResource(Res.string.zen_filter_range_year_pair, q.yearStart!!, q.yearEnd!!)
+        q.yearStart != null -> "${q.yearStart}+"
+        q.yearEnd != null -> "≤${q.yearEnd}"
+        else -> null
     }
     remember(
-        state.query.keyword,
-        state.query.unratedOnly,
-        state.query.minRating,
-        state.query.hasComment,
-        state.query.year,
-        state.query.selectedTags,
-        unratedLabel,
+        q.keyword,
+        ratingLabel,
+        globalScoreLabel,
+        q.hasComment,
+        yearLabel,
+        q.selectedTags,
         hasCommentLabel,
-        minRatingLabel,
     ) {
         buildList {
-            val q = state.query
             if (q.keyword.isNotBlank()) {
                 add(ComposeZenActiveFilter(ZenCollectionFilterKeys.KEYWORD, q.keyword.trim()))
             }
-            if (q.unratedOnly) {
-                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.RATING, unratedLabel))
-            } else if (minRatingLabel != null) {
-                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.RATING, minRatingLabel))
+            if (ratingLabel != null) {
+                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.RATING, ratingLabel))
+            }
+            if (globalScoreLabel != null) {
+                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.GLOBAL_SCORE, globalScoreLabel))
             }
             if (q.hasComment == true) {
                 add(ComposeZenActiveFilter(ZenCollectionFilterKeys.HAS_COMMENT, hasCommentLabel))
             }
-            q.year?.let { year ->
-                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.YEAR, year.toString()))
+            if (yearLabel != null) {
+                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.YEAR, yearLabel))
             }
             q.selectedTags.forEach { tag ->
                 add(ComposeZenActiveFilter("${ZenCollectionFilterKeys.TAG_PREFIX}$tag", "#$tag"))
             }
         }.toImmutableList()
     }
-}
-
-@Composable
-private fun resolveSubjectTypeLabel(@SubjectType subjectType: Int): String = when (subjectType) {
-    SubjectType.ANIME -> stringResource(Res.string.global_anime)
-    SubjectType.BOOK -> stringResource(Res.string.global_book)
-    SubjectType.MUSIC -> stringResource(Res.string.global_music)
-    SubjectType.GAME -> stringResource(Res.string.global_game)
-    SubjectType.REAL -> stringResource(Res.string.global_real)
-    else -> stringResource(Res.string.global_all)
-}
-
-@Composable
-private fun resolveSortLabel(@CollectionSortField sortField: String): String = when (sortField) {
-    CollectionSortField.RATE -> stringResource(Res.string.global_sort_rate)
-    CollectionSortField.DATE -> stringResource(Res.string.global_sort_date)
-    CollectionSortField.TITLE -> stringResource(Res.string.global_sort_title)
-    CollectionSortField.RANK -> stringResource(Res.string.global_sort_rank)
-    CollectionSortField.SCORE -> stringResource(Res.string.global_sort_rating)
-    CollectionSortField.PROGRESS -> stringResource(Res.string.global_progress)
-    CollectionSortField.MATCH -> stringResource(Res.string.global_sort_match)
-    else -> stringResource(Res.string.global_sort_update)
 }

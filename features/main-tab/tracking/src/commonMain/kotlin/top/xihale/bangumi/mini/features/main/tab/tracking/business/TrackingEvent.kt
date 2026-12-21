@@ -28,6 +28,40 @@ sealed class TrackingEvent {
 
         data class OnUpdateSubjectProgress(val subject: ComposeSubject, val param: CollectionSubjectProgressParam) : Action()
         data class OnUpdateEpisode(val subject: ComposeSubject, val eps: List<ComposeEpisode>, val type: Int) : Action()
+        /**
+         * 乐观推进剧集进度并开启延迟提交与撤销窗口。
+         *
+         * @param subject 目标条目。
+         * @param episodes 需要标记为已看的剧集列表（按顺序排列）。
+         * @param targetLabel 目标话数展示文案。
+         */
+        data class OnScheduleEpisodeProgress(
+            val subject: ComposeSubject,
+            val episodes: List<ComposeEpisode>,
+            val targetLabel: String,
+        ) : Action()
+
+        /**
+         * 乐观推进书籍章节或卷数进度并开启延迟提交与撤销窗口。
+         *
+         * @param subject 目标条目。
+         * @param param 要提交的进度参数。
+         * @param targetLabel 目标章节或卷数展示文案。
+         * @param isVolume 是否为卷数进度。
+         */
+        data class OnScheduleSubjectProgress(
+            val subject: ComposeSubject,
+            val param: CollectionSubjectProgressParam,
+            val targetLabel: String,
+            val isVolume: Boolean = false,
+        ) : Action()
+
+        /**
+         * 撤销指定 ID 的待提交进度变更。
+         *
+         * @param undoId 待撤销提示的唯一标识。
+         */
+        data class OnUndoPendingProgress(val undoId: Long) : Action()
         data class OnLoadSubjectTags(val subjectId: Long) : Action()
     }
 }

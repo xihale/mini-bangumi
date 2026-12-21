@@ -3,9 +3,12 @@ package top.xihale.bangumi.mini.shared.ui.component.chip
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ChipColors
 import androidx.compose.material3.DropdownMenu
@@ -15,12 +18,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -39,6 +45,8 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
 
 /**
  * 带下拉菜单的操作图标按钮。
@@ -78,8 +86,12 @@ fun <T : Any> DropMenuActionButton(
         if (expanded) {
             DropdownMenu(
                 expanded = true,
-                shape = MaterialTheme.shapes.medium,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = ZenControlDefaults.menuShape(),
+                containerColor = ZenControlDefaults.menuContainerColor(),
+                border = BorderStroke(
+                    width = ZenControlDefaults.BorderWidth,
+                    color = ZenControlDefaults.menuBorderColor(),
+                ),
                 onDismissRequest = { expanded = false },
             ) {
                 options.fastForEach {
@@ -111,7 +123,7 @@ fun <T : Any> DropMenuActionButton(
  * @param leadingIcon 可选的前置图标槽位。
  * @param trailingIcon 可选的后置图标槽位；为 null 且 [showDropdownIcon] 为 true 时自动展示箭头。
  * @param colors 胶囊配色，默认使用无边框 `surfaceContainerHigh` 或激活态 `secondaryContainer`。
- * @param border 边框描边，默认 `null` 以减少视觉噪音。
+ * @param border 边框描边，默认引用 [ZenControlDefaults.BorderWidth] 与 [ZenControlDefaults.borderColor]（激活态使用 [ZenControlDefaults.activeBorderColor]）。
  * @param onOptionClick 点击菜单项后的回调。
  */
 @Composable
@@ -146,7 +158,14 @@ fun <T : Any> DropMenuChip(
             MaterialTheme.colorScheme.onSurfaceVariant
         },
     ),
-    border: BorderStroke? = null,
+    border: BorderStroke? = BorderStroke(
+        width = ZenControlDefaults.BorderWidth,
+        color = if (isActive) {
+            ZenControlDefaults.activeBorderColor()
+        } else {
+            ZenControlDefaults.borderColor()
+        },
+    ),
     onOptionClick: (ComposeTextTab<T>) -> Unit = {},
 ) {
     Box(modifier = modifier) {
@@ -169,14 +188,28 @@ fun <T : Any> DropMenuChip(
             null
         }
 
-        AssistChip(
+        Surface(
             onClick = { expanded = true },
-            shape = MaterialTheme.shapes.small,
-            leadingIcon = leadingIcon,
-            trailingIcon = resolvedTrailingIcon,
-            colors = colors,
+            shape = ZenControlDefaults.shape(),
+            color = colors.containerColor,
+            contentColor = colors.labelColor,
             border = border,
-            label = {
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(ZenControlDefaults.Height)
+                    .padding(
+                        start = if (leadingIcon != null) 10.dp else 12.dp,
+                        end = if (resolvedTrailingIcon != null) ContentMarginHalf else 12.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (leadingIcon != null) {
+                    CompositionLocalProvider(LocalContentColor provides colors.leadingIconContentColor) {
+                        leadingIcon()
+                    }
+                }
                 val target = options.find { it.type == current }
                 Text(
                     text = buildString {
@@ -188,19 +221,28 @@ fun <T : Any> DropMenuChip(
                             append(stringResource(Res.string.global_unselected))
                         }
                     },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (resolvedTrailingIcon != null) {
+                    CompositionLocalProvider(LocalContentColor provides colors.trailingIconContentColor) {
+                        resolvedTrailingIcon()
+                    }
+                }
             }
-        )
+        }
 
         if (expanded) {
             DropdownMenu(
                 expanded = true,
-                shape = MaterialTheme.shapes.medium,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = ZenControlDefaults.menuShape(),
+                containerColor = ZenControlDefaults.menuContainerColor(),
+                border = BorderStroke(
+                    width = ZenControlDefaults.BorderWidth,
+                    color = ZenControlDefaults.menuBorderColor(),
+                ),
                 onDismissRequest = { expanded = false },
             ) {
                 options.fastForEach { option ->

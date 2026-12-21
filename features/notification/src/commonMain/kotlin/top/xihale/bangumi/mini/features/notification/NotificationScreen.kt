@@ -1,8 +1,8 @@
 package top.xihale.bangumi.mini.features.notification
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,17 +46,22 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.rememberDispl
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -95,7 +100,7 @@ private fun NotificationScreen(
     onUiEvent: (NotificationEvent.UI) -> Unit,
     onActionEvent: (NotificationEvent.Action) -> Unit,
 ) {
-    Scaffold(
+    ZenHeaderScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             BgmTopAppBar(
@@ -129,7 +134,7 @@ private fun NotificationScreen(
             loadingContent = {
                 SkeletonList(
                     count = 8,
-                    showDivider = true,
+                    showDivider = false,
                     mediaSize = 44.dp,
                     mediaShape = MaterialTheme.shapes.small,
                     lineCount = 3,
@@ -151,93 +156,118 @@ private fun NotificationScreenContent(
     onUiEvent: (NotificationEvent.UI) -> Unit,
     onActionEvent: (NotificationEvent.Action) -> Unit,
 ) {
+    if (state.notifications.isEmpty()) {
+        ZenEmptyState(
+            modifier = Modifier.fillMaxSize(),
+            onAction = { onActionEvent(NotificationEvent.Action.OnRefresh(loading = true)) },
+        )
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = rememberScrollUpLazyListState()
+        state = rememberScrollUpLazyListState(),
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         itemsIndexed(
             items = state.notifications,
             key = { index, item -> if (item.id != 0L) item.id else "notice_$index" },
             contentType = { _, _ -> CONTENT_TYPE_NOTIFICATION_ITEM },
         ) { _, item ->
-            ListItem(
-                modifier = Modifier.clickable {
+            ZenEditorialCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = if (item.unread) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                onClick = {
                     onActionEvent(NotificationEvent.Action.OnClickItem(item))
                     onActionEvent(NotificationEvent.Action.OnMarkRead(item, showLoading = false))
                 },
-                colors = ListItemDefaults.colors(
-                    containerColor = if (item.unread) {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    }
-                ),
-                leadingContent = {
-                    StateImage(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clickWithoutRipped { onUiEvent(NotificationEvent.UI.OnNavScreen(Screen.UserDetail(item.sender.username))) },
-                        model = item.sender.avatar.displayMediumImage,
-                        shape = MaterialTheme.shapes.small
-                    )
-                },
-                overlineContent = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            text = item.sender.nickname,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
-                            )
+            ) {
+                ListItem(
+                    colors = ListItemDefaults.colors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    leadingContent = {
+                        StateImage(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickWithoutRipped { onUiEvent(NotificationEvent.UI.OnNavScreen(Screen.UserDetail(item.sender.username))) },
+                            model = item.sender.avatar.displayMediumImage,
+                            shape = MaterialTheme.shapes.small
                         )
-
-                        if (item.unread) Text(
-                            text = stringResource(Res.string.global_unread),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                },
-                headlineContent = {
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = item.rememberDisplayAnnotatedString(),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                },
-                supportingContent = {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ContentMargin)) {
-                        Text(
-                            modifier = Modifier.padding(top = ContentMarginHalf / 2),
-                            text = item.createdAt.formatAgo(),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-
-                        if (item.type == NoticeType.REQUEST_FRIEND && item.unread) Row(
+                    },
+                    overlineContent = {
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                            modifier = Modifier.align(Alignment.End)
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedButton(
-                                shape = MaterialTheme.shapes.small,
-                                onClick = { onActionEvent(NotificationEvent.Action.OnMarkRead(item)) }
-                            ) {
-                                Text(text = stringResource(Res.string.global_ignore))
+                            Text(
+                                modifier = Modifier.weight(1f),
+                                text = item.sender.nickname,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            )
+
+                            if (item.unread) {
+                                ZenStatusPill(
+                                    text = stringResource(Res.string.global_unread),
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                )
                             }
-                            OutlinedButton(
-                                shape = MaterialTheme.shapes.small,
-                                onClick = { onActionEvent(NotificationEvent.Action.OnAgreeFriendRequest(item)) }
+                        }
+                    },
+                    headlineContent = {
+                        Text(
+                            modifier = Modifier.fillMaxWidth(),
+                            text = item.rememberDisplayAnnotatedString(),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    },
+                    supportingContent = {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
+                            Text(
+                                modifier = Modifier.padding(top = ContentMarginHalf / 2),
+                                text = item.createdAt.formatAgo(),
+                                style = MaterialTheme.typography.bodySmall.tabularNums().copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+
+                            if (item.type == NoticeType.REQUEST_FRIEND && item.unread) Row(
+                                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                                modifier = Modifier.align(Alignment.End)
                             ) {
-                                Text(text = stringResource(Res.string.global_agree))
+                                FilledTonalButton(
+                                    shape = MaterialTheme.shapes.small,
+                                    onClick = { onActionEvent(NotificationEvent.Action.OnMarkRead(item)) }
+                                ) {
+                                    Text(text = stringResource(Res.string.global_ignore))
+                                }
+                                Button(
+                                    shape = MaterialTheme.shapes.small,
+                                    onClick = { onActionEvent(NotificationEvent.Action.OnAgreeFriendRequest(item)) }
+                                ) {
+                                    Text(text = stringResource(Res.string.global_agree))
+                                }
                             }
                         }
                     }
-                }
-            )
-            BgmHorizontalDivider()
+                )
+            }
         }
 
         if (state.notifications.isNotEmpty() && state.notifications.size == 40) {
@@ -245,7 +275,7 @@ private fun NotificationScreenContent(
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                        .padding(horizontal = ContentMargin, vertical = ContentMargin),
                     text = stringResource(Res.string.global_no_more_notice),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

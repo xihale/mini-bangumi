@@ -1,12 +1,9 @@
 package top.xihale.bangumi.mini.shared.ui.view.user
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +32,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -103,43 +101,53 @@ fun UserProfileHeroCard(
                 }
             }
 
-            FlowRow(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 UserProfileMetric(
+                    modifier = Modifier.weight(1f),
                     value = user.stats.subject.all.total.toString(),
                     label = stringResource(Res.string.global_collection)
                 )
                 UserProfileMetric(
+                    modifier = Modifier.weight(1f),
                     value = user.stats.friend.toString(),
                     label = stringResource(Res.string.global_friend)
                 )
                 UserProfileMetric(
+                    modifier = Modifier.weight(1f),
                     value = user.stats.group.toString(),
                     label = stringResource(Res.string.global_group)
                 )
                 UserProfileMetric(
+                    modifier = Modifier.weight(1f),
                     value = user.stats.blog.toString(),
                     label = stringResource(Res.string.global_blog)
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
-            ) {
-                if (user.location.isNotBlank()) {
-                    UserProfileInfoChip(user.location)
-                }
-                if (user.joinedAt > 0) {
-                    UserProfileInfoChip(
-                        stringResource(
-                            Res.string.profile_joined_at,
-                            user.joinedAt.formatDate("yyyy-MM-dd")
-                        )
-                    )
-                }
+            val joinedText = if (user.joinedAt > 0) {
+                stringResource(
+                    Res.string.profile_joined_at,
+                    user.joinedAt.formatDate("yyyy-MM-dd")
+                )
+            } else {
+                ""
+            }
+            val metaLine = buildList {
+                if (user.location.isNotBlank()) add(user.location)
+                if (joinedText.isNotBlank()) add(joinedText)
+            }.joinToString(separator = " · ")
+            if (metaLine.isNotBlank()) {
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -149,46 +157,27 @@ fun UserProfileHeroCard(
 private fun UserProfileMetric(
     value: String,
     label: String,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                shape = MaterialTheme.shapes.medium
-            )
-            .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+        modifier = modifier.padding(horizontal = ContentMarginHalf, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.titleMedium.tabularNums(),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-        )
-    }
-}
-
-@Composable
-private fun UserProfileInfoChip(text: String) {
-    Box(
-        modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
-                shape = MaterialTheme.shapes.extraLarge
-            )
-            .padding(horizontal = ContentMargin, vertical = ContentMarginHalf)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

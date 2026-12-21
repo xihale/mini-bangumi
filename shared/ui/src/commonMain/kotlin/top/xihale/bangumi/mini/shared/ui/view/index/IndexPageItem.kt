@@ -3,31 +3,36 @@ package top.xihale.bangumi.mini.shared.ui.view.index
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_index
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_topic
+import top.xihale.bangumi.mini.core_resource.resources.ic_person
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_private_badge
 import top.xihale.bangumi.mini.core_resource.resources.index_page_item_collects
 import top.xihale.bangumi.mini.core_resource.resources.index_page_item_replies
@@ -38,15 +43,16 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 
 /**
- * Displays a compact directory card for surfaces where several directories are shown together.
+ * 紧凑型目录卡片，用于多个目录并排展示的场景。
  *
- * @param item The directory to display.
- * @param modifier The modifier applied to the card.
- * @param onClick Handles navigation to the directory.
+ * @param item 目录数据模型。
+ * @param modifier 外部修饰符。
+ * @param onClick 点击跳转目录详情回调。
  */
 @Composable
 fun IndexCardItem(
@@ -54,7 +60,12 @@ fun IndexCardItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-    OutlinedCard(modifier = modifier, onClick = onClick) {
+    ZenEditorialCard(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onClick,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,10 +85,8 @@ fun IndexCardItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
             ) {
-                StateImage(
-                    modifier = Modifier.size(ContentMargin + ContentMarginHalf),
+                IndexCreatorAvatar(
                     model = item.creator.avatar.displayMediumImage,
-                    shape = MaterialTheme.shapes.small
                 )
                 Text(
                     text = item.creator.nickname,
@@ -89,19 +98,16 @@ fun IndexCardItem(
             }
         }
     }
-
 }
 
 /**
- * Displays a directory with its author, description, and activity metadata.
+ * 目录列表卡片，展示创建者信息、标题、简介与统计胶囊。
  *
- * The layout deliberately avoids using the creator avatar as a pseudo cover. A directory does
- * not have a reliable cover image, so the card instead gives its title, purpose, and activity
- * enough space to be scanned in a list.
+ * 采用无边框色阶卡片设计，避免把创建者头像误用为封面图。
  *
- * @param item The directory to display.
- * @param modifier The modifier applied to the card.
- * @param onClick Handles navigation to the directory detail page.
+ * @param item 目录数据模型。
+ * @param modifier 外部修饰符。
+ * @param onClick 点击跳转目录详情页回调。
  */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -110,10 +116,11 @@ fun IndexPageItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-    OutlinedCard(
+    ZenEditorialCard(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        onClick = onClick
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onClick,
     ) {
         Column(
             modifier = Modifier
@@ -125,7 +132,7 @@ fun IndexPageItem(
 
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
@@ -143,21 +150,36 @@ fun IndexPageItem(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
             FlowRow(
+                modifier = Modifier.padding(top = ContentMarginHalf / 2),
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             ) {
-                IndexPageItemMetadata(stringResource(Res.string.index_page_item_total, item.total))
+                ZenStatusPill(
+                    text = stringResource(Res.string.index_page_item_total, item.total),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (item.collects > 0) {
-                    IndexPageItemMetadata(stringResource(Res.string.index_page_item_collects, item.collects))
+                    ZenStatusPill(
+                        text = stringResource(Res.string.index_page_item_collects, item.collects),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (item.replies > 0) {
-                    IndexPageItemMetadata(stringResource(Res.string.index_page_item_replies, item.replies))
+                    ZenStatusPill(
+                        text = stringResource(Res.string.index_page_item_replies, item.replies),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (item.private) {
-                    IndexPageItemMetadata(stringResource(Res.string.index_detail_private_badge))
+                    ZenStatusPill(
+                        text = stringResource(Res.string.index_detail_private_badge),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
                 }
             }
         }
@@ -165,9 +187,9 @@ fun IndexPageItem(
 }
 
 /**
- * Displays the creator and latest activity time in an index list card.
+ * 展示目录创建者与最近更新时间的头部行。
  *
- * @param item The directory whose creator metadata is shown.
+ * @param item 目录数据模型。
  */
 @Composable
 private fun IndexPageItemCreator(item: ComposeIndex) {
@@ -176,11 +198,7 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        StateImage(
-            modifier = Modifier.size(ContentMargin + ContentMarginHalf),
-            model = item.creator.avatar.displaySmallImage,
-            shape = MaterialTheme.shapes.medium,
-        )
+        IndexCreatorAvatar(model = item.creator.avatar.displaySmallImage)
         Column(modifier = Modifier.weight(1f)) {
             val creatorName = item.creator.nickname.ifBlank { item.creator.username }
             if (creatorName.isNotBlank()) {
@@ -196,7 +214,7 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
                 val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
                 Text(
                     text = stringResource(Res.string.index_page_item_updated, updatedAgo),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -207,26 +225,43 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
 }
 
 /**
- * Displays one compact metadata value in an index list card.
+ * 目录创建者小头像，加载失败或为空时展示统一色调占位图标。
  *
- * @param text The formatted metadata text.
+ * @param model 头像图片地址。
  */
 @Composable
-private fun IndexPageItemMetadata(text: String) {
-    Text(
+private fun IndexCreatorAvatar(model: String) {
+    Box(
         modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = MaterialTheme.shapes.small,
+            .size(ContentMargin + ContentMarginHalf)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            modifier = Modifier.size(ContentMargin - ContentMarginHalf / 2),
+            imageVector = vectorResource(Res.drawable.ic_person),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+        )
+        if (model.isNotBlank()) {
+            StateImage(
+                modifier = Modifier.fillMaxSize(),
+                model = model,
+                shape = CircleShape,
+                containerColor = Color.Transparent,
             )
-            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf / 2),
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+        }
+    }
 }
 
-
+/**
+ * 弹窗中的目录选择项。
+ *
+ * @param item 目录数据模型。
+ * @param modifier 外部修饰符。
+ * @param onClick 点击选中回调。
+ */
 @Composable
 fun IndexDialogItem(
     item: ComposeIndex,
@@ -234,23 +269,34 @@ fun IndexDialogItem(
     onClick: () -> Unit = {},
 ) {
     ListItem(
-        modifier = modifier.clickable(onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Unspecified),
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
             Icon(
                 imageVector = vectorResource(Res.drawable.ic_action_topic),
-                contentDescription = stringResource(Res.string.global_index)
+                contentDescription = stringResource(Res.string.global_index),
+                tint = MaterialTheme.colorScheme.primary,
             )
         },
         headlineContent = {
-            Text(text = item.title)
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         },
         supportingContent = if (item.desc.isBlank()) null else {
             {
-                Text(text = item.desc)
+                Text(
+                    text = item.desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     )
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 }

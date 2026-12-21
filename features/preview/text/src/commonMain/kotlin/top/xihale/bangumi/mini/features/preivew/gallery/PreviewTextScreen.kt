@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -33,10 +32,12 @@ import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -72,7 +73,7 @@ private fun PreviewTextScreen(
     onUiEvent: (PreviewTextEvent.UI) -> Unit,
     onActionEvent: (PreviewTextEvent.Action) -> Unit,
 ) {
-    Scaffold(
+    ZenHeaderScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             BgmTopAppBar(
@@ -144,6 +145,7 @@ private fun PreviewTextScreenContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = ContentMargin)
+            .padding(bottom = zenContentBottomPadding())
     ) {
         BgmLinkedText(
             modifier = Modifier.fillMaxWidth(),

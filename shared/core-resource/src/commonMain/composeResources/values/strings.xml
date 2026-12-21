@@ -121,7 +121,7 @@
     <string name="global_other">其它</string>
     <string name="global_more">更多</string>
     <string name="global_mono">人物</string>
-    <string name="global_more_tag">更多 &gt;&gt;</string>
+    <string name="global_more_tag">更多</string>
     <string name="global_input_right_link">请输入正确的链接</string>
     <string name="global_kind">类型</string>
     <string name="global_staff">职位</string>
@@ -457,9 +457,9 @@
     <string name="subject_locked">条目已锁定</string>
     <string name="subject_content_unavailable">条目暂无法展示</string>
     <string name="subject_content_unavailable_desc">可能已锁定，或受 R18 内容分级限制，游客可尝试登录后查看</string>
-    <string name="subject_action_deleted">删除 >></string>
-    <string name="subject_action_more">更多 >></string>
-    <string name="subject_action_score">查看评分 >></string>
+    <string name="subject_action_deleted">删除</string>
+    <string name="subject_action_more">更多</string>
+    <string name="subject_action_score">查看评分</string>
     <string name="subject_collection_this">点击收藏该%1$s</string>
     <string name="subject_tag_hint">标签 (使用半角空格或逗号隔开，至多10个)</string>
     <string name="subject_tag_normal">常用标签</string>
@@ -882,7 +882,6 @@
     <!-- 启动页 -->
     <string name="splash_title">番组计划</string>
     <string name="splash_route_initializer">安全路由初始化</string>
-    <string name="splash_online">在线</string>
     <string name="splash_route_sync">路由同步</string>
     <string name="splash_status_safe_cache">已用缓存</string>
     <string name="splash_status_route_updated">已更新</string>
@@ -1040,8 +1039,13 @@
     <string name="tracking_chap_all_completed">标记读完</string>
     <string name="tracking_vol_all_read">标记读完</string>
     <string name="tracking_action_discuss">参与讨论</string>
-    <string name="tracking_action_comment">观吐槽</string>
+    <string name="tracking_action_comment">看吐槽</string>
     <string name="tracking_action_review">写长评</string>
+    <string name="tracking_marked_ep_to">已标记至第 %1$s 话</string>
+    <string name="tracking_marked_vol_to">已标记至第 %1$s 卷</string>
+    <string name="tracking_increase_ep_cd">推进一话，长按选择话数</string>
+    <string name="tracking_increase_vol_cd">推进一卷，长按选择卷数</string>
+    <string name="tracking_all_done_cd">已全部看完</string>
 
     <!-- 消息中心 -->
     <string name="message_unread_by_recipient">对方未读</string>
@@ -1235,5 +1239,50 @@
     <string name="zen_filter_custom_expr_rating">自定义评分表达式（如 &gt;=7.5）</string>
     <string name="zen_filter_custom_meta_tags">公共标签（如 日本 原创 -科幻）</string>
     <string name="zen_filter_rank_presets_le">≤%1$d</string>
+    <string name="zen_filter_range_unlimited">不限</string>
+    <string name="zen_filter_range_year_pair">%1$d – %2$d 年</string>
+    <string name="zen_filter_range_year_single">%1$d 年</string>
+    <string name="zen_filter_range_year_month">%1$d 年 %2$d 月</string>
+    <string name="zen_filter_range_score_pair">%1$s – %2$s 分</string>
+    <string name="zen_filter_range_score_min">≥ %1$s 分</string>
+    <string name="zen_filter_range_score_max">≤ %1$s 分</string>
+    <string name="zen_filter_range_personal_pair">%1$d – %2$d 星</string>
+    <string name="zen_filter_range_personal_single">%1$d 星</string>
+    <string name="zen_filter_range_rank_pair">#%1$d – #%2$d</string>
+    <string name="zen_filter_range_rank_min">≥ #%1$d</string>
+    <string name="zen_filter_range_rank_max">Top %1$d</string>
+    <string name="zen_filter_global_score">全站评分</string>
+    <string name="zen_filter_personal_rating">我的评分</string>
+    <string name="zen_filter_preset_recent_3y">近3年</string>
+    <string name="zen_filter_preset_this_year">今年</string>
+    <string name="zen_filter_preset_2020s">2020s</string>
+    <string name="zen_filter_preset_2010s">2010s</string>
+    <string name="zen_filter_preset_2000s">2000s</string>
+    <string name="zen_filter_preset_top_n">Top %1$d</string>
+    <string name="zen_filter_pick_month">精细月份…</string>
     <string name="zen_filter_score_presets_gte">≥%1$s</string>
+    <string name="zen_collected_at">收藏于 %1$s</string>
+    <string name="global_empty_content">暂无内容</string>
+    <string name="global_error_title">加载失败</string>
+    <string name="global_retry_tap">点击重试</string>
+    <string name="global_error_retry_tap">%1$s，点击重试</string>
+    <string name="profile_default_username">bangumi</string>
+    <string name="month_picker_title">选择日期</string>
+    <string name="month_picker_year_fmt">%1$d年</string>
+    <string name="month_picker_month_fmt">%1$d月</string>
+    <string name="topic_flag_hot">火热</string>
+    <string name="topic_flag_old">旧贴</string>
+    <string name="topic_flag_oldest">坟贴</string>
+    <string name="topic_flag_new">新帖</string>
+    <string name="group_member_count_fmt">%1$d 位成员</string>
+    <string name="subject_track_dialog_title">进度</string>
+    <string name="subject_advance_highlight_and">且</string>
+    <string name="subject_advance_highlight_example">示例</string>
+    <string name="timeline_source_web">网页</string>
+    <string name="timeline_source_api">客户端</string>
+    <string name="timeline_source_mobile">移动端</string>
+    <string name="mono_cast_main">主角</string>
+    <string name="mono_cast_co_star">配角</string>
+    <string name="mono_cast_guest">客串</string>
+    <string name="mono_cast_other">闲角</string>
 </resources>

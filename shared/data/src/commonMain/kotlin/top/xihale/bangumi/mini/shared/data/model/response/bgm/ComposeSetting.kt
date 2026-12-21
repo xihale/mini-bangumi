@@ -43,6 +43,12 @@ data class ComposeSetting(
         @field:SettingNavigationAnimation
         @SerialName("navigationAnimation") val navigationAnimation: Int = SettingNavigationAnimation.CONTAINER_TRANSFORM,
 
+        /**
+         * 标记旧版本地配置是否已执行过一次默认转场迁移至 [SettingNavigationAnimation.CONTAINER_TRANSFORM]。
+         */
+        @SerialName("navigationAnimationDefaultMigratedV1")
+        val navigationAnimationDefaultMigratedV1: Boolean = false,
+
         @SerialName("timeMachineGridLimit") val timeMachineGridLimit: Int = 10,
     ) {
         companion object {

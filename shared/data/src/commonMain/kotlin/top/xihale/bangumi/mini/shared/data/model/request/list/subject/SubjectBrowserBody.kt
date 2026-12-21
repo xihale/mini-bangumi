@@ -38,8 +38,9 @@ data class ComposeBrowseSortCapability(
  * @param sort 浏览排序方式，取值见 [SubjectSortBrowserType]。
  * @param cat 平台/分类编号，参考 `subject_platforms.yaml`。
  * @param series 是否为系列（仅书籍有效）。
- * @param year 播出或发售年份，`0` 表示不限。
- * @param month 播出或发售月份，`0` 表示不限。
+ * @param year 播出或发售起始年份（单年时为精确年份），`0` 表示不限。
+ * @param yearEnd 播出或发售结束年份（含）；大于 [year] 时表示连续年份区间并自动路由至搜索接口，`0` 表示未指定区间上界。
+ * @param month 播出或发售月份，`0` 表示不限（仅在单年筛选时生效）。
  * @param tags 用户标签筛选。
  * @param metaTags Wiki 元标签筛选（启用时自动路由至搜索接口）。
  * @param rankFilter 排名范围条件（例如 `>=1`, `<=100`；启用时自动路由至搜索接口）。
@@ -60,6 +61,7 @@ data class SubjectBrowserBody(
     @SerialName("cat") val cat: Int = 0,
     @SerialName("series") val series: Boolean = false,
     @SerialName("year") val year: Int = 0,
+    @SerialName("yearEnd") val yearEnd: Int = 0,
     @SerialName("month") val month: Int = 0,
     @SerialName("tags") val tags: SerializeList<String> = persistentListOf(),
     @SerialName("metaTags") val metaTags: SerializeList<String> = persistentListOf(),
@@ -84,6 +86,8 @@ data class SubjectBrowserBody(
         append(series)
         append("-")
         append(year)
+        append("-")
+        append(yearEnd)
         append("-")
         append(month)
         append("-")
@@ -110,7 +114,11 @@ data class SubjectBrowserBody(
      * @return 当包含标签、元标签、排名或评分范围筛选时返回 `true`。
      */
     fun requiresSearchApi(): Boolean =
-        tags.isNotEmpty() || metaTags.isNotEmpty() || rankFilter.isNotEmpty() || ratingFilter.isNotEmpty()
+        (year > 0 && yearEnd > year) ||
+            tags.isNotEmpty() ||
+            metaTags.isNotEmpty() ||
+            rankFilter.isNotEmpty() ||
+            ratingFilter.isNotEmpty()
 
     /**
      * 构建搜索接口请求体，完整保留排名、评分、元标签、用户标签、日期与 NSFW 条件。
@@ -163,6 +171,12 @@ data class SubjectBrowserBody(
      */
     fun searchData(): SerializeList<String>? {
         if (year == 0) return null
+        if (yearEnd > year) {
+            return persistentListOf(
+                ">=$year-01-01",
+                "<=$yearEnd-12-31",
+            )
+        }
         return if (month == 0) persistentListOf(
             ">=$year-01-01",
             "<${(year + 1)}-01-01"

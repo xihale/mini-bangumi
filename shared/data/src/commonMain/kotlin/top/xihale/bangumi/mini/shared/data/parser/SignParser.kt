@@ -19,13 +19,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 class SignParser : BaseParser() {
 
     /**
-     * 在线人数
-     */
-    fun Element.fetchMainConverted(): Int {
-        return select("#header small").text().parseCount()
-    }
-
-    /**
      * 解析登录表单
      */
     fun Element.fetchLoginFormConverted(baseUrl: String): ComposeLoginForm {

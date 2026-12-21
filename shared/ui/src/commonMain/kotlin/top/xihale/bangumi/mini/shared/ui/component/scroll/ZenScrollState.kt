@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -253,6 +256,32 @@ data class ZenChromeScope(
 )
 
 /**
+ * 当前作用域悬浮底部导航栏占用的安全内边距（不含系统导航栏本身）。
+ */
+val LocalZenBottomBarPadding = staticCompositionLocalOf { 0.dp }
+
+/**
+ * 悬浮胶囊底栏默认高度。
+ */
+val ZenFloatingBottomBarHeight: Dp = 64.dp
+
+/**
+ * 悬浮胶囊底栏距系统手势条的底部外边距。
+ */
+val ZenFloatingBottomBarMarginBottom: Dp = 14.dp
+
+/**
+ * 计算全屏沉浸式可滚动列表的底部留白，使最后一项与悬浮按钮都能越过悬浮胶囊底栏。
+ *
+ * @param extra 额外的视觉呼吸间距，默认 `12.dp`。
+ */
+@Composable
+fun zenContentBottomPadding(extra: Dp = 12.dp): Dp {
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return LocalZenBottomBarPadding.current + navBarBottom + extra
+}
+
+/**
  * 当前组合层级共享的沉浸式滚动控制器。
  */
 val LocalZenChromeState = staticCompositionLocalOf<ZenChromeState?> { null }
@@ -348,23 +377,23 @@ fun ZenCollapsibleHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clipToBounds()
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                val fullHeight = placeable.height
-                val minHeight = statusBarTopPx.coerceAtMost(fullHeight)
-                val fraction = state.collapseFraction.coerceIn(0f, 1f)
-                val visibleHeight = (minHeight + (fullHeight - minHeight) * (1f - fraction)).roundToInt()
-                val collapsedOffset = fullHeight - visibleHeight
-
-                layout(placeable.width, visibleHeight) {
-                    placeable.placeRelative(0, -collapsedOffset)
-                }
-            },
+            .clipToBounds(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                    val fullHeight = placeable.height
+                    val minHeight = statusBarTopPx.coerceAtMost(fullHeight)
+                    val fraction = state.collapseFraction.coerceIn(0f, 1f)
+                    val visibleHeight = (minHeight + (fullHeight - minHeight) * (1f - fraction)).roundToInt()
+                    val collapsedOffset = fullHeight - visibleHeight
+
+                    layout(placeable.width, visibleHeight) {
+                        placeable.placeRelative(0, -collapsedOffset)
+                    }
+                }
                 .graphicsLayer {
                     val fraction = state.collapseFraction.coerceIn(0f, 1f)
                     alpha = (1f - fraction * ZEN_CONTENT_ALPHA_MULTIPLIER).coerceIn(0f, 1f)

@@ -9,31 +9,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_remove_related
 import top.xihale.bangumi.mini.core_resource.resources.index_related_comment
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 
 /**
- * Displays an entry collected in an index and, when present, its curator note.
+ * 展示目录中收录的单个条目及其编者按（若存在）。
  *
- * The slot keeps the presentation and interaction of each entry type independent while this
- * container gives every collected entry a consistent surface, spacing, and note treatment.
+ * 采用无边框色阶卡片包裹条目内容与评论区块，保持各类型条目外观统一。
  *
- * @param comment The curator note attached to the collected entry.
- * @param modifier The modifier applied to the card.
- * @param onRemoveClick 作者模式下移除该条目的回调，为空时不显示移除入口
- * @param content The type-specific entry content.
+ * @param comment 收录条目附带的编者按备注。
+ * @param modifier 外部修饰符。
+ * @param onRemoveClick 作者模式下移除该条目的回调，为空时不显示移除入口。
+ * @param content 各类型条目的主体内容插槽。
  */
 @Composable
 fun IndexRelatedItem(
@@ -42,19 +40,19 @@ fun IndexRelatedItem(
     onRemoveClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OutlinedCard(
+    ZenEditorialCard(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             content()
 
             if (comment.isNotBlank() || onRemoveClick != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 ) {
@@ -65,12 +63,15 @@ fun IndexRelatedItem(
                         ) {
                             Text(
                                 text = stringResource(Res.string.index_related_comment),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.weight(1f))
                             if (onRemoveClick != null) {
-                                TextButton(onClick = onRemoveClick) {
+                                TextButton(
+                                    onClick = onRemoveClick,
+                                    shape = MaterialTheme.shapes.extraSmall,
+                                ) {
                                     Text(
                                         text = stringResource(Res.string.index_detail_remove_related),
                                         color = MaterialTheme.colorScheme.error,
@@ -81,7 +82,7 @@ fun IndexRelatedItem(
                         SelectionContainer {
                             Text(
                                 text = comment,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -91,7 +92,10 @@ fun IndexRelatedItem(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(onClick = onRemoveClick) {
+                            TextButton(
+                                onClick = onRemoveClick,
+                                shape = MaterialTheme.shapes.extraSmall,
+                            ) {
                                 Text(
                                     text = stringResource(Res.string.index_detail_remove_related),
                                     color = MaterialTheme.colorScheme.error,

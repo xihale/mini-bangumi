@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,7 +37,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOr
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
-import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -46,6 +45,8 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.view.mono.MonoCardItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import org.koin.compose.viewmodel.koinViewModel
 import org.orbitmvi.orbit.compose.collectAsState
 
@@ -87,7 +88,12 @@ private fun HomeMonoScreenContent(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyGridState(),
         columns = gridCells,
-        contentPadding = PaddingValues(start = ContentMarginGrid, end = ContentMarginGrid, bottom = ContentMarginGrid),
+        contentPadding = PaddingValues(
+            start = ContentMarginGrid,
+            end = ContentMarginGrid,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
@@ -118,13 +124,13 @@ private fun HomeMonoScreenSection(
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     if (item.isHeader) {
-        SectionTitle(
+        ZenSectionHeader(
             modifier = Modifier
-                .ignoreLazyGridContentPadding(12.dp)
-                .padding(horizontal = ContentMargin, vertical = ContentMargin),
-            text = item.header.title,
-            action = item.header.more,
-            onClick = remember(item.header.id, onUiEvent) {
+                .ignoreLazyGridContentPadding(ContentMarginGrid)
+                .padding(top = ContentMargin, bottom = ContentMarginHalf),
+            title = item.header.title,
+            actionText = item.header.more.ifBlank { null },
+            onActionClick = remember(item.header.id, onUiEvent) {
                 {
                     // 解析板块跳转链接，跳转人物浏览页面，默认按照收藏排序
                     val jumpUrl = WebConstant.URL_BASE_WEB + item.header.id.trimStart('/')
@@ -189,9 +195,10 @@ private fun HomeMonoSkeleton() {
                         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     ) {
                         repeat(columnCount) {
-                            OutlinedCard(
+                            ZenEditorialCard(
                                 modifier = Modifier.weight(1f),
                                 shape = MaterialTheme.shapes.medium,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             ) {
                                 SkeletonBox(
                                     modifier = Modifier
@@ -209,7 +216,7 @@ private fun HomeMonoSkeleton() {
                                     SkeletonLine(
                                         height = 12.dp,
                                         fraction = 0.55f,
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     )
                                 }
                             }

@@ -43,10 +43,11 @@ import top.xihale.bangumi.mini.shared.ui.component.emoji.rememberPopupReactionSt
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.ThinBorderStrokeVariant
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -250,8 +251,8 @@ private fun ComposeReplyItemHeader(
                 RatingBar(value = item.rate, starSize = 16.dp)
                 Text(
                     text = "(${item.rate})",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = StarColor,
+                    style = MaterialTheme.typography.bodySmall.tabularNums().copy(
+                        color = MaterialTheme.semanticColors.starGold,
                         fontWeight = FontWeight.SemiBold
                     )
                 )

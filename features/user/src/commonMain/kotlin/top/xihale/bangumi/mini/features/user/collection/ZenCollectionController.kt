@@ -27,6 +27,7 @@ import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 object ZenCollectionFilterKeys {
     const val KEYWORD = "keyword"
     const val RATING = "rating"
+    const val GLOBAL_SCORE = "global_score"
     const val HAS_COMMENT = "has_comment"
     const val YEAR = "year"
     const val TAG_PREFIX = "tag:"
@@ -281,12 +282,32 @@ class ZenCollectionController(
                 ) to false
             }
 
+            is ZenCollectionAction.OnChangeRatingRange -> {
+                state.withRecomputedQuery(
+                    state.query.copy(
+                        minRating = action.minRating?.takeIf { it > 0 },
+                        maxRating = action.maxRating?.takeIf { it > 0 },
+                        unratedOnly = false,
+                    )
+                ) to false
+            }
+
+            is ZenCollectionAction.OnChangeGlobalScoreRange -> {
+                state.withRecomputedQuery(
+                    state.query.copy(
+                        minGlobalScore = action.minScore,
+                        maxGlobalScore = action.maxScore,
+                    )
+                ) to false
+            }
+
             ZenCollectionAction.OnToggleUnratedOnly -> {
                 val nextUnrated = !state.query.unratedOnly
                 state.withRecomputedQuery(
                     state.query.copy(
                         unratedOnly = nextUnrated,
                         minRating = if (nextUnrated) null else state.query.minRating,
+                        maxRating = if (nextUnrated) null else state.query.maxRating,
                     )
                 ) to false
             }
@@ -297,7 +318,23 @@ class ZenCollectionController(
             }
 
             is ZenCollectionAction.OnChangeYear -> {
-                state.withRecomputedQuery(state.query.copy(year = action.year)) to false
+                state.withRecomputedQuery(
+                    state.query.copy(
+                        year = action.year,
+                        yearStart = null,
+                        yearEnd = null,
+                    )
+                ) to false
+            }
+
+            is ZenCollectionAction.OnChangeYearRange -> {
+                state.withRecomputedQuery(
+                    state.query.copy(
+                        year = null,
+                        yearStart = action.startYear,
+                        yearEnd = action.endYear,
+                    )
+                ) to false
             }
 
             is ZenCollectionAction.OnChangeViewMode -> {
@@ -331,11 +368,17 @@ class ZenCollectionController(
                         maxRating = null,
                         unratedOnly = false,
                     )
+                    action.key == ZenCollectionFilterKeys.GLOBAL_SCORE -> state.query.copy(
+                        minGlobalScore = null,
+                        maxGlobalScore = null,
+                    )
                     action.key == ZenCollectionFilterKeys.HAS_COMMENT -> state.query.copy(
                         hasComment = null,
                     )
                     action.key == ZenCollectionFilterKeys.YEAR -> state.query.copy(
                         year = null,
+                        yearStart = null,
+                        yearEnd = null,
                         decade = null,
                     )
                     action.key.startsWith(ZenCollectionFilterKeys.TAG_PREFIX) -> {
@@ -361,6 +404,8 @@ class ZenCollectionController(
                     maxGlobalScore = null,
                     hasComment = null,
                     year = null,
+                    yearStart = null,
+                    yearEnd = null,
                     decade = null,
                     sortField = if (state.query.sortField == CollectionSortField.MATCH) {
                         CollectionSortField.UPDATED

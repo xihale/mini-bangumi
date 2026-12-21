@@ -3,7 +3,8 @@ package top.xihale.bangumi.mini.shared.ui.component.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,7 +49,7 @@ fun BgmRequireLoginLayout(
 
         Text(text = stringResource(if (sharedState.isLogin) Res.string.login_need_refresh else Res.string.login_first))
 
-        OutlinedButton(
+        FilledTonalButton(
             onClick = {
                 if (sharedState.isLogin) {
                     onRefresh()
@@ -56,6 +57,7 @@ fun BgmRequireLoginLayout(
                     KoinPlatform.getKoin().get<Navigator>().navigate(Screen.SignIn)
                 }
             },
+            shape = MaterialTheme.shapes.small,
             contentPadding = PaddingValues(horizontal = 24.dp)
         ) {
             Text(text = stringResource(if (sharedState.isLogin) Res.string.global_refresh else Res.string.global_login))

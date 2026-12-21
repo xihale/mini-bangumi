@@ -29,8 +29,9 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.ui.component.button.episodeCollectionButtonColors
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiredContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiredText
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -65,39 +66,33 @@ fun EpisodeItem(
 
             when {
                 item.collection.status != CollectionEpisodeType.UNKNOWN -> {
-                    val colors = episodeCollectionButtonColors(item.collection.status, item.isAiring, item.isAired)
-                    Text(
-                        modifier = Modifier
-                            .background(color = colors.containerColor, shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    val semantic = MaterialTheme.semanticColors
+                    val (bgColor, fgColor) = when (item.collection.status) {
+                        CollectionEpisodeType.DONE -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                        CollectionEpisodeType.WISH -> semantic.statusWishContainer to semantic.statusWish
+                        CollectionEpisodeType.DROPPED -> semantic.statusDroppedContainer to semantic.statusDropped
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    ZenStatusPill(
                         text = CollectionEpisodeType.string(subjectType, item.collection.status),
-                        color = colors.contentColor,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = bgColor,
+                        contentColor = fgColor,
                     )
                 }
                 // 已放送
                 item.isAired -> {
-                    Text(
-                        modifier = Modifier
-                            .background(color = colorStateAiredContainer, shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ZenStatusPill(
                         text = stringResource(Res.string.global_aired),
-                        color = colorStateAiredText,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 // 未放送
                 item.airdate.isNotBlank() -> {
-                    Text(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                shape = MaterialTheme.shapes.small
-                            )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ZenStatusPill(
                         text = stringResource(Res.string.global_not_aired),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.labelSmall,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -132,7 +127,7 @@ fun EpisodeItem(
                     modifier = Modifier.padding(start = 4.dp),
                     text = stringResource(Res.string.parse_search_comment, item.commentCount),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium.tabularNums()
                 )
             }
         }

@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.calendar_today_title
 import top.xihale.bangumi.mini.core_resource.resources.calendar_tomorrow_title
+import top.xihale.bangumi.mini.core_resource.resources.global_all
+import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.global_rank
 import top.xihale.bangumi.mini.core_resource.resources.subject_home_calendar
 import top.xihale.bangumi.mini.features.main.tab.home.business.HomeEvent
@@ -79,14 +82,17 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.component.space.LayoutGridWidth
-import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.mainHomeActions
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.resolveHomeActionColumns
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
@@ -137,7 +143,11 @@ fun HomeMainScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = rememberScrollUpLazyListState(),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+            contentPadding = PaddingValues(
+                top = ContentMarginHalf,
+                bottom = zenContentBottomPadding(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             item(key = CONTENT_TYPE_BANNER, contentType = CONTENT_TYPE_BANNER) {
                 HomeMainBanner(
@@ -189,9 +199,10 @@ fun HomeMainBanner(
     }
     val carouselState = rememberCarouselState { hotSubjects.size }
     val quickCollect = LocalSubjectQuickCollect.current
+    val heroShape = MaterialTheme.shapes.medium
     HorizontalCenteredHeroCarousel(
-        modifier = Modifier.fillMaxWidth()
-            .padding(top = ContentMarginHalf)
+        modifier = Modifier
+            .fillMaxWidth()
             .height(176.dp),
         state = carouselState,
         preferredItemWidth = LayoutGridWidth,
@@ -209,24 +220,18 @@ fun HomeMainBanner(
                 .fillMaxSize()
                 .sharedContainerBounds(
                     key = SharedTransitionKeys.subjectCard(subject.id, originTag),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = heroShape,
                     enabled = subject.id > 0L,
                 )
-                .maskClip(MaterialTheme.shapes.medium)
+                .maskClip(heroShape)
                 .sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id, originTag),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = heroShape,
                     enabled = subject.id > 0L,
                 ),
             model = subject.images.displayMediumImage,
-            text = subject.displayName,
-            textMaxLines = 1,
-            textStyle = MaterialTheme.typography.bodySmall.copy(
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold
-            ),
-            textAutoSize = null,
-            shape = MaterialTheme.shapes.medium,
+            text = null,
+            shape = heroShape,
             contentScale = ContentScale.Crop,
             onClick = remember(subject, originTag, onUiEvent) {
                 {
@@ -247,7 +252,29 @@ fun HomeMainBanner(
             onLongClick = remember(subject, quickCollect) {
                 { quickCollect(subject) }
             },
-        )
+        ) {
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val maxSize = carouselItemDrawInfo.maxSize
+                        val ratio = if (maxSize > 0f) carouselItemDrawInfo.size / maxSize else 1f
+                        // 卡片被压缩至 72% 宽度以下时平滑淡出标题，避免侧边窄卡片出现裁切文字
+                        alpha = ((ratio - 0.56f) / 0.16f).coerceIn(0f, 1f)
+                    }
+                    .background(BrushVerticalTransparentToHalfBlack)
+                    .padding(horizontal = ContentMarginHalf)
+                    .padding(bottom = ContentMarginHalf, top = ContentMarginHalf * 3)
+                    .align(Alignment.BottomCenter),
+                text = subject.displayName,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -348,7 +375,7 @@ private fun HomeActionItem(
                 .size(iconContainerSize)
                 .background(
                     MaterialTheme.colorScheme.secondaryContainer,
-                    MaterialTheme.shapes.medium
+                    MaterialTheme.shapes.medium,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -384,11 +411,14 @@ private fun HomeMainCalendarToday(
     isEmpty: Boolean,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(
-            modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = stringResource(Res.string.calendar_today_title),
-            onClick = remember(onUiEvent) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.calendar_today_title),
+            actionText = stringResource(Res.string.global_all),
+            onActionClick = remember(onUiEvent) {
                 { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(true))) }
             },
         )
@@ -415,8 +445,8 @@ private fun HomeMainCalendarToday(
                 todayCalendar.size,
                 todayTotal
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall.tabularNums(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         LazyRow(
@@ -435,12 +465,12 @@ private fun HomeMainCalendarToday(
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
                             key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.small,
+                            shape = MaterialTheme.shapes.medium,
                             enabled = it.subject.id > 0L,
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
                         enabled = it.subject.id > 0L,
                     ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
@@ -480,11 +510,14 @@ private fun HomeMainCalendarTomorrow(
     isEmpty: Boolean,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(
-            modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = stringResource(Res.string.calendar_tomorrow_title),
-            onClick = remember(onUiEvent) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.calendar_tomorrow_title),
+            actionText = stringResource(Res.string.global_all),
+            onActionClick = remember(onUiEvent) {
                 { onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Calendar(false))) }
             },
         )
@@ -513,12 +546,12 @@ private fun HomeMainCalendarTomorrow(
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
                             key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.small,
+                            shape = MaterialTheme.shapes.medium,
                             enabled = it.subject.id > 0L,
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
                         enabled = it.subject.id > 0L,
                     ),
                     display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
@@ -588,11 +621,14 @@ fun HomeMainOverview(
     entity: ComposeHomepageCard,
     onUiEvent: (HomeEvent.UI) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(
-            modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = entity.title,
-            onClick = {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        ZenSectionHeader(
+            title = entity.title,
+            actionText = stringResource(Res.string.global_more),
+            onActionClick = {
                 // 跳转注目的条目流量
                 onUiEvent(
                     HomeEvent.UI.OnNavScreen(
@@ -605,7 +641,7 @@ fun HomeMainOverview(
                         )
                     )
                 )
-            }
+            },
         )
 
         LazyRow(
@@ -624,12 +660,12 @@ fun HomeMainOverview(
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
                             key = SharedTransitionKeys.subjectCard(it.id, originTag),
-                            shape = MaterialTheme.shapes.small,
+                            shape = MaterialTheme.shapes.medium,
                             enabled = it.id > 0L,
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.id, originTag),
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
                         enabled = it.id > 0L,
                     ),
                     display = remember(it) { ComposeSubjectRelation(it) },

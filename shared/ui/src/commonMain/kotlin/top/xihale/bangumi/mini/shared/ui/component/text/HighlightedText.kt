@@ -23,8 +23,6 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.withSpanStyle
 import kotlinx.collections.immutable.persistentMapOf
 
-val StarColor = Color(0xFFFFAA00)
-
 @Composable
 fun HighlightedText(
     text: CharSequence,

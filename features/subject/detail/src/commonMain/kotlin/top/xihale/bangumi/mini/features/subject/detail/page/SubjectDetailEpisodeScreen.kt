@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.subject.detail.page
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,11 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -32,13 +31,15 @@ import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEve
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.tab.DetailSectionTitle
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeDropMenu
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
@@ -52,9 +53,11 @@ private const val CONTENT_TYPE_EPISODE_HEADER = "CONTENT_TYPE_EPISODE_HEADER"
 private const val CONTENT_TYPE_EPISODE_ITEM = "CONTENT_TYPE_EPISODE_ITEM"
 
 /**
- * [SubjectDetailEpisodeScreen]
+ * 条目详情章节列表页，使用无边框 tonal 卡片和底部胶囊滑块替代分割线堆叠。
  *
- * @since 2025/5/11
+ * @param state 条目详情页面状态。
+ * @param onUiEvent 页面导航等 UI 事件回调。
+ * @param onActionEvent 章节标记变更等业务动作回调。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -77,7 +80,11 @@ fun SubjectDetailEpisodeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = if (showSlider) 120.dp else 0.dp)
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            contentPadding = PaddingValues(
+                top = ContentMarginHalf,
+                bottom = if (showSlider) zenContentBottomPadding(extra = 96.dp) else zenContentBottomPadding(),
+            )
         ) {
             items.forEach { episode ->
                 if (episode.splitter.isNotBlank()) {
@@ -85,13 +92,12 @@ fun SubjectDetailEpisodeScreen(
                         key = "header_${episode.splitter}",
                         contentType = CONTENT_TYPE_EPISODE_HEADER,
                     ) {
-                        DetailSectionTitle(
+                        ZenSectionHeader(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.surface)
-                                .padding(top = ContentMargin),
+                                .padding(top = ContentMarginHalf, bottom = ContentMarginHalf / 2),
                             title = episode.splitter,
-                            divider = true
                         )
                     }
                 }
@@ -101,33 +107,38 @@ fun SubjectDetailEpisodeScreen(
                         key = episode.id,
                         contentType = CONTENT_TYPE_EPISODE_ITEM,
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            var expanded by remember { mutableStateOf(false) }
+                        ZenEditorialCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ContentMargin),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                var expanded by remember { mutableStateOf(false) }
 
-                            EpisodeItem(
-                                modifier = Modifier.fillMaxWidth(),
-                                subjectType = state.subject.type,
-                                item = episode,
-                                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
-                                onClick = { expanded = true }
-                            )
-
-                            if (expanded) {
-                                EpisodeDropMenu(
-                                    episodes = items,
+                                EpisodeItem(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    subjectType = state.subject.type,
                                     item = episode,
-                                    offset = DpOffset(x = 120.dp, y = 0.dp),
-                                    expanded = true,
-                                    onDismissRequest = { expanded = false },
-                                    onEpisodeChange = { eps, type ->
-                                        onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
-                                    },
-                                    onClickEpisode = { },
+                                    contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
+                                    onClick = { expanded = true }
                                 )
+
+                                if (expanded) {
+                                    EpisodeDropMenu(
+                                        episodes = items,
+                                        item = episode,
+                                        offset = DpOffset(x = 120.dp, y = 0.dp),
+                                        expanded = true,
+                                        onDismissRequest = { expanded = false },
+                                        onEpisodeChange = { eps, type ->
+                                            onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
+                                        },
+                                        onClickEpisode = { },
+                                    )
+                                }
                             }
                         }
-
-                        BgmHorizontalDivider()
                     }
                 }
             }
@@ -164,13 +175,14 @@ private fun BoxScope.EpisodeBottomSlider(
         }
     }
 
-    Card(
+    Surface(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth(0.9f)
-            .padding(bottom = 40.dp),
-        shape = RoundedCornerShape(50),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            .padding(bottom = zenContentBottomPadding(extra = 12.dp)),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
     ) {
         val coroutineScope = rememberCoroutineScope()
         var scrollJob by remember { mutableStateOf<Job?>(null) }

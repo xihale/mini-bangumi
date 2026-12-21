@@ -80,6 +80,7 @@ private fun WebScreen(
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             BgmTopAppBar(
                 title = uiState.data.title ?: stringResource(Res.string.global_loading),
@@ -144,7 +145,7 @@ private fun WebScreenContent(
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
                 progress = { animatedProgress },
-                strokeCap = StrokeCap.Butt,
+                strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
             )
         }

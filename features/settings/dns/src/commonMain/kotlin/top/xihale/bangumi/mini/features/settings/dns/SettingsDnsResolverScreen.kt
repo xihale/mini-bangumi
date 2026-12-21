@@ -62,8 +62,10 @@ import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
 
 /**
@@ -173,7 +175,7 @@ fun SettingsDnsResolverScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(ContentMargin))
+            Spacer(Modifier.height(zenContentBottomPadding()))
         }
     }
 }
@@ -292,7 +294,7 @@ private fun DnsNodeGroupSection(
                             .weight(1f)
                             .padding(start = ContentMarginHalf),
                         text = summary,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,

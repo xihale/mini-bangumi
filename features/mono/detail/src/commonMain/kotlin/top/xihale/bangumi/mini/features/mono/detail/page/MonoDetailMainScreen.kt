@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,15 +46,18 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOr
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.tab.DetailSectionTitle
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
 import top.xihale.bangumi.mini.shared.ui.view.index.IndexCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectWorkItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import org.jetbrains.compose.resources.stringResource
 
 private const val ItemSummary = "KeySummary"
@@ -72,9 +74,11 @@ private const val ItemTitlePersonCharacter = "KeyTitlePersonCharacter"
 private const val ItemNoMore = "KeyNoMore"
 
 /**
- * [MonoDetailMainScreen]
+ * 人物/角色详情概览页，以无边框 tonal 卡片展示简介、出演、作品、合作者与吐槽。
  *
- * @since 2025/5/18
+ * @param state 人物/角色详情页面状态。
+ * @param onUiEvent 页面导航与切换 Tab 等 UI 事件回调。
+ * @param onActionEvent 评论互动等业务动作回调。
  */
 @Composable
 fun MonoDetailMainScreen(
@@ -84,7 +88,8 @@ fun MonoDetailMainScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = rememberScrollUpLazyListState()
+        state = rememberScrollUpLazyListState(),
+        contentPadding = PaddingValues(top = ContentMarginHalf, bottom = zenContentBottomPadding()),
     ) {
         itemKey(ItemSummary) {
             MonoDetailSummary(state, onUiEvent, onActionEvent)
@@ -96,12 +101,12 @@ fun MonoDetailMainScreen(
         // 人员（CV）的最近出演角色
         if (state.casts.isNotEmpty()) {
             itemKey(ItemTitlePersonCharacter) {
-                DetailSectionTitle(
+                ZenSectionHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = ContentMargin, bottom = ContentMarginHalf),
                     title = stringResource(Res.string.mono_recently_character),
-                    action = stringResource(Res.string.subject_action_more),
+                    actionText = stringResource(Res.string.subject_action_more),
                     onActionClick = {
                         onUiEvent(MonoDetailEvent.UI.OnSelectedPageType(MonoDetailTab.CASTS))
                     }
@@ -120,12 +125,12 @@ fun MonoDetailMainScreen(
         // 人物最近作品
         if (state.works.isNotEmpty()) {
             itemKey(ItemTitleCharacterSubject) {
-                DetailSectionTitle(
+                ZenSectionHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = ContentMargin, bottom = ContentMarginHalf),
                     title = stringResource(Res.string.mono_recently_work),
-                    action = stringResource(Res.string.subject_action_more),
+                    actionText = stringResource(Res.string.subject_action_more),
                     onActionClick = {
                         onUiEvent(MonoDetailEvent.UI.OnSelectedPageType(MonoDetailTab.WORKS))
                     }
@@ -157,12 +162,12 @@ fun MonoDetailMainScreen(
         // 合作者
         if (state.mono.webInfo.collabs.isNotEmpty()) {
             itemKey(ItemTitleCollab) {
-                DetailSectionTitle(
+                ZenSectionHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = ContentMargin, bottom = ContentMarginHalf),
                     title = stringResource(Res.string.global_collabs),
-                    action = stringResource(Res.string.subject_action_more),
+                    actionText = stringResource(Res.string.subject_action_more),
                     onActionClick = {
                         onUiEvent(MonoDetailEvent.UI.OnSelectedPageType(MonoDetailTab.COLLABS))
                     }
@@ -213,7 +218,7 @@ fun MonoDetailMainScreen(
         // 评论
         if (state.comments.isNotEmpty()) {
             itemKey(ItemTitleComment) {
-                DetailSectionTitle(
+                ZenSectionHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = ContentMargin, bottom = ContentMarginHalf),
@@ -224,19 +229,25 @@ fun MonoDetailMainScreen(
                 items = state.comments,
                 key = { index, item -> if (item.id != 0L) item.id else "comment_$index" },
                 contentType = { _, _ -> ItemComment },
-            ) { index, item ->
-                CommentReplyItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    item = item,
-                    level = 0,
-                    isLikeable = true,
-                    onClickUser = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.UserDetail(it))) },
-                    onClickReport = { },
-                    onClickReaction = {
-                        onActionEvent(MonoDetailEvent.Action.OnReactionClick(item, it))
-                    }
-                )
-                if (index != state.comments.lastIndex) HorizontalDivider()
+            ) { _, item ->
+                ZenEditorialCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf / 2),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    CommentReplyItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        item = item,
+                        level = 0,
+                        isLikeable = true,
+                        onClickUser = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.UserDetail(it))) },
+                        onClickReport = { },
+                        onClickReaction = {
+                            onActionEvent(MonoDetailEvent.Action.OnReactionClick(item, it))
+                        }
+                    )
+                }
             }
 
             itemKey(ItemNoMore) {
@@ -253,25 +264,35 @@ private fun MonoDetailSummary(
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
     onActionEvent: (MonoDetailEvent.Action) -> Unit,
 ) {
-    DetailSectionTitle(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_summary),
-        onActionClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.summary))) }
+            .padding(vertical = ContentMarginHalf),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        MaxHeightFadeBox(
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_summary),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.summary))) },
+        )
+        ZenEditorialCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickWithoutRipped { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.summary))) },
-            maxHeight = 300.dp,
+                .padding(horizontal = ContentMargin),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            onClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.summary))) },
         ) {
-            BgmLinkedText(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ContentMargin),
-                text = state.mono.summary.ifBlank { stringResource(Res.string.global_no_summary) },
-            )
+            MaxHeightFadeBox(
+                modifier = Modifier.fillMaxWidth(),
+                maxHeight = 260.dp,
+            ) {
+                BgmLinkedText(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(ContentMargin),
+                    text = state.mono.summary.ifBlank { stringResource(Res.string.global_no_summary) },
+                )
+            }
         }
     }
 }
@@ -281,26 +302,35 @@ private fun MonoDetailInfo(
     state: MonoDetailState,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
-    DetailSectionTitle(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_detail),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.webInfo.info))) }
+            .padding(vertical = ContentMarginHalf),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        MaxHeightFadeBox(
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_detail),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.webInfo.info))) },
+        )
+        ZenEditorialCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickWithoutRipped { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.webInfo.info))) },
-            maxHeight = 300.dp,
+                .padding(horizontal = ContentMargin),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            onClick = { onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.mono.webInfo.info))) },
         ) {
-            BgmLinkedText(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ContentMargin),
-                text = state.mono.webInfo.info.ifBlank { stringResource(Res.string.global_no_summary) },
-            )
+            MaxHeightFadeBox(
+                modifier = Modifier.fillMaxWidth(),
+                maxHeight = 260.dp,
+            ) {
+                BgmLinkedText(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(ContentMargin),
+                    text = state.mono.webInfo.info.ifBlank { stringResource(Res.string.global_no_summary) },
+                )
+            }
         }
     }
 }
@@ -311,16 +341,19 @@ private fun MonoDetailIndexList(
     state: MonoDetailState,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
-    DetailSectionTitle(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = ContentMargin),
-        title = stringResource(Res.string.global_related_index),
-        action = stringResource(Res.string.subject_action_more),
-        onActionClick = {
-            onUiEvent(MonoDetailEvent.UI.OnSelectedPageType(MonoDetailTab.INDEX))
-        }
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_related_index),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = {
+                onUiEvent(MonoDetailEvent.UI.OnSelectedPageType(MonoDetailTab.INDEX))
+            },
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = ContentMargin),
@@ -386,7 +419,7 @@ private fun MonoDetailCollabPreviewItem(
         if (collab.count.isNotBlank()) {
             Text(
                 text = collab.count,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

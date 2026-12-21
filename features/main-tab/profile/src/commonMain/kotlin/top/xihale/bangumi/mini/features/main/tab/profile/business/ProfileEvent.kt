@@ -14,6 +14,7 @@ sealed class ProfileEvent {
 
     sealed class Action : ProfileEvent() {
         data object OnRefresh : Action()
+        data object OnLogout : Action()
         data class OnCollectionAction(val action: ZenCollectionAction) : Action()
     }
 }

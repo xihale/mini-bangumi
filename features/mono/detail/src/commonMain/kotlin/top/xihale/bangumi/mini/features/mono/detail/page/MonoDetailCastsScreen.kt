@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,9 +36,10 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.mono.ListPersonCas
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoInfo
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.bindMonoInfoPersonalState
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
@@ -47,6 +49,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOr
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -77,9 +80,11 @@ class MonoDetailCastsViewModel(
 }
 
 /**
- * [MonoDetailWorksScreen]
+ * 人物/角色出演列表页，采用无边框 tonal 卡片展示双向关联。
  *
- * @since 2025/5/18
+ * @param state 人物/角色详情页面状态。
+ * @param onUiEvent 页面导航等 UI 事件回调。
+ * @param onActionEvent 业务动作回调。
  */
 @Composable
 fun MonoDetailCastsScreen(
@@ -91,7 +96,12 @@ fun MonoDetailCastsScreen(
         // 角色类型：数据已在 MonoDetailViewModel 中加载到 state.casts
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            state = rememberScrollUpLazyListState()
+            state = rememberScrollUpLazyListState(),
+            contentPadding = PaddingValues(
+                top = ContentMarginHalf,
+                bottom = zenContentBottomPadding(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             items(
                 items = state.casts,
@@ -113,10 +123,15 @@ fun MonoDetailCastsScreen(
             state = rememberScrollUpLazyListState(),
             modifier = Modifier.fillMaxSize(),
             pagingItems = viewModel.casts.collectAsLazyPagingItems(),
+            contentPadding = PaddingValues(
+                top = ContentMarginHalf,
+                bottom = zenContentBottomPadding(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             key = { item, index -> "${item.mono.id}_${item.subject.id}_$index" },
             contentType = { "PersonCast" },
             loadLayout = { MonoCastSkeletonList() },
-        ) { item, index ->
+        ) { item, _ ->
             MonoCastItem(item, state, onUiEvent)
         }
     }
@@ -129,12 +144,18 @@ fun MonoCastItem(
     state: MonoDetailState,
     onUiEvent: (MonoDetailEvent.UI) -> Unit,
 ) {
-    if (state.type == MonoType.CHARACTER) {
-        MonoCharacterCastItem(item, onUiEvent)
-    } else {
-        MonoPersonCastItem(item, onUiEvent)
+    ZenEditorialCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContentMargin),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        if (state.type == MonoType.CHARACTER) {
+            MonoCharacterCastItem(item, onUiEvent)
+        } else {
+            MonoPersonCastItem(item, onUiEvent)
+        }
     }
-    BgmHorizontalDivider()
 }
 
 @Composable
@@ -186,15 +207,10 @@ private fun MonoCharacterCastItem(
                     text = item.subject.displayName,
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Text(
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                ZenStatusPill(
                     text = MonoCastType.string(item.type),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
@@ -329,13 +345,10 @@ private fun MonoPersonCastItem(
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Text(
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                                .padding(vertical = 4.dp, horizontal = 8.dp),
+                        ZenStatusPill(
                             text = MonoCastType.string(it.type),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                     val relOriginTag = "cast_per_sub_${item.mono.id}_${it.subject.id}"
@@ -370,53 +383,62 @@ private fun MonoPersonCastItem(
  */
 @Composable
 private fun MonoCastSkeletonList(count: Int = 6) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
         repeat(count) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(ContentMargin),
-                horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+            ZenEditorialCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(ContentMargin),
                     horizontalArrangement = Arrangement.spacedBy(ContentMargin),
                 ) {
-                    SkeletonBox(
-                        modifier = Modifier
-                            .width(ContentCoverWidth)
-                            .aspectRatio(32 / 45f),
-                        shape = MaterialTheme.shapes.small,
-                    )
-                    Column(
+                    Row(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                        horizontalArrangement = Arrangement.spacedBy(ContentMargin),
                     ) {
-                        SkeletonLine(height = 16.dp, fraction = 0.90f)
-                        SkeletonLine(height = 12.dp, fraction = 0.60f)
+                        SkeletonBox(
+                            modifier = Modifier
+                                .width(ContentCoverWidth)
+                                .aspectRatio(32 / 45f),
+                            shape = MaterialTheme.shapes.small,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                        ) {
+                            SkeletonLine(height = 16.dp, fraction = 0.90f)
+                            SkeletonLine(height = 12.dp, fraction = 0.60f)
+                        }
                     }
-                }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(ContentMargin),
-                ) {
-                    Column(
+                    Row(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                        horizontalAlignment = Alignment.End,
+                        horizontalArrangement = Arrangement.spacedBy(ContentMargin),
                     ) {
-                        SkeletonLine(height = 14.dp, fraction = 0.85f)
-                        SkeletonLine(height = 18.dp, fraction = 0.45f)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            SkeletonLine(height = 14.dp, fraction = 0.85f)
+                            SkeletonLine(height = 18.dp, fraction = 0.45f)
+                        }
+                        SkeletonBox(
+                            modifier = Modifier
+                                .width(ContentCoverWidth)
+                                .aspectRatio(32 / 45f),
+                            shape = MaterialTheme.shapes.small,
+                        )
                     }
-                    SkeletonBox(
-                        modifier = Modifier
-                            .width(ContentCoverWidth)
-                            .aspectRatio(32 / 45f),
-                        shape = MaterialTheme.shapes.small,
-                    )
                 }
             }
-            BgmHorizontalDivider()
         }
     }
 }

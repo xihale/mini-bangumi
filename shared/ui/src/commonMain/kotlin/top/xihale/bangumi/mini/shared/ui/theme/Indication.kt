@@ -85,7 +85,7 @@ object DefaultIndication : IndicationNodeFactory {
             if (isPressed) {
                 drawRect(color = Color(0x20333333), size = size)
             } else if (isHovered || isFocused) {
-                drawRect(color = Color(0x1033333), size = size)
+                drawRect(color = Color(0x10333333), size = size)
             }
         }
     }

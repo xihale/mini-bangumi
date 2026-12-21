@@ -36,12 +36,6 @@ import io.ktor.util.date.getTimeMillis
 interface BgmWebApi {
 
     /**
-     * 主页
-     */
-    @GET(".")
-    suspend fun fetchMain(): Document
-
-    /**
      * 获取网页登录表单
      */
     @GET("login")

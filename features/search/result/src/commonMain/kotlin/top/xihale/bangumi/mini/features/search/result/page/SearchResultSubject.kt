@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +39,7 @@ import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_title
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_title
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
@@ -58,7 +55,9 @@ import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
+import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectTypeTabs
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -68,11 +67,15 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenYearRangeSection
 
 private const val SEARCH_FILTER_KEY_DATE = "date"
 private const val SEARCH_FILTER_KEY_RANK = "rank"
@@ -337,17 +340,54 @@ private fun SearchResultSubjectFilterSheet(
             onCheckedChange = { draftNsfw = it },
         )
 
-        SubjectAdvanceFilterTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = dateText,
-            onValueChange = { dateText = it },
+        val minYear = SubjectFilterRange.DEFAULT_MIN_YEAR
+        val thisYear = currentYear()
+        val maxYear = thisYear + 1
+        val dateTokens = remember(dateText.text) { dateText.text.splitValue().orEmpty() }
+        val yearRange = remember(dateTokens, minYear, maxYear) {
+            SubjectFilterRange.parseYearRange(dateTokens, minYear, maxYear)
+        }
+        ZenYearRangeSection(
             title = stringResource(Res.string.search_filter_date_title),
-            hint = stringResource(Res.string.search_filter_date_hint),
-            description = stringResource(Res.string.search_filter_date_desc),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number,
-                imeAction = ImeAction.Next,
-            ),
+            startYear = yearRange.first,
+            endYear = yearRange.last,
+            minYear = minYear,
+            maxYear = maxYear,
+            currentYear = thisYear,
+            onRangeChange = { start, end ->
+                dateText = SubjectFilterRange.formatDateRangeTokens(start, end, minYear, maxYear)
+                    .orEmpty()
+                    .joinToString(" ")
+                    .asTextFieldValue()
+            },
+        )
+
+        val ratingTokens = remember(ratingText.text) { ratingText.text.splitValue().orEmpty() }
+        val ratingRange = remember(ratingTokens) { SubjectFilterRange.parseRatingRange(ratingTokens) }
+        ZenScoreRangeSection(
+            title = stringResource(Res.string.search_filter_score_title),
+            startScore = ratingRange.start,
+            endScore = ratingRange.endInclusive,
+            onRangeChange = { start, end ->
+                ratingText = SubjectFilterRange.formatRatingRangeTokens(start, end)
+                    .orEmpty()
+                    .joinToString(" ")
+                    .asTextFieldValue()
+            },
+        )
+
+        val rankTokens = remember(rankText.text) { rankText.text.splitValue().orEmpty() }
+        val rankRange = remember(rankTokens) { SubjectFilterRange.parseRankStopRange(rankTokens) }
+        ZenRankRangeSection(
+            title = stringResource(Res.string.search_filter_rank_title),
+            startIndex = rankRange.first,
+            endIndex = rankRange.last,
+            onRangeChange = { startIdx, endIdx ->
+                rankText = SubjectFilterRange.formatRankRangeTokens(startIdx, endIdx)
+                    .orEmpty()
+                    .joinToString(" ")
+                    .asTextFieldValue()
+            },
         )
 
         SubjectAdvanceFilterTextField(
@@ -372,38 +412,26 @@ private fun SearchResultSubjectFilterSheet(
             description = stringResource(Res.string.search_filter_tag_desc),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next,
+                imeAction = ImeAction.Done,
             ),
         )
 
-        ZenFilterSection(title = stringResource(Res.string.search_filter_rank_title)) {
-            FlowRow(
+        ZenFilterCollapsibleSection(
+            title = stringResource(Res.string.zen_filter_advanced),
+            initiallyExpanded = false,
+        ) {
+            SubjectAdvanceFilterTextField(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-            ) {
-                FilterChip(
-                    selected = rankText.text.isBlank(),
-                    onClick = { rankText = TextFieldValue() },
-                    border = null,
-                    shape = MaterialTheme.shapes.small,
-                    colors = searchFilterChipColors(),
-                    label = { Text(stringResource(Res.string.global_all)) },
-                )
-                SearchRankPresets.forEach { preset ->
-                    val selected = rankText.text.trim() == preset
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            rankText = if (selected) TextFieldValue() else preset.asTextFieldValue()
-                        },
-                        border = null,
-                        shape = MaterialTheme.shapes.small,
-                        colors = searchFilterChipColors(),
-                        label = { Text(preset) },
-                    )
-                }
-            }
+                value = dateText,
+                onValueChange = { dateText = it },
+                title = stringResource(Res.string.search_filter_date_title),
+                hint = stringResource(Res.string.search_filter_date_hint),
+                description = stringResource(Res.string.search_filter_date_desc),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next,
+                ),
+            )
             SubjectAdvanceFilterTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = rankText,
@@ -416,37 +444,6 @@ private fun SearchResultSubjectFilterSheet(
                     imeAction = ImeAction.Next,
                 ),
             )
-        }
-
-        ZenFilterSection(title = stringResource(Res.string.search_filter_score_title)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-            ) {
-                FilterChip(
-                    selected = ratingText.text.isBlank(),
-                    onClick = { ratingText = TextFieldValue() },
-                    border = null,
-                    shape = MaterialTheme.shapes.small,
-                    colors = searchFilterChipColors(),
-                    label = { Text(stringResource(Res.string.global_all)) },
-                )
-                SearchRatingPresets.forEach { threshold ->
-                    val expr = ">=$threshold"
-                    val selected = ratingText.text.trim() == expr
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            ratingText = if (selected) TextFieldValue() else expr.asTextFieldValue()
-                        },
-                        border = null,
-                        shape = MaterialTheme.shapes.small,
-                        colors = searchFilterChipColors(),
-                        label = { Text(stringResource(Res.string.zen_filter_rating_gte, threshold)) },
-                    )
-                }
-            }
             SubjectAdvanceFilterTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = ratingText,
@@ -551,11 +548,3 @@ private fun removeSearchFilterByKey(
     }
     else -> filter
 }
-
-@Composable
-private fun searchFilterChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    labelColor = MaterialTheme.colorScheme.onSurface,
-    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-)

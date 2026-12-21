@@ -11,12 +11,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +49,7 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -68,14 +69,10 @@ fun ReactionGroup(
     itemVerticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     onClick: (ComposeReaction) -> Unit = {},
 ) {
-    val defaultColors = AssistChipDefaults.assistChipColors()
-    val selectedColors = AssistChipDefaults.assistChipColors(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-    )
-    val defaultBorder = AssistChipDefaults.assistChipBorder(true)
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val selectedBorder = remember(primaryColor) { BorderStroke(1.dp, primaryColor) }
+    val defaultContainer = MaterialTheme.colorScheme.surfaceContainer
+    val selectedContainer = MaterialTheme.colorScheme.primaryContainer
+    val defaultContent = MaterialTheme.colorScheme.onSurfaceVariant
+    val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
 
     FlowRow(
         modifier = modifier,
@@ -89,8 +86,8 @@ fun ReactionGroup(
                     ReactionChip(
                         item = item,
                         image = image,
-                        colors = if (item.selected) selectedColors else defaultColors,
-                        border = if (item.selected) selectedBorder else defaultBorder,
+                        containerColor = if (item.selected) selectedContainer else defaultContainer,
+                        contentColor = if (item.selected) selectedContent else defaultContent,
                         onClick = onClick,
                     )
                 }
@@ -100,20 +97,20 @@ fun ReactionGroup(
 }
 
 /**
- * 单个贴贴表情芯片，隔离点击动画状态并缓存位图画刷以降低列表项开销。
+ * 单个贴贴表情芯片，采用无边框色调胶囊样式并隔离点击动画状态。
  *
  * @param item 表情统计数据
  * @param image 表情图标资源
- * @param colors 芯片配色
- * @param border 芯片描边
+ * @param containerColor 胶囊容器色
+ * @param contentColor 计数文本颜色
  * @param onClick 点击回调
  */
 @Composable
 private fun ReactionChip(
     item: ComposeReaction,
     image: DrawableResource,
-    colors: androidx.compose.material3.ChipColors,
-    border: BorderStroke?,
+    containerColor: Color,
+    contentColor: Color,
     onClick: (ComposeReaction) -> Unit,
 ) {
     val scale = remember { Animatable(1f) }
@@ -145,22 +142,32 @@ private fun ReactionChip(
     }
 
     Box {
-        AssistChip(
-            modifier = Modifier,
-            shape = CircleShape,
-            colors = colors,
-            border = border,
+        Surface(
+            shape = MaterialTheme.shapes.extraSmall,
+            color = containerColor,
+            contentColor = contentColor,
+            border = if (item.selected) {
+                null
+            } else {
+                BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+            },
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick(item)
                 bounceTrigger++
                 showExplosion = true
             },
-            leadingIcon = {
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(30.dp)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
                 Image(
                     modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(20.dp)
+                        .size(18.dp)
                         .graphicsLayer {
                             scaleX = scale.value
                             scaleY = scale.value
@@ -174,16 +181,15 @@ private fun ReactionChip(
                         onFinished = { showExplosion = false }
                     )
                 }
-            },
-            label = {
+
                 Text(
                     text = item.count.toString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = if (item.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
                 )
             }
-        )
+        }
     }
 }
 

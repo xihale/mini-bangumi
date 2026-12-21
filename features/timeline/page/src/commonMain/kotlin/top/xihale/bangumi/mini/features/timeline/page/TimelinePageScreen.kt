@@ -1,8 +1,9 @@
 package top.xihale.bangumi.mini.features.timeline.page
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,8 +20,11 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.timeline.TimelinePageItem
 
 private const val CONTENT_TYPE_TIMELINE = "CONTENT_TYPE_TIMELINE"
@@ -56,12 +60,19 @@ private fun TimelinePageScreen(
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
         state = rememberScrollUpLazyListState(),
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 2.dp),
         key = { item, _ -> item.id },
         contentType = { CONTENT_TYPE_TIMELINE },
         loadLayout = {
             SkeletonList(
                 count = 7,
-                showDivider = true,
+                showDivider = false,
                 mediaSize = 40.dp,
                 lineCount = 3,
                 showTrailing = true,
@@ -88,6 +99,5 @@ private fun TimelinePageScreen(
             onReactionClick = onReactionClick,
             onDeleteClick = onDeleteClick,
         )
-        HorizontalDivider()
     }
 }

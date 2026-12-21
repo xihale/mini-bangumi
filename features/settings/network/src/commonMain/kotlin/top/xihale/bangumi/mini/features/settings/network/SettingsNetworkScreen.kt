@@ -54,6 +54,8 @@ import top.xihale.bangumi.mini.shared.ui.component.settings.SettingOptionItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingSwitchItem
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -122,7 +124,12 @@ private fun SettingsNetworkScreenContent(
 ) {
     val settings = currentSettings()
 
-    Column(modifier = Modifier.padding(vertical = 16.dp)) {
+    Column(
+        modifier = Modifier.padding(
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        )
+    ) {
         SettingContainer(label = { Text(text = stringResource(Res.string.global_domain)) }) {
             val sharedState = LocalSharedState.current
             val changeBgmHostDialog = rememberAlertDialogState()
@@ -203,6 +210,7 @@ private fun SettingsNetworkScreenContent(
                 title = "Secret",
                 shape = ListItemDefaults.segmentedShapes(0, 2),
                 value = settings.network.douBanKey,
+                displayValue = maskSecretValue(settings.network.douBanKey),
                 onClick = {
                     onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(douBanKey = it)))
                 }
@@ -241,6 +249,21 @@ private fun SettingsNetworkScreenContent(
     }
 }
 
+
+/**
+ * 将敏感密钥字符串脱敏为掩码文本，避免在设置列表中明文展示。
+ *
+ * @param secret 原始密钥文本。
+ * @return 脱敏后的展示文本；空字符串原样返回，长度大于 4 时保留末尾 4 位。
+ */
+private fun maskSecretValue(secret: String): String {
+    if (secret.isBlank()) return ""
+    return if (secret.length > 4) {
+        "••••${secret.takeLast(4)}"
+    } else {
+        "•".repeat(secret.length)
+    }
+}
 
 @Preview
 @Composable

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,8 +20,18 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTi
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * 时间线目录更新卡片。
+ *
+ * @param item 时间线条目数据。
+ * @param originTag 共享元素转场来源标识。
+ * @param onClick 点击目录回调。
+ * @param contentPaddings 卡片内容内边距。
+ */
 @Composable
 internal fun TimelinePageItemIndex(
     item: ComposeTimeline,
@@ -30,7 +39,7 @@ internal fun TimelinePageItemIndex(
     onClick: (ComposeIndex) -> Unit,
     contentPaddings: PaddingValues = PaddingValues(12.dp),
 ) {
-    OutlinedCard(
+    ZenEditorialCard(
         modifier = Modifier
             .fillMaxWidth()
             .sharedContainerBounds(
@@ -38,6 +47,8 @@ internal fun TimelinePageItemIndex(
                 shape = MaterialTheme.shapes.medium,
                 enabled = item.memo.index.id > 0L,
             ),
+        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onClick = { onClick(item.memo.index) },
     ) {
         Column(
@@ -62,7 +73,7 @@ internal fun TimelinePageItemIndex(
                     item.memo.index.total,
                     updatedAgo
                 ),
-                style = MaterialTheme.typography.bodySmall.copy(
+                style = MaterialTheme.typography.bodySmall.tabularNums().copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )

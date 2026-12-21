@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_confirm
@@ -28,19 +32,18 @@ import top.xihale.bangumi.mini.core_resource.resources.index_form_title_hint
 import top.xihale.bangumi.mini.core_resource.resources.index_form_title_label
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import org.jetbrains.compose.resources.stringResource
 
 private const val MAX_INDEX_TITLE_LENGTH = 80
 
 /**
  * 目录新建/编辑复用弹窗。
  *
- * @param dialogTitle 弹窗标题
- * @param initialTitle 初始目录标题
- * @param initialDesc 初始目录简介
- * @param initialPrivate 初始私密状态
- * @param onDismiss 关闭弹窗回调
- * @param onConfirm 提交回调，参数依次为标题、简介、是否仅自己可见
+ * @param dialogTitle 弹窗标题。
+ * @param initialTitle 初始目录标题。
+ * @param initialDesc 初始目录简介。
+ * @param initialPrivate 初始私密状态。
+ * @param onDismiss 关闭弹窗回调。
+ * @param onConfirm 提交回调，参数依次为标题、简介、是否仅自己可见。
  */
 @Composable
 fun IndexEditDialog(
@@ -56,12 +59,29 @@ fun IndexEditDialog(
     var isPrivate by remember(initialPrivate) { mutableStateOf(initialPrivate) }
     var showTitleError by remember { mutableStateOf(false) }
 
+    val tonalFieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = dialogTitle) },
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = dialogTitle,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
-                OutlinedTextField(
+                TextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = title,
                     onValueChange = {
@@ -80,9 +100,10 @@ fun IndexEditDialog(
                         { Text(stringResource(Res.string.index_form_title_empty_tip)) }
                     } else null,
                     shape = MaterialTheme.shapes.medium,
+                    colors = tonalFieldColors,
                 )
 
-                OutlinedTextField(
+                TextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = desc,
                     onValueChange = { desc = it },
@@ -91,6 +112,7 @@ fun IndexEditDialog(
                     minLines = 2,
                     maxLines = 5,
                     shape = MaterialTheme.shapes.medium,
+                    colors = tonalFieldColors,
                 )
 
                 Row(
@@ -112,7 +134,8 @@ fun IndexEditDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
+                shape = MaterialTheme.shapes.small,
                 onClick = {
                     val trimmedTitle = title.trim()
                     if (trimmedTitle.isEmpty()) {
@@ -126,6 +149,7 @@ fun IndexEditDialog(
         },
         dismissButton = {
             TextButton(
+                shape = MaterialTheme.shapes.small,
                 onClick = onDismiss,
                 content = { Text(stringResource(Res.string.global_cancel)) }
             )

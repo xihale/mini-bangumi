@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -76,9 +75,8 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoneContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDroppedContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionWishContainer
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -93,6 +91,12 @@ private fun tab(@EpisodeActionMenu action: Int, label: StringResource) = Compose
 private val episodeNumberAutoSize = TextAutoSize.StepBased(
     minFontSize = 6.sp,
     maxFontSize = 12.sp,
+    stepSize = 0.5.sp,
+)
+
+private val episodeBadgeAutoSize = TextAutoSize.StepBased(
+    minFontSize = 6.sp,
+    maxFontSize = 11.sp,
     stepSize = 0.5.sp,
 )
 
@@ -197,6 +201,8 @@ fun EpisodeGrid(
             }
         }
 
+        val nextToWatchKey = findNextToWatchEpisodeKey(episodes)
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,15 +216,17 @@ fun EpisodeGrid(
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val bodySmallStyle = MaterialTheme.typography.bodySmall.tabularNums()
                 items.forEach {
                     key(it.key) {
                         Box(modifier = Modifier.size(itemSize)) {
                             EpisodeCell(
                                 episodes = episodes,
                                 item = it,
+                                isNextToWatch = it.key == nextToWatchKey,
                                 onEpisodeChange = onEpisodeChange,
                                 onClickEpisode = onClickEpisode,
-                                textStyle = MaterialTheme.typography.bodySmall,
+                                textStyle = bodySmallStyle,
                             )
                         }
                     }
@@ -252,76 +260,124 @@ fun EpisodePager(
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
     onClickEpisode: (ComposeEpisode) -> Unit = {},
 ) {
-    val episodes = remember(episodes) { episodes.grouped() }
+    val groupedEpisodes = remember(episodes) { episodes.grouped() }
+    val nextToWatchKey = findNextToWatchEpisodeKey(episodes)
 
+    val bodyMediumStyle = MaterialTheme.typography.bodyMedium.tabularNums()
     BgmGridPager(
         modifier = modifier,
-        items = episodes,
-        key = { episodes[it].key },
+        items = groupedEpisodes,
+        key = { groupedEpisodes[it].key },
+        minItemSize = 36.dp,
         maxRows = maxRows,
         contentPadding = PaddingValues(start = ContentMargin, top = ContentMarginHalf, end = ContentMargin, bottom = ContentMargin)
     ) {
         EpisodeCell(
-            episodes = episodes,
+            episodes = groupedEpisodes,
             item = it,
+            isNextToWatch = it.key == nextToWatchKey,
             onEpisodeChange = onEpisodeChange,
             onClickEpisode = onClickEpisode,
-            textStyle = MaterialTheme.typography.bodyMedium,
+            textStyle = bodyMediumStyle,
         )
     }
+}
+
+/**
+ * 查找列表中下一话已放送或放送中、但尚未标记观看状态的正片剧集标识。
+ *
+ * @param episodes 剧集列表。
+ */
+@Composable
+private fun findNextToWatchEpisodeKey(episodes: SerializeList<ComposeEpisode>): String? {
+    for (ep in episodes) {
+        if (
+            ep.splitter.isEmpty() &&
+            ep.episodeType == EpisodeType.TYPE_MAIN &&
+            ep.collection.status == CollectionEpisodeType.UNKNOWN &&
+            (ep.isAired || ep.isAiring)
+        ) {
+            return ep.key
+        }
+    }
+    return null
 }
 
 @Composable
 private fun BoxScope.EpisodeCell(
     episodes: SerializeList<ComposeEpisode>,
     item: ComposeEpisode,
+    isNextToWatch: Boolean = false,
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit,
     onClickEpisode: (ComposeEpisode) -> Unit,
     textStyle: TextStyle,
 ) {
-    val buttonColors = episodeCollectionButtonColors(item.collection.status, item.isAiring, item.isAired)
+    val semantic = MaterialTheme.semanticColors
     val isSplitter = item.splitter.isNotEmpty()
     val showTypeBadge = !isSplitter && item.episodeType != EpisodeType.TYPE_MAIN
     var expanded by remember { mutableStateOf(false) }
 
+    val isDone = item.collection.status == CollectionEpisodeType.DONE
+    val (resolvedBg, resolvedContent) = when {
+        isSplitter -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        isDone -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        isNextToWatch -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f) to MaterialTheme.colorScheme.primary
+        item.collection.status == CollectionEpisodeType.WISH ->
+            semantic.statusWishContainer to semantic.statusWish
+        item.collection.status == CollectionEpisodeType.DROPPED ->
+            semantic.statusDroppedContainer to semantic.statusDropped
+        item.isAiring ->
+            semantic.airingContainer.copy(alpha = 0.6f) to semantic.airing.copy(alpha = 0.85f)
+        item.isAired ->
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f) to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        else ->
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f) to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.30f)
+    }
+
+    val cellShape = MaterialTheme.shapes.small
+    val cellBorderModifier = if (isNextToWatch) {
+        Modifier.border(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+            shape = cellShape,
+        )
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = Modifier
             .matchParentSize()
-            .clip(MaterialTheme.shapes.small)
-            .background(if (isSplitter) MaterialTheme.colorScheme.secondaryContainer else buttonColors.containerColor)
-            .border(1.dp, if (isSplitter) Color.Transparent else buttonColors.borderColor, MaterialTheme.shapes.small)
+            .clip(cellShape)
+            .background(resolvedBg)
+            .then(cellBorderModifier)
             .clickable(enabled = !isSplitter) { expanded = true },
         contentAlignment = Alignment.Center
     ) {
+        val labelWeight = when {
+            isNextToWatch || isSplitter -> FontWeight.Bold
+            isDone -> FontWeight.SemiBold
+            else -> FontWeight.Normal
+        }
         if (showTypeBadge) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = EpisodeType.toAbbrType(item.episodeType),
-                    color = buttonColors.contentColor,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.sp,
-                        lineHeight = 10.sp
-                    ),
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                )
-                Text(
-                    text = item.sortOrder.toTrimString(),
-                    color = buttonColors.contentColor,
-                    style = textStyle,
-                    autoSize = episodeNumberAutoSize,
-                    fontWeight = FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                modifier = Modifier.padding(horizontal = 3.dp),
+                text = "${EpisodeType.toAbbrType(item.episodeType)} ${item.sortOrder.toTrimString()}",
+                color = resolvedContent,
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                autoSize = episodeBadgeAutoSize,
+                fontWeight = labelWeight,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         } else {
             Text(
                 text = item.splitter.ifEmpty { item.sortOrder.toTrimString() },
-                color = if (isSplitter) MaterialTheme.colorScheme.onSecondaryContainer else buttonColors.contentColor,
+                color = resolvedContent,
                 style = if (isSplitter) MaterialTheme.typography.labelMedium else textStyle,
                 autoSize = if (isSplitter) null else episodeNumberAutoSize,
-                fontWeight = if (isSplitter) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = labelWeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -362,13 +418,14 @@ fun EpisodeDropMenu(
             episodeOptions[item.collection.status] ?: persistentListOf()
         }
 
+        val semantic = MaterialTheme.semanticColors
         options.forEach {
             val contentColor = when (it.type) {
-                EpisodeActionMenu.WISH -> colorCollectionWishContainer
-                EpisodeActionMenu.DONE -> colorCollectionDoneContainer
-                EpisodeActionMenu.SKIP_TO -> colorCollectionDoneContainer
-                EpisodeActionMenu.DROP -> colorCollectionDroppedContainer
-                EpisodeActionMenu.REMOVE -> colorCollectionDroppedContainer
+                EpisodeActionMenu.WISH -> semantic.statusWish
+                EpisodeActionMenu.DONE -> semantic.statusDone
+                EpisodeActionMenu.SKIP_TO -> semantic.statusDone
+                EpisodeActionMenu.DROP -> semantic.statusDropped
+                EpisodeActionMenu.REMOVE -> semantic.statusDropped
                 else -> MaterialTheme.colorScheme.onSurface
             }
 
@@ -433,7 +490,7 @@ fun EpisodeDropMenu(
                 Icon(
                     imageVector = vectorResource(Res.drawable.ic_action_tag),
                     contentDescription = stringResource(Res.string.global_topic),
-                    tint = Color.Unspecified
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             text = {

@@ -52,6 +52,8 @@ import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.settingIndicationItems
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.settingNavigationAnimationItems
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -122,7 +124,12 @@ private fun SettingsUiScreenContent(
 ) {
     val settings = currentSettings()
 
-    Column(modifier = Modifier.padding(vertical = 16.dp)) {
+    Column(
+        modifier = Modifier.padding(
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        )
+    ) {
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_appearance)) }) {
             SettingOptionItem(
                 title = stringResource(Res.string.settings_theme),

@@ -43,12 +43,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.round
+import top.xihale.bangumi.mini.shared.libnative.component.StatusBarIconAppearanceEffect
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_empty
 import top.xihale.bangumi.mini.core_resource.resources.global_image
 import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.ic_add_index
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_more
 import top.xihale.bangumi.mini.core_resource.resources.subject_locked
+import top.xihale.bangumi.mini.core_resource.resources.type_score_1
+import top.xihale.bangumi.mini.core_resource.resources.type_score_10
+import top.xihale.bangumi.mini.core_resource.resources.type_score_2
+import top.xihale.bangumi.mini.core_resource.resources.type_score_3
+import top.xihale.bangumi.mini.core_resource.resources.type_score_4
+import top.xihale.bangumi.mini.core_resource.resources.type_score_5
+import top.xihale.bangumi.mini.core_resource.resources.type_score_6
+import top.xihale.bangumi.mini.core_resource.resources.type_score_7
+import top.xihale.bangumi.mini.core_resource.resources.type_score_8
+import top.xihale.bangumi.mini.core_resource.resources.type_score_9
 import top.xihale.bangumi.mini.features.index.page.dialog.IndexDialog
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
@@ -94,7 +113,6 @@ import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfRed
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -153,6 +171,20 @@ private fun SubjectDetailScreen(
                 }
             }
     }
+
+    val appDarkTheme = currentInDarkTheme()
+    val isHeaderCollapsed by remember(collapsingState) {
+        derivedStateOf { collapsingState.progress > 0.5f }
+    }
+    val useLightStatusBarIcons = if (isHeaderCollapsed) {
+        appDarkTheme
+    } else {
+        imageColorState.contentColor == Color.White
+    }
+    StatusBarIconAppearanceEffect(
+        useLightIcons = useLightStatusBarIcons,
+        restoreUseLightIcons = appDarkTheme,
+    )
 
     BgmCollapsingScaffold(
         modifier = Modifier
@@ -251,8 +283,8 @@ private fun SubjectDetailScreen(
                 SubjectDetailScreenHeader(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(300.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        .height(292.dp)
+                        .background(MaterialTheme.colorScheme.surface),
                     insets = it,
                     state = this,
                     imageColorState = imageColorState,
@@ -300,7 +332,8 @@ private fun SubjectDetailScreenHeader(
         .ifBlank { previewSeed?.coverUrl.orEmpty() }
     val displayTitle = state.subject.displayName.ifBlank { previewSeed?.title.orEmpty() }
     val displayRank = if (state.subject.rating.rank > 0) state.subject.rating.rank else previewSeed?.rank ?: 0
-    val coverShape = MaterialTheme.shapes.small
+    val coverShape = MaterialTheme.shapes.medium
+    val starColor = MaterialTheme.semanticColors.starGold
 
     Box(modifier = modifier) {
         BlurImage(
@@ -313,14 +346,33 @@ private fun SubjectDetailScreenHeader(
             onState = imageColorState.onImageState
         )
 
+        val surfaceColor = MaterialTheme.colorScheme.surface
+        val headerScrimColor = if (imageColorState.contentColor == Color.White) {
+            Color.Black
+        } else {
+            Color.White
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
+                        0f to headerScrimColor.copy(alpha = 0.28f),
+                        0.6f to headerScrimColor.copy(alpha = 0.44f),
+                        1f to headerScrimColor.copy(alpha = 0.56f),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.24f),
-                            Color.Black.copy(alpha = 0.42f),
+                            Color.Transparent,
+                            surfaceColor,
                         ),
                     ),
                 ),
@@ -360,8 +412,29 @@ private fun SubjectDetailScreenHeader(
                         contentDescription = stringResource(Res.string.global_image),
                         sharedBoundsKey = previewOriginalUrl.takeIf { it.isNotBlank() },
                         trackImageSource = previewOriginalUrl.isNotBlank(),
-                        sourceCornerRadius = 8.dp,
+                        sourceCornerRadius = 14.dp,
                     )
+
+                    // 左上角简洁排名角标
+                    if (!isSkeleton && displayRank > 0) {
+                        Text(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 10.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(
+                                        topEnd = 4.dp,
+                                        bottomEnd = 4.dp,
+                                    ),
+                                )
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            text = "${stringResource(Res.string.global_rank_no)} $displayRank",
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                        )
+                    }
 
                     // 锁定
                     if (state.subject.locked) Text(
@@ -411,7 +484,9 @@ private fun SubjectDetailScreenHeader(
                     } else {
                         Text(
                             text = displayTitle,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -420,23 +495,19 @@ private fun SubjectDetailScreenHeader(
                         ) Text(
                             modifier = Modifier.basicMarquee(),
                             text = state.subject.name,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LocalContentColor.current.copy(alpha = 0.72f),
                             maxLines = 1,
                         )
                         if (isSkeleton) {
                             Spacer(modifier = Modifier.height(16.dp))
                         } else {
                             val metaBase = state.subject.rememberDisplayDateAndType()
-                            val metaText = if (displayRank > 0) {
-                                listOf(metaBase, "#$displayRank").filter { it.isNotBlank() }.joinToString(" · ")
-                            } else {
-                                metaBase
-                            }
-                            if (metaText.isNotBlank()) {
+                            if (metaBase.isNotBlank()) {
                                 Text(
-                                    text = metaText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LocalContentColor.current.copy(alpha = 0.78f),
+                                    text = metaBase,
+                                    style = MaterialTheme.typography.bodySmall.tabularNums(),
+                                    color = LocalContentColor.current.copy(alpha = 0.68f),
                                     maxLines = 1,
                                     overflow = TextOverflow.MiddleEllipsis,
                                 )
@@ -444,21 +515,57 @@ private fun SubjectDetailScreenHeader(
                         }
                         Spacer(modifier = Modifier.weight(1f))
 
-                        // 评分
+                        // 评分：醒目暖金等宽大字号数字配合轻量评级文案
                         if (!isSkeleton && state.subject.rating.score > 0) {
-                            Text(
-                                text = state.subject.rememberDisplayScoreText(StarColor),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = StarColor,
-                                maxLines = 1,
-                            )
+                            val scoreValueText = state.subject.rating.score.toFixed(1).toString()
+                            val scoreLabelRes = when (round(state.subject.rating.score).toInt()) {
+                                1 -> Res.string.type_score_1
+                                2 -> Res.string.type_score_2
+                                3 -> Res.string.type_score_3
+                                4 -> Res.string.type_score_4
+                                5 -> Res.string.type_score_5
+                                6 -> Res.string.type_score_6
+                                7 -> Res.string.type_score_7
+                                8 -> Res.string.type_score_8
+                                9 -> Res.string.type_score_9
+                                10 -> Res.string.type_score_10
+                                else -> Res.string.global_empty
+                            }
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                            ) {
+                                Text(
+                                    text = scoreValueText,
+                                    style = MaterialTheme.typography.displaySmall.tabularNums().copy(
+                                        fontSize = 32.sp,
+                                        lineHeight = 36.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = starColor,
+                                    maxLines = 1,
+                                )
+                                if (scoreLabelRes != Res.string.global_empty) {
+                                    Text(
+                                        modifier = Modifier.padding(bottom = 4.dp),
+                                        text = stringResource(scoreLabelRes),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = starColor.copy(alpha = 0.9f),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         } else if (isSkeleton && (previewSeed?.score ?: 0f) > 0f) {
                             Text(
-                                text = previewSeed?.score.toString(),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = StarColor,
+                                text = (previewSeed?.score ?: 0f).toDouble().toFixed(1).toString(),
+                                style = MaterialTheme.typography.displaySmall.tabularNums().copy(
+                                    fontSize = 32.sp,
+                                    lineHeight = 36.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = starColor,
                                 maxLines = 1,
                             )
                         }
@@ -554,7 +661,7 @@ private fun SubjectDetailLoadingSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = ContentMargin),
+            .padding(bottom = zenContentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
         SkeletonChipRow(

@@ -1,7 +1,9 @@
 package top.xihale.bangumi.mini.features.index.page.dialog
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,11 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
+import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.index_collect_to_my_catalog
 import top.xihale.bangumi.mini.core_resource.resources.index_create_title
@@ -40,14 +44,14 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.index.IndexDialogItem
 import top.xihale.bangumi.mini.shared.ui.view.index.IndexEditDialog
-import org.jetbrains.compose.resources.stringResource
-import org.orbitmvi.orbit.compose.collectAsState
 
 /**
  * 收集条目/人物/角色至用户目录的底部弹窗。
@@ -151,12 +155,16 @@ fun IndexDialogContent(
                 text = stringResource(Res.string.index_collect_to_my_catalog),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            TextButton(onClick = onCreateClick) {
+            FilledTonalButton(
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                onClick = onCreateClick,
+            ) {
                 Text(text = stringResource(Res.string.index_create_title))
             }
         }
 
-        OutlinedTextField(
+        TextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin)
@@ -167,25 +175,28 @@ fun IndexDialogContent(
             placeholder = { Text(stringResource(Res.string.index_dialog_comment_hint)) },
             maxLines = 3,
             shape = MaterialTheme.shapes.medium,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
         )
 
         if (state.indexList.isEmpty()) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(ContentMargin),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(ContentMargin, Alignment.CenterVertically),
+                    .padding(bottom = zenContentBottomPadding()),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(Res.string.index_dialog_empty_tip),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ZenEmptyState(
+                    title = stringResource(Res.string.index_dialog_empty_tip),
+                    actionText = stringResource(Res.string.index_create_title),
+                    onAction = onCreateClick,
                 )
-                OutlinedButton(onClick = onCreateClick) {
-                    Text(text = stringResource(Res.string.index_create_title))
-                }
             }
         } else {
             LazyColumn(
@@ -193,6 +204,7 @@ fun IndexDialogContent(
                     .fillMaxWidth()
                     .weight(1f),
                 state = rememberScrollUpLazyListState(),
+                contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
             ) {
                 items(
                     items = state.indexList,

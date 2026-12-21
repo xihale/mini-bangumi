@@ -11,13 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_kind
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultEvent
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultState
 import top.xihale.bangumi.mini.features.tag.page.TagPageRoute
-import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuChip
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectTypeTabs
 import org.jetbrains.compose.resources.stringResource
@@ -35,10 +34,10 @@ fun SearchResultTag(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(vertical = ContentMarginHalf, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(vertical = ContentMarginHalf, horizontal = ContentMargin),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
-            DropMenuChip(
+            SearchResultDropdownPill(
                 labelPrefix = stringResource(Res.string.global_kind),
                 current = param.search.subjectType,
                 options = subjectTypeTabs,

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +36,7 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_lock
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_star
 import top.xihale.bangumi.mini.core_resource.resources.subject_content_unavailable
+import top.xihale.bangumi.mini.core_resource.resources.zen_collected_at
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_ep
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_ep_open
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_vol
@@ -48,9 +48,10 @@ import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 
 private const val ZenPosterAspectRatio = 0.72f
@@ -69,6 +70,7 @@ private val ZenMetaSeparator = " · "
  * @param showComment 是否在详细卡片中显示吐槽预览（非收藏模式可回退显示简介）。
  * @param showTags 是否在详细卡片中显示精简标签胶囊。
  * @param showStatusBadge 是否显示收藏状态微标签（通常在“全部状态”混合列表中开启）。
+ * @param showCollectedAt 是否显示收藏/更新时间（`interest.updatedAt`）。
  * @param preferUserRating 为 true 时优先展示个人评分 `interest.rate`；否则优先展示全站评分 `rating.score`。
  */
 @Immutable
@@ -80,14 +82,16 @@ data class ComposeZenSubjectDisplayOptions(
     val showComment: Boolean = true,
     val showTags: Boolean = false,
     val showStatusBadge: Boolean = false,
+    val showCollectedAt: Boolean = false,
     val preferUserRating: Boolean = true,
 ) {
     companion object {
-        /** 收藏列表默认配置：优先个人评分与吐槽预览。 */
+        /** 收藏列表默认配置：优先个人评分、收藏时间与吐槽预览。 */
         val CollectionDefault = ComposeZenSubjectDisplayOptions(
             preferUserRating = true,
             showRank = true,
             showComment = true,
+            showCollectedAt = true,
         )
 
         /** 浏览与搜索列表默认配置：优先全站评分与简洁信息。 */
@@ -96,6 +100,7 @@ data class ComposeZenSubjectDisplayOptions(
             showProgress = false,
             showRank = true,
             showComment = true,
+            showCollectedAt = false,
         )
     }
 }
@@ -140,6 +145,7 @@ fun ZenSubjectMinimalItem(
 
     val scoreText = resolveQuietScoreText(subject, displayOptions)
     val progressInfo = resolveProgressInfo(subject)
+    val collectedAtText = resolveCollectedAtText(subject, displayOptions)
     val metaLine = rememberMetaLine(
         subject = subject,
         options = displayOptions,
@@ -165,7 +171,7 @@ fun ZenSubjectMinimalItem(
             shape = MaterialTheme.shapes.small,
             modifier = coverModifier,
             onClick = onCoverClick,
-            onLongClick = resolvedLongClick,
+            onLongClick = resolvedLongClick.takeIf { onCoverClick != null },
         )
 
         Column(
@@ -186,19 +192,35 @@ fun ZenSubjectMinimalItem(
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (metaLine.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (metaLine.isNotEmpty()) {
+                        Text(
+                            modifier = Modifier.weight(1f, fill = false),
+                            text = metaLine,
+                            style = MaterialTheme.typography.labelMedium.tabularNums(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (displayOptions.showScore && scoreText != null) {
+                        ZenInlineScore(scoreText = scoreText)
+                    }
+                }
+
+                if (collectedAtText.isNotEmpty()) {
                     Text(
-                        modifier = Modifier.weight(1f, fill = false),
-                        text = metaLine,
-                        style = MaterialTheme.typography.labelMedium,
+                        text = collectedAtText,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-
-                if (displayOptions.showScore && scoreText != null) {
-                    ZenInlineScore(scoreText = scoreText)
                 }
             }
 
@@ -241,10 +263,12 @@ fun ZenSubjectGridCard(
     val scoreText = resolveQuietScoreText(subject, displayOptions)
     val progressInfo = resolveProgressInfo(subject)
     val yearText = resolveYearText(subject)
+    val collectedAtShort = resolveCollectedAtText(subject, displayOptions, shortYear = true)
     val trailingMeta = when {
         displayOptions.showProgress && progressInfo != null && progressInfo.total > 0 -> {
             "${progressInfo.current}/${progressInfo.total}"
         }
+        collectedAtShort.isNotEmpty() -> collectedAtShort
         displayOptions.showRank && subject.rating.rank > 0 -> {
             stringResource(Res.string.zen_rank_inline, subject.rating.rank)
         }
@@ -255,21 +279,21 @@ fun ZenSubjectGridCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = resolvedLongClick,
             ),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ZenUnobstructedCover(
             model = subject.images.displayMediumImage,
             contentDescription = subject.displayName,
             width = null,
-            shape = MaterialTheme.shapes.small,
+            shape = MaterialTheme.shapes.medium,
             modifier = coverModifier.fillMaxWidth(),
             onClick = onCoverClick,
-            onLongClick = resolvedLongClick,
+            onLongClick = resolvedLongClick.takeIf { onCoverClick != null },
         )
 
         Text(
@@ -290,13 +314,22 @@ fun ZenSubjectGridCard(
                 if (displayOptions.showScore && scoreText != null) {
                     ZenInlineScore(scoreText = scoreText)
                 }
-                if (trailingMeta.isNotEmpty()) {
-                    Spacer(modifier = Modifier.weight(1f))
+                if (displayOptions.showScore && scoreText != null && trailingMeta.isNotEmpty()) {
                     Text(
-                        text = trailingMeta,
+                        text = ZenMetaSeparator.trim(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                    )
+                }
+                if (trailingMeta.isNotEmpty()) {
+                    Text(
+                        modifier = Modifier.weight(1f, fill = false),
+                        text = trailingMeta,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -351,10 +384,13 @@ fun ZenSubjectDetailedItem(
         progressText = progressInfo?.text,
         includeStatus = displayOptions.showStatusBadge,
     )
-    val dateLabel = if (displayOptions.showDate && subject.interest.updatedAt > 0L) {
-        remember(subject.interest.updatedAt) { subject.interest.updatedAt.formatDate("yyyy/MM/dd") }
-    } else {
-        ""
+    val collectedAtText = resolveCollectedAtText(subject, displayOptions)
+    val dateLabel = when {
+        collectedAtText.isNotEmpty() -> stringResource(Res.string.zen_collected_at, collectedAtText)
+        displayOptions.showDate && subject.interest.updatedAt > 0L -> {
+            remember(subject.interest.updatedAt) { subject.interest.updatedAt.formatDate("yyyy/MM/dd") }
+        }
+        else -> ""
     }
     val previewComment = if (displayOptions.showComment) {
         when {
@@ -397,7 +433,7 @@ fun ZenSubjectDetailedItem(
             shape = MaterialTheme.shapes.small,
             modifier = coverModifier,
             onClick = onCoverClick,
-            onLongClick = resolvedLongClick,
+            onLongClick = resolvedLongClick.takeIf { onCoverClick != null },
         )
 
         Column(
@@ -416,7 +452,7 @@ fun ZenSubjectDetailedItem(
             if (metaLine.isNotEmpty()) {
                 Text(
                     text = metaLine,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -435,9 +471,10 @@ fun ZenSubjectDetailedItem(
                     if (dateLabel.isNotEmpty()) {
                         Text(
                             text = dateLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -545,13 +582,13 @@ fun ZenSubjectGridSkeletonCard(
     val placeholder = MaterialTheme.colorScheme.surfaceContainerHighest
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(ZenPosterAspectRatio)
-                .background(placeholder, MaterialTheme.shapes.small),
+                .background(placeholder, MaterialTheme.shapes.medium),
         )
         Box(
             modifier = Modifier
@@ -622,41 +659,8 @@ fun ZenSubjectDetailedSkeletonItem(
 }
 
 @Composable
-private fun ZenUnobstructedCover(
-    model: Any?,
-    contentDescription: String?,
-    width: Dp?,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val containerModifier = modifier
-        .let { if (width != null) it.width(width) else it }
-        .aspectRatio(ZenPosterAspectRatio)
-        .clip(shape)
-        .let {
-            if (onClick != null) {
-                it.combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-            } else {
-                it
-            }
-        }
-
-    Box(modifier = containerModifier) {
-        StateImage(
-            model = model,
-            contentDescription = contentDescription,
-            shape = shape,
-        )
-    }
-}
-
-@Composable
 private fun ZenInlineScore(scoreText: String) {
+    val starColor = MaterialTheme.semanticColors.starGold
     Row(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -665,13 +669,13 @@ private fun ZenInlineScore(scoreText: String) {
             modifier = Modifier.size(12.dp),
             imageVector = vectorResource(Res.drawable.ic_action_star),
             contentDescription = null,
-            tint = StarColor,
+            tint = starColor,
         )
         Text(
             text = scoreText,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.tabularNums(),
             fontWeight = FontWeight.SemiBold,
-            color = StarColor,
+            color = starColor,
             maxLines = 1,
         )
     }
@@ -797,6 +801,19 @@ private fun resolveYearText(subject: ComposeSubject): String {
         return date.take(4)
     }
     return ""
+}
+
+@Composable
+private fun resolveCollectedAtText(
+    subject: ComposeSubject,
+    options: ComposeZenSubjectDisplayOptions,
+    shortYear: Boolean = false,
+): String {
+    if (!options.showCollectedAt || subject.interest.updatedAt <= 0L) return ""
+    return remember(subject.interest.updatedAt, shortYear) {
+        val full = subject.interest.updatedAt.formatDate("yyyy/MM/dd")
+        if (shortYear && full.length == 10) full.drop(2) else full
+    }
 }
 
 @Composable

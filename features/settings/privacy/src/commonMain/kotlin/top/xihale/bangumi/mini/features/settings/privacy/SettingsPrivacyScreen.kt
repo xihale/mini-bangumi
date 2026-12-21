@@ -50,6 +50,7 @@ import top.xihale.bangumi.mini.shared.ui.component.settings.SettingOptionItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingSwitchItem
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
@@ -125,7 +126,12 @@ private fun SettingsPrivacyScreenContent(
     val settings = privacy.settings
     val preferences = privacy.preferences
 
-    Column(modifier = Modifier.padding(vertical = 16.dp)) {
+    Column(
+        modifier = Modifier.padding(
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        )
+    ) {
         // 内容偏好
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_privacy_preference)) }) {
             SettingSwitchItem(

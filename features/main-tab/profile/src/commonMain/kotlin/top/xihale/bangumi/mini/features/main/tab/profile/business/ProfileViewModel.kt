@@ -97,9 +97,7 @@ class ProfileViewModel(
         topBarMenu = persistentListOf(
             ComposeTextTab(ProfileMenu.TIME_MACHINE, label = Res.string.profile_time_machine),
             ComposeTextTab(ProfileMenu.BIO, label = Res.string.profile_bio),
-            ComposeTextTab(ProfileMenu.COLLECTION, label = Res.string.global_collection),
             ComposeTextTab(ProfileMenu.TIMELINE, label = Res.string.global_timeline),
-            ComposeTextTab(ProfileMenu.FRIEND, label = Res.string.global_friend),
             ComposeTextTab(ProfileMenu.STATE, label = Res.string.profile_state),
         ),
         monoTypeFilters = persistentListOf(
@@ -118,6 +116,12 @@ class ProfileViewModel(
                 val username = userManager.userInfo.username
                 if (userManager.isLogin && username.isNotBlank()) {
                     loadCollection(username = username, forceRefresh = true, skipIfLoaded = false)
+                }
+            }
+
+            ProfileEvent.Action.OnLogout -> {
+                viewModelScope.launch(Dispatchers.IO) {
+                    userManager.logout()
                 }
             }
 

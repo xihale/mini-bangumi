@@ -200,7 +200,7 @@ data class ComposeSubject(
         val displayScoreTypeText = stringResource(displayScoreType)
         return remember(rating.score, startColor, fontSize, displayScoreTypeText) {
             buildAnnotatedString {
-                append(rating.score.toString())
+                append(rating.score.toFixed(1).toString())
                 if (displayScoreType != Res.string.global_empty) {
                     append(" ")
                     withStyle(SpanStyle(color = startColor, fontSize = fontSize)) {

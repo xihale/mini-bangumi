@@ -27,13 +27,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,10 +80,12 @@ import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
 import top.xihale.bangumi.mini.shared.ui.component.text.textFieldTransparentColors
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
-import top.xihale.bangumi.mini.shared.ui.theme.BorderStrokeVariant
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickScopeChip
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -298,18 +296,18 @@ private fun MessageChatList(
             key = KEY_WARNING_CARD,
             contentType = CONTENT_TYPE_WARNING_CARD,
         ) {
-            ElevatedCard(
+            ZenEditorialCard(
                 modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+                shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
             ) {
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(ContentMarginHalf),
+                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
                     text = stringResource(Res.string.reply_message_warn),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -378,23 +376,10 @@ private fun MessageChatThreadBar(
             key = { it.id },
             contentType = { CONTENT_TYPE_THREAD_CHIP },
         ) { thread ->
-            FilterChip(
-                modifier = Modifier.alpha(0.7f),
+            ZenQuickScopeChip(
+                label = thread.name,
                 selected = state.thread.id == thread.id,
                 onClick = { onActionEvent(MessageChatEvent.Action.OnThreadChange(thread)) },
-                label = {
-                    Text(
-                        text = thread.name,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                ),
             )
         }
     }
@@ -459,9 +444,8 @@ private fun MessageChatScreenPageItem(
                     Text(
                         modifier = Modifier.align(Alignment.End),
                         text = item.time,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = contentColor.copy(alpha = 0.7f),
-                        ),
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = contentColor.copy(alpha = 0.7f),
                     )
                 }
             }
@@ -482,7 +466,6 @@ private fun MessageChatAvatar(
         modifier = Modifier
             .size(MessageChatAvatarSize)
             .clickable(onClick = onClick),
-        border = BorderStrokeVariant,
         model = item.user.avatar.displayMediumImage,
         shape = MaterialTheme.shapes.medium,
     )
@@ -495,17 +478,15 @@ private fun MessageChatBubble(
     color: Color,
     content: @Composable () -> Unit,
 ) {
+    val baseShape = MaterialTheme.shapes.large
     Box(modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(
-                topStart = if (isSelf) 16.dp else 0.dp,
-                topEnd = if (isSelf) 0.dp else 16.dp,
-                bottomStart = 16.dp,
-                bottomEnd = 16.dp,
+            shape = baseShape.copy(
+                topStart = if (isSelf) baseShape.topStart else CornerSize(0.dp),
+                topEnd = if (isSelf) CornerSize(0.dp) else baseShape.topEnd,
             ),
             color = color,
             content = content,
-            shadowElevation = 1.dp
         )
         Canvas(
             modifier = Modifier
@@ -537,16 +518,16 @@ private fun MessageChatBubble(
 @Composable
 private fun MessageChatSubjectTip(item: ComposePmMessage) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        ElevatedCard(
+        ZenEditorialCard(
             modifier = Modifier.padding(vertical = ContentMarginHalf),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+            shape = MaterialTheme.shapes.small,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
         ) {
             Text(
                 modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
                 text = item.title,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -562,7 +543,7 @@ private fun MessageChatBottomBar(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(ContentMarginHalf)
-            .background(MaterialTheme.colorScheme.surfaceBright, MaterialTheme.shapes.small),
+            .background(MaterialTheme.colorScheme.surfaceBright, MaterialTheme.shapes.large),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         if (state.topicEnable) {
@@ -605,7 +586,7 @@ private fun MessageChatBottomBar(
                             && (!state.topicEnable || state.topic.text.isNotBlank())
                             && state.sending != LoadingState.Loading,
                     onClick = { onActionEvent(MessageChatEvent.Action.OnSendReply(state.input.text)) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     shape = MaterialTheme.shapes.small
                 ) {
                     Box(contentAlignment = Alignment.Center) {

@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.features.user
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,18 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,13 +29,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_avatar
 import top.xihale.bangumi.mini.core_resource.resources.global_blog
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
@@ -64,10 +61,6 @@ import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
-import top.xihale.bangumi.mini.shared.ui.component.image.ImageColorState
-import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.image.rememberImageColorState
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
@@ -81,15 +74,20 @@ import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
-import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
-import org.orbitmvi.orbit.compose.collectAsState
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenProfileHeroHeader
 
+/**
+ * 用户空间详情页路由入口，绑定 [UserViewModel] 状态与副作用。
+ *
+ * @param args 路由参数，包含目标用户名与默认标签页。
+ * @param viewModel 用户主页 ViewModel。
+ * @param onNavUp 返回上一页回调。
+ * @param onNavScreen 跳转目标页面回调。
+ */
 @Composable
 fun UserRoute(
     args: Screen.UserDetail,
@@ -116,6 +114,15 @@ fun UserRoute(
     )
 }
 
+/**
+ * 用户空间主界面，复用紧凑型 [ZenProfileHeroHeader]（内置 `.matchParentSize()` 遮罩保证对比度）
+ * 与统一胶囊标签分页容器 [BgmTabHorizontalPager]。
+ *
+ * @param uiState 页面状态包装器。
+ * @param initialTab 初始打开的用户空间标签类型，见 [ProfileMenu]。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 private fun UserScreen(
     uiState: UiState<UserState>,
@@ -124,7 +131,6 @@ private fun UserScreen(
     onActionEvent: (UserEvent.Action) -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    val imageColorState = rememberImageColorState()
     val collapsingState = rememberCollapsingScaffoldState()
     val tabs = uiState.data.rememberTabs()
     val initialPage = remember(initialTab, tabs) {
@@ -153,21 +159,18 @@ private fun UserScreen(
         topBar = { progressProvider ->
             val surfaceColor = MaterialTheme.colorScheme.surface
             val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            val isCollapsed by remember(progressProvider) {
-                derivedStateOf { progressProvider() > 0.5f }
-            }
-            val iconColor = if (isCollapsed) onSurfaceColor else imageColorState.contentColor
             BgmTopAppBar(
                 modifier = Modifier.drawBehind {
-                    val alpha = progressProvider().coerceIn(0f, 1f)
-                    if (alpha > 0f) {
-                        drawRect(color = surfaceColor, alpha = alpha)
+                    val scrimAlpha = ((progressProvider() - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                    if (scrimAlpha > 0f) {
+                        drawRect(color = surfaceColor, alpha = scrimAlpha)
                     }
                 },
                 titleContent = {
                     Text(
                         modifier = Modifier.graphicsLayer {
-                            alpha = progressProvider().coerceIn(0f, 1f)
+                            // 仅在头部滚出后再淡入顶栏昵称，避免与头部昵称叠影
+                            alpha = ((progressProvider() - 0.65f) / 0.35f).coerceIn(0f, 1f)
                         },
                         text = uiState.data.user.nickname,
                         maxLines = 1,
@@ -177,8 +180,8 @@ private fun UserScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                     titleContentColor = onSurfaceColor,
-                    navigationIconContentColor = iconColor,
-                    actionIconContentColor = iconColor.copy(alpha = 0.75f)
+                    navigationIconContentColor = onSurfaceColor,
+                    actionIconContentColor = onSurfaceColor.copy(alpha = 0.8f),
                 ),
                 actions = {
                     uiState.data.run {
@@ -203,12 +206,11 @@ private fun UserScreen(
                 onNavigationClick = { onUiEvent(UserEvent.UI.OnNavUp) }
             )
         },
-        collapse = {
+        collapse = { padding ->
             uiState.data.run {
                 UserScreenHeader(
                     state = this,
-                    padding = it,
-                    imageColorState = imageColorState,
+                    padding = padding,
                     isLoading = uiState.status == PageStatus.Loading && user.nickname.isBlank() && user.sign.isBlank(),
                 )
             }
@@ -224,144 +226,102 @@ private fun UserScreen(
     }
 }
 
-
+/**
+ * 用户空间头部，使用统一的 [ZenProfileHeroHeader] 修复模糊横幅文字可读性并展示四项核心统计。
+ *
+ * @param state 当前用户主页状态。
+ * @param padding 折叠脚手架提供的安全区内边距。
+ * @param isLoading 是否处于首次加载无缓存态。
+ */
 @Composable
 private fun UserScreenHeader(
     state: UserState,
     padding: PaddingValues,
-    imageColorState: ImageColorState,
     isLoading: Boolean = false,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 330.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        val coverImage = state.user.roomPic.ifBlank { state.user.avatar.displayMediumImage }
-
-        BlurImage(
-            modifier = Modifier.matchParentSize(),
-            model = coverImage,
-            contentDescription = state.user.nickname,
-            contentScale = ContentScale.Crop,
-            onState = imageColorState.onImageState,
-        )
-
+    if (isLoading) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 240.dp)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                             MaterialTheme.colorScheme.surface,
-                        )
-                    )
-                )
-        )
-
-        CompositionLocalProvider(LocalContentColor provides imageColorState.contentColor) {
-            if (isLoading) {
-                UserScreenHeaderSkeleton(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(padding)
-                        .padding(ContentMargin),
-                )
-            } else Column(
+                        ),
+                    ),
+                ),
+        ) {
+            UserScreenHeaderSkeleton(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .padding(padding)
-                    .padding(ContentMargin),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ContentMargin),
-                ) {
-                    StateImage(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                        model = state.user.avatar.displayMediumImage,
-                        contentDescription = stringResource(Res.string.global_avatar),
-                        shape = CircleShape,
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                    ) {
-                        Text(
-                            text = state.user.nickname,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "@${state.user.username}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalContentColor.current.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Text(
-                    text = state.user.sign.ifBlank { stringResource(Res.string.profile_no_sign) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalContentColor.current.copy(alpha = 0.85f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    UserScreenHeaderMetric(
-                        modifier = Modifier.weight(1f),
-                        value = state.user.stats.subject.all.total.toString(),
-                        label = stringResource(Res.string.global_collection),
-                    )
-                    UserScreenHeaderMetric(
-                        modifier = Modifier.weight(1f),
-                        value = state.user.stats.friend.toString(),
-                        label = stringResource(Res.string.global_friend),
-                    )
-                    UserScreenHeaderMetric(
-                        modifier = Modifier.weight(1f),
-                        value = state.user.stats.group.toString(),
-                        label = stringResource(Res.string.global_group),
-                    )
-                    UserScreenHeaderMetric(
-                        modifier = Modifier.weight(1f),
-                        value = state.user.stats.blog.toString(),
-                        label = stringResource(Res.string.global_blog),
-                    )
-                }
-                if (state.user.location.isNotBlank() || state.user.joinedAt > 0) {
-                    Text(
-                        text = listOfNotNull(
-                            state.user.location.takeIf { it.isNotBlank() },
-                            state.user.joinedAt.takeIf { it > 0 }?.let {
-                                stringResource(
-                                    Res.string.profile_joined_at,
-                                    it.formatDate("yyyy-MM-dd"),
-                                )
-                            },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalContentColor.current.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+                    .padding(horizontal = ContentMargin, vertical = ContentMarginHalf + 4.dp),
+            )
         }
+        return
     }
+
+    val coverImage = state.user.roomPic.ifBlank { state.user.avatar.displayMediumImage }
+    val footerText = listOfNotNull(
+        state.user.location.takeIf { it.isNotBlank() },
+        state.user.joinedAt.takeIf { it > 0 }?.let {
+            stringResource(
+                Res.string.profile_joined_at,
+                it.formatDate("yyyy-MM-dd"),
+            )
+        },
+    ).joinToString(" · ")
+
+    ZenProfileHeroHeader(
+        bannerModel = coverImage,
+        avatarModel = state.user.avatar.displayMediumImage,
+        title = state.user.nickname.ifBlank { state.username },
+        subtitle = "@${state.user.username.ifBlank { state.username }}",
+        bio = state.user.sign.ifBlank { stringResource(Res.string.profile_no_sign) },
+        footerText = footerText.takeIf { it.isNotBlank() },
+        contentPadding = padding,
+        minHeight = 240.dp,
+        avatarSize = 68.dp,
+        metricsSlot = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            ) {
+                UserScreenHeaderMetric(
+                    modifier = Modifier.weight(1f),
+                    value = state.user.stats.subject.all.total.toString(),
+                    label = stringResource(Res.string.global_collection),
+                )
+                UserScreenHeaderMetric(
+                    modifier = Modifier.weight(1f),
+                    value = state.user.stats.friend.toString(),
+                    label = stringResource(Res.string.global_friend),
+                )
+                UserScreenHeaderMetric(
+                    modifier = Modifier.weight(1f),
+                    value = state.user.stats.group.toString(),
+                    label = stringResource(Res.string.global_group),
+                )
+                UserScreenHeaderMetric(
+                    modifier = Modifier.weight(1f),
+                    value = state.user.stats.blog.toString(),
+                    label = stringResource(Res.string.global_blog),
+                )
+            }
+        },
+    )
 }
 
+/**
+ * 用户头部统计指标项，启用等宽数字避免数值刷新抖动。
+ *
+ * @param value 指标数值文本。
+ * @param label 指标名称。
+ * @param modifier 外部修饰符。
+ */
 @Composable
 private fun UserScreenHeaderMetric(
     value: String,
@@ -371,24 +331,37 @@ private fun UserScreenHeaderMetric(
     Column(modifier = modifier) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium.tabularNums().copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = LocalContentColor.current.copy(alpha = 0.75f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
+/**
+ * 用户空间分页主体容器，统一使用 [BgmTabHorizontalPager] 渲染无裁切胶囊标签栏。
+ *
+ * @param state 当前用户主页状态。
+ * @param initialTab 初始页签类型。
+ * @param pagerState 分页控制器状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 private fun UserScreenContent(
     state: UserState,
     @ProfileMenu initialTab: Int,
-    pagerState: androidx.compose.foundation.pager.PagerState,
+    pagerState: PagerState,
     onUiEvent: (UserEvent.UI) -> Unit,
     onActionEvent: (UserEvent.Action) -> Unit,
 ) {
@@ -429,11 +402,10 @@ private fun UserScreenContent(
     }
 }
 
-
 /**
  * 用户详情页折叠头部静态骨架屏，匹配头像、昵称、签名与四项统计指标布局。
  *
- * @param modifier 外部修饰符
+ * @param modifier 外部修饰符。
  */
 @Composable
 private fun UserScreenHeaderSkeleton(modifier: Modifier = Modifier) {
@@ -446,12 +418,12 @@ private fun UserScreenHeaderSkeleton(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ContentMargin),
         ) {
-            SkeletonCircle(size = 84.dp, color = blockColor)
+            SkeletonCircle(size = 68.dp, color = blockColor)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             ) {
-                SkeletonLine(height = 24.dp, fraction = 0.56f, color = blockColor)
+                SkeletonLine(height = 22.dp, fraction = 0.56f, color = blockColor)
                 SkeletonLine(height = 14.dp, fraction = 0.36f, color = blockColor)
             }
         }
@@ -477,7 +449,7 @@ private fun UserScreenHeaderSkeleton(modifier: Modifier = Modifier) {
 }
 
 /**
- * 用户详情页内容区静态骨架屏，包含标签栏占位条、网格卡片区块与动态列表占位。
+ * 用户详情页内容区静态骨架屏，包含胶囊标签栏占位条、网格卡片区块与动态列表占位。
  */
 @Composable
 private fun UserScreenBodySkeleton() {
@@ -485,19 +457,17 @@ private fun UserScreenBodySkeleton() {
         SkeletonChipRow(
             count = 5,
             chipWidth = 60.dp,
-            chipHeight = 32.dp,
+            chipHeight = 34.dp,
             contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
         )
-        BgmHorizontalDivider()
         SkeletonSubjectGrid(
             columns = 3,
             rows = 1,
             contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMargin),
         )
-        BgmHorizontalDivider()
         SkeletonList(
             count = 5,
-            showDivider = true,
+            showDivider = false,
             mediaSize = 44.dp,
             lineCount = 2,
         )

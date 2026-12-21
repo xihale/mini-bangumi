@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -131,7 +132,10 @@ private fun SettingsBarScreenContent(
     val settings = currentSettings()
 
     UnifiedLayoutCanvas(
-        modifier = Modifier.padding(vertical = ContentMargin),
+        modifier = Modifier.padding(
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        ),
         config = settings.homeTab,
         controller = controller,
         onUpdate = { updated ->

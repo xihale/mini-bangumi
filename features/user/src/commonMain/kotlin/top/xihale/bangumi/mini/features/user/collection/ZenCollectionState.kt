@@ -213,6 +213,28 @@ sealed class ZenCollectionAction {
     data class OnChangeMinRating(val minRating: Int?) : ZenCollectionAction()
 
     /**
+     * 设置个人评分闭区间筛选（两端均为 `null` 表示不限）。
+     *
+     * @param minRating 最低个人评分（1..10），为空表示无下限。
+     * @param maxRating 最高个人评分（1..10），为空表示无上限。
+     */
+    data class OnChangeRatingRange(
+        val minRating: Int?,
+        val maxRating: Int?,
+    ) : ZenCollectionAction()
+
+    /**
+     * 设置全站评分闭区间筛选（两端均为 `null` 表示不限）。
+     *
+     * @param minScore 最低全站评分（0..10），为空表示无下限。
+     * @param maxScore 最高全站评分（0..10），为空表示无上限。
+     */
+    data class OnChangeGlobalScoreRange(
+        val minScore: Double?,
+        val maxScore: Double?,
+    ) : ZenCollectionAction()
+
+    /**
      * 切换“仅看未评分”开关。
      */
     data object OnToggleUnratedOnly : ZenCollectionAction()
@@ -228,6 +250,17 @@ sealed class ZenCollectionAction {
      * @param year 年份值。
      */
     data class OnChangeYear(val year: Int?) : ZenCollectionAction()
+
+    /**
+     * 设置年份闭区间筛选（两端均为 `null` 表示全部年份）。
+     *
+     * @param startYear 起始年份（含），为空表示不限下界。
+     * @param endYear 结束年份（含），为空表示不限上界。
+     */
+    data class OnChangeYearRange(
+        val startYear: Int?,
+        val endYear: Int?,
+    ) : ZenCollectionAction()
 
     /**
      * 切换列表视图模式并持久化偏好。

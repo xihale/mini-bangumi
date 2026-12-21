@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,9 +33,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_ep_cnt
-import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_timeline
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_calendar_month
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_lock
@@ -51,7 +49,6 @@ import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.core.utils.noNull
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
-import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.LocalListSubjectParam
@@ -61,15 +58,18 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.ui.component.bar.RatingBar
 import top.xihale.bangumi.mini.shared.ui.component.button.collectionButtonColors
-import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.tag.TagItems
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankPill
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreBadge
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 /**
  * [SubjectCardItem] 对应的静态骨架占位卡片，保持封面比例、圆角及双行文字占位与真实卡片一致。
@@ -108,15 +108,13 @@ fun SubjectCardSkeletonItem(
     }
 }
 
-private val RankBadgeShape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
-
 @Composable
 fun SubjectCardItem(
     display: ComposeSubjectRelation,
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
     maxLine: Int = 2,
-    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    style: TextStyle = MaterialTheme.typography.titleSmall,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -126,86 +124,78 @@ fun SubjectCardItem(
         if (subject.id > 0L) ({ quickCollect(subject) }) else null
     }
     val hasScore = subject.rating.score > 0
-    val baseScoreStyle = MaterialTheme.typography.bodyLarge
-    val scoreTextStyle = remember(baseScoreStyle, hasScore) {
-        baseScoreStyle.copy(
-            color = if (hasScore) StarColor else Color.White,
-            fontWeight = if (hasScore) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
     val scoreLabel = if (hasScore) {
         remember(subject.rating.score) { subject.rating.score.toFixed(1).toString() }
     } else {
-        stringResource(SubjectType.string(subject.type))
+        null
     }
 
     Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = resolvedLongClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
-            Modifier
-                .clip(MaterialTheme.shapes.small)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = resolvedLongClick,
-                )
-        ) {
-            InfoImage(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(coverModifier),
-                model = subject.images.displayMediumImage,
-                shape = MaterialTheme.shapes.small,
-                text = scoreLabel,
-                textAutoSize = null,
-                textStyle = scoreTextStyle,
-            )
-
-            if (subject.relation.isNotBlank()) {
-                Text(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .align(Alignment.TopEnd)
-                        .background(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                            RankBadgeShape,
-                        )
-                        .padding(8.dp, 4.dp),
-                    text = subject.relation,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-        }
-
+        ZenUnobstructedCover(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(coverModifier),
+            model = subject.images.displayMediumImage,
+            contentDescription = subject.displayName,
+            shape = MaterialTheme.shapes.medium,
+        )
 
         Text(
             text = subject.displayName,
             style = style,
-            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = maxLine,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
 
         val typeLabel = stringResource(SubjectType.string(subject.type))
-        val subtitleText = remember(typeLabel, display.relation.displayRelation, display.relation.desc) {
+        val subtitleText = remember(
+            typeLabel,
+            subject.relation,
+            display.relation.displayRelation,
+            display.relation.desc,
+        ) {
             buildString {
-                append(typeLabel)
-                append(" ")
-                append(display.relation.displayRelation)
+                if (subject.relation.isNotBlank()) {
+                    append(subject.relation)
+                } else {
+                    append(typeLabel)
+                }
+                if (display.relation.displayRelation.isNotBlank()) {
+                    append(" · ")
+                    append(display.relation.displayRelation)
+                }
                 if (display.relation.desc.isNotBlank()) {
-                    append(" - ")
+                    append(" · ")
                     append(display.relation.desc)
                 }
             }
         }
-        Text(
-            text = subtitleText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (scoreLabel != null) {
+                ZenScoreBadge(scoreText = scoreLabel)
+            }
+            Text(
+                modifier = Modifier.weight(1f),
+                text = subtitleText,
+                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -335,9 +325,9 @@ fun SubjectLineItem(
             SubjectInfoCover(
                 subject = display.subject,
                 modifier = coverModifier,
-                showDate = !isUserCollection,
-                showRankLabel = !isUserCollection,
-                showEpsBadge = !isUserCollection,
+                showDate = false,
+                showRankLabel = false,
+                showEpsBadge = false,
             )
 
             Column(
@@ -347,19 +337,33 @@ fun SubjectLineItem(
                 Text(
                     text = display.subject.displayName,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Text(
-                    text = display.subject.info.ifBlank { display.subject.summary },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Normal,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 24.sp
-                )
+                val metaText = if (!isUserCollection) {
+                    val epsText = if (display.subject.eps > 0) {
+                        stringResource(Res.string.global_ep_cnt, display.subject.eps)
+                    } else ""
+                    listOf(display.subject.airtime.date, epsText)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · ")
+                        .ifBlank { display.subject.info.ifBlank { display.subject.summary } }
+                } else {
+                    display.subject.info.ifBlank { display.subject.summary }
+                }
+
+                if (metaText.isNotBlank()) {
+                    Text(
+                        text = metaText,
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 when {
                     // 如果在收藏列表，优先展示收藏的数据
@@ -372,37 +376,29 @@ fun SubjectLineItem(
                             onClick = onClick,
                         )
                     }
-                    // 其次展示全站评分
-                    display.subject.rating.score > 0 -> {
+                    // 其次展示统一评分胶囊、排名胶囊与评分人数
+                    display.subject.rating.score > 0 || display.subject.rating.rank != 0 -> {
                         FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2, Alignment.CenterVertically),
-                            itemVerticalAlignment = Alignment.CenterVertically
+                            itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RatingBar(
-                                value = display.subject.rating.score,
-                                starSize = 20.dp
-                            )
-
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            Text(
-                                text = display.subject.rating.score.toTrimString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFFAA00)
-                            )
-
-                            Spacer(modifier = Modifier.width(ContentMarginHalf))
-
-                            // 总评人数
+                            if (display.subject.rating.score > 0) {
+                                ZenScoreBadge(
+                                    scoreText = display.subject.rating.score.toFixed(1).toString(),
+                                )
+                            }
+                            if (display.subject.rating.rank != 0) {
+                                ZenRankPill(rankText = display.subject.rating.rank.toString())
+                            }
                             if (display.subject.displayRateTotalCount > 0) {
                                 Text(
                                     text = stringResource(
                                         Res.string.subject_rate_count,
                                         display.subject.displayRateTotalCount
                                     ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -423,15 +419,16 @@ private fun SubjectLineCollectionItem(
     val collection = subject.interest
     val hasDate = collection.updatedAt > 0
 
-    OutlinedCard(
+    ZenEditorialCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
-        shape = MaterialTheme.shapes.small,
+        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
@@ -446,13 +443,10 @@ private fun SubjectLineCollectionItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val buttonColors = collectionButtonColors(collection.type)
-                    Text(
-                        modifier = Modifier
-                            .background(buttonColors.containerColor, MaterialTheme.shapes.extraSmall)
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    ZenStatusPill(
                         text = CollectionType.string(subject.type, collection.type),
-                        color = buttonColors.contentColor,
-                        style = MaterialTheme.typography.bodySmall
+                        containerColor = buttonColors.containerColor,
+                        contentColor = buttonColors.contentColor,
                     )
                     if (hasDate) {
                         Spacer(Modifier.weight(1f))
@@ -512,8 +506,8 @@ private fun CollectionRateRow(rate: Int) {
         if (rate > 0) {
             Text(
                 text = "($rate)",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = StarColor,
+                style = MaterialTheme.typography.labelMedium.tabularNums().copy(
+                    color = MaterialTheme.semanticColors.starGold,
                     fontWeight = FontWeight.SemiBold
                 )
             )
@@ -528,14 +522,14 @@ private fun CollectionDateText(updatedAt: Long) {
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(14.dp),
             imageVector = vectorResource(Res.drawable.ic_action_calendar_month),
             contentDescription = stringResource(Res.string.global_timeline),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = updatedAt.formatDate("yyyy/MM/dd"),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium.tabularNums(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -571,11 +565,11 @@ fun SubjectWorkItem(
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
-            InfoImage(
+            ZenUnobstructedCover(
                 modifier = Modifier.width(ContentCoverWidth),
                 model = display.subject.images.displayMediumImage,
-                text = stringResource(SubjectType.string(display.subject.type)),
-                textStyle = MaterialTheme.typography.bodySmall,
+                contentDescription = display.subject.displayName,
+                shape = MaterialTheme.shapes.medium,
             )
 
             Column(Modifier.weight(1f), Arrangement.spacedBy(ContentMarginHalf)) {
@@ -584,7 +578,7 @@ fun SubjectWorkItem(
                     overflow = TextOverflow.Ellipsis,
                     text = display.subject.displayName,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
 
@@ -598,91 +592,59 @@ fun SubjectWorkItem(
                 )
 
                 // 参与作品中的职位
-                if (display.positions.isNotEmpty()) FlowRow(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 ) {
+                    ZenStatusPill(
+                        text = stringResource(SubjectType.string(display.subject.type)),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     display.positions.fastForEach { item ->
-                        Text(
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                                .padding(vertical = 4.dp, horizontal = 8.dp),
+                        ZenStatusPill(
                             text = item.type.cn.ifBlank { item.type.en },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                 }
             }
         }
     }
-    HorizontalDivider()
 }
 
 /**
- * 条目封面组件，支持在右上角展示排名/话数角标以及左下角日期遮罩。
+ * 条目无遮挡封面组件。
  *
- * @param subject 条目数据
- * @param modifier 外部修饰符
- * @param showDate 是否显示封面左下角发售日期
- * @param showRankLabel 是否在排名角标前显示“排名”文案
- * @param showEpsBadge 无排名时是否回退显示话数角标
- * @param onClick 点击封面回调
+ * 保持向后兼容的参数签名，但统一使用 [ZenUnobstructedCover] 渲染干净的 3:4 原画海报与色调占位符，
+ * 避免大面积角标遮挡封面。
+ *
+ * @param subject 条目数据。
+ * @param modifier 外部修饰符。
+ * @param showDate 兼容保留参数（日期已迁入元信息行）。
+ * @param showRankLabel 兼容保留参数（排名已迁入元信息行）。
+ * @param showEpsBadge 兼容保留参数（话数已迁入元信息行）。
+ * @param onClick 点击封面回调。
  */
 @Composable
 fun SubjectInfoCover(
     subject: ComposeSubject,
     modifier: Modifier = Modifier,
-    showDate: Boolean = true,
-    showRankLabel: Boolean = true,
-    showEpsBadge: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showDate: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showRankLabel: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showEpsBadge: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
-    Box(modifier = modifier.noNull(onClick) { clickable(onClick = it) }) {
-        InfoImage(
-            modifier = Modifier.width(ContentCoverWidth),
-            model = subject.images.displayMediumImage,
-            shape = MaterialTheme.shapes.small,
-            text = subject.airtime.date.takeIf { showDate }
-        )
-
-        // 右上角文案
-        val badgeText = when {
-            // 排名
-            subject.rating.rank != 0 -> if (showRankLabel) {
-                buildString {
-                    append(stringResource(Res.string.global_rank_no))
-                    append(" ")
-                    append(subject.rating.rank)
-                }
-            } else {
-                subject.rating.rank.toString()
-            }
-            // 话数
-            showEpsBadge && subject.eps > 0 -> stringResource(Res.string.global_ep_cnt, subject.eps)
-            else -> null
-        }
-
-        if (!badgeText.isNullOrBlank()) {
-            Text(
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .align(Alignment.TopEnd)
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                        RankBadgeShape,
-                    )
-                    .padding(8.dp, 4.dp),
-                text = badgeText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    }
+    ZenUnobstructedCover(
+        modifier = modifier
+            .width(ContentCoverWidth)
+            .noNull(onClick) { clickable(onClick = it) },
+        model = subject.images.displayMediumImage,
+        contentDescription = subject.displayName,
+        shape = MaterialTheme.shapes.medium,
+    )
 }
 
 

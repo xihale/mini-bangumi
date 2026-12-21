@@ -12,10 +12,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -40,15 +41,19 @@ import top.xihale.bangumi.mini.shared.core.utils.formatMills
 import top.xihale.bangumi.mini.shared.data.constant.userImage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 
@@ -91,6 +96,14 @@ fun MessageMainRoute(
     )
 }
 
+/**
+ * 私信会话列表页，采用 [ZenHeaderScaffold] 统一折叠顶栏与无边框 tonal 会话卡片。
+ *
+ * @param uiState 会话列表页面状态。
+ * @param pagingItems 会话分页数据。
+ * @param onUiEvent 返回与跳转聊天页等 UI 事件回调。
+ * @param onActionEvent 业务动作回调。
+ */
 @Composable
 private fun MessageMainScreen(
     uiState: UiState<MessageMainState>,
@@ -98,15 +111,12 @@ private fun MessageMainScreen(
     onUiEvent: (MessageMainEvent.UI) -> Unit,
     onActionEvent: (MessageMainEvent.Action) -> Unit,
 ) {
-    Scaffold(
+    ZenHeaderScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             BgmTopAppBar(
                 title = stringResource(Res.string.global_conversation),
                 onNavigationClick = { onUiEvent(MessageMainEvent.UI.OnNavUp) },
-                actions = {
-
-                }
             )
         }
     ) {
@@ -118,7 +128,7 @@ private fun MessageMainScreen(
             loadingContent = {
                 SkeletonList(
                     count = 9,
-                    showDivider = true,
+                    showDivider = false,
                     mediaSize = 48.dp,
                     lineCount = 2,
                     showTrailing = true,
@@ -144,16 +154,22 @@ private fun MessageMainScreenContent(
     onActionEvent: (MessageMainEvent.Action) -> Unit,
 ) {
     StateLazyColumn(
-        state = top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState(),
+        state = rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
         key = { item, _ -> item.id },
-        contentPadding = PaddingValues(vertical = ContentMarginHalf),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
         contentType = { CONTENT_TYPE_CONVERSATION_ITEM },
         loadLayout = {
             SkeletonList(
                 count = 9,
-                showDivider = true,
+                showDivider = false,
                 mediaSize = 48.dp,
                 lineCount = 2,
                 showTrailing = true,
@@ -173,7 +189,6 @@ private fun MessageMainScreenContent(
             item = item,
             onClick = onClick,
         )
-        BgmHorizontalDivider(Modifier.padding(start = ContentMargin + 60.dp))
     }
 }
 
@@ -182,55 +197,65 @@ private fun MessageMainConversationItem(
     item: ComposePmConversation,
     onClick: () -> Unit,
 ) {
-    ListItem(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        leadingContent = {
-            BadgedBox(
-                badge = {
-                    if (item.unread > 0) Badge { Text(text = item.unread.toString()) }
+    ZenEditorialCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onClick,
+    ) {
+        ListItem(
+            modifier = Modifier.fillMaxWidth(),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = {
+                BadgedBox(
+                    badge = {
+                        if (item.unread > 0) {
+                            Badge {
+                                Text(
+                                    text = item.unread.toString(),
+                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    StateImage(
+                        modifier = Modifier.size(48.dp),
+                        model = item.user.avatar.displayMediumImage.ifBlank { userImage(item.user.username) },
+                        shape = CircleShape,
+                    )
                 }
-            ) {
-                StateImage(
-                    modifier = Modifier.size(48.dp),
-                    model = item.user.avatar.displayMediumImage.ifBlank { userImage(item.user.username) },
-                    shape = CircleShape,
-                )
-            }
-        },
-        headlineContent = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            },
+            headlineContent = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        text = item.user.nickname,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (item.unread > 0) FontWeight.SemiBold else FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = remember(item.time) { item.time.formatMills().formatAgo() },
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            supportingContent = {
                 Text(
-                    modifier = Modifier.weight(1f),
-                    text = item.user.nickname,
+                    modifier = Modifier.padding(top = ContentMarginHalf / 2),
+                    text = item.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (item.unread > 0) FontWeight.SemiBold else FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = remember(item.time) { item.time.formatMills().formatAgo() },
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
-        },
-        supportingContent = {
-            Text(
-                modifier = Modifier.padding(top = ContentMarginHalf / 2),
-                text = item.content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.copy(
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            )
-        }
-    )
+            }
+        )
+    }
 }

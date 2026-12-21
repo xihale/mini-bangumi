@@ -40,6 +40,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOr
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -112,14 +113,19 @@ private fun IndexDetailPageScreenContent(
         pagingItems = pagingItems,
         key = { item, _ -> item.id },
         contentType = { pagingItems.peek(it)?.cat },
-        contentPadding = PaddingValues(ContentMarginGrid),
+        contentPadding = PaddingValues(
+            start = ContentMarginGrid,
+            end = ContentMarginGrid,
+            top = ContentMarginGrid,
+            bottom = zenContentBottomPadding(),
+        ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         loadLayout = {
             SkeletonList(
                 count = 7,
-                showDivider = true,
+                showDivider = false,
                 mediaSize = 64.dp,
-                mediaShape = MaterialTheme.shapes.small,
+                mediaShape = MaterialTheme.shapes.medium,
                 lineCount = 3,
                 itemContentPadding = PaddingValues(
                     horizontal = ContentMarginHalf,
@@ -151,13 +157,12 @@ private fun IndexPageItem(
 }
 
 /**
- * Renders the type-specific content of an index entry.
+ * 渲染目录关联项对应的具体业务卡片内容。
  *
- * Navigation remains owned by the feature while the surrounding shared component provides the
- * consistent index-entry visual treatment.
+ * 导航回调仍由特性模块持有，外层共享组件负责统一的目录项视觉风格。
  *
- * @param item The collected entry to display.
- * @param onNavScreen Handles navigation initiated by the entry.
+ * @param item 待展示的目录关联条目。
+ * @param onNavScreen 条目点击后的导航回调。
  */
 @Composable
 fun IndexPageItemContent(

@@ -28,17 +28,12 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjec
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomeSection
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomepageCard
-import top.xihale.bangumi.mini.shared.data.repository.SignRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -50,7 +45,6 @@ import org.orbitmvi.orbit.syntax.Syntax
  */
 class HomeViewModel(
     private val subjectRepository: SubjectRepository,
-    private val signRepository: SignRepository,
     private val multiLevelCache: MultiLevelCache,
     personalStateStore: PersonalStateStore,
 ) : BaseViewModel<HomeState, HomeSideEffect, HomeEvent.Action>() {
@@ -106,10 +100,7 @@ class HomeViewModel(
         ResourcePriorityCoordinator.withCriticalTask {
             onFetchAboveFold()
         }
-        coroutineScope {
-            launch(Dispatchers.IO) { onFetchTrendsSections() }
-            launch(Dispatchers.IO) { onFetchOnlineCount() }
-        }
+        onFetchTrendsSections()
         saveCache()
     }
 
@@ -117,13 +108,6 @@ class HomeViewModel(
         when (event) {
             is HomeEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
         }
-    }
-
-    private suspend fun onFetchOnlineCount() = subIntent {
-        signRepository.fetchOnlineCount()
-            .onSuccess {
-                reduceData { state.copy(onlineCount = it) }
-            }
     }
 
     /**

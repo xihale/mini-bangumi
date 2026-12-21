@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.data.manager.app
 import androidx.compose.runtime.Stable
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
@@ -64,6 +65,7 @@ class UserManager(
         launch(Dispatchers.IO) {
             preferenceStore.preloadUser()
             preferenceStore.isCachePreloaded.first { it }
+            migrateNavigationAnimationDefaultIfNeeded()
             notificationChanged()
             if (isLogin) {
                 // 延迟会话校验网络请求，避免冷启动首帧抢占 OkHttpClient 初始化与 IO
@@ -149,6 +151,22 @@ class UserManager(
      */
     internal suspend fun awaitSettingsPreloaded() {
         preferenceStore.isCachePreloaded.first { it }
+        migrateNavigationAnimationDefaultIfNeeded()
+    }
+
+    /**
+     * 将旧版本地配置一次性迁移到默认容器展开转场 [SettingNavigationAnimation.CONTAINER_TRANSFORM]，
+     * 并持久化迁移标记以保留后续用户的手动选择。
+     */
+    private fun migrateNavigationAnimationDefaultIfNeeded() {
+        val current = preferenceStore.settings
+        if (current.ui.navigationAnimationDefaultMigratedV1) return
+        preferenceStore.settings = current.copy(
+            ui = current.ui.copy(
+                navigationAnimation = SettingNavigationAnimation.CONTAINER_TRANSFORM,
+                navigationAnimationDefaultMigratedV1 = true,
+            ),
+        )
     }
 
     /**

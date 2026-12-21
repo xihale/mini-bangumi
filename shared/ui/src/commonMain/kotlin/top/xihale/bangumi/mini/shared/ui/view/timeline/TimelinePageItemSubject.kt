@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.view.timeline
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,25 +11,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
-import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
-import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
-import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreBadge
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 internal const val CONTENT_TYPE_TIMELINE_SUBJECT = "CONTENT_TYPE_TIMELINE_SUBJECT"
 
@@ -60,10 +56,13 @@ internal fun TimelinePageItemSubject(
         }
 
         item.memo.subject.size > 1 -> {
-            OutlinedCard {
+            ZenEditorialCard(
+                shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
                 LazyRow(
                     modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(
                         items = item.memo.subject,
@@ -71,24 +70,21 @@ internal fun TimelinePageItemSubject(
                         contentType = { _, _ -> CONTENT_TYPE_TIMELINE_SUBJECT }
                     ) { index, entry ->
                         val originTag = "tl_${item.id}_sub_$index"
-                        InfoImage(
+                        ZenUnobstructedCover(
                             modifier = Modifier
-                                .width(ContentCoverWidth)
+                                .width(72.dp)
                                 .sharedContainerBounds(
                                     key = SharedTransitionKeys.subjectCard(entry.subject.id, originTag),
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = MaterialTheme.shapes.medium,
                                     enabled = entry.subject.id > 0L,
                                 )
                                 .sharedCoverElement(
                                     key = SharedTransitionKeys.subjectCover(entry.subject.id, originTag),
                                     enabled = entry.subject.id > 0L,
-                                ),
+                                )
+                                .clickable { onClick(entry.subject, originTag) },
                             model = entry.subject.images.displayMediumImage,
-                            text = entry.subject.displayName,
-                            textPadding = 4.dp,
-                            textMaxLines = 1,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.White),
-                            onClick = { onClick(entry.subject, originTag) }
+                            contentDescription = entry.subject.displayName,
                         )
                     }
                 }
@@ -103,7 +99,7 @@ internal fun TimelinePageItemSubjectItem(
     originTag: String = "",
     onClick: (ComposeSubject) -> Unit,
 ) {
-    OutlinedCard(
+    ZenEditorialCard(
         modifier = Modifier
             .widthIn(max = 600.dp)
             .fillMaxWidth()
@@ -112,49 +108,48 @@ internal fun TimelinePageItemSubjectItem(
                 shape = MaterialTheme.shapes.medium,
                 enabled = subject.id > 0L,
             ),
-        onClick = { onClick(subject) }
+        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onClick = { onClick(subject) },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            InfoImage(
+            ZenUnobstructedCover(
                 modifier = Modifier
-                    .width(ContentCoverWidth)
+                    .width(64.dp)
                     .sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(subject.id, originTag),
                         enabled = subject.id > 0L,
                     ),
                 model = subject.images.displayMediumImage,
-                onClick = { onClick(subject) }
+                contentDescription = subject.displayName,
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = subject.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subject.info,
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    minLines = 2,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (subject.rating.score > 0) {
-                    Text(
-                        text = subject.rating.score.toFixed(1).toTrimString(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = StarColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    ZenScoreBadge(
+                        scoreText = subject.rating.score.toFixed(1).toString(),
                     )
                 }
             }

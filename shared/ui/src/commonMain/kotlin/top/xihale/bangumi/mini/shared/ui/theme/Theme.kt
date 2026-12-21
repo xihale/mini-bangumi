@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -119,18 +124,38 @@ fun currentInDarkTheme(): Boolean {
 }
 
 
+/**
+ * 当前作用域的 Bangumi 业务语义扩展色板。
+ */
+val LocalBgmSemanticColors = staticCompositionLocalOf { LightBgmSemanticColors }
+
+/**
+ * 通过 [MaterialTheme] 便捷读取明暗自适应的 Bangumi 业务语义色板。
+ */
+val MaterialTheme.semanticColors: BgmSemanticColors
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalBgmSemanticColors.current
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BgmAppTheme(
     modifier: Modifier = Modifier,
     minWidthDp: Dp = 375.dp,
     darkTheme: Boolean = currentInDarkTheme(),
-    containerColor: Color? = MaterialTheme.colorScheme.background,
+    containerColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) = MinWidthDensityProvider(minWidthDp) {
     SideEffectForStatusBar(darkTheme)
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) darkScheme else lightScheme,
+    val targetColorScheme = if (darkTheme) darkScheme else lightScheme
+    val targetSemanticColors = if (darkTheme) DarkBgmSemanticColors else LightBgmSemanticColors
+    val resolvedContainerColor = containerColor ?: targetColorScheme.background
+
+    MaterialExpressiveTheme(
+        colorScheme = targetColorScheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = BgmShapes,
         typography = rememberAppTypography(),
         content = {
             val rippleIndication = LocalIndication.current
@@ -139,8 +164,9 @@ fun BgmAppTheme(
 
             CompositionLocalProvider(
                 LocalContentMargins provides contentMargins,
-                LocalMinimumInteractiveComponentSize provides 20.dp,
-                LocalContentColor provides if (darkTheme) darkScheme.onSurface else lightScheme.onSurface,
+                LocalBgmSemanticColors provides targetSemanticColors,
+                LocalMinimumInteractiveComponentSize provides 32.dp,
+                LocalContentColor provides targetColorScheme.onSurface,
                 LocalIndication provides when (settings.ui.indication) {
                     SettingIndication.RIPPLE -> rippleIndication
                     SettingIndication.FADE -> DefaultIndication
@@ -148,9 +174,7 @@ fun BgmAppTheme(
                 }
             ) {
                 Box(
-                    modifier = if (containerColor == null) modifier else modifier.background(
-                        containerColor
-                    ),
+                    modifier = modifier.background(resolvedContainerColor),
                     content = content
                 )
             }

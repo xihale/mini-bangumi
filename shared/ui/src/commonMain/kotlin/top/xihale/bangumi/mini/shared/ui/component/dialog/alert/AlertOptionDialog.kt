@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,9 +23,13 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 
 /**
- * [AlertOptionDialog]
+ * 统一风格的选项列表弹窗，采用 `MaterialTheme.shapes.extraLarge` 圆角与柔和色阶底色。
  *
- * @since 2025/5/15
+ * @param state 弹窗显示状态。
+ * @param title 可选标题文案。
+ * @param message 可选副标题说明文案。
+ * @param items 选项列表。
+ * @param onClick 点击选项回调，参数为选项与索引。
  */
 @Composable
 fun <Key : Any> AlertOptionDialog(
@@ -40,26 +43,27 @@ fun <Key : Any> AlertOptionDialog(
         BgmAppTheme(
             modifier = Modifier
                 .height(IntrinsicSize.Min)
-                .clip(AlertDialogDefaults.shape)
-                .background(AlertDialogDefaults.containerColor)
-                .padding(top = 12.dp, bottom = 20.dp),
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(top = ContentMargin, bottom = ContentMargin),
             containerColor = null
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (title != null) Text(
                     modifier = Modifier.padding(
-                        vertical = ContentMargin,
+                        vertical = ContentMarginHalf,
                         horizontal = 20.dp
                     ),
                     text = title,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
 
                 if (message != null) {
                     Text(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = ContentMarginHalf),
                         text = message,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -68,12 +72,15 @@ fun <Key : Any> AlertOptionDialog(
                     Text(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = ContentMarginHalf)
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable {
                                 onClick(tab, i)
                                 state.dismiss()
                             }
-                            .padding(horizontal = 20.dp, vertical = ContentMargin),
+                            .padding(horizontal = 12.dp, vertical = ContentMargin),
                         text = tab.displayText(),
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -82,6 +89,14 @@ fun <Key : Any> AlertOptionDialog(
     }
 }
 
+/**
+ * 统一风格的自定义内容弹窗容器。
+ *
+ * @param state 弹窗显示状态。
+ * @param modifier 外部修饰符。
+ * @param properties 弹窗窗口属性。
+ * @param content 弹窗内部内容。
+ */
 @Composable
 fun AlertContentDialog(
     state: AlertDialogState,
@@ -96,8 +111,8 @@ fun AlertContentDialog(
     ) {
         BgmAppTheme(
             modifier = Modifier
-                .clip(AlertDialogDefaults.shape)
-                .background(AlertDialogDefaults.containerColor)
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             content()
         }

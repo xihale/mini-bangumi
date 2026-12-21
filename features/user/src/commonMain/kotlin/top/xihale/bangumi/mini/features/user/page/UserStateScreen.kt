@@ -1,24 +1,18 @@
 package top.xihale.bangumi.mini.features.user.page
 
-import androidx.compose.foundation.MarqueeSpacing
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
+import androidx.compose.foundation.rememberScrollState as rememberComposeScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import com.patrykandpatrick.vico.multiplatform.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.multiplatform.cartesian.CartesianMeasuringContext
@@ -40,7 +31,16 @@ import com.patrykandpatrick.vico.multiplatform.cartesian.data.CartesianValueForm
 import com.patrykandpatrick.vico.multiplatform.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.multiplatform.cartesian.layer.rememberColumnCartesianLayer
 import com.patrykandpatrick.vico.multiplatform.cartesian.rememberCartesianChart
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_all
+import top.xihale.bangumi.mini.core_resource.resources.global_empty_content
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_checklist
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_star
+import top.xihale.bangumi.mini.core_resource.resources.ic_bookmark_added
+import top.xihale.bangumi.mini.core_resource.resources.ic_comment_count
+import top.xihale.bangumi.mini.core_resource.resources.ic_done
+import top.xihale.bangumi.mini.core_resource.resources.ic_process
 import top.xihale.bangumi.mini.core_resource.resources.user_stat_average_score
 import top.xihale.bangumi.mini.core_resource.resources.user_stat_collect
 import top.xihale.bangumi.mini.core_resource.resources.user_stat_completion_rate
@@ -49,52 +49,70 @@ import top.xihale.bangumi.mini.core_resource.resources.user_stat_score_count
 import top.xihale.bangumi.mini.core_resource.resources.user_stat_standard_deviation
 import top.xihale.bangumi.mini.features.user.business.UserEvent
 import top.xihale.bangumi.mini.features.user.business.UserState
-import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsAverage
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsCollect
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsComments
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsFinish
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsFinishRate
-import top.xihale.bangumi.mini.shared.ui.theme.colorChartStatisticsStander
-import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenMetricTile
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
 import kotlin.math.roundToInt
 
+/**
+ * 用户空间“统计” Tab 页面，采用统一胶囊维度切换、色调 [ZenMetricTile] 指标网格与空态兜底评分柱状图。
+ *
+ * @param state 当前用户主页状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 fun UserStateScreen(
     state: UserState,
     onUiEvent: (UserEvent.UI) -> Unit,
     onActionEvent: (UserEvent.Action) -> Unit,
 ) {
+    var current by remember { mutableStateOf(SubjectType.UNKNOWN) }
+    val allLabel = stringResource(Res.string.global_all)
+    val filterTypes = remember(allLabel) {
+        buildList {
+            add(SubjectType.UNKNOWN)
+            TabTokens.subjectTypeFilters.forEach { add(it.type) }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(ContentMargin),
-        verticalArrangement = Arrangement.spacedBy(ContentMargin)
+            .padding(
+                start = ContentMargin,
+                end = ContentMargin,
+                top = ContentMarginHalf,
+                bottom = zenContentBottomPadding(),
+            ),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
     ) {
-        var current by remember { mutableStateOf(SubjectType.UNKNOWN) }
-
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            TabTokens.subjectTypeFilters.forEachIndexed { index, (t, _) ->
-                SegmentedButton(
-                    selected = current == t,
-                    onClick = { current = t },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = TabTokens.subjectTypeFilters.size,
-                        baseShape = MaterialTheme.shapes.small
-                    ),
-                    label = {
-                        Text(
-                            modifier = Modifier.basicMarquee(Int.MAX_VALUE, spacing = MarqueeSpacing(4.dp)),
-                            maxLines = 1,
-                            text = stringResource(SubjectType.string(t))
-                        )
-                    }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberComposeScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ) {
+            filterTypes.forEach { subjectType ->
+                val label = if (subjectType == SubjectType.UNKNOWN) {
+                    allLabel
+                } else {
+                    stringResource(SubjectType.string(subjectType))
+                }
+                ZenSelectablePill(
+                    label = label,
+                    selected = current == subjectType,
+                    onClick = { current = subjectType },
                 )
             }
         }
@@ -108,120 +126,106 @@ fun UserStateScreen(
             else -> state.user.stats.subject.all to state.user.stats.rating.all
         }
 
-        val gridSpacing = ContentMargin
+        val semantic = MaterialTheme.semanticColors
+        val completionPercent = if (collection.total > 0) {
+            (collection.collect / collection.total.toFloat() * 100f).toFixed(2).toString() + "%"
+        } else {
+            "0.00%"
+        }
+
+        val gridGap = ContentMarginHalf
         Grid(
             config = {
-                repeat(3) { column(minmax(0.dp, 1.fr)) }
-                gap(gridSpacing)
+                repeat(2) { column(minmax(0.dp, 1.fr)) }
+                gap(gridGap)
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_collect),
+                label = stringResource(Res.string.user_stat_collect),
                 value = collection.total.toString(),
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsCollect)
+                icon = Res.drawable.ic_bookmark_added,
+                accentColor = MaterialTheme.colorScheme.primary,
             )
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_done),
+                label = stringResource(Res.string.user_stat_done),
                 value = collection.collect.toString(),
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsFinish)
-
+                icon = Res.drawable.ic_done,
+                accentColor = semantic.statusDone,
             )
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_completion_rate),
-                value = collection
-                    .let { if (it.total > 0) it.collect / it.total.toFloat() * 100f else 0f }
-                    .toFixed(2).toString() + "%",
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsFinishRate)
-
+                label = stringResource(Res.string.user_stat_completion_rate),
+                value = completionPercent,
+                icon = Res.drawable.ic_process,
+                accentColor = semantic.statusDoing,
             )
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_average_score),
-                value = rating.averageScore.toString(),
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsAverage)
-
+                label = stringResource(Res.string.user_stat_average_score),
+                value = rating.averageScore.toFixed(2).toString(),
+                icon = Res.drawable.ic_action_star,
+                accentColor = semantic.starGold,
             )
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_standard_deviation),
-                value = rating.standardDeviation.toString(),
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsStander)
-
+                label = stringResource(Res.string.user_stat_standard_deviation),
+                value = rating.standardDeviation.toFixed(2).toString(),
+                icon = Res.drawable.ic_action_checklist,
+                accentColor = MaterialTheme.colorScheme.tertiary,
             )
-            CardInfo(
+            ZenMetricTile(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResource(Res.string.user_stat_score_count),
+                label = stringResource(Res.string.user_stat_score_count),
                 value = rating.ratingCount.toString(),
-                colors = CardDefaults.cardColors(containerColor = colorChartStatisticsComments)
+                icon = Res.drawable.ic_comment_count,
+                accentColor = MaterialTheme.colorScheme.secondary,
             )
         }
 
-        val modelProducer = remember { CartesianChartModelProducer() }
-        LaunchedEffect(rating) {
-            if (rating.infos.isNotEmpty()) {
-                modelProducer.runTransaction {
-                    columnSeries { series(rating.infos.map { it.count }) }
-                }
-            }
-        }
-
-        CartesianChartHost(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp),
-            chart = rememberCartesianChart(
-                rememberColumnCartesianLayer(),
-                startAxis = VerticalAxis.rememberStart(),
-                bottomAxis = HorizontalAxis.rememberBottom(
-                    valueFormatter = remember(rating.infos) {
-                        object : CartesianValueFormatter {
-                            override fun format(
-                                context: CartesianMeasuringContext,
-                                value: Double,
-                                verticalAxisPosition: Axis.Position.Vertical?,
-                            ): CharSequence {
-                                return (10 - value).roundToInt().toString()
-                            }
-                        }
-                    }
-                ),
-            ),
-            modelProducer = modelProducer,
-        )
-    }
-}
-
-@Composable
-private fun CardInfo(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(12.dp),
-    colors: CardColors = CardDefaults.cardColors(),
-) {
-    Card(modifier = modifier, colors = colors) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(ContentMargin)
+        val hasChartData = rating.infos.isNotEmpty() && rating.infos.any { it.count > 0 }
+        ZenSectionCard(
+            contentPadding = PaddingValues(ContentMargin),
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                ),
-                maxLines = 1,
-                overflow = Ellipsis
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.8f)
-            )
+            if (hasChartData) {
+                val modelProducer = remember { CartesianChartModelProducer() }
+                LaunchedEffect(rating) {
+                    modelProducer.runTransaction {
+                        columnSeries { series(rating.infos.map { it.count }) }
+                    }
+                }
+                CartesianChartHost(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    chart = rememberCartesianChart(
+                        rememberColumnCartesianLayer(),
+                        startAxis = VerticalAxis.rememberStart(),
+                        bottomAxis = HorizontalAxis.rememberBottom(
+                            valueFormatter = remember(rating.infos) {
+                                object : CartesianValueFormatter {
+                                    override fun format(
+                                        context: CartesianMeasuringContext,
+                                        value: Double,
+                                        verticalAxisPosition: Axis.Position.Vertical?,
+                                    ): CharSequence {
+                                        return (10 - value).roundToInt().toString()
+                                    }
+                                }
+                            }
+                        ),
+                    ),
+                    modelProducer = modelProducer,
+                )
+            } else {
+                ZenEmptyState(
+                    modifier = Modifier.padding(vertical = ContentMargin),
+                    title = stringResource(Res.string.global_empty_content),
+                    onAction = null,
+                )
+            }
         }
     }
 }

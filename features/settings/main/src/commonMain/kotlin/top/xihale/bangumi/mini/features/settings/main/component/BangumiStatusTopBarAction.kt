@@ -61,6 +61,8 @@ import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeBangumiStatus
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -184,10 +186,11 @@ fun BangumiStatusTopBarAction(
                     val hintDown = stringResource(Res.string.settings_bgm_status_hint_down)
                     val hintUnknown = stringResource(Res.string.settings_bgm_status_hint_unknown)
 
+                    val semanticColors = MaterialTheme.semanticColors
                     val activeStatus = if (requestFailed) null else data?.status?.takeIf { it.isNotBlank() }
                     val inactiveHintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    val okHintColor = Color(0xFF55CC55)
-                    val degradedHintColor = Color(0xFFFF9800)
+                    val okHintColor = semanticColors.statusDoing
+                    val degradedHintColor = semanticColors.statusOnHold
                     val downHintColor = MaterialTheme.colorScheme.error
                     val unknownActiveHintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
 
@@ -251,7 +254,7 @@ fun BangumiStatusTopBarAction(
 
                 Text(
                     text = stringResource(Res.string.settings_bgm_status_updated_at, updatedAtText),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -276,9 +279,10 @@ private fun StatusBreathingDot(
 
 @Composable
 private fun statusDotInfo(status: String?): StatusDotInfo {
+    val semanticColors = MaterialTheme.semanticColors
     return when (status) {
-        "ok" -> StatusDotInfo(color = Color(0xFF55CC55), breathing = true)
-        "degraded" -> StatusDotInfo(color = Color(0xFFFF9800), breathing = true)
+        "ok" -> StatusDotInfo(color = semanticColors.statusDoing, breathing = true)
+        "degraded" -> StatusDotInfo(color = semanticColors.statusOnHold, breathing = true)
         "down" -> StatusDotInfo(color = MaterialTheme.colorScheme.error, breathing = true)
         else -> StatusDotInfo(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), breathing = true)
     }

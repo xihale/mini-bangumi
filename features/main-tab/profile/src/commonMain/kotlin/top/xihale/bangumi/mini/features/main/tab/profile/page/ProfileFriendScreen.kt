@@ -10,6 +10,13 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 
 
+/**
+ * 个人中心“我的 -> 好友” Tab 页面，复用好友列表路由 [FriendRoute]。
+ *
+ * @param state 当前个人中心状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 fun ProfileFriendScreen(
     state: ProfileState,

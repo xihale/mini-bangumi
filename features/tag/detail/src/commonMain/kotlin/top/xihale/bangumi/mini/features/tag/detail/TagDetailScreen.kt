@@ -49,6 +49,13 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 
+/**
+ * 标签浏览详情页路由入口。
+ *
+ * @param viewModel 标签详情视图模型。
+ * @param onNavUp 返回上一页回调。
+ * @param onNavScreen 路由跳转回调。
+ */
 @Composable
 fun TagDetailRoute(
     viewModel: TagDetailViewModel,
@@ -140,7 +147,7 @@ private fun TagDetailScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f),
-                                        shape = MaterialTheme.shapes.small,
+                                        shape = MaterialTheme.shapes.medium,
                                     )
                                 }
                             }

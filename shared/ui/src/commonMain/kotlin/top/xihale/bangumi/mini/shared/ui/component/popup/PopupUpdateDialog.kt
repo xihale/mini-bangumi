@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.heightIn
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +25,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_download
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -46,8 +48,11 @@ fun PopupUpdateDialog(
     if (state.showing && release != ComposeAppRelease.Empty) {
         AlertDialog(
             onDismissRequest = { state.dismiss() },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             confirmButton = {
-                TextButton(
+                Button(
+                    shape = MaterialTheme.shapes.small,
                     onClick = {
                         state.dismiss()
                         scope.launch {
@@ -60,11 +65,18 @@ fun PopupUpdateDialog(
             },
             dismissButton = {
                 TextButton(
+                    shape = MaterialTheme.shapes.small,
                     onClick = { state.dismiss() },
                     content = { Text(stringResource(Res.string.global_cancel)) },
                 )
             },
-            title = { Text(release.tagName.uppercase(), fontWeight = FontWeight.SemiBold) },
+            title = {
+                Text(
+                    text = release.tagName.uppercase(),
+                    style = MaterialTheme.typography.titleLarge.tabularNums(),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
             text = {
                 Markdown(
                     modifier = Modifier

@@ -14,6 +14,13 @@ import top.xihale.bangumi.mini.shared.ui.component.pager.BgmChipHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.timelineCatTabs
 
 
+/**
+ * 用户主页中的时间线 Tab 页面，使用统一的 [BgmChipHorizontalPager] 胶囊标签切换动态分类。
+ *
+ * @param state 当前用户主页状态。
+ * @param onUiEvent UI 导航事件回调。
+ * @param onActionEvent 业务动作事件回调。
+ */
 @Composable
 fun UserTimelineScreen(
     state: UserState,
@@ -25,7 +32,7 @@ fun UserTimelineScreen(
         tabs = timelineCatTabs
     ) {
         TimelinePageRoute(
-            param = remember(it) {
+            param = remember(it, state.username) {
                 ListTimelineParam(
                     type = ListTimelineType.BROWSER,
                     timelineCat = timelineCatTabs[it].type,

@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +59,13 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.text.SectionTitle
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.isExtraSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import kotlinx.collections.immutable.persistentListOf
 import org.orbitmvi.orbit.compose.collectAsState
 import kotlin.math.roundToInt
@@ -70,16 +73,28 @@ import kotlin.math.roundToInt
 private const val CONTENT_CHART_ITEM = "CONTENT_CHART_ITEM"
 
 private val LegendLabelKey = ExtraStore.Key<Set<String>>()
-private val columnColors = listOf(
-    Color(0xFF67B7DC),
-    Color(0xFF6794DC),
-    Color(0xFF6771DC),
-    Color(0xFF8067DC),
-    Color(0xFFA267DC),
-    Color(0xFFC767DC),
-    Color(0xFFDC67CE),
-    Color(0xFFDC67AB),
-)
+
+/**
+ * 基于当前 [MaterialTheme.colorScheme] 生成和谐的图表系列色调，避免硬编码彩虹色。
+ *
+ * @return 最多 8 组主题和谐的系列配色列表。
+ */
+@Composable
+private fun rememberChartSeriesColors(): List<Color> {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme) {
+        listOf(
+            scheme.primary,
+            scheme.primary.copy(alpha = 0.72f),
+            scheme.secondary,
+            scheme.secondary.copy(alpha = 0.72f),
+            scheme.tertiary,
+            scheme.tertiary.copy(alpha = 0.72f),
+            scheme.primaryContainer,
+            scheme.surfaceContainerHighest,
+        )
+    }
+}
 
 @Composable
 fun SubjectDetailChartRoute(subjectId: Long) {
@@ -156,8 +171,8 @@ private fun SubjectDetailChartContent(state: SubjectDetailChartState) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        contentPadding = PaddingValues(vertical = ContentMargin)
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
+        contentPadding = PaddingValues(top = ContentMargin, bottom = zenContentBottomPadding())
     ) {
         item(key = "1", contentType = CONTENT_CHART_ITEM) {
             SubjectDetailChartContentItem(
@@ -208,29 +223,39 @@ private fun SubjectDetailChartContentItem(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(ContentMargin)
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
     ) {
-        SectionTitle(
-            text = stats.title,
-            modifier = Modifier.padding(horizontal = ContentMargin),
-            subtitle = stats.desc,
-            showMore = false
-        )
+        ZenSectionHeader(title = stats.title)
+        if (stats.desc.isNotBlank()) {
+            Text(
+                modifier = Modifier.padding(horizontal = ContentMargin),
+                text = stats.desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         if (gridState.isNotEmpty()) {
             SubjectDetailGridInfo(
-                modifier = Modifier.padding(horizontal = ContentMargin),
+                modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf / 2),
                 gridState = gridState
             )
         }
 
-        ComposeMultiplatformDailyDigitalMediaUse(
+        ZenEditorialCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
                 .padding(horizontal = ContentMargin),
-            stats = stats,
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            ComposeMultiplatformDailyDigitalMediaUse(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .padding(ContentMargin),
+                stats = stats,
+            )
+        }
     }
 }
 
@@ -241,39 +266,51 @@ private fun SubjectDetailGridInfo(
     gridState: SerializeList<GridState>,
 ) {
     val useThreeColumns = isExtraSmallScreen
-    val spacing = 12.dp
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     AdaptiveGrid(
         minColumnWidth = 100.dp,
-        horizontalSpacing = spacing,
+        horizontalSpacing = ContentMarginHalf,
         fixedColumnCount = if (useThreeColumns) 3 else null,
         modifier = modifier,
     ) {
         gridState.forEach {
-            Card(
+            val accentColor = remember(it.color, primaryColor) {
+                parseHtmlHexColor(it.color) ?: primaryColor
+            }
+            ZenEditorialCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = remember(it.color) { parseHtmlHexColor(it.color) ?: Color.LightGray }
-                )
+                shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(ContentMarginHalf),
-                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
+                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf + 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2)
                 ) {
-                    Text(
-                        text = it.title,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(accentColor)
                         )
-                    )
+                        Text(
+                            text = it.title,
+                            style = MaterialTheme.typography.titleMedium.tabularNums().copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     Text(
                         text = it.desc,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = Color.White
-                        )
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -317,6 +354,7 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
         }
     }
 
+    val seriesColors = rememberChartSeriesColors()
     val primaryColor = MaterialTheme.colorScheme.primary
     val averageText = remember(averageInfo, primaryColor) {
         buildAnnotatedString {
@@ -325,7 +363,7 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 24.sp
             ) {
-                append(averageInfo.second.toFixed(2).toString())
+                append(averageInfo.second.toFixed(1).toString())
             }
             append(" ${averageInfo.first} votes")
         }
@@ -337,7 +375,7 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
     ) {
         Text(
             text = averageText,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.tabularNums(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -348,7 +386,7 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
             chart = rememberCartesianChart(
                 rememberColumnCartesianLayer(
                     columnProvider = ColumnCartesianLayer.ColumnProvider.series(
-                        columnColors.map { color ->
+                        seriesColors.map { color ->
                             rememberLineComponent(fill = Fill(color), thickness = 16.dp)
                         }
                     ),
@@ -370,33 +408,47 @@ private fun ComposeMultiplatformDailyDigitalMediaUse(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.End)
         ) {
             stats.seriesSet.onEachIndexed { index, entry ->
-                Column(
-                    modifier = Modifier
-                        .padding(ContentMarginHalf)
-                        .clickWithoutRipped {
-                            if (showSeriesKeys.contains(entry.value)) {
-                                showSeriesKeys.remove(entry.value)
-                            } else {
-                                showSeriesKeys.add(entry.value)
-                            }
-                        },
-                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                val isSelected = showSeriesKeys.contains(entry.value)
+                val seriesColor = seriesColors[index % seriesColors.size]
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    modifier = Modifier.clickWithoutRipped {
+                        if (isSelected) {
+                            showSeriesKeys.remove(entry.value)
+                        } else {
+                            showSeriesKeys.add(entry.value)
+                        }
+                    },
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(if (showSeriesKeys.contains(entry.value)) columnColors[index] else MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-                    Text(
-                        text = entry.key,
-                        color = if (showSeriesKeys.contains(entry.value)) columnColors[index] else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) seriesColor else MaterialTheme.colorScheme.outlineVariant)
+                        )
+                        Text(
+                            text = entry.key,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.labelSmall.tabularNums()
+                        )
+                    }
                 }
             }
         }

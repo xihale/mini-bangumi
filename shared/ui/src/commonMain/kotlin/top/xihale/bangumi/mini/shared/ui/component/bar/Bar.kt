@@ -121,6 +121,7 @@ fun BgmLargeTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
 ) {
     val scrollTopState = LocalScrollUpState.current
+    val zenChromeState = LocalZenChromeState.current
     val scrollUpEnabled = currentSettings().ui.topAppBarScrollUp
     val scope = rememberCoroutineScope()
 
@@ -130,6 +131,7 @@ fun BgmLargeTopAppBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickWithoutRipped {
+                        zenChromeState?.expand()
                         if (scrollUpEnabled) scope.launch { scrollTopState.scrollTop() }
                     },
                 content = titleContent

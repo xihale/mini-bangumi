@@ -65,6 +65,10 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_nav_tracking
 import top.xihale.bangumi.mini.core_resource.resources.ic_process
 import top.xihale.bangumi.mini.core_resource.resources.ic_show
 import top.xihale.bangumi.mini.core_resource.resources.ic_tag
+import top.xihale.bangumi.mini.core_resource.resources.mono_cast_co_star
+import top.xihale.bangumi.mini.core_resource.resources.mono_cast_guest
+import top.xihale.bangumi.mini.core_resource.resources.mono_cast_main
+import top.xihale.bangumi.mini.core_resource.resources.mono_cast_other
 import top.xihale.bangumi.mini.core_resource.resources.search_match_e
 import top.xihale.bangumi.mini.core_resource.resources.search_match_m
 import top.xihale.bangumi.mini.core_resource.resources.search_sort_date
@@ -292,7 +296,7 @@ object TabTokens {
 
     val mainHomeActions = persistentListOf(
         createFeature(FeatureType.TYPE_RANK, Res.drawable.ic_bottom_rank),
-        createFeature(FeatureType.TYPE_TRACKING, Res.drawable.ic_process),
+        createFeature(FeatureType.TYPE_TRACKING, Res.drawable.ic_nav_tracking),
         createFeature(FeatureType.TYPE_SCHEDULE, Res.drawable.ic_show),
         createFeature(FeatureType.TYPE_TAG, Res.drawable.ic_tag),
         createFeature(FeatureType.TYPE_SUBJECT_BROWSER, Res.drawable.ic_nav_browse),
@@ -414,11 +418,11 @@ object TabTokens {
     )
 
     val subjectCharacterRoleFilters = persistentListOf(
-        ComposeTextTab(MonoCastType.UNKNOWN, labelText = "全部"),
-        ComposeTextTab(MonoCastType.MAIN, labelText = "主角"),
-        ComposeTextTab(MonoCastType.CO_STAR, labelText = "配角"),
-        ComposeTextTab(MonoCastType.GUEST, labelText = "客串"),
-        ComposeTextTab(MonoCastType.OTHER, labelText = "闲角")
+        ComposeTextTab(MonoCastType.UNKNOWN, Res.string.global_all),
+        ComposeTextTab(MonoCastType.MAIN, Res.string.mono_cast_main),
+        ComposeTextTab(MonoCastType.CO_STAR, Res.string.mono_cast_co_star),
+        ComposeTextTab(MonoCastType.GUEST, Res.string.mono_cast_guest),
+        ComposeTextTab(MonoCastType.OTHER, Res.string.mono_cast_other),
     )
 
 

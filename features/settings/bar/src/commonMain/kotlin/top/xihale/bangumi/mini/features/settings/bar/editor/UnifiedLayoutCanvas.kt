@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,7 +39,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,6 +69,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.adaptive.AdaptiveGrid
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -92,27 +91,16 @@ private data class LayoutZonePalette(
 @Composable
 private fun rememberLayoutZonePalette(): LayoutZonePalette {
     val colorScheme = MaterialTheme.colorScheme
-    val isDark = colorScheme.surface.luminance() < 0.5f
-    return remember(colorScheme, isDark) {
-        if (isDark) {
-            LayoutZonePalette(
-                homeAccent = colorScheme.primary,
-                homeContainer = colorScheme.primary.copy(alpha = 0.22f),
-                homeOnContainer = colorScheme.primary,
-                bottomAccent = Color(0xFF7CC4FA),
-                bottomContainer = Color(0xFF1F425E),
-                bottomOnContainer = Color(0xFF9CD4FF),
-            )
-        } else {
-            LayoutZonePalette(
-                homeAccent = colorScheme.primary,
-                homeContainer = colorScheme.primary.copy(alpha = 0.14f),
-                homeOnContainer = colorScheme.primary,
-                bottomAccent = Color(0xFF2B7CB3),
-                bottomContainer = Color(0xFFD6ECFC),
-                bottomOnContainer = Color(0xFF0D4771),
-            )
-        }
+    val semanticColors = MaterialTheme.semanticColors
+    return remember(colorScheme, semanticColors) {
+        LayoutZonePalette(
+            homeAccent = colorScheme.primary,
+            homeContainer = colorScheme.primaryContainer.copy(alpha = 0.72f),
+            homeOnContainer = colorScheme.onPrimaryContainer,
+            bottomAccent = semanticColors.statusDone,
+            bottomContainer = semanticColors.statusDoneContainer,
+            bottomOnContainer = semanticColors.statusDone,
+        )
     }
 }
 
@@ -330,9 +318,9 @@ private fun PhonePreviewCanvas(
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(26.dp),
+                shape = MaterialTheme.shapes.extraLarge,
             ),
-        shape = RoundedCornerShape(26.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -361,9 +349,9 @@ private fun PhonePreviewCanvas(
                     .border(
                         width = if (activePayload != null && (homeDecision == DropDecision.ALLOW || homeHovered)) 1.5.dp else 0.dp,
                         color = homeBorderColor,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = MaterialTheme.shapes.large,
                     ),
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.large,
                 color = homeBgColor,
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
@@ -476,9 +464,9 @@ private fun PhonePreviewCanvas(
                     .border(
                         width = if (activePayload != null && (bottomDecision == DropDecision.ALLOW || bottomHovered)) 1.5.dp else 0.dp,
                         color = bottomBorderColor,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = MaterialTheme.shapes.large,
                     ),
-                shape = RoundedCornerShape(20.dp),
+                shape = MaterialTheme.shapes.large,
                 color = bottomBgColor,
             ) {
                 Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
@@ -522,7 +510,7 @@ private fun PhonePreviewCanvas(
                                         Box(
                                             modifier = Modifier
                                                 .size(width = 48.dp, height = 28.dp)
-                                                .clip(RoundedCornerShape(14.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(
                                                     if (selected) palette.bottomContainer
                                                     else Color.Transparent
@@ -741,8 +729,8 @@ private fun UnifiedComponentPool(
                     Rect(pos.x, pos.y, pos.x + coords.size.width, pos.y + coords.size.height),
                 )
             }
-            .border(1.5.dp, borderColor, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+            .border(1.5.dp, borderColor, MaterialTheme.shapes.large),
+        shape = MaterialTheme.shapes.large,
         color = containerColor,
     ) {
         Column(
@@ -962,6 +950,7 @@ private fun PoolComponentChip(
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             if (canAddHome) {
                 DropdownMenuItem(
@@ -1077,7 +1066,7 @@ private fun SkeletonHeader() {
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
             .height(26.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)),
     )
 }
@@ -1093,7 +1082,7 @@ private fun SkeletonContentRow() {
                 modifier = Modifier
                     .weight(1f)
                     .height(22.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f)),
             )
         }

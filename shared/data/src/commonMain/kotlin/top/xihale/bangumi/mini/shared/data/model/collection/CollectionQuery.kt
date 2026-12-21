@@ -28,6 +28,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
  * @param maxGlobalScore 全站评分上限，为空表示不限。
  * @param hasComment 为 `true` 仅保留有短评条目，为 `false` 仅保留无短评条目，`null` 表示不限。
  * @param year 精确发行/播出年份筛选，为空表示不限。
+ * @param yearStart 发行/播出起始年份（含），为空表示不限下界。
+ * @param yearEnd 发行/播出结束年份（含），为空表示不限上界。
  * @param decade 年代筛选（例如 `2020` 匹配 `2020..2029`），为空表示不限。
  * @param includeNsfw 是否包含成人内容。
  * @param includePrivate 是否包含私密收藏条目。
@@ -49,6 +51,8 @@ data class ComposeCollectionQuery(
     @SerialName("maxGlobalScore") val maxGlobalScore: Double? = null,
     @SerialName("hasComment") val hasComment: Boolean? = null,
     @SerialName("year") val year: Int? = null,
+    @SerialName("yearStart") val yearStart: Int? = null,
+    @SerialName("yearEnd") val yearEnd: Int? = null,
     @SerialName("decade") val decade: Int? = null,
     @SerialName("includeNsfw") val includeNsfw: Boolean = true,
     @SerialName("includePrivate") val includePrivate: Boolean = true,
@@ -69,6 +73,8 @@ data class ComposeCollectionQuery(
             maxGlobalScore != null ||
             hasComment != null ||
             year != null ||
+            yearStart != null ||
+            yearEnd != null ||
             decade != null ||
             !includeNsfw ||
             !includePrivate
@@ -85,7 +91,7 @@ data class ComposeCollectionQuery(
             if (unratedOnly || minRating != null || maxRating != null) count++
             if (minGlobalScore != null || maxGlobalScore != null) count++
             if (hasComment != null) count++
-            if (year != null || decade != null) count++
+            if (year != null || yearStart != null || yearEnd != null || decade != null) count++
             if (!includeNsfw) count++
             if (!includePrivate) count++
             return count

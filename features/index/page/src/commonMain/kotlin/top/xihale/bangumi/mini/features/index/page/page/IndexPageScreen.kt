@@ -24,6 +24,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -31,6 +32,12 @@ import top.xihale.bangumi.mini.shared.ui.view.index.IndexPageItem
 
 const val CONTENT_TYPE_INDEX_ITEM = "CONTENT_TYPE_INDEX_ITEM"
 
+/**
+ * 目录分页列表路由入口。
+ *
+ * @param param 目录分页请求参数。
+ * @param onNavScreen 路由跳转回调。
+ */
 @Composable
 fun IndexPageRoute(
     param: ListIndexParam,
@@ -42,7 +49,12 @@ fun IndexPageRoute(
     IndexPageScreenContent(pagingItems, onNavScreen)
 }
 
-
+/**
+ * 目录分页自适应网格内容区。
+ *
+ * @param pagingItems 目录分页数据流。
+ * @param onNavScreen 路由跳转回调。
+ */
 @Composable
 private fun IndexPageScreenContent(
     pagingItems: LazyPagingItems<ComposeIndex>,
@@ -52,7 +64,12 @@ private fun IndexPageScreenContent(
         pagingItems = pagingItems,
         columns = GridCells.Adaptive(250.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(ContentMarginHalf),
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, _ -> item.id },

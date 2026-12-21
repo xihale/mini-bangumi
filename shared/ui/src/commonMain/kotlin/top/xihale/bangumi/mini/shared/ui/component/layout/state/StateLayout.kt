@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -29,18 +32,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_comments_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_comments_title
+import top.xihale.bangumi.mini.core_resource.resources.global_empty_content
+import top.xihale.bangumi.mini.core_resource.resources.global_error_retry_tap
+import top.xihale.bangumi.mini.core_resource.resources.global_error_title
 import top.xihale.bangumi.mini.core_resource.resources.global_no_more
 import top.xihale.bangumi.mini.core_resource.resources.global_no_more_comments_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_refresh
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_image
+import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -51,7 +63,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRef
 import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * The state layout
@@ -213,22 +224,159 @@ fun StateLoadingLayout(bias: Float = 0.4f) {
 }
 
 
+/**
+ * 统一的 Zen 空态视图，包含柔和色调图标、标题、可选副标题与胶囊刷新按钮。
+ *
+ * @param title 主提示文案。
+ * @param modifier 外部修饰符。
+ * @param subtitle 可选补充说明文案。
+ * @param icon 可选中心图标资源。
+ * @param actionText 操作按钮文案；与 [onAction] 同时非空时显示。
+ * @param onAction 点击操作按钮回调。
+ */
+@Composable
+fun ZenEmptyState(
+    title: String = stringResource(Res.string.global_empty_content),
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: DrawableResource = Res.drawable.ic_action_image,
+    actionText: String? = stringResource(Res.string.global_refresh),
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContentMargin * 2, vertical = ContentMargin),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.CenterVertically),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                modifier = Modifier.size(26.dp),
+                imageVector = vectorResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!actionText.isNullOrBlank() && onAction != null) {
+            Spacer(modifier = Modifier.height(ContentMarginHalf))
+            FilledTonalButton(
+                onClick = onAction,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    text = actionText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 统一的 Zen 错误态视图，采用错误语义图标与胶囊重试按钮。
+ *
+ * @param message 错误详情文案。
+ * @param onRetry 点击重试回调。
+ * @param modifier 外部修饰符。
+ * @param title 错误主标题。
+ * @param actionText 重试按钮文案。
+ */
+@Composable
+fun ZenErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = stringResource(Res.string.global_error_title),
+    actionText: String = stringResource(Res.string.global_refresh),
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContentMargin * 2, vertical = ContentMargin),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.CenterVertically),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.errorContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                modifier = Modifier.size(26.dp),
+                imageVector = vectorResource(Res.drawable.ic_refresh),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+        Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        if (message.isNotBlank()) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.height(ContentMarginHalf))
+        Button(
+            onClick = onRetry,
+            shape = MaterialTheme.shapes.small,
+        ) {
+            Text(
+                text = actionText,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
 @Composable
 fun StateEmptyLayout(onRefresh: () -> Unit) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
             .heightIn(min = 400.dp)
             .background(MaterialTheme.colorScheme.surface),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center,
     ) {
-        Text(text = "暂无内容")
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedButton(onRefresh) {
-            Text(text = stringResource(Res.string.global_refresh))
-        }
+        ZenEmptyState(onAction = onRefresh)
     }
 }
 
@@ -256,20 +404,10 @@ fun StateErrorLayout(
                 onRefresh(true)
             }
         } else {
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(ContentMargin),
-                text = message.ifBlank { throwable.errMsg },
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+            ZenErrorState(
+                message = message.ifBlank { throwable.errMsg },
+                onRetry = { onRefresh(true) },
             )
-
-            Button(onClick = { onRefresh(true) }) {
-                Text(text = stringResource(Res.string.global_refresh))
-            }
         }
 
         Spacer(modifier = Modifier.weight(1f - clampedBias))
@@ -282,19 +420,22 @@ fun PagingAppendErrorLayout(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .clickable(onClick = onRetry)
             .padding(horizontal = ContentMargin),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "${throwable.errMsg}，点击重试",
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f))
+                .clickable(onClick = onRetry)
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+            text = stringResource(Res.string.global_error_retry_tap, throwable.errMsg),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

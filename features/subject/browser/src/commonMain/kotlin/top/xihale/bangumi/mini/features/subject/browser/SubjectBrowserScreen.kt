@@ -99,10 +99,12 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectCategory
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectTagsCategory
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalHideNavIcon
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.date.MonthPicker
@@ -131,9 +133,14 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterTextPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickChipRow
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedSkeletonItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridSkeletonCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalSkeletonItem
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenYearRangeSection
 
 private const val FILTER_KEY_DATE = "date"
 private const val FILTER_KEY_CAT = "cat"
@@ -334,6 +341,7 @@ private fun SubjectBrowserScreenContent(
                     cat = 0,
                     series = false,
                     year = 0,
+                    yearEnd = 0,
                     month = 0,
                     tags = persistentListOf(),
                     metaTags = persistentListOf(),
@@ -354,6 +362,30 @@ private fun SubjectBrowserScreenContent(
                     .padding(bottom = ContentMarginHalf),
             )
         }
+
+        val quickTypeOptions = TabTokens.subjectTypeTabs.map { tab ->
+            val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+            ComposeZenOption(value = tab.type, label = label)
+        }.toPersistentList()
+        ZenQuickChipRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContentMargin)
+                .padding(bottom = ContentMarginHalf),
+            options = quickTypeOptions,
+            selected = body.subjectType,
+            onSelect = { newType ->
+                onActionEvent(
+                    SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
+                        body.copy(
+                            subjectType = newType,
+                            cat = 0,
+                            series = if (newType == SubjectType.BOOK) body.series else false,
+                        )
+                    )
+                )
+            },
+        )
             }
         }
 
@@ -515,6 +547,7 @@ private fun SubjectBrowserFilterSheet(
                 cat = 0,
                 series = false,
                 year = 0,
+                yearEnd = 0,
                 month = 0,
                 tags = persistentListOf(),
                 metaTags = persistentListOf(),
@@ -595,54 +628,68 @@ private fun SubjectBrowserFilterSheet(
         }
 
         if (!draftBody.hideDateFilter) {
+            val minYear = SubjectFilterRange.DEFAULT_MIN_YEAR
+            val thisYear = currentYear()
+            val maxYear = thisYear + 1
+            val currentStart = if (draftBody.year > 0) draftBody.year.coerceIn(minYear, maxYear) else minYear
+            val currentEnd = when {
+                draftBody.year <= 0 -> maxYear
+                draftBody.yearEnd > draftBody.year -> draftBody.yearEnd.coerceIn(currentStart, maxYear)
+                else -> currentStart
+            }
             val yearPickerDialogState = rememberAlertDialogState()
             MonthPicker(
                 dialogState = yearPickerDialogState,
                 currentMonth = draftBody.month,
-                currentYear = draftBody.year,
+                currentYear = if (draftBody.year > 0) draftBody.year else thisYear,
                 onConfirm = { year, month ->
-                    draftBody = draftBody.copy(year = year, month = month)
+                    draftBody = draftBody.copy(year = year, yearEnd = 0, month = month)
                 },
             )
-            ZenFilterSection(title = stringResource(Res.string.global_date)) {
-                BrowserYearQuickRow(
-                    year = draftBody.year,
-                    month = draftBody.month,
-                    onSelectYear = { y -> draftBody = draftBody.copy(year = y, month = 0) },
-                    onOpenPicker = { yearPickerDialogState.show() },
-                )
-            }
-        }
-
-        ZenFilterSection(title = stringResource(Res.string.search_filter_score_title)) {
-            val allLabel = stringResource(Res.string.global_all)
-            val ratingOptions = buildList {
-                add(ComposeZenOption("", allLabel))
-                RatingPresets.forEach { threshold ->
-                    add(ComposeZenOption(">=$threshold", stringResource(Res.string.zen_filter_rating_gte, threshold)))
-                }
-            }.toPersistentList()
-            ZenFilterScrollChipRow(
-                options = ratingOptions,
-                selected = ratingText.trim(),
-                onSelect = { ratingText = it },
+            ZenYearRangeSection(
+                title = stringResource(Res.string.global_date),
+                startYear = currentStart,
+                endYear = currentEnd,
+                minYear = minYear,
+                maxYear = maxYear,
+                currentYear = thisYear,
+                month = draftBody.month,
+                onOpenMonthPicker = { yearPickerDialogState.show() },
+                onRangeChange = { start, end ->
+                    draftBody = when {
+                        start <= minYear && end >= maxYear -> draftBody.copy(year = 0, yearEnd = 0, month = 0)
+                        start == end -> draftBody.copy(
+                            year = start,
+                            yearEnd = 0,
+                            month = if (draftBody.year == start) draftBody.month else 0,
+                        )
+                        else -> draftBody.copy(year = start, yearEnd = end, month = 0)
+                    }
+                },
             )
         }
 
-        ZenFilterSection(title = stringResource(Res.string.search_filter_rank_title)) {
-            val allLabel = stringResource(Res.string.global_all)
-            val rankOptions = buildList {
-                add(ComposeZenOption("", allLabel))
-                RankPresets.forEach { maxRank ->
-                    add(ComposeZenOption("<=$maxRank", stringResource(Res.string.zen_filter_rank_presets_le, maxRank)))
-                }
-            }.toPersistentList()
-            ZenFilterScrollChipRow(
-                options = rankOptions,
-                selected = rankText.trim(),
-                onSelect = { rankText = it },
-            )
-        }
+        val ratingTokens = remember(ratingText) { ratingText.splitValue().orEmpty() }
+        val ratingRange = remember(ratingTokens) { SubjectFilterRange.parseRatingRange(ratingTokens) }
+        ZenScoreRangeSection(
+            title = stringResource(Res.string.search_filter_score_title),
+            startScore = ratingRange.start,
+            endScore = ratingRange.endInclusive,
+            onRangeChange = { start, end ->
+                ratingText = SubjectFilterRange.formatRatingRangeTokens(start, end).orEmpty().joinToString(" ")
+            },
+        )
+
+        val rankTokens = remember(rankText) { rankText.splitValue().orEmpty() }
+        val rankRange = remember(rankTokens) { SubjectFilterRange.parseRankStopRange(rankTokens) }
+        ZenRankRangeSection(
+            title = stringResource(Res.string.search_filter_rank_title),
+            startIndex = rankRange.first,
+            endIndex = rankRange.last,
+            onRangeChange = { startIdx, endIdx ->
+                rankText = SubjectFilterRange.formatRankRangeTokens(startIdx, endIdx).orEmpty().joinToString(" ")
+            },
+        )
 
         ZenFilterSection(title = stringResource(Res.string.search_filter_tag_title)) {
             ZenFilterSegmentedChoiceRow(
@@ -877,39 +924,25 @@ private fun BrowserYearQuickRow(
     }
 }
 
+/**
+ * 浏览器筛选面板中的年份/自定义日期胶囊按钮。
+ *
+ * @param label 显示文案。
+ * @param selected 是否处于选中态。
+ * @param onClick 点击回调。
+ */
 @Composable
 private fun BrowserDateChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = ContentMarginHalf + 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            maxLines = 1,
-        )
-    }
+    ZenSelectablePill(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        useTabularNums = true,
+    )
 }
 
 /**
@@ -983,13 +1016,15 @@ private fun rememberBrowserCategoryOptions(
 private fun rememberBrowserActiveFilters(
     body: SubjectBrowserBody,
 ): SerializeList<ComposeZenActiveFilter> {
-    val allDateLabel = if (body.year > 0 || body.month > 0) {
-        buildString {
-            if (body.year > 0) append("${body.year}${stringResource(Res.string.subject_browser_year_unit)}")
-            if (body.month > 0) append("${body.month}${stringResource(Res.string.subject_browser_month_unit)}")
+    val yearUnit = stringResource(Res.string.subject_browser_year_unit)
+    val monthUnit = stringResource(Res.string.subject_browser_month_unit)
+    val allDateLabel = when {
+        body.year > 0 && body.yearEnd > body.year -> "${body.year}–${body.yearEnd}$yearUnit"
+        body.year > 0 || body.month > 0 -> buildString {
+            if (body.year > 0) append("${body.year}$yearUnit")
+            if (body.month > 0) append("${body.month}$monthUnit")
         }
-    } else {
-        ""
+        else -> ""
     }
     val catPrefix = stringResource(Res.string.mikan_kind)
     val bookLabel = stringResource(Res.string.global_book)
@@ -1054,7 +1089,7 @@ private fun removeBrowserFilterByKey(
     body: SubjectBrowserBody,
     key: String,
 ): SubjectBrowserBody = when {
-    key == FILTER_KEY_DATE -> body.copy(year = 0, month = 0)
+    key == FILTER_KEY_DATE -> body.copy(year = 0, yearEnd = 0, month = 0)
     key == FILTER_KEY_CAT -> body.copy(cat = 0)
     key == FILTER_KEY_SERIES -> body.copy(series = false)
     key == FILTER_KEY_TAGS_CAT -> body.copy(tagsCat = null)

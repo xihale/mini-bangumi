@@ -1,56 +1,44 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
-import top.xihale.bangumi.mini.core_resource.resources.tracking_action_comment
-import top.xihale.bangumi.mini.core_resource.resources.tracking_action_discuss
-import top.xihale.bangumi.mini.core_resource.resources.tracking_action_review
-import top.xihale.bangumi.mini.core_resource.resources.tracking_chap_all_completed
 import top.xihale.bangumi.mini.core_resource.resources.tracking_doing_count
-import top.xihale.bangumi.mini.core_resource.resources.tracking_ep_all_watched
-import top.xihale.bangumi.mini.core_resource.resources.tracking_vol_all_read
+import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
-import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
+import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.resetSize
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
@@ -58,22 +46,30 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
-import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
-import top.xihale.bangumi.mini.shared.ui.component.text.StarColor
+import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeGrid
-import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTrackingBar
-import kotlinx.collections.immutable.persistentListOf
-import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickTrackingBar
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 private const val CONTENT_TYPE_PROGRESS_SUBJECT_ITEM = "CONTENT_TYPE_PROGRESS_SUBJECT_ITEM"
+private const val MAX_SLIDE_EPISODES = 10
+private const val UNKNOWN_TOTAL_SLIDE_STEPS = 5
+private const val TRACKING_EPISODE_COLLAPSED_ROWS = 2
+private val TrackingItemSpacing = 24.dp
+private val TrackingCoverWidth = 72.dp
+private val TrackingEpisodeMinSize = 30.dp
+private val TrackingEpisodeSpacing = 6.dp
 
 @Composable
 fun TrackingPageScreen(
@@ -86,7 +82,13 @@ fun TrackingPageScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
-        contentPadding = PaddingValues(vertical = ContentMarginHalf / 2)
+        contentPadding = PaddingValues(
+            start = ContentMargin,
+            end = ContentMargin,
+            top = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(TrackingItemSpacing),
     ) {
         items(
             items = items,
@@ -109,23 +111,21 @@ fun TrackingPageScreen(
                     )
                 }
             }
-            val onClickSubjectComments = remember(item.subject.id, onUiEvent) {
-                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.RANT))) }
-            }
-            val onClickCreateTopic = remember(item.subject.id, onUiEvent) {
-                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.TOPIC))) }
-            }
-            val onClickCreateBlog = remember(item.subject.id, onUiEvent) {
-                { onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id, selectedTab = SubjectDetailTab.BLOG))) }
-            }
-            val onUpdateCollect = remember(item.subject, onActionEvent) {
-                { param: CollectionSubjectParam ->
-                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectCollection(item.subject, param))
+            val onScheduleEpisodeProgress = remember(item.subject, onActionEvent) {
+                { eps: List<ComposeEpisode>, targetLabel: String ->
+                    onActionEvent(TrackingEvent.Action.OnScheduleEpisodeProgress(item.subject, eps, targetLabel))
                 }
             }
-            val onUpdateProgress = remember(item.subject, onActionEvent) {
-                { param: CollectionSubjectProgressParam ->
-                    onActionEvent(TrackingEvent.Action.OnUpdateSubjectProgress(item.subject, param))
+            val onScheduleSubjectProgress = remember(item.subject, onActionEvent) {
+                { param: CollectionSubjectProgressParam, targetLabel: String, isVolume: Boolean ->
+                    onActionEvent(
+                        TrackingEvent.Action.OnScheduleSubjectProgress(
+                            subject = item.subject,
+                            param = param,
+                            targetLabel = targetLabel,
+                            isVolume = isVolume,
+                        )
+                    )
                 }
             }
             val onUpdateEpisode = remember(item.subject, onActionEvent) {
@@ -138,244 +138,309 @@ fun TrackingPageScreen(
                 subjectType = subjectType,
                 onClickSubject = onClickSubject,
                 onLongClickSubject = onLongClickSubjectItem,
-                onClickSubjectComments = onClickSubjectComments,
-                onClickCreateTopic = onClickCreateTopic,
-                onClickCreateBlog = onClickCreateBlog,
                 onClickEpisode = {},
-                onUpdateCollect = onUpdateCollect,
-                onUpdateProgress = onUpdateProgress,
+                onScheduleEpisodeProgress = onScheduleEpisodeProgress,
+                onScheduleSubjectProgress = onScheduleSubjectProgress,
                 onUpdateEpisode = onUpdateEpisode,
             )
         }
     }
 }
 
+/**
+ * 无边框开放画布上的单条追番进度条目，仅保留封面、标题、内联元数据、快速 `+` 进度条
+ * 以及默认折叠为双行的剧集网格。
+ *
+ * @param item 当前追番进度条目数据。
+ * @param onClickSubject 点击条目封面或标题的回调。
+ * @param onLongClickSubject 长按条目封面或标题的回调。
+ * @param onClickEpisode 点击剧集格子的回调。
+ * @param onUpdateEpisode 通过剧集格子直接更新剧集状态的回调。
+ * @param onScheduleEpisodeProgress 通过 `+` 按钮或长按滑动预约提交剧集进度的回调。
+ * @param onScheduleSubjectProgress 通过 `+` 按钮或长按滑动预约提交书籍章节/卷数进度的回调。
+ * @param subjectType 当前分页对应的条目类型。
+ */
 @Composable
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
     onClickSubject: () -> Unit = {},
     onLongClickSubject: () -> Unit = {},
-    onClickSubjectComments: () -> Unit = {},
-    onClickCreateTopic: () -> Unit = {},
-    onClickCreateBlog: () -> Unit = {},
     onClickEpisode: (ComposeEpisode) -> Unit = {},
     onUpdateEpisode: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
-    onUpdateProgress: (CollectionSubjectProgressParam) -> Unit = {},
-    onUpdateCollect: (CollectionSubjectParam) -> Unit = {},
-    subjectType: Int
+    onScheduleEpisodeProgress: (List<ComposeEpisode>, String) -> Unit = { _, _ -> },
+    onScheduleSubjectProgress: (CollectionSubjectProgressParam, String, Boolean) -> Unit = { _, _, _ -> },
+    subjectType: Int,
 ) {
     val subject = item.subject
 
-    OutlinedCard(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf / 2)
             .sharedContainerBounds(
                 key = SharedTransitionKeys.subjectCard(subject.id),
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 enabled = subject.id > 0L,
             ),
-        shape = MaterialTheme.shapes.large
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        ListItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onClickSubject,
-                    onLongClick = onLongClickSubject,
-                )
-                .padding(top = ContentMarginHalf / 2),
-            leadingContent = {
-                Box(
-                    modifier = Modifier
-                        .width(85.dp)
-                        .aspectRatio(3 / 4f)
-                ) {
-                    StateImage(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .sharedCoverElement(
-                                key = SharedTransitionKeys.subjectCover(subject.id),
-                                enabled = subject.id > 0L,
-                            ),
-                        shape = MaterialTheme.shapes.small,
-                        model = subject.images.displayMediumImage,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ZenUnobstructedCover(
+                modifier = Modifier
+                    .width(TrackingCoverWidth)
+                    .sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(subject.id),
+                        enabled = subject.id > 0L,
                     )
+                    .combinedClickable(
+                        onClick = onClickSubject,
+                        onLongClick = onLongClickSubject,
+                    ),
+                model = subject.images.displayMediumImage,
+                contentDescription = subject.displayName,
+            )
 
-                    if (subject.rating.rank != 0) {
-                        val rankNoPrefix = stringResource(Res.string.global_rank_no)
-                        val rankBadgeText = remember(rankNoPrefix, subject.rating.rank) {
-                            "$rankNoPrefix ${subject.rating.rank}"
-                        }
-                        Text(
-                            modifier = Modifier
-                                .padding(top = ContentMarginHalf)
-                                .align(Alignment.TopStart)
-                                .background(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                    RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
-                                )
-                                .padding(ContentMarginHalf, 4.dp),
-                            text = rankBadgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
-            },
-            overlineContent = {
-                val titleText = remember(subject.displayName, subject.rating.score) {
-                    buildAnnotatedString {
-                        append(subject.displayName)
-                        if (subject.rating.score > 0) {
-                            append(" ")
-                            withStyle(SpanStyle(color = StarColor, fontWeight = FontWeight.Medium)) {
-                                append(subject.rating.score.toFixed(1).toTrimString())
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            },
-            headlineContent = {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = ContentMarginHalf / 2),
-                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .combinedClickable(
+                            onClick = onClickSubject,
+                            onLongClick = onLongClickSubject,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = stringResource(Res.string.tracking_doing_count, subject.doing),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        text = subject.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TrackingMetadataLine(
+                        score = subject.rating.score,
+                        rank = subject.rating.rank,
+                        doingCount = subject.doing,
+                    )
+                }
+
+                if (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL) {
+                    val unwatchedEps = remember(item.eps) {
+                        val hasMainEps = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+                        val candidateEps = if (hasMainEps) {
+                            item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+                        } else {
+                            item.eps
+                        }
+                        candidateEps
+                            .filter { it.collection.status != CollectionEpisodeType.DONE }
+                            .sortedBy { it.sortOrder }
+                    }
+                    val slideOptions = remember(unwatchedEps) {
+                        unwatchedEps
+                            .take(MAX_SLIDE_EPISODES)
+                            .mapIndexed { index, ep ->
+                                ComposeTrackingStepOption(
+                                    value = index + 1,
+                                    label = ep.sortOrder.toTrimString(),
+                                )
+                            }
+                            .reversed()
+                            .toImmutableList()
+                    }
+                    val canIncrease = unwatchedEps.isNotEmpty()
+                    SubjectQuickTrackingBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        status = item.interest.epStatus,
+                        total = subject.eps,
+                        slideOptions = slideOptions,
+                        canIncrease = canIncrease,
+                        increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
+                        onClickIncrease = {
+                            val firstEp = unwatchedEps.firstOrNull()
+                            if (firstEp != null) {
+                                onScheduleEpisodeProgress(listOf(firstEp), firstEp.sortOrder.toTrimString())
+                            }
+                        },
+                        onSelectOption = { option ->
+                            val selectedEps = unwatchedEps.take(option.value)
+                            if (selectedEps.isNotEmpty()) {
+                                onScheduleEpisodeProgress(selectedEps, option.label)
+                            }
+                        },
+                    )
+                } else {
+                    val epStatus = item.interest.epStatus
+                    val nextEp = epStatus + 1
+                    val epSlideOptions = remember(epStatus, subject.eps) {
+                        buildBookSlideOptions(status = epStatus, total = subject.eps)
+                    }
+                    val canIncreaseEp = subject.eps == 0 || epStatus < subject.eps
+                    SubjectQuickTrackingBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        status = epStatus,
+                        total = subject.eps,
+                        slideOptions = epSlideOptions,
+                        canIncrease = canIncreaseEp,
+                        prefixLabel = "Chp.",
+                        increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
+                        onInputChangeConfirm = { target ->
+                            val safeTarget = if (subject.eps > 0) target.coerceIn(0, subject.eps) else target.coerceAtLeast(0)
+                            onScheduleSubjectProgress(
+                                CollectionSubjectProgressParam(epStatus = safeTarget),
+                                safeTarget.toString(),
+                                false,
+                            )
+                        },
+                        onClickIncrease = {
+                            if (canIncreaseEp) {
+                                onScheduleSubjectProgress(
+                                    CollectionSubjectProgressParam(epStatus = nextEp),
+                                    nextEp.toString(),
+                                    false,
+                                )
+                            }
+                        },
+                        onSelectOption = { option ->
+                            onScheduleSubjectProgress(
+                                CollectionSubjectProgressParam(epStatus = option.value),
+                                option.label,
+                                false,
+                            )
+                        },
                     )
 
-                    val doneActionText = CollectionType.string(subject.type, CollectionType.DONE)
-                    val nextEp = item.interest.epStatus + 1
-                    val nextVol = item.interest.volStatus + 1
-
-                    val isEpCompleted = nextEp > subject.eps && subject.eps != 0
-                    val isVolCompleted = nextVol > subject.volumes && subject.volumes != 0
-
-                    // 动画或三次元
-                    if (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL) {
-                        val allWatchedText = stringResource(Res.string.tracking_ep_all_watched)
-                        val epButtonText = remember(item.lastUnwatchedEp, allWatchedText, doneActionText) {
-                            if (item.lastUnwatchedEp == ComposeEpisode.Empty) {
-                                allWatchedText
-                            } else {
-                                "Ep.${item.lastUnwatchedEp.sortOrder.toTrimString()}$doneActionText"
-                            }
-                        }
-                        SubjectTrackingBar(
-                            modifier = Modifier.fillMaxWidth(),
-                            status = item.interest.epStatus,
-                            total = subject.eps,
-                            button = epButtonText,
-                            onClickIncrease = {
-                                if (item.lastUnwatchedEp == ComposeEpisode.Empty) {
-                                    onUpdateCollect(CollectionSubjectParam(type = CollectionType.DONE))
-                                } else {
-                                    onUpdateEpisode(listOf(item.lastUnwatchedEp), CollectionEpisodeType.DONE)
-                                }
-                            }
-                        )
-                    } else {
-                        val allChapCompletedText = stringResource(Res.string.tracking_chap_all_completed)
-                        val chapButtonText = remember(isEpCompleted, nextEp, allChapCompletedText, doneActionText) {
-                            if (isEpCompleted) allChapCompletedText else "Chp.$nextEp$doneActionText"
-                        }
-                        val allVolReadText = stringResource(Res.string.tracking_vol_all_read)
-                        val volButtonText = remember(isVolCompleted, nextVol, allVolReadText, doneActionText) {
-                            if (isVolCompleted) allVolReadText else "Vol.$nextVol$doneActionText"
-                        }
-                        SubjectTrackingBar(
-                            modifier = Modifier.fillMaxWidth(),
-                            status = item.interest.epStatus,
-                            total = subject.eps,
-                            button = chapButtonText,
-                            onInputChangeConfirm = {
-                                onUpdateProgress(CollectionSubjectProgressParam(epStatus = it))
-                            },
-                            onClickIncrease = {
-                                if (isEpCompleted) {
-                                    onUpdateCollect(CollectionSubjectParam(type = CollectionType.DONE))
-                                } else {
-                                    onUpdateProgress(CollectionSubjectProgressParam(epStatus = nextEp))
-                                }
-                            }
-                        )
-                        SubjectTrackingBar(
-                            modifier = Modifier.fillMaxWidth(),
-                            status = item.interest.volStatus,
-                            total = subject.volumes,
-                            button = volButtonText,
-                            onInputChangeConfirm = {
-                                onUpdateProgress(CollectionSubjectProgressParam(volStatus = it))
-                            },
-                            onClickIncrease = {
-                                if (isVolCompleted) {
-                                    onUpdateCollect(CollectionSubjectParam(type = CollectionType.DONE))
-                                } else {
-                                    onUpdateProgress(CollectionSubjectProgressParam(volStatus = nextVol))
-                                }
-                            }
-                        )
+                    val volStatus = item.interest.volStatus
+                    val nextVol = volStatus + 1
+                    val volSlideOptions = remember(volStatus, subject.volumes) {
+                        buildBookSlideOptions(status = volStatus, total = subject.volumes)
                     }
-                }
-            },
-            supportingContent = {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .offset(x = (-4).dp),
-                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
-                ) {
-                    TextButton(
-                        modifier = Modifier.resetSize(),
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        onClick = onClickCreateTopic
-                    ) {
-                        Text(text = stringResource(Res.string.tracking_action_discuss))
-                    }
-                    TextButton(
-                        modifier = Modifier.resetSize(),
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        onClick = onClickSubjectComments,
-                    ) {
-                        Text(text = stringResource(Res.string.tracking_action_comment))
-                    }
-                    TextButton(
-                        modifier = Modifier.resetSize(),
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        onClick = onClickCreateBlog
-                    ) {
-                        Text(text = stringResource(Res.string.tracking_action_review))
-                    }
+                    val canIncreaseVol = subject.volumes == 0 || volStatus < subject.volumes
+                    SubjectQuickTrackingBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        status = volStatus,
+                        total = subject.volumes,
+                        slideOptions = volSlideOptions,
+                        canIncrease = canIncreaseVol,
+                        prefixLabel = "Vol.",
+                        increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
+                        onInputChangeConfirm = { target ->
+                            val safeTarget = if (subject.volumes > 0) target.coerceIn(0, subject.volumes) else target.coerceAtLeast(0)
+                            onScheduleSubjectProgress(
+                                CollectionSubjectProgressParam(volStatus = safeTarget),
+                                safeTarget.toString(),
+                                true,
+                            )
+                        },
+                        onClickIncrease = {
+                            if (canIncreaseVol) {
+                                onScheduleSubjectProgress(
+                                    CollectionSubjectProgressParam(volStatus = nextVol),
+                                    nextVol.toString(),
+                                    true,
+                                )
+                            }
+                        },
+                        onSelectOption = { option ->
+                            onScheduleSubjectProgress(
+                                CollectionSubjectProgressParam(volStatus = option.value),
+                                option.label,
+                                true,
+                            )
+                        },
+                    )
                 }
             }
-        )
+        }
 
-        if (subjectType != SubjectType.BOOK) EpisodeGrid(
-            episodes = item.eps,
-            maxRows = 1000,
-            onEpisodeChange = onUpdateEpisode,
-            onClickEpisode = onClickEpisode
-        )
+        if (subjectType != SubjectType.BOOK && item.eps.isNotEmpty()) {
+            EpisodeGrid(
+                episodes = item.eps,
+                minItemSize = TrackingEpisodeMinSize,
+                maxRows = 1000,
+                collapsedRows = TRACKING_EPISODE_COLLAPSED_ROWS,
+                verticalSpacing = TrackingEpisodeSpacing,
+                horizontalSpacing = TrackingEpisodeSpacing,
+                onEpisodeChange = onUpdateEpisode,
+                onClickEpisode = onClickEpisode,
+                contentPadding = PaddingValues(top = 2.dp),
+            )
+        }
     }
+}
+
+/**
+ * 构建书籍章节或卷数长按滑出的逆序选项列表（最大值在顶部、下一话/卷在底部）。
+ *
+ * @param status 当前已完成进度。
+ * @param total 总章节数或卷数，`0` 表示未知。
+ */
+private fun buildBookSlideOptions(
+    status: Int,
+    total: Int,
+): kotlinx.collections.immutable.ImmutableList<ComposeTrackingStepOption> {
+    val count = if (total > 0) {
+        (total - status).coerceIn(0, MAX_SLIDE_EPISODES)
+    } else {
+        UNKNOWN_TOTAL_SLIDE_STEPS
+    }
+    if (count <= 0) return persistentListOf()
+    return ((status + count) downTo (status + 1))
+        .map { value -> ComposeTrackingStepOption(value = value, label = value.toString()) }
+        .toImmutableList()
+}
+
+/**
+ * 单行轻量条目元数据，替代多重徽章胶囊，展示评分、排名与在看人数。
+ *
+ * @param score 条目评分，大于 `0` 时显示。
+ * @param rank 条目排名，非 `0` 时显示。
+ * @param doingCount 在看人数。
+ */
+@Composable
+private fun TrackingMetadataLine(
+    score: Double,
+    rank: Int,
+    doingCount: Int,
+) {
+    val doingText = stringResource(Res.string.tracking_doing_count, doingCount)
+    val primaryTextColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val metaText = remember(score, rank, doingText, primaryTextColor, mutedColor) {
+        buildAnnotatedString {
+            var hasSegment = false
+            if (score > 0) {
+                withStyle(SpanStyle(color = primaryTextColor, fontWeight = FontWeight.Medium)) {
+                    append("★ ${score.toFixed(1).toTrimString()}")
+                }
+                hasSegment = true
+            }
+            if (rank != 0) {
+                if (hasSegment) {
+                    withStyle(SpanStyle(color = mutedColor)) { append(" · ") }
+                }
+                withStyle(SpanStyle(color = mutedColor)) { append("#$rank") }
+                hasSegment = true
+            }
+            if (hasSegment) {
+                withStyle(SpanStyle(color = mutedColor)) { append(" · ") }
+            }
+            withStyle(SpanStyle(color = mutedColor)) { append(doingText) }
+        }
+    }
+    Text(
+        text = metaText,
+        style = MaterialTheme.typography.labelMedium.tabularNums(),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

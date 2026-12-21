@@ -16,13 +16,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,8 +137,10 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -226,6 +228,12 @@ private fun SettingsMainScreenContent(
     val coroutineScope = rememberCoroutineScope()
     var showCacheSheet by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
+
+    // 首帧即同步图片内存缓存占用，避免设置列表摘要与缓存明细弹窗数值不一致
+    LaunchedEffect(platformContext) {
+        val imageMemoryBytes = SingletonImageLoader.get(platformContext).memoryCache?.size ?: 0L
+        onActionEvent(SettingsMainEvent.Action.OnRefreshCacheDetail(imageMemoryBytes))
+    }
 
     if (showAboutSheet) {
         AboutAppBottomSheet(
@@ -406,7 +414,7 @@ private fun SettingsMainScreenContent(
                 }
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(zenContentBottomPadding()))
             SettingContainer {
                 SettingItem(
                     title = stringResource(Res.string.settings_logout),
@@ -421,7 +429,7 @@ private fun SettingsMainScreenContent(
                     onClick = { confirmLogoutDialog.show() }
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(zenContentBottomPadding()))
         }
     }
 }
@@ -456,6 +464,8 @@ private fun AboutAppBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(
             modifier = Modifier
@@ -488,32 +498,45 @@ private fun AboutAppBottomSheet(
                 }
             }
 
-            AboutSection(
-                title = stringResource(Res.string.settings_about_dialog_acknowledgment_title),
-                body = stringResource(Res.string.settings_about_dialog_acknowledgment_body),
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            AboutSection(
-                title = stringResource(Res.string.settings_about_dialog_license_title),
-                body = stringResource(Res.string.settings_about_dialog_license_body),
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    modifier = Modifier.padding(ContentMargin),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    AboutSection(
+                        title = stringResource(Res.string.settings_about_dialog_acknowledgment_title),
+                        body = stringResource(Res.string.settings_about_dialog_acknowledgment_body),
+                    )
+                    AboutSection(
+                        title = stringResource(Res.string.settings_about_dialog_license_title),
+                        body = stringResource(Res.string.settings_about_dialog_license_body),
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(ContentMarginHalf))
             Button(
                 onClick = onOpenForkRepo,
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_open_fork))
             }
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = onOpenUpstreamRepo,
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_open_upstream))
             }
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_close))
             }
@@ -581,6 +604,8 @@ private fun CacheDetailBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(
             modifier = Modifier
@@ -603,45 +628,50 @@ private fun CacheDetailBottomSheet(
 
             CacheSummaryCard(breakdown = breakdown)
 
-            CacheCategoryRow(
-                title = stringResource(Res.string.settings_cache_category_data),
-                description = stringResource(
-                    Res.string.settings_cache_category_data_desc,
-                    breakdown.dataMemorySize,
-                    breakdown.dataMemoryEntries,
-                    breakdown.dataDiskSize,
-                    breakdown.dataDiskEntries,
-                ),
-                onClean = onCleanDataCache,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            CacheCategoryRow(
-                title = stringResource(Res.string.settings_cache_category_image),
-                description = stringResource(
-                    Res.string.settings_cache_category_image_desc,
-                    breakdown.imageMemorySize,
-                    breakdown.imageDiskSize,
-                ),
-                onClean = onCleanImageCache,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            CacheCategoryRow(
-                title = stringResource(Res.string.settings_cache_category_http),
-                description = stringResource(
-                    Res.string.settings_cache_category_http_desc,
-                    breakdown.httpDiskSize,
-                ),
-                onClean = onCleanHttpCache,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            CacheCategoryRow(
-                title = stringResource(Res.string.settings_cache_category_database),
-                description = stringResource(Res.string.settings_cache_category_database_desc),
-                onClean = onCleanDatabaseCache,
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    CacheCategoryRow(
+                        title = stringResource(Res.string.settings_cache_category_data),
+                        description = stringResource(
+                            Res.string.settings_cache_category_data_desc,
+                            breakdown.dataMemorySize,
+                            breakdown.dataMemoryEntries,
+                            breakdown.dataDiskSize,
+                            breakdown.dataDiskEntries,
+                        ),
+                        onClean = onCleanDataCache,
+                    )
+                    CacheCategoryRow(
+                        title = stringResource(Res.string.settings_cache_category_image),
+                        description = stringResource(
+                            Res.string.settings_cache_category_image_desc,
+                            breakdown.imageMemorySize,
+                            breakdown.imageDiskSize,
+                        ),
+                        onClean = onCleanImageCache,
+                    )
+                    CacheCategoryRow(
+                        title = stringResource(Res.string.settings_cache_category_http),
+                        description = stringResource(
+                            Res.string.settings_cache_category_http_desc,
+                            breakdown.httpDiskSize,
+                        ),
+                        onClean = onCleanHttpCache,
+                    )
+                    CacheCategoryRow(
+                        title = stringResource(Res.string.settings_cache_category_database),
+                        description = stringResource(Res.string.settings_cache_category_database_desc),
+                        onClean = onCleanDatabaseCache,
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(ContentMarginHalf))
             Text(
@@ -658,11 +688,22 @@ private fun CacheDetailBottomSheet(
                     modifier = Modifier.padding(vertical = ContentMarginHalf),
                 )
             } else {
-                breakdown.namespaces.forEach { item ->
-                    CacheNamespaceRow(
-                        item = item,
-                        onClean = { onCleanNamespace(item.namespace) },
-                    )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        breakdown.namespaces.forEach { item ->
+                            CacheNamespaceRow(
+                                item = item,
+                                onClean = { onCleanNamespace(item.namespace) },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -670,6 +711,7 @@ private fun CacheDetailBottomSheet(
             Button(
                 onClick = onCleanAll,
                 modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
@@ -707,7 +749,7 @@ private fun CacheSummaryCard(breakdown: ComposeCacheBreakdown) {
         ) {
             Text(
                 text = breakdown.totalSize.ifBlank { "0 B" },
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.tabularNums(),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -720,13 +762,13 @@ private fun CacheSummaryCard(breakdown: ComposeCacheBreakdown) {
                         Res.string.settings_cache_total_entries,
                         breakdown.totalEntries,
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 breakdown.hitRatePercent?.let { rate ->
                     Text(
                         text = stringResource(Res.string.settings_cache_hit_rate, rate),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -768,7 +810,7 @@ private fun CacheCategoryRow(
             )
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.tabularNums(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -808,7 +850,7 @@ private fun CacheNamespaceRow(
                     item.entries,
                     item.formattedSize,
                 ),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.tabularNums(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

@@ -58,6 +58,7 @@ import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.kts.orNotSet
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
@@ -159,7 +160,7 @@ private fun SettingsAccountScreenContent(
     val inputDialogState = rememberAlertInputDialogState()
     val popupTipState = LocalPopupTipState.current
 
-    Column(modifier = Modifier.padding(bottom = 16.dp)) {
+    Column(modifier = Modifier.padding(bottom = zenContentBottomPadding())) {
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_avatar)) }) {
             SettingItem(
                 title = "",

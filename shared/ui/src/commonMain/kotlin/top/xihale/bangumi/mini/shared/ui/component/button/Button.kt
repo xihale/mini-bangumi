@@ -8,97 +8,96 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoingContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoingText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoneContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoneText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDroppedContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDroppedText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionOnHoldContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionOnHoldText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionWishContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionWishText
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiredBorder
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiredContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiredText
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiringContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorStateAiringText
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 
+/**
+ * 根据条目收藏状态返回与 Zen 玫瑰粉/中性色调统一的实心/色调按钮配色。
+ *
+ * @param type 条目收藏状态类型。
+ */
 @Composable
-fun collectionButtonColors(@CollectionType type: Int): ButtonColors = when (type) {
-    CollectionType.WISH -> ButtonDefaults.textButtonColors(
-        contentColor = colorCollectionWishText,
-        containerColor = colorCollectionWishContainer
-    )
+fun collectionButtonColors(@CollectionType type: Int): ButtonColors {
+    return when (type) {
+        CollectionType.WISH -> ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
 
-    CollectionType.DOING -> ButtonDefaults.textButtonColors(
-        contentColor = colorCollectionDoingText,
-        containerColor = colorCollectionDoingContainer
-    )
+        CollectionType.DOING -> ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.primary
+        )
 
-    CollectionType.DONE -> ButtonDefaults.textButtonColors(
-        contentColor = colorCollectionDoneText,
-        containerColor = colorCollectionDoneContainer
-    )
+        CollectionType.DONE -> ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
 
-    CollectionType.ASIDE -> ButtonDefaults.textButtonColors(
-        contentColor = colorCollectionOnHoldText,
-        containerColor = colorCollectionOnHoldContainer
-    )
+        CollectionType.ASIDE,
+        CollectionType.DROP -> ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
 
-    CollectionType.DROP -> ButtonDefaults.textButtonColors(
-        contentColor = colorCollectionDroppedText,
-        containerColor = colorCollectionDroppedContainer
-    )
-
-    else -> ButtonDefaults.textButtonColors(
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        containerColor = MaterialTheme.colorScheme.primary
-    )
+        else -> ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.primary
+        )
+    }
 }
 
+/**
+ * 根据剧集收藏状态与放送状态返回与 Zen 玫瑰粉/中性色调统一的按钮配色。
+ *
+ * @param type 剧集收藏状态类型。
+ * @param isAiring 是否正在放送。
+ * @param isAired 是否已放送。
+ */
 @Composable
 fun episodeCollectionButtonColors(
     @CollectionEpisodeType type: Int,
     isAiring: Boolean,
     isAired: Boolean,
-): EpisodeButtonColors = when {
-    // 看过
-    type == CollectionEpisodeType.DONE -> EpisodeButtonColors(
-        contentColor = colorCollectionDoneText,
-        containerColor = colorCollectionDoneContainer,
-        borderColor = Color.Transparent
-    )
-    // 想看
-    type == CollectionEpisodeType.WISH -> EpisodeButtonColors(
-        contentColor = colorCollectionWishText,
-        containerColor = colorCollectionWishContainer,
-        borderColor = Color.Transparent
-    )
-    // 抛弃
-    type == CollectionEpisodeType.DROPPED -> EpisodeButtonColors(
-        contentColor = colorCollectionDroppedText,
-        containerColor = colorCollectionDroppedContainer,
-        borderColor = Color.Transparent
-    )
+): EpisodeButtonColors {
+    val semantic = MaterialTheme.semanticColors
+    return when {
+        // 看过
+        type == CollectionEpisodeType.DONE -> EpisodeButtonColors(
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            borderColor = Color.Transparent
+        )
+        // 想看
+        type == CollectionEpisodeType.WISH -> EpisodeButtonColors(
+            contentColor = semantic.statusWish,
+            containerColor = semantic.statusWishContainer,
+            borderColor = Color.Transparent
+        )
+        // 抛弃
+        type == CollectionEpisodeType.DROPPED -> EpisodeButtonColors(
+            contentColor = semantic.statusDropped,
+            containerColor = semantic.statusDroppedContainer,
+            borderColor = Color.Transparent
+        )
 
-    isAiring -> EpisodeButtonColors(
-        contentColor = colorStateAiringText,
-        containerColor = colorStateAiringContainer,
-        borderColor = Color.Transparent
-    )
+        isAiring -> EpisodeButtonColors(
+            contentColor = semantic.airing,
+            containerColor = semantic.airingContainer,
+            borderColor = Color.Transparent
+        )
 
-    isAired -> EpisodeButtonColors(
-        contentColor = colorStateAiredText,
-        containerColor = colorStateAiredContainer,
-        borderColor = colorStateAiredBorder
-    )
+        isAired -> EpisodeButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            borderColor = Color.Transparent
+        )
 
-    else -> EpisodeButtonColors(
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = Color.Transparent
-    )
+        else -> EpisodeButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            borderColor = Color.Transparent
+        )
+    }
 }
 
 @Immutable

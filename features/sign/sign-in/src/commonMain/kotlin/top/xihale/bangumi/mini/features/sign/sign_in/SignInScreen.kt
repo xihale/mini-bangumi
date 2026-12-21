@@ -25,16 +25,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -101,6 +101,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -261,20 +262,27 @@ private fun SignInScreenContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
 
-                OutlinedCard(
+                val tonalFieldColors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                )
+
+                ZenEditorialCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(y = (-28).dp),
-                    shape = MaterialTheme.shapes.largeIncreased,
-                    colors = CardDefaults.outlinedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 26.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        OutlinedTextField(
+                        TextField(
                             modifier = Modifier
                                 .semantics { contentDescription = "username" }
                                 .fillMaxWidth(),
@@ -282,12 +290,13 @@ private fun SignInScreenContent(
                             onValueChange = { onActionEvent(SignInEvent.Action.OnEmailChange(it)) },
                             singleLine = true,
                             shape = fieldShape,
+                            colors = tonalFieldColors,
                             keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
                             placeholder = { Text(text = stringResource(Res.string.global_email)) },
                             label = { Text(text = stringResource(Res.string.login_email)) }
                         )
 
-                        OutlinedTextField(
+                        TextField(
                             modifier = Modifier
                                 .semantics { contentDescription = "password" }
                                 .fillMaxWidth(),
@@ -295,6 +304,7 @@ private fun SignInScreenContent(
                             onValueChange = { onActionEvent(SignInEvent.Action.OnPasswordChange(it)) },
                             singleLine = true,
                             shape = fieldShape,
+                            colors = tonalFieldColors,
                             keyboardOptions = KeyboardOptions.Default.copy(
                                 imeAction = ImeAction.Next,
                                 keyboardType = KeyboardType.Password
@@ -312,7 +322,7 @@ private fun SignInScreenContent(
                             }
                         )
                         val scope = rememberCoroutineScope()
-                        OutlinedTextField(
+                        TextField(
                             modifier = Modifier.fillMaxWidth()
                                 .onFocusChanged {
                                     if (it.isFocused) {
@@ -323,6 +333,7 @@ private fun SignInScreenContent(
                             onValueChange = { onActionEvent(SignInEvent.Action.OnCodeChange(it)) },
                             singleLine = true,
                             shape = fieldShape,
+                            colors = tonalFieldColors,
                             keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
                                 onDone = {
@@ -348,7 +359,7 @@ private fun SignInScreenContent(
                                 .defaultMinSize(minHeight = 54.dp),
                             loading = state.loggingRunning,
                             enabled = state.enableLogin,
-                            shape = MaterialTheme.shapes.largeIncreased,
+                            shape = MaterialTheme.shapes.small,
                             contentPadding = ButtonDefaults.ContentPadding,
                             onClick = {
                                 keyboardController?.hide()
@@ -479,7 +490,7 @@ private fun VerifyCode(
             .padding(end = 8.dp)
             .height(40.dp)
             .aspectRatio(3f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable {
                 if (state.codeState !is LoadingState.Loading) {

@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.shared.ui.view.timeline
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,12 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ListItem
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -22,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
 import top.xihale.bangumi.mini.core_resource.resources.timeline_reply_cnt
+import top.xihale.bangumi.mini.core_resource.resources.timeline_source_api
+import top.xihale.bangumi.mini.core_resource.resources.timeline_source_mobile
+import top.xihale.bangumi.mini.core_resource.resources.timeline_source_web
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.TimelineCat
 import top.xihale.bangumi.mini.shared.core.types.TimelineStatusAction
@@ -54,6 +58,9 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -68,159 +75,82 @@ fun TimelinePageItem(
     enableDetailNavigation: Boolean = true,
 ) {
     val timelineOriginTag = "tl_status_${item.id}"
-    ListItem(
-        modifier = modifier
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.timelineCard(item.id, timelineOriginTag),
-                shape = MaterialTheme.shapes.small,
-                enabled = enableDetailNavigation && item.id > 0L && item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT,
-            )
-            .clickable(enabled = enableDetailNavigation) {
-                if (item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT) {
-                    SharedTransitionOrigins.selectTimeline(item.id, timelineOriginTag)
-                    onNavigate(Screen.TimelineDetail(item))
-                }
-            },
-        leadingContent = {
-            StateImage(
-                modifier = Modifier
-                    .size(44.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                    .clickWithoutRipped { onNavigate(Screen.UserDetail(item.user.username)) },
-                shape = MaterialTheme.shapes.small,
-                model = item.user.avatar.displaySmallImage,
-            )
+    val canOpenDetail = enableDetailNavigation &&
+        item.cat == TimelineCat.STATUS &&
+        item.type == TimelineStatusAction.COMMENT
+
+    ZenEditorialCard(
+        modifier = modifier.sharedContainerBounds(
+            key = SharedTransitionKeys.timelineCard(item.id, timelineOriginTag),
+            shape = MaterialTheme.shapes.large,
+            enabled = canOpenDetail && item.id > 0L,
+        ),
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = if (canOpenDetail) {
+            {
+                SharedTransitionOrigins.selectTimeline(item.id, timelineOriginTag)
+                onNavigate(Screen.TimelineDetail(item))
+            }
+        } else {
+            null
         },
-        headlineContent = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = ContentMarginHalf),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT) {
-                    BgmLinkedText(text = item.memo.status.tsukkomi)
-                } else {
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = item.rememberTimelineTitle(
-                            onUserClickListener = { onNavigate(Screen.UserDetail(it.username)) },
-                            onGroupClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
-                            onSubjectClickListener = { onNavigate(Screen.SubjectDetail(it.id)) },
-                            onEpisodeClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}ep/${it.id}")) },
-                            onBlogClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
-                            onIndexClickListener = { onNavigate(Screen.IndexDetail(it.id)) },
-                            onMonoClickListener = { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) },
-                        ),
-                    )
-                }
+                StateImage(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickWithoutRipped { onNavigate(Screen.UserDetail(item.user.username)) },
+                    shape = CircleShape,
+                    model = item.user.avatar.displaySmallImage,
+                )
 
-                if (item.reactions.isNotEmpty()) {
-                    ReactionGroup(
-                        modifier = Modifier.fillMaxWidth(),
-                        reactions = item.reactions,
-                        onClick = { onReactionClick(item, it) },
-                    )
-                }
-
-                when (item.cat) {
-                    TimelineCat.SUBJECT -> TimelinePageItemSubject(item) { subject, originTag ->
-                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
-                        onNavigate(Screen.SubjectDetail(subject.id))
-                    }
-                    TimelineCat.PROGRESS if (item.memo.progress.single != ComposeTimelineSingle.Empty) -> {
-                        val originTag = "tl_${item.id}_prog_s"
-                        TimelinePageItemSubjectItem(
-                            subject = item.memo.progress.single.subject,
-                            originTag = originTag,
-                        ) { subject ->
-                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
-                            onNavigate(Screen.SubjectDetail(subject.id))
-                        }
-                    }
-
-                    TimelineCat.PROGRESS if (item.memo.progress.batch != ComposeTimelineBatch.Empty) -> {
-                        val originTag = "tl_${item.id}_prog_b"
-                        TimelinePageItemSubjectItem(
-                            subject = item.memo.progress.batch.subject,
-                            originTag = originTag,
-                        ) { subject ->
-                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
-                            onNavigate(Screen.SubjectDetail(subject.id))
-                        }
-                    }
-
-                    TimelineCat.WIKI -> {
-                        val originTag = "tl_${item.id}_wiki"
-                        TimelinePageItemSubjectItem(
-                            subject = item.memo.wiki.subject,
-                            originTag = originTag,
-                        ) { subject ->
-                            SharedTransitionOrigins.selectSubject(subject.id, originTag)
-                            onNavigate(Screen.SubjectDetail(subject.id))
-                        }
-                    }
-                    TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type, originTag ->
-                        SharedTransitionOrigins.selectMono(mono.id, type.toString(), originTag)
-                        onNavigate(Screen.MonoDetail(mono.id, type))
-                    }
-                    TimelineCat.DAILY -> TimelinePageItemDaily(
-                        item = item,
-                        onClickGroup = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
-                        onClickUser = { onNavigate(Screen.UserDetail(it.username)) },
-                    )
-
-                    TimelineCat.BLOG -> TimelinePageItemBlog(
-                        item = item,
-                        onClick = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
-                    )
-
-                    TimelineCat.INDEX -> TimelinePageItemIndex(
-                        item = item,
-                        originTag = "tl_idx_${item.id}",
-                        onClick = {
-                            SharedTransitionOrigins.selectIndex(it.id.toString(), "tl_idx_${item.id}")
-                            onNavigate(Screen.IndexDetail(it.id))
-                        },
-                    )
-                }
-            }
-        },
-        supportingContent = {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                val subtitleText = remember(item.createdAt, item.source.name) {
-                    buildString {
-                        append(item.createdAt.formatAgo())
-                        if (item.source.name.isNotBlank()) append(" · ").append(item.source.name)
-                    }
-                }
-                Text(
+                Column(
                     modifier = Modifier.weight(1f),
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.replies > 0) {
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
                     Text(
-                        modifier = Modifier.padding(start = 8.dp),
-                        text = stringResource(Res.string.timeline_reply_cnt, item.replies),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickWithoutRipped { onNavigate(Screen.UserDetail(item.user.username)) },
+                        text = item.user.nickname,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
                         ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val sourceLabel = when (item.source.name.trim().lowercase()) {
+                        "" -> ""
+                        "next", "web" -> stringResource(Res.string.timeline_source_web)
+                        "api" -> stringResource(Res.string.timeline_source_api)
+                        "mobile" -> stringResource(Res.string.timeline_source_mobile)
+                        else -> item.source.name
+                    }
+                    val subtitleText = remember(item.createdAt, sourceLabel) {
+                        buildString {
+                            append(item.createdAt.formatAgo())
+                            if (sourceLabel.isNotBlank()) append(" · ").append(sourceLabel)
+                        }
+                    }
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        },
-        overlineContent = {
-            Row(Modifier.fillMaxWidth()) {
-                Text(
-                    modifier = Modifier.weight(1f).clickWithoutRipped { onNavigate(Screen.UserDetail(item.user.username)) },
-                    text = item.user.nickname,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
+
                 val selfTimeline = item.user.id == currentUser().id
                 if (item.cat == TimelineCat.STATUS || selfTimeline) {
                     Box {
@@ -231,9 +161,9 @@ fun TimelinePageItem(
                             PopupReaction(state = reactionState) { onReactionClick(item, ComposeReaction(value = it)) }
                         }
                         DropMenuActionButton(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(32.dp),
                             imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
-                            imageTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            imageTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             options = rememberButtonTypeMenu(key = menuKey) {
                                 if (isStatus) add(ButtonType.Reaction)
                                 if (selfTimeline) add(ButtonType.Delete)
@@ -249,8 +179,117 @@ fun TimelinePageItem(
                     }
                 }
             }
-        },
-    )
+
+            if (item.cat == TimelineCat.STATUS && item.type == TimelineStatusAction.COMMENT) {
+                BgmLinkedText(text = item.memo.status.tsukkomi)
+            } else {
+                Text(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    text = item.rememberTimelineTitle(
+                        onUserClickListener = { onNavigate(Screen.UserDetail(it.username)) },
+                        onGroupClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
+                        onSubjectClickListener = { onNavigate(Screen.SubjectDetail(it.id)) },
+                        onEpisodeClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}ep/${it.id}")) },
+                        onBlogClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
+                        onIndexClickListener = { onNavigate(Screen.IndexDetail(it.id)) },
+                        onMonoClickListener = { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) },
+                    ),
+                )
+            }
+
+            when (item.cat) {
+                TimelineCat.SUBJECT -> TimelinePageItemSubject(item) { subject, originTag ->
+                    SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                    onNavigate(Screen.SubjectDetail(subject.id))
+                }
+
+                TimelineCat.PROGRESS if (item.memo.progress.single != ComposeTimelineSingle.Empty) -> {
+                    val originTag = "tl_${item.id}_prog_s"
+                    TimelinePageItemSubjectItem(
+                        subject = item.memo.progress.single.subject,
+                        originTag = originTag,
+                    ) { subject ->
+                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        onNavigate(Screen.SubjectDetail(subject.id))
+                    }
+                }
+
+                TimelineCat.PROGRESS if (item.memo.progress.batch != ComposeTimelineBatch.Empty) -> {
+                    val originTag = "tl_${item.id}_prog_b"
+                    TimelinePageItemSubjectItem(
+                        subject = item.memo.progress.batch.subject,
+                        originTag = originTag,
+                    ) { subject ->
+                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        onNavigate(Screen.SubjectDetail(subject.id))
+                    }
+                }
+
+                TimelineCat.WIKI -> {
+                    val originTag = "tl_${item.id}_wiki"
+                    TimelinePageItemSubjectItem(
+                        subject = item.memo.wiki.subject,
+                        originTag = originTag,
+                    ) { subject ->
+                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        onNavigate(Screen.SubjectDetail(subject.id))
+                    }
+                }
+
+                TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type, originTag ->
+                    SharedTransitionOrigins.selectMono(mono.id, type.toString(), originTag)
+                    onNavigate(Screen.MonoDetail(mono.id, type))
+                }
+
+                TimelineCat.DAILY -> TimelinePageItemDaily(
+                    item = item,
+                    onClickGroup = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
+                    onClickUser = { onNavigate(Screen.UserDetail(it.username)) },
+                )
+
+                TimelineCat.BLOG -> TimelinePageItemBlog(
+                    item = item,
+                    onClick = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
+                )
+
+                TimelineCat.INDEX -> TimelinePageItemIndex(
+                    item = item,
+                    originTag = "tl_idx_${item.id}",
+                    onClick = {
+                        SharedTransitionOrigins.selectIndex(it.id.toString(), "tl_idx_${item.id}")
+                        onNavigate(Screen.IndexDetail(it.id))
+                    },
+                )
+            }
+
+            if (item.reactions.isNotEmpty() || item.replies > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    if (item.reactions.isNotEmpty()) {
+                        ReactionGroup(
+                            modifier = Modifier.weight(1f),
+                            reactions = item.reactions,
+                            onClick = { onReactionClick(item, it) },
+                        )
+                    } else {
+                        Box(modifier = Modifier.weight(1f))
+                    }
+                    if (item.replies > 0) {
+                        ZenStatusPill(
+                            text = stringResource(Res.string.timeline_reply_cnt, item.replies),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 

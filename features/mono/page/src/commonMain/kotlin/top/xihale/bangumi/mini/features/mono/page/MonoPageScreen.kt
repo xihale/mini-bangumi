@@ -34,6 +34,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOr
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -140,6 +141,7 @@ private fun MonoPageLineLayout(
         state = top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
+        contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
         header = {
             if (header != null) {
                 if (headerSticky) {
@@ -212,7 +214,12 @@ private fun MonoPageGridLayout(
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
         columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = ContentMarginHalf),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = ContentMarginHalf,
+            bottom = zenContentBottomPadding(),
+        ),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         header = {

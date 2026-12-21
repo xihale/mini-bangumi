@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -71,12 +70,8 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoneContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionDoneText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionOnHoldContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionOnHoldText
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionWishContainer
-import top.xihale.bangumi.mini.shared.ui.theme.colorCollectionWishText
+import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.jetbrains.compose.resources.stringResource
@@ -190,33 +185,44 @@ private fun PublishMainScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 56.dp)
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf)
+                .padding(bottom = 56.dp),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             if (state.needsTitle) {
+                ZenEditorialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    BmgTextField(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = textFieldTransparentColors(),
+                        value = state.subject,
+                        autoFocus = true,
+                        maxLines = 1,
+                        contentPadding = PaddingValues(ContentMargin),
+                        onValueChange = { onActionEvent(PublishMainEvent.Action.OnTitleChange(it)) },
+                        placeholder = { Text(text = stringResource(Res.string.global_title)) },
+                    )
+                }
+            }
+
+            ZenEditorialCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
                 BmgTextField(
                     modifier = Modifier.fillMaxWidth(),
                     colors = textFieldTransparentColors(),
-                    value = state.subject,
-                    autoFocus = true,
-                    maxLines = 1,
+                    value = state.content,
+                    autoFocus = state.needsTitle.not(),
+                    maxLines = 10,
+                    minLines = 4,
                     contentPadding = PaddingValues(ContentMargin),
-                    onValueChange = { onActionEvent(PublishMainEvent.Action.OnTitleChange(it)) },
-                    placeholder = { Text(text = stringResource(Res.string.global_title)) },
+                    onValueChange = { onActionEvent(PublishMainEvent.Action.OnContentChange(it)) },
+                    placeholder = { Text(text = stringResource(Res.string.timeline_add_placeholder)) },
                 )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = ContentMargin))
             }
-
-            BmgTextField(
-                modifier = Modifier.fillMaxWidth(),
-                colors = textFieldTransparentColors(),
-                value = state.content,
-                autoFocus = state.needsTitle.not(),
-                maxLines = 10,
-                minLines = 4,
-                contentPadding = PaddingValues(ContentMargin),
-                onValueChange = { onActionEvent(PublishMainEvent.Action.OnContentChange(it)) },
-                placeholder = { Text(text = stringResource(Res.string.timeline_add_placeholder)) },
-            )
 
             if (state.type == PublishPostType.BLOG) {
                 val title = stringResource(Res.string.publish_add_tag)
@@ -238,7 +244,7 @@ private fun PublishMainScreenContent(
 
             BgmTurnstile(
                 modifier = Modifier
-                    .padding(horizontal = ContentMarginHalf, vertical = ContentMargin)
+                    .padding(vertical = ContentMarginHalf)
                     .fillMaxWidth(),
                 refreshKey = state.turnstileRefreshKey,
                 onToken = {
@@ -251,7 +257,7 @@ private fun PublishMainScreenContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface),
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
             state = state,
             onUiEvent = onUiEvent,
             onActionEvent = onActionEvent
@@ -274,27 +280,26 @@ private fun PublishBlogOptions(
 ) {
     val addSubjectTitle = stringResource(Res.string.publish_add_subject)
     val addTagTitle = stringResource(Res.string.publish_add_tag)
+    val semanticColors = MaterialTheme.semanticColors
 
     FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ContentMargin),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         PublishBlogOptionTag(
             text = stringResource(if (state.public) Res.string.global_public else Res.string.global_private),
-            containerColor = colorCollectionOnHoldContainer,
-            contentColor = colorCollectionOnHoldText,
+            containerColor = semanticColors.statusOnHoldContainer,
+            contentColor = semanticColors.statusOnHold,
             onClick = { onActionEvent(PublishMainEvent.Action.OnPublicChange(!state.public)) },
         )
 
         state.attachSubjects.forEach { subject ->
             PublishBlogOptionTag(
                 text = stringResource(SubjectType.string(subject.type)) + " " + subject.displayName,
-                containerColor = colorCollectionWishContainer,
-                contentColor = colorCollectionWishText,
+                containerColor = semanticColors.statusWishContainer,
+                contentColor = semanticColors.statusWish,
                 onClick = { onActionEvent(PublishMainEvent.Action.OnRemoveSubject(subject.id)) },
             )
         }
@@ -302,8 +307,8 @@ private fun PublishBlogOptions(
         state.attachTags.forEach { tag ->
             PublishBlogOptionTag(
                 text = "# $tag",
-                containerColor = colorCollectionDoneContainer,
-                contentColor = colorCollectionDoneText,
+                containerColor = semanticColors.statusDoneContainer,
+                contentColor = semanticColors.statusDone,
                 onClick = { onActionEvent(PublishMainEvent.Action.OnRemoveTag(tag)) },
             )
         }
@@ -338,7 +343,7 @@ private fun PublishBlogOptionTag(
             .widthIn(max = 120.dp)
             .background(containerColor, MaterialTheme.shapes.extraSmall)
             .clickWithoutRipped(onClick)
-            .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
+            .padding(horizontal = ContentMarginHalf + 2.dp, vertical = 5.dp),
         text = text,
         color = contentColor,
         maxLines = 1,
@@ -383,8 +388,6 @@ fun PublishMainToolbar(
             )
         }
     ) {
-        HorizontalDivider()
-
         InputActionBar(
             modifier = Modifier
                 .fillMaxWidth()
@@ -425,7 +428,6 @@ private fun PublishMainSkeleton() {
             verticalArrangement = Arrangement.spacedBy(ContentMargin),
         ) {
             SkeletonLine(height = 24.dp, fraction = 0.52f)
-            HorizontalDivider()
             Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
                 SkeletonLine(height = 14.dp, fraction = 0.96f)
                 SkeletonLine(height = 14.dp, fraction = 0.88f)
@@ -440,7 +442,6 @@ private fun PublishMainSkeleton() {
                 contentPadding = PaddingValues(0.dp),
             )
         }
-        HorizontalDivider()
         SkeletonBox(
             modifier = Modifier
                 .fillMaxWidth()
