@@ -224,24 +224,28 @@ class SplashViewModelTest {
     }
 
     private class InMemoryDatabaseRepository : DatabaseRepository {
-        override fun fetchCurrentUser(): ComposeUser = ComposeUser.Empty
-        override fun sendSaveUser(composeUser: ComposeUser) = Unit
-        override fun getString(key: String, default: String): String = default
-        override fun getBoolean(key: String, default: Boolean): Boolean = default
-        override fun getLong(key: String, default: Long): Long = default
-        override fun getShort(key: String, default: Short): Short = default
-        override fun getInt(key: String, default: Int): Int = default
-        override fun getFloat(key: String, default: Float): Float = default
-        override fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
-        override fun put(key: String, value: String) = Unit
-        override fun put(key: String, value: Boolean) = Unit
-        override fun put(key: String, value: Long) = Unit
-        override fun put(key: String, value: Short) = Unit
-        override fun put(key: String, value: Int) = Unit
-        override fun put(key: String, value: Float) = Unit
-        override fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
-        override fun clearSubjectPreviewMappings() = Unit
-        override fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
+        override suspend fun fetchCurrentUser(): ComposeUser = ComposeUser.Empty
+        override suspend fun sendSaveUser(composeUser: ComposeUser) = Unit
+        override suspend fun getString(key: String, default: String): String = default
+        override suspend fun getBoolean(key: String, default: Boolean): Boolean = default
+        override suspend fun getLong(key: String, default: Long): Long = default
+        override suspend fun getShort(key: String, default: Short): Short = default
+        override suspend fun getInt(key: String, default: Int): Int = default
+        override suspend fun getFloat(key: String, default: Float): Float = default
+        override suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
+        override suspend fun put(key: String, value: String) = Unit
+        override suspend fun put(key: String, value: Boolean) = Unit
+        override suspend fun put(key: String, value: Long) = Unit
+        override suspend fun put(key: String, value: Short) = Unit
+        override suspend fun put(key: String, value: Int) = Unit
+        override suspend fun put(key: String, value: Float) = Unit
+        override suspend fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
+        override suspend fun clearSubjectPreviewMappings() = Unit
+        override suspend fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
+        override suspend fun querySearchHistory(): List<String> = emptyList()
+        override suspend fun saveSearchHistory(keyword: String, timestamp: Long) = Unit
+        override suspend fun deleteSearchHistory(keyword: String) = Unit
+        override suspend fun clearSearchHistory() = Unit
     }
 
     private class NoopCookiesStorage : BaseCookiesStorage() {

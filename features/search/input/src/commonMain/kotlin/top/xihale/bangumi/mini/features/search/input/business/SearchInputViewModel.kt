@@ -10,8 +10,8 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.limit
 import top.xihale.bangumi.mini.shared.core.utils.mutableStateFlowOf
+import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.flow.debounce
@@ -24,15 +24,18 @@ import org.orbitmvi.orbit.syntax.Syntax
 /**
  * [SearchInputViewModel]
  *
+ * @param args 搜索输入页路由参数
+ * @param subjectRepository 条目数据仓储
+ * @param databaseRepository 本地数据库仓储
  * @author why
  * @since 2025/1/12
  */
 class SearchInputViewModel(
     private val args: Screen.SearchInput,
     private val subjectRepository: SubjectRepository,
+    private val databaseRepository: DatabaseRepository,
 ) : BaseViewModel<SearchInputState, SearchInputSideEffect, SearchInputEvent.Action>() {
     private val search = mutableStateFlowOf(args.query)
-    private val searchHistory = System.database.appSearchHistoryQueries
     private var searchSubmitted = false
 
     init {
@@ -57,10 +60,7 @@ class SearchInputViewModel(
     }
 
     private fun refreshHistory() = intent {
-        val histories = searchHistory.queryAllHistory().executeAsList()
-            .map { it.keyword }
-            .filter { it.isNotBlank() }
-
+        val histories = databaseRepository.querySearchHistory()
         reduceData { state.copy(histories = histories) }
     }
 
@@ -75,23 +75,24 @@ class SearchInputViewModel(
     }
 
     private fun onClearHistory() = intent {
-        searchHistory.clearHistory()
+        databaseRepository.clearSearchHistory()
         refreshHistory()
     }
 
     private fun onDeleteHistory(keyword: String) = intent {
-        searchHistory.deleteHistory(keyword)
+        databaseRepository.deleteSearchHistory(keyword)
         refreshHistory()
     }
 
     private fun onQueryChange(value: TextFieldValue) = intent {
+        val previousQuery = state.data.query.text
         val fieldValue = value.limit(50)
         reduceData { state.copy(query = fieldValue) }
 
         search.update { fieldValue.text.trim() }
 
-        // refresh history
-        if (fieldValue.text.isBlank()) {
+        // 仅在输入从非空变为空白时刷新历史，避免空白状态下光标变化重复查库
+        if (previousQuery.isNotBlank() && fieldValue.text.isBlank()) {
             refreshHistory()
         }
     }
@@ -102,10 +103,9 @@ class SearchInputViewModel(
         val text = state.data.query.text.trim()
         if (text.isNotBlank()) {
             searchSubmitted = true
-            searchHistory.deleteHistory(text)
-            searchHistory.saveHistory(
+            databaseRepository.saveSearchHistory(
                 keyword = text,
-                timestamp = getTimeMillis()
+                timestamp = getTimeMillis(),
             )
 
             postEffect { SearchInputSideEffect.OnSearchResult(text) }

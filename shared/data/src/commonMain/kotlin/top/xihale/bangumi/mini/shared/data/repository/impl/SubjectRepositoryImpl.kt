@@ -480,21 +480,22 @@ class SubjectRepositoryImpl(
     override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> {
         val now = System.currentTimeMillis()
         val cacheKey = "$PARADE_MISSING_CACHE_KEY_PREFIX$subjectId"
-        val isNegativeCached = paradeMissingMutex.withLock {
+        val isMemoryNegativeCached = paradeMissingMutex.withLock {
             val memExpireAt = paradeMissingUntil[subjectId]
             if (memExpireAt != null) {
                 if (now < memExpireAt) return@withLock true
                 paradeMissingUntil.remove(subjectId)
             }
-            val diskExpireAt = databaseRepository.getLong(cacheKey, 0L)
-            if (diskExpireAt > now) {
-                putParadeMissingMemoryLocked(subjectId, diskExpireAt)
-                true
-            } else {
-                false
-            }
+            false
         }
-        if (isNegativeCached) {
+        if (isMemoryNegativeCached) {
+            return Result.success(ComposeParade.Empty)
+        }
+        val diskExpireAt = databaseRepository.getLong(cacheKey, 0L)
+        if (diskExpireAt > now) {
+            paradeMissingMutex.withLock {
+                putParadeMissingMemoryLocked(subjectId, diskExpireAt)
+            }
             return Result.success(ComposeParade.Empty)
         }
         return singleFlight.execute("subject_parade:$subjectId") {
