@@ -55,6 +55,7 @@ kotlin {
             implementation(projects.features.calendar)
             implementation(projects.features.tag.page)
             implementation(projects.features.tag.detail)
+            implementation(projects.features.community)
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import top.xihale.bangumi.mini.features.community.communityModule
 import top.xihale.bangumi.mini.features.friend.friendModule
 import top.xihale.bangumi.mini.features.gallery.galleryModule
 import top.xihale.bangumi.mini.features.index.detail.indexDetailModule
@@ -101,6 +102,7 @@ internal val navigationModule = module {
         monoBrowserModule,
         webModule,
         calendarModule,
+        communityModule,
     )
 }
 

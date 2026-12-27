@@ -1285,4 +1285,19 @@
     <string name="mono_cast_co_star">配角</string>
     <string name="mono_cast_guest">客串</string>
     <string name="mono_cast_other">闲角</string>
+
+    <!-- 社区原生详情页 -->
+    <string name="community_comment_count">%1$d 条回复</string>
+    <string name="community_comment_empty">暂无回复，来抢沙发吧</string>
+    <string name="community_episode_title">剧集讨论</string>
+    <string name="community_topic_group_title">小组话题</string>
+    <string name="community_topic_subject_title">条目讨论</string>
+    <string name="community_blog_related_subjects">关联条目</string>
+    <string name="community_group_topics">小组话题</string>
+    <string name="community_group_exit">退出小组</string>
+    <string name="community_group_description_empty">暂无小组简介</string>
+    <string name="community_group_topic_empty">暂无话题</string>
+    <string name="community_open_in_browser">在浏览器中打开</string>
+    <string name="community_delete_comment_title">删除回复</string>
+    <string name="community_delete_comment_message">确定要删除这条回复吗？</string>
 </resources>

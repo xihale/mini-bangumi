@@ -8,6 +8,7 @@ import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.data.model.request.list.mono.MonoBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
@@ -65,6 +66,10 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.Web::class, Screen.Web.serializer())
             subclass(Screen.Calendar::class, Screen.Calendar.serializer())
             subclass(Screen.DnsResolver::class, Screen.DnsResolver.serializer())
+            subclass(Screen.TopicDetail::class, Screen.TopicDetail.serializer())
+            subclass(Screen.EpisodeDetail::class, Screen.EpisodeDetail.serializer())
+            subclass(Screen.BlogDetail::class, Screen.BlogDetail.serializer())
+            subclass(Screen.GroupDetail::class, Screen.GroupDetail.serializer())
         }
     }
 }
@@ -197,4 +202,46 @@ sealed class Screen(
 
     @Serializable
     data class Calendar(val isToday: Boolean) : Screen(SCREEN_ROUTE_CALENDAR)
+
+    /**
+     * 小组或条目话题详情页路由键。
+     *
+     * @param topicId 话题 ID。
+     * @param type 话题类型，取值为 [TopicType.TYPE_GROUP] 或 [TopicType.TYPE_SUBJECT]。
+     */
+    @Serializable
+    data class TopicDetail(
+        val topicId: Long,
+        @field:TopicType val type: String,
+    ) : Screen(SCREEN_ROUTE_TOPIC_DETAIL)
+
+    /**
+     * 剧集讨论详情页路由键。
+     *
+     * @param episodeId 剧集 ID。
+     */
+    @Serializable
+    data class EpisodeDetail(
+        val episodeId: Long,
+    ) : Screen(SCREEN_ROUTE_EPISODE_DETAIL)
+
+    /**
+     * 日志详情页路由键。
+     *
+     * @param blogId 日志 ID。
+     */
+    @Serializable
+    data class BlogDetail(
+        val blogId: Long,
+    ) : Screen(SCREEN_ROUTE_BLOG_DETAIL)
+
+    /**
+     * 小组详情页路由键。
+     *
+     * @param groupName 小组唯一标识名称。
+     */
+    @Serializable
+    data class GroupDetail(
+        val groupName: String,
+    ) : Screen(SCREEN_ROUTE_GROUP_DETAIL)
 }
