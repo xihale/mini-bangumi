@@ -5,6 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.calendar"
+        withHostTest {}
     }
 
     sourceSets {

@@ -108,6 +108,18 @@ fun SubjectCardSkeletonItem(
     }
 }
 
+/**
+ * 网格视图中的条目卡片组件，采用无遮挡 3:4 封面与底部元信息行。
+ *
+ * @param display 条目及关联信息展示模型。
+ * @param modifier 外部修饰符。
+ * @param coverModifier 封面附加修饰符（如共享元素过渡）。
+ * @param maxLine 标题最大行数。
+ * @param style 标题文字样式。
+ * @param collectionType 可选收藏状态，非 [CollectionType.UNKNOWN] 时在底部元信息行渲染状态胶囊。
+ * @param onLongClick 可选长按回调，默认触发全局快捷收藏。
+ * @param onClick 点击卡片回调。
+ */
 @Composable
 fun SubjectCardItem(
     display: ComposeSubjectRelation,
@@ -115,6 +127,7 @@ fun SubjectCardItem(
     coverModifier: Modifier = Modifier,
     maxLine: Int = 2,
     style: TextStyle = MaterialTheme.typography.titleSmall,
+    @CollectionType collectionType: Int = CollectionType.UNKNOWN,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -156,6 +169,10 @@ fun SubjectCardItem(
             overflow = TextOverflow.Ellipsis,
         )
 
+        val hasCollectionBadge = collectionType != CollectionType.UNKNOWN
+        val hasRelationMeta = subject.relation.isNotBlank() ||
+            display.relation.displayRelation.isNotBlank() ||
+            display.relation.desc.isNotBlank()
         val typeLabel = stringResource(SubjectType.string(subject.type))
         val subtitleText = remember(
             typeLabel,
@@ -187,14 +204,24 @@ fun SubjectCardItem(
             if (scoreLabel != null) {
                 ZenScoreBadge(scoreText = scoreLabel)
             }
-            Text(
-                modifier = Modifier.weight(1f),
-                text = subtitleText,
-                style = MaterialTheme.typography.labelMedium.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (hasCollectionBadge) {
+                val buttonColors = collectionButtonColors(collectionType)
+                ZenStatusPill(
+                    text = CollectionType.string(subject.type, collectionType),
+                    containerColor = buttonColors.containerColor,
+                    contentColor = buttonColors.contentColor,
+                )
+            }
+            if (!hasCollectionBadge || hasRelationMeta) {
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = subtitleText,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.main.tab.home
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -18,10 +20,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -39,7 +45,13 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_title
+import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_only_collected
+import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_show_all
 import top.xihale.bangumi.mini.core_resource.resources.calendar_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_add
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_added
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_grid_view
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_line_style
 import top.xihale.bangumi.mini.core_resource.resources.subject_rate_count
@@ -47,15 +59,18 @@ import top.xihale.bangumi.mini.features.main.tab.home.business.CalendarEvent
 import top.xihale.bangumi.mini.features.main.tab.home.business.CalendarState
 import top.xihale.bangumi.mini.features.main.tab.home.business.CalendarViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.utils.currentWeekDay
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomeSection
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.button.collectionButtonColors
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -76,12 +91,14 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineSkeletonItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenPillHeight
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreBadge
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 private const val CONTENT_TYPE_SUBJECT_CARD = "SubjectCard"
@@ -139,6 +156,10 @@ private fun CalendarScreen(
                         BgmTopAppBar(
                             title = stringResource(Res.string.calendar_title),
                             actions = {
+                                CalendarCollectedFilterButton(
+                                    selected = uiState.data.onlyCollected,
+                                    onClick = { onActionEvent(CalendarEvent.Action.OnToggleOnlyCollected) },
+                                )
                                 IconButton(onClick = { onActionEvent(CalendarEvent.Action.OnChangeLayoutMode) }) {
                                     uiState.data.run {
                                         Icon(
@@ -239,7 +260,27 @@ private fun CalendarScreenPage(
     onUiEvent: (CalendarEvent.UI) -> Unit,
     onActionEvent: (CalendarEvent.Action) -> Unit,
 ) {
-    val distinctSections = remember(sections) { sections.distinctBy { it.subject.id } }
+    val visibleSections = remember(sections, state.onlyCollected, state.collectionStatusMap) {
+        state.visibleSections(sections)
+    }
+    if (state.onlyCollected && visibleSections.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = zenContentBottomPadding()),
+            contentAlignment = Alignment.Center,
+        ) {
+            ZenEmptyState(
+                title = stringResource(Res.string.calendar_filter_empty_title),
+                subtitle = stringResource(Res.string.calendar_filter_empty_subtitle),
+                icon = Res.drawable.ic_action_bookmark_add,
+                actionText = stringResource(Res.string.calendar_filter_show_all),
+                onAction = { onActionEvent(CalendarEvent.Action.OnResetCollectedFilter) },
+            )
+        }
+        return
+    }
     if (state.isGrid) {
         val gridCells = if (isExtraSmallScreen) GridCells.Fixed(3) else GridCells.Adaptive(100.dp)
         val lazyGridState = rememberScrollUpLazyGridState()
@@ -258,7 +299,7 @@ private fun CalendarScreenPage(
             ),
         ) {
             items(
-                items = distinctSections,
+                items = visibleSections,
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_SUBJECT_CARD },
             ) { item ->
@@ -276,6 +317,7 @@ private fun CalendarScreenPage(
                     ),
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     style = MaterialTheme.typography.bodyMedium,
+                    collectionType = state.collectionTypeOf(item.subject.id),
                     onClick = remember(item.subject.id, onUiEvent) {
                         {
                             SharedTransitionOrigins.selectSubject(item.subject.id)
@@ -300,12 +342,13 @@ private fun CalendarScreenPage(
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             items(
-                items = distinctSections,
+                items = visibleSections,
                 key = { it.subject.id },
                 contentType = { CONTENT_TYPE_SUBJECT_LINE },
             ) { item ->
                 CalendarSubjectListItem(
                     item = item,
+                    collectionType = state.collectionTypeOf(item.subject.id),
                     onClick = remember(item.subject.id, onUiEvent) {
                         {
                             SharedTransitionOrigins.selectSubject(item.subject.id)
@@ -319,18 +362,78 @@ private fun CalendarScreenPage(
 }
 
 /**
- * 每日放送列表模式的无边框编辑风卡片项，采用无遮挡 3:4 封面与内联评分/排名胶囊。
+ * 每日放送顶部栏“仅看收藏”筛选切换胶囊按钮。
+ *
+ * @param selected 当前是否开启“仅看收藏”筛选。
+ * @param onClick 点击切换回调。
+ */
+@Composable
+private fun CalendarCollectedFilterButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = ContentMarginHalf, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                imageVector = vectorResource(
+                    if (selected) Res.drawable.ic_action_bookmark_added else Res.drawable.ic_action_bookmark_add
+                ),
+                contentDescription = null,
+                tint = contentColor,
+            )
+            Text(
+                text = stringResource(Res.string.calendar_filter_only_collected),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * 每日放送列表模式的无边框编辑风卡片项，采用无遮挡 3:4 封面与内联收藏状态/评分/排名胶囊，支持长按快捷收藏。
  *
  * @param item 每日放送条目数据。
+ * @param collectionType 当前用户的收藏状态，非 [CollectionType.UNKNOWN] 时展示状态胶囊。
+ * @param onLongClick 可选长按回调，默认触发全局快捷收藏。
  * @param onClick 点击条目跳转详情回调。
  */
 @Composable
 private fun CalendarSubjectListItem(
     item: ComposeHomeSection,
+    @CollectionType collectionType: Int = CollectionType.UNKNOWN,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val subject = item.subject
     val subtitle = subject.info.ifBlank { subject.summary }
+    val quickCollect = LocalSubjectQuickCollect.current
+    val resolvedLongClick = onLongClick ?: remember(quickCollect, subject) {
+        if (subject.id > 0L) ({ quickCollect(subject) }) else null
+    }
+    val hasCollectionBadge = collectionType != CollectionType.UNKNOWN
 
     ZenEditorialCard(
         modifier = Modifier
@@ -339,10 +442,14 @@ private fun CalendarSubjectListItem(
                 key = SharedTransitionKeys.subjectCard(subject.id),
                 shape = MaterialTheme.shapes.large,
                 enabled = subject.id > 0L,
+            )
+            .clip(MaterialTheme.shapes.large)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = resolvedLongClick,
             ),
         shape = MaterialTheme.shapes.large,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        onClick = onClick,
     ) {
         Row(
             modifier = Modifier
@@ -386,11 +493,19 @@ private fun CalendarSubjectListItem(
                     )
                 }
 
-                if (subject.rating.score > 0 || subject.rating.rank > 0 || subject.rating.total > 0) {
+                if (hasCollectionBadge || subject.rating.score > 0 || subject.rating.rank > 0 || subject.rating.total > 0) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     ) {
+                        if (hasCollectionBadge) {
+                            val buttonColors = collectionButtonColors(collectionType)
+                            ZenStatusPill(
+                                text = CollectionType.string(subject.type, collectionType),
+                                containerColor = buttonColors.containerColor,
+                                contentColor = buttonColors.contentColor,
+                            )
+                        }
                         if (subject.rating.score > 0) {
                             ZenScoreBadge(
                                 scoreText = subject.rating.score.toFixed(1).toString(),

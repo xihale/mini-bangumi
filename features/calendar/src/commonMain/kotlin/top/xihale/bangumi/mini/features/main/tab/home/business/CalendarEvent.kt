@@ -17,5 +17,7 @@ sealed class CalendarEvent {
     sealed class Action : CalendarEvent() {
         data class OnRefresh(val loading: Boolean) : Action()
         data object OnChangeLayoutMode : Action()
+        data object OnToggleOnlyCollected : Action()
+        data object OnResetCollectedFilter : Action()
     }
 }

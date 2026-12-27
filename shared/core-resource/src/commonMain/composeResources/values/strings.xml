@@ -620,6 +620,10 @@
     <string name="calendar_today_title">今日放送</string>
     <string name="calendar_tomorrow_title">明日放送</string>
     <string name="calendar_update_every_day">每天更新，点击刷新</string>
+    <string name="calendar_filter_only_collected">仅看收藏</string>
+    <string name="calendar_filter_empty_title">当天没有已收藏的放送</string>
+    <string name="calendar_filter_empty_subtitle">关闭“仅看收藏”后可查看当天全部放送条目</string>
+    <string name="calendar_filter_show_all">查看全部</string>
 
     <!-- 排行榜页面 -->
     <string name="media_title">媒体排行</string>
