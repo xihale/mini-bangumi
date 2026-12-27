@@ -1,8 +1,16 @@
 package top.xihale.bangumi.mini.shared.data.model.response.bgm
 
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+private const val DEFAULT_LOAD_ALL_LIMIT = 100
+private const val DEFAULT_LOAD_ALL_MAX_CONCURRENCY = 3
 
 /**
  * [ComposePage]
@@ -35,28 +43,42 @@ fun <T, R> ComposePage<T>.transform(transform: (T) -> R): ComposePage<R> {
 }
 
 /**
- * 循环加载分页接口，直到返回全部数据
+ * 拉取分页接口的全部数据。
+ * 首屏请求完成后根据总数计算剩余页偏移量，并在受限并发下并行拉取剩余页，最终按页偏移顺序拼接返回。
  *
+ * @param limit 每次请求条数，默认 100，必须为正数
+ * @param maxConcurrency 剩余页最大并发请求数，默认 3，必须为正数
  * @param fetcher 分页数据获取函数，参数为 offset, limit
- * @param limit 每次请求条数，默认 50
+ * @return 按原始分页顺序合并后的全部数据
  */
-suspend inline fun <T> loadAllData(
-    limit: Int = 100,
-    crossinline fetcher: suspend (offset: Int, limit: Int) -> ComposePage<T>,
+suspend fun <T> loadAllData(
+    limit: Int = DEFAULT_LOAD_ALL_LIMIT,
+    maxConcurrency: Int = DEFAULT_LOAD_ALL_MAX_CONCURRENCY,
+    fetcher: suspend (offset: Int, limit: Int) -> ComposePage<T>,
 ): List<T> {
-    val result = mutableListOf<T>()
-    var offset = 0
+    require(limit > 0) { "limit must be positive, was $limit" }
+    require(maxConcurrency > 0) { "maxConcurrency must be positive, was $maxConcurrency" }
 
-    while (true) {
-        val page = fetcher(offset, limit)
-        result.addAll(page.result)
-
-        // 判断是否加载完
-        if (result.size >= page.total || page.result.isEmpty()) {
-            break
-        }
-        offset += limit
+    val firstPage = fetcher(0, limit)
+    if (firstPage.result.isEmpty() || firstPage.result.size >= firstPage.total || limit >= firstPage.total) {
+        return firstPage.result
     }
 
-    return result
+    val remainingOffsets = limit until firstPage.total step limit
+    val semaphore = Semaphore(maxConcurrency)
+    val remainingPages = coroutineScope {
+        remainingOffsets.map { offset ->
+            async {
+                semaphore.withPermit {
+                    fetcher(offset, limit).result
+                }
+            }
+        }.awaitAll()
+    }
+
+    val totalSize = firstPage.result.size + remainingPages.sumOf { it.size }
+    return buildList(totalSize) {
+        addAll(firstPage.result)
+        remainingPages.forEach { addAll(it) }
+    }
 }
