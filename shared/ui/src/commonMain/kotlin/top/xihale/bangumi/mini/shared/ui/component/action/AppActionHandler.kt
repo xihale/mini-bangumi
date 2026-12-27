@@ -11,7 +11,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.xihale.bangumi.mini.shared.core.types.BgmPathType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
-import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.toLongValue
 import top.xihale.bangumi.mini.shared.core.utils.toUrl
@@ -70,8 +69,16 @@ class AppActionHandler(val actionHandler: ActionHandler) {
     fun openBgmLink(titleLink: String, jumpWeb: Boolean = true): Boolean {
         debugLog { "Handle Url: $titleLink" }
 
-        val url = if (titleLink.startsWith("http", true)) titleLink.toUrl() else (WebConstant.URL_BASE_WEB + titleLink).toUrl()
-        val id = titleLink.substringAfterLast("/")
+        val trimmedLink = titleLink.trim()
+        val url = if (trimmedLink.startsWith("http", true)) {
+            trimmedLink.toUrl()
+        } else {
+            (WebConstant.URL_BASE_WEB + trimmedLink.trimStart('/')).toUrl()
+        }
+        val pathSegments = url.encodedPath
+            .split('/')
+            .filter { it.isNotBlank() }
+        val id = trimmedLink.substringAfterLast("/")
             .substringBefore("#")
             .substringBefore("?")
 
@@ -87,61 +94,87 @@ class AppActionHandler(val actionHandler: ActionHandler) {
         }
 
         when {
+            // 章节讨论
+            isEpisodePath(pathSegments) -> {
+                if (jumpWeb) {
+                    onNavScreen(Screen.Web(url.toString()))
+                    return true
+                }
+                return false
+            }
             // 话题
-            titleLink.contains(BgmPathType.TYPE_TOPIC) -> {
+            trimmedLink.contains(BgmPathType.TYPE_TOPIC) -> {
                 onNavScreen(Screen.Web(url.toString()))
                 return true
             }
             // 日志
-            titleLink.contains(BgmPathType.TYPE_BLOG) -> {
+            trimmedLink.contains(BgmPathType.TYPE_BLOG) -> {
                 onNavScreen(Screen.Web(url.toString()))
                 return true
             }
             // 标签
-            titleLink.contains(BgmPathType.TYPE_SEARCH_TAG) -> {
+            trimmedLink.contains(BgmPathType.TYPE_SEARCH_TAG) -> {
                 onNavScreen(Screen.TagDetail())
                 return true
             }
             // 虚拟角色
-            titleLink.contains(BgmPathType.TYPE_CHARACTER) -> {
+            trimmedLink.contains(BgmPathType.TYPE_CHARACTER) -> {
                 onNavScreen(Screen.MonoDetail(longId, MonoType.CHARACTER))
                 return true
             }
             // 现实人物
-            titleLink.contains(BgmPathType.TYPE_PERSON) -> {
+            trimmedLink.contains(BgmPathType.TYPE_PERSON) -> {
                 onNavScreen(Screen.MonoDetail(longId, MonoType.PERSON))
                 return true
             }
             // 用户
-            titleLink.contains(BgmPathType.TYPE_USER) -> {
+            trimmedLink.contains(BgmPathType.TYPE_USER) -> {
                 onNavScreen(Screen.UserDetail(id))
                 return true
             }
             // 条目
-            titleLink.contains(BgmPathType.TYPE_SUBJECT) -> {
+            trimmedLink.contains(BgmPathType.TYPE_SUBJECT) -> {
                 when {
                     // 章节详情
-                    titleLink.contains(TopicType.TYPE_EP) -> {
-                        onNavScreen(Screen.Web(url.toString()))
+                    pathSegments.contains(BgmPathType.TYPE_EP) -> {
+                        if (jumpWeb) {
+                            onNavScreen(Screen.Web(url.toString()))
+                            return true
+                        }
+                        return false
                     }
                     // 条目详情
-                    else -> onNavScreen(Screen.SubjectDetail(longId))
+                    else -> {
+                        onNavScreen(Screen.SubjectDetail(longId))
+                        return true
+                    }
                 }
-                return true
             }
             // 小组
-            titleLink.contains(BgmPathType.TYPE_GROUP) -> {
+            trimmedLink.contains(BgmPathType.TYPE_GROUP) -> {
                 onNavScreen(Screen.Web(url.toString()))
                 return true
             }
             // 目录
-            titleLink.contains(BgmPathType.TYPE_INDEX) -> {
+            trimmedLink.contains(BgmPathType.TYPE_INDEX) -> {
                 onNavScreen(Screen.IndexDetail(longId))
                 return true
             }
         }
 
         return false
+    }
+
+    /**
+     * 判断解析后的路径分段是否为有效的顶级剧集讨论路径（`/ep/<id>`）。
+     *
+     * @param pathSegments 规范化后的 URL 路径分段列表。
+     */
+    private fun isEpisodePath(pathSegments: List<String>): Boolean {
+        if (pathSegments.size < 2 || pathSegments.first() != BgmPathType.TYPE_EP) {
+            return false
+        }
+        return (pathSegments[1].toLongOrNull() ?: 0L) > 0L
     }
 
     internal fun registerScreenRouter(currentOnNavScreen: (Screen) -> Unit) {

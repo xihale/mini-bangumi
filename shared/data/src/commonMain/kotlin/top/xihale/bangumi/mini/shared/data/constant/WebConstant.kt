@@ -1,5 +1,7 @@
 package top.xihale.bangumi.mini.shared.data.constant
 
+import top.xihale.bangumi.mini.shared.core.types.BgmPathType
+
 /**
  * [WebConstant]
  *
@@ -38,3 +40,19 @@ object WebConstant {
 fun subjectImage(id: Long, type: String = "large") = "https://api.bgm.tv/v0/subjects/$id/image?type=$type"
 fun userImage(username: String, type: String = "large") = "https://api.bgm.tv/v0/users/$username/avatar?type=$type"
 fun blogCover(id: Long) = WebConstant.URL_BGM_PROXY + "p1/blogs/$id/cover"
+
+/**
+ * 构建剧集讨论页的网页链接，自动规范化站点末尾斜杠并在站点为空时回退至默认域名。
+ *
+ * @param episodeId 剧集 ID。
+ * @param bgmHost 用户配置的 Bangumi 站点地址。
+ */
+fun episodeWebUrl(
+    episodeId: Long,
+    bgmHost: String = WebConstant.URL_BASE_WEB,
+): String {
+    val normalizedHost = bgmHost.trim()
+        .trimEnd('/')
+        .ifBlank { WebConstant.URL_BASE_WEB.trimEnd('/') }
+    return "$normalizedHost/${BgmPathType.TYPE_EP}/$episodeId"
+}

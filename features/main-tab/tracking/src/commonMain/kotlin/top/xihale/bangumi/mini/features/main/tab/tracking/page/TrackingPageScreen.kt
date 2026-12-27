@@ -40,6 +40,8 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
+import top.xihale.bangumi.mini.shared.data.constant.episodeWebUrl
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -81,6 +83,15 @@ fun TrackingPageScreen(
     onActionEvent: (TrackingEvent.Action) -> Unit,
     onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
+    val bgmHost = currentSettings().network.bgmHost
+    val onClickEpisode = remember(bgmHost, onUiEvent) {
+        { episode: ComposeEpisode ->
+            if (episode.id > 0L) {
+                onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.Web(episodeWebUrl(episode.id, bgmHost))))
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
@@ -150,7 +161,7 @@ fun TrackingPageScreen(
                 subjectType = subjectType,
                 onClickSubject = onClickSubject,
                 onLongClickSubject = onLongClickSubjectItem,
-                onClickEpisode = {},
+                onClickEpisode = onClickEpisode,
                 onScheduleEpisodeProgress = onScheduleEpisodeProgress,
                 onScheduleSubjectProgress = onScheduleSubjectProgress,
                 onUpdateEpisode = onUpdateEpisode,

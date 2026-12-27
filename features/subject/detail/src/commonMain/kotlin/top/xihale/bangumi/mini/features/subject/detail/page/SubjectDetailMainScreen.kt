@@ -74,7 +74,9 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
+import top.xihale.bangumi.mini.shared.data.constant.episodeWebUrl
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
@@ -324,6 +326,7 @@ private fun SubjectDetailEpisode(
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
+    val bgmHost = currentSettings().network.bgmHost
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
@@ -335,7 +338,15 @@ private fun SubjectDetailEpisode(
             onEpisodeChange = { eps, type ->
                 onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
             },
-            onClickEpisode = { }
+            onClickEpisode = { episode ->
+                if (episode.id > 0L) {
+                    onUiEvent(
+                        SubjectDetailEvent.UI.OnNavScreen(
+                            Screen.Web(episodeWebUrl(episode.id, bgmHost))
+                        )
+                    )
+                }
+            },
         )
     }
 }

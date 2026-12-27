@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.data.constant.episodeWebUrl
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -73,6 +75,7 @@ fun SubjectDetailEpisodeScreen(
     }
 
     val listState = rememberScrollUpLazyListState()
+    val bgmHost = currentSettings().network.bgmHost
     val totalCount = items.size
     val showSlider = totalCount > 40
 
@@ -134,7 +137,15 @@ fun SubjectDetailEpisodeScreen(
                                         onEpisodeChange = { eps, type ->
                                             onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
                                         },
-                                        onClickEpisode = { },
+                                        onClickEpisode = {
+                                            if (episode.id > 0L) {
+                                                onUiEvent(
+                                                    SubjectDetailEvent.UI.OnNavScreen(
+                                                        Screen.Web(episodeWebUrl(episode.id, bgmHost))
+                                                    )
+                                                )
+                                            }
+                                        },
                                     )
                                 }
                             }
