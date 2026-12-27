@@ -9,7 +9,7 @@ import io.ktor.http.Url
  * 主业务 API 使用的持久化 CookieStorage。
  */
 class ApiCookiesStorage : BaseCookiesStorage() {
-    private val queries = System.database.appCookieQueries
+    private val queries by lazy { System.database.appCookieQueries }
 
     override fun normalizeCookie(requestUrl: Url, cookie: Cookie): Cookie =
         cookie.copy(path = cookie.path ?: "/").fillDefaults(requestUrl)

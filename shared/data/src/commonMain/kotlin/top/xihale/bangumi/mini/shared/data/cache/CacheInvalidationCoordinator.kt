@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
  * @param ioDispatcher 后台维护与事件监听调度器，默认取 [Dispatchers.IO]。
  * @param scope 监听事件流的协程作用域，默认使用独立 [SupervisorJob] + [ioDispatcher]。
  * @param nowMillis 当前时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param onMyCollectionMutated 本地收藏发生变更时的回调，用于立即重置已登录用户收藏快照新鲜度。
+ * @param onUserScopeCleared 清理用户作用域时的回调，用于同步清理内存中的用户收藏快照缓存。
  */
 class CacheInvalidationCoordinator(
     private val multiLevelCache: MultiLevelCache,
@@ -41,6 +43,8 @@ class CacheInvalidationCoordinator(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val onMyCollectionMutated: suspend () -> Unit = {},
+    private val onUserScopeCleared: suspend () -> Unit = {},
 ) {
     private val started = atomic(false)
 
@@ -84,12 +88,29 @@ class CacheInvalidationCoordinator(
     suspend fun clearUserScope() = withContext(ioDispatcher) {
         personalStateStore.clear()
         ListRefreshDebouncer.shared.clear()
+        runCatching { onUserScopeCleared() }
+            .onFailure { debugLog { it } }
         runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
             .onFailure { debugLog { it } }
         Unit
     }
 
     private suspend fun handleEvent(event: AppEvent) {
+        when (event) {
+            is AppEvent.SubjectUpdated -> {
+                if (event.isMutation) {
+                    runCatching { onMyCollectionMutated() }
+                        .onFailure { debugLog { it } }
+                }
+            }
+
+            is AppEvent.UpdateTrackingSuccess -> {
+                runCatching { onMyCollectionMutated() }
+                    .onFailure { debugLog { it } }
+            }
+
+            else -> Unit
+        }
         ResourcePriorityCoordinator.awaitCriticalIdle(MAINTENANCE_CRITICAL_WAIT_TIMEOUT_MS)
         when (event) {
             is AppEvent.SubjectUpdated -> {

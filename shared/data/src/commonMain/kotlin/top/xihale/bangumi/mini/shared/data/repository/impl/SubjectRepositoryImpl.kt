@@ -26,6 +26,7 @@ import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.CacheResult
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.cache.getJson
@@ -90,6 +91,22 @@ class SubjectRepositoryImpl(
     private val databaseRepository: DatabaseRepository,
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,
+    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val collectionPageFetcher: (suspend (
+        isMyCollection: Boolean,
+        username: String,
+        subjectType: Int,
+        collectionType: Int,
+        since: Long?,
+        offset: Int,
+        limit: Int,
+    ) -> Result<ComposePage<ComposeSubject>>)? = null,
+    private val snapshotMerger: (
+        existing: ComposeCollectionSnapshot,
+        delta: List<ComposeSubject>,
+        syncedAtMs: Long,
+        serverTotal: Int?,
+    ) -> ComposeCollectionSnapshot = CollectionFilterEngine::mergeSnapshot,
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
@@ -97,6 +114,8 @@ class SubjectRepositoryImpl(
     private val paradeMissingUntil = mutableMapOf<Long, Long>()
     private val collectionSnapshotMutex = Mutex()
     private val collectionSnapshotCache = mutableMapOf<CollectionSnapshotCacheKey, ComposeCollectionSnapshot>()
+    private val collectionSnapshotFreshness = mutableMapOf<CollectionSnapshotCacheKey, SnapshotFreshness>()
+    private var myCollectionFreshnessEpoch: Long = 0L
 
     private fun createMyCollectionCacheAdapter(
         param: ListSubjectParam,
@@ -580,14 +599,20 @@ class SubjectRepositoryImpl(
         return singleFlight.execute(
             "collection_snapshot:${snapshotKey.storageKey}:$forceRefresh"
         ) {
-            val existing = if (forceRefresh) null else readCollectionSnapshot(snapshotKey, isMyCollection)
+            val existingResult = if (forceRefresh) null else readCollectionSnapshot(snapshotKey, isMyCollection)
+            val existing = existingResult?.data
             if (existing != null && !existing.isPartial) {
                 if (!isMyCollection) {
                     return@execute Result.success(existing)
                 }
+                val now = nowMillis()
+                if (isMyCollectionSnapshotFresh(snapshotKey, existingResult, now)) {
+                    return@execute Result.success(existing)
+                }
                 val since = CollectionFilterEngine.toSinceUnixSeconds(existing.lastSyncedAtMs)
                 if (since != null) {
-                    val syncedAtMs = System.currentTimeMillis()
+                    val syncEpoch = captureMyCollectionFreshnessEpoch()
+                    val syncedAtMs = nowMillis()
                     val deltaResult = fetchAllCollectionPages(
                         isMyCollection = true,
                         username = username,
@@ -599,19 +624,24 @@ class SubjectRepositoryImpl(
                         // 离线或增量接口失败时优雅降级返回本地已持久化快照
                         return@execute Result.success(existing)
                     }
-                    val merged = CollectionFilterEngine.mergeSnapshot(
-                        existing = existing,
-                        delta = delta.items,
-                        syncedAtMs = syncedAtMs,
-                        serverTotal = null,
+                    if (delta.items.isEmpty()) {
+                        markMyCollectionSnapshotVerified(snapshotKey, syncedAtMs, syncEpoch)
+                        return@execute Result.success(existing)
+                    }
+                    val merged = snapshotMerger(
+                        existing,
+                        delta.items,
+                        syncedAtMs,
+                        null,
                     )
-                    writeCollectionSnapshot(snapshotKey, merged, isMyCollection)
+                    writeCollectionSnapshot(snapshotKey, merged, isMyCollection, syncedAtMs, syncEpoch)
                     return@execute Result.success(merged)
                 }
             }
 
             // 首次同步或强制全量刷新
-            val syncedAtMs = System.currentTimeMillis()
+            val syncEpoch = captureMyCollectionFreshnessEpoch()
+            val syncedAtMs = nowMillis()
             val fullResult = fetchAllCollectionPages(
                 isMyCollection = isMyCollection,
                 username = username,
@@ -636,7 +666,7 @@ class SubjectRepositoryImpl(
                 isPartial = fetched.isPartial,
             )
             if (!snapshot.isPartial || forceRefresh || existing == null) {
-                writeCollectionSnapshot(snapshotKey, snapshot, isMyCollection)
+                writeCollectionSnapshot(snapshotKey, snapshot, isMyCollection, syncedAtMs, syncEpoch)
             }
             Result.success(snapshot)
         }
@@ -650,6 +680,7 @@ class SubjectRepositoryImpl(
         if (subjectType == SubjectType.UNKNOWN && collectionType == CollectionType.UNKNOWN) {
             collectionSnapshotMutex.withLock {
                 collectionSnapshotCache.keys.removeAll { it.username == username }
+                collectionSnapshotFreshness.keys.removeAll { it.username == username }
             }
             multiLevelCache.invalidateTag(collectionSnapshotTag(username))
             return
@@ -660,12 +691,39 @@ class SubjectRepositoryImpl(
                     (subjectType == SubjectType.UNKNOWN || key.subjectType == subjectType) &&
                     (collectionType == CollectionType.UNKNOWN || key.collectionType == collectionType)
             }.also { keys ->
-                keys.forEach { collectionSnapshotCache.remove(it) }
+                keys.forEach {
+                    collectionSnapshotCache.remove(it)
+                    collectionSnapshotFreshness.remove(it)
+                }
             }
         }
         matchingKeys.forEach { multiLevelCache.remove(collectionSnapshotCacheKey(it)) }
         val exactKey = CollectionSnapshotCacheKey(username, subjectType, collectionType)
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotFreshness.remove(exactKey)
+        }
         multiLevelCache.remove(collectionSnapshotCacheKey(exactKey))
+    }
+
+    /**
+     * 标记当前登录用户的所有收藏快照进入陈旧状态，使下次读取绕过 5 分钟新鲜窗口并触发增量同步。
+     */
+    internal suspend fun markMyCollectionSnapshotsStale() {
+        collectionSnapshotMutex.withLock {
+            myCollectionFreshnessEpoch += 1L
+            collectionSnapshotFreshness.clear()
+        }
+    }
+
+    /**
+     * 清理内存中的收藏快照与新鲜度状态，用于退出登录或切换账号时的用户作用域清理。
+     */
+    internal suspend fun clearUserCollectionSnapshotCache() {
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotCache.clear()
+            collectionSnapshotFreshness.clear()
+            myCollectionFreshnessEpoch += 1L
+        }
     }
 
     override suspend fun removeItemFromCollectionSnapshots(
@@ -838,6 +896,17 @@ class SubjectRepositoryImpl(
         offset: Int,
         limit: Int,
     ): Result<ComposePage<ComposeSubject>> {
+        collectionPageFetcher?.let { fetcher ->
+            return fetcher(
+                isMyCollection,
+                username,
+                subjectType,
+                collectionType,
+                since,
+                offset,
+                limit,
+            )
+        }
         val querySubjectType = subjectType.takeIf { it != SubjectType.UNKNOWN }
         val queryCollectionType = collectionType.takeIf { it != CollectionType.UNKNOWN }
         return if (isMyCollection) {
@@ -866,16 +935,20 @@ class SubjectRepositoryImpl(
     private suspend fun readCollectionSnapshot(
         key: CollectionSnapshotCacheKey,
         isMyCollection: Boolean,
-    ): ComposeCollectionSnapshot? {
-        collectionSnapshotMutex.withLock {
-            collectionSnapshotCache[key]?.let { return it }
-        }
+    ): CacheResult<ComposeCollectionSnapshot>? {
         val persisted = multiLevelCache.getJson<ComposeCollectionSnapshot>(
             key = collectionSnapshotCacheKey(key),
             options = collectionSnapshotCacheOptions(key.username, isMyCollection),
-        )?.data ?: return null
+        )
+        if (persisted == null) {
+            collectionSnapshotMutex.withLock {
+                collectionSnapshotCache.remove(key)
+                collectionSnapshotFreshness.remove(key)
+            }
+            return null
+        }
         collectionSnapshotMutex.withLock {
-            collectionSnapshotCache[key] = persisted
+            collectionSnapshotCache[key] = persisted.data
         }
         return persisted
     }
@@ -884,9 +957,17 @@ class SubjectRepositoryImpl(
         key: CollectionSnapshotCacheKey,
         snapshot: ComposeCollectionSnapshot,
         isMyCollection: Boolean,
+        verifiedAtMs: Long,
+        freshnessEpoch: Long,
     ) {
         collectionSnapshotMutex.withLock {
             collectionSnapshotCache[key] = snapshot
+            if (isMyCollection && !snapshot.isPartial) {
+                collectionSnapshotFreshness[key] = SnapshotFreshness(
+                    verifiedAtMs = verifiedAtMs,
+                    epoch = freshnessEpoch,
+                )
+            }
         }
         multiLevelCache.putJson(
             key = collectionSnapshotCacheKey(key),
@@ -894,6 +975,40 @@ class SubjectRepositoryImpl(
             options = collectionSnapshotCacheOptions(key.username, isMyCollection),
         )
     }
+
+    private suspend fun captureMyCollectionFreshnessEpoch(): Long =
+        collectionSnapshotMutex.withLock { myCollectionFreshnessEpoch }
+
+    private suspend fun markMyCollectionSnapshotVerified(
+        key: CollectionSnapshotCacheKey,
+        verifiedAtMs: Long,
+        freshnessEpoch: Long,
+    ) {
+        collectionSnapshotMutex.withLock {
+            collectionSnapshotFreshness[key] = SnapshotFreshness(
+                verifiedAtMs = verifiedAtMs,
+                epoch = freshnessEpoch,
+            )
+        }
+    }
+
+    private suspend fun isMyCollectionSnapshotFresh(
+        key: CollectionSnapshotCacheKey,
+        cached: CacheResult<ComposeCollectionSnapshot>,
+        now: Long,
+    ): Boolean = collectionSnapshotMutex.withLock {
+        val freshness = collectionSnapshotFreshness[key]
+        if (freshness != null) {
+            return@withLock freshness.epoch == myCollectionFreshnessEpoch &&
+                isWithinFreshnessWindow(freshness.verifiedAtMs, now)
+        }
+        myCollectionFreshnessEpoch == 0L &&
+            !cached.isStale &&
+            isWithinFreshnessWindow(cached.data.lastSyncedAtMs, now)
+    }
+
+    private fun isWithinFreshnessWindow(verifiedAtMs: Long, now: Long): Boolean =
+        verifiedAtMs > 0L && now >= verifiedAtMs && (now - verifiedAtMs) < COLLECTION_SNAPSHOT_STALE_TTL_MS
 
     private fun isCurrentUser(username: String): Boolean =
         userManager.isLogin && username.isNotBlank() && userManager.userInfo.username == username
@@ -955,6 +1070,11 @@ class SubjectRepositoryImpl(
     ) {
         val storageKey: String get() = "$username:$subjectType:$collectionType"
     }
+
+    private data class SnapshotFreshness(
+        val verifiedAtMs: Long,
+        val epoch: Long,
+    )
 
     private data class FetchedCollectionResult(
         val items: List<ComposeSubject>,

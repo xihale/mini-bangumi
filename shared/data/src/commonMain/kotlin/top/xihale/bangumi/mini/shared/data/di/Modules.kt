@@ -107,6 +107,12 @@ private val cacheModules = module {
             diskCacheStore = get(),
             personalStateStore = get(),
             databaseRepository = get(),
+            onMyCollectionMutated = {
+                (get<SubjectRepository>() as? SubjectRepositoryImpl)?.markMyCollectionSnapshotsStale()
+            },
+            onUserScopeCleared = {
+                (get<SubjectRepository>() as? SubjectRepositoryImpl)?.clearUserCollectionSnapshotCache()
+            },
         )
     }
 }
