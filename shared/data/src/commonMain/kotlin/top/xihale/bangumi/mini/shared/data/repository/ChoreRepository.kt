@@ -11,6 +11,20 @@ interface ChoreRepository {
     suspend fun fetchDns(hostname: String): Result<Pair<String, List<String>>>
 
     /**
+     * 使用免鉴权 HTTP 客户端探测目标域名连通性。
+     *
+     * 只要收到任意 HTTP 响应（包括 2xx、3xx、4xx 等状态码）即视为域名可达；
+     * 仅在 DNS、连接、TLS 或超时失败时返回 `false`。
+     *
+     * @param hostUrl 待探测的目标地址（如 `https://bgm.tv/`）。
+     * @param timeoutMillis 单次探测的超时时间（毫秒）。
+     */
+    suspend fun checkHostReachable(
+        hostUrl: String,
+        timeoutMillis: Long = DEFAULT_HOST_PROBE_TIMEOUT_MILLIS,
+    ): Boolean
+
+    /**
      * 拉取并校验 Cloudflare 官方候选优选 IP 列表，随后复用 TLS 分片探测并按耗时升序返回。
      *
      * @param extraCandidates 额外合并探测的候选 IPv4（如当前已配置的 IP 或 DoH 解析结果）。
@@ -37,4 +51,8 @@ interface ChoreRepository {
      * @param channel 更新渠道
      */
     suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease>
+
+    companion object {
+        const val DEFAULT_HOST_PROBE_TIMEOUT_MILLIS = 4_000L
+    }
 }

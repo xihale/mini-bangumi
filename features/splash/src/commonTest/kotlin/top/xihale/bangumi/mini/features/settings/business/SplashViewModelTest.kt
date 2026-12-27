@@ -1,0 +1,318 @@
+package top.xihale.bangumi.mini.features.settings.business
+
+import androidx.datastore.preferences.core.Preferences
+import io.github.vinceglb.filekit.PlatformFile
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.KSerializer
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.ReportReason
+import top.xihale.bangumi.mini.shared.core.types.ReportType
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
+import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
+import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
+import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
+import top.xihale.bangumi.mini.shared.data.cache.CacheResult
+import top.xihale.bangumi.mini.shared.data.cache.CacheStats
+import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
+import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
+import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUploadImage
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessageDetail
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDisplay
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserEdit
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserServicesEdit
+import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
+import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeBangumiStatus
+import top.xihale.bangumi.mini.shared.data.repository.CacheRepository
+import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
+import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
+import top.xihale.bangumi.mini.shared.data.repository.UserRepository
+import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
+import top.xihale.bangumi.mini.shared.libnative.CloudflareProbeResult
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * [SplashViewModel.checkTargetScreen] 启动连通性探测与路由决策单元测试。
+ */
+class SplashViewModelTest {
+
+    @Test
+    fun unauthenticatedUserOnReachableHostRoutesToMain() = runBlocking {
+        val choreRepository = FakeChoreRepository(reachable = true)
+        val userManager = createUserManager(
+            customResolve = true,
+            lastCheckTime = 0L,
+            bgmHost = "https://bgm.tv/",
+        )
+        try {
+            val viewModel = SplashViewModel(
+                userManager = userManager,
+                choreRepository = choreRepository,
+            )
+
+            val target = viewModel.checkTargetScreen()
+
+            assertEquals(Screen.Main, target)
+            assertEquals(listOf("https://bgm.tv/"), choreRepository.probedHosts)
+            assertTrue(userManager.lastBgmHostCheckTime > 0L)
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun unreachableHostWithCustomResolveEnabledRoutesToDnsResolver() = runBlocking {
+        val choreRepository = FakeChoreRepository(reachable = false)
+        val userManager = createUserManager(
+            customResolve = true,
+            lastCheckTime = 0L,
+            bgmHost = "https://bgm.tv/",
+        )
+        try {
+            val viewModel = SplashViewModel(
+                userManager = userManager,
+                choreRepository = choreRepository,
+            )
+
+            val target = viewModel.checkTargetScreen()
+
+            assertEquals(Screen.DnsResolver, target)
+            assertEquals(listOf("https://bgm.tv/"), choreRepository.probedHosts)
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun skipsProbeAndRoutesToMainWhenCustomResolveDisabled() = runBlocking {
+        val choreRepository = FakeChoreRepository(reachable = false)
+        val userManager = createUserManager(
+            customResolve = false,
+            lastCheckTime = 0L,
+        )
+        try {
+            val viewModel = SplashViewModel(
+                userManager = userManager,
+                choreRepository = choreRepository,
+            )
+
+            val target = viewModel.checkTargetScreen()
+
+            assertEquals(Screen.Main, target)
+            assertTrue(choreRepository.probedHosts.isEmpty())
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun skipsProbeAndRoutesToMainWithin12HourInterval() = runBlocking {
+        val choreRepository = FakeChoreRepository(reachable = false)
+        val recentCheckTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val userManager = createUserManager(
+            customResolve = true,
+            lastCheckTime = recentCheckTime,
+        )
+        try {
+            val viewModel = SplashViewModel(
+                userManager = userManager,
+                choreRepository = choreRepository,
+            )
+
+            val target = viewModel.checkTargetScreen()
+
+            assertEquals(Screen.Main, target)
+            assertTrue(choreRepository.probedHosts.isEmpty())
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    private fun createUserManager(
+        customResolve: Boolean,
+        lastCheckTime: Long,
+        bgmHost: String = "https://bgm.tv/",
+    ): UserManager {
+        val preferenceStore = PreferenceStore(
+            cacheRepository = InMemoryCacheRepository(),
+            databaseRepository = InMemoryDatabaseRepository(),
+        ).apply {
+            settings = ComposeSetting.Default.copy(
+                network = ComposeSetting.NetworkConfig.Default.copy(
+                    bgmHost = bgmHost,
+                    customResolve = customResolve,
+                ),
+            )
+        }
+        return UserManager(
+            userRepository = NoopUserRepository(),
+            preferenceStore = preferenceStore,
+            cookieStorage = NoopCookiesStorage(),
+            multiLevelCache = NoopMultiLevelCache(),
+            personalStateStore = PersonalStateStore(),
+        ).apply {
+            lastBgmHostCheckTime = lastCheckTime
+        }
+    }
+
+    private class FakeChoreRepository(
+        private val reachable: Boolean,
+    ) : ChoreRepository {
+        val probedHosts = mutableListOf<String>()
+
+        override suspend fun checkHostReachable(hostUrl: String, timeoutMillis: Long): Boolean {
+            probedHosts += hostUrl
+            return reachable
+        }
+
+        override suspend fun fetchDns(hostname: String): Result<Pair<String, List<String>>> = error("Unused")
+        override suspend fun optimizeCloudflareIps(extraCandidates: List<String>): Result<List<CloudflareProbeResult>> = error("Unused")
+        override suspend fun fetchPictureFileByUrl(url: String): Result<PlatformFile> = error("Unused")
+        override suspend fun compressImageAndUpload(file: PlatformFile): Result<ComposeUploadImage> = error("Unused")
+        override suspend fun compressImage(file: PlatformFile): Result<PlatformFile> = error("Unused")
+        override suspend fun uploadImage(file: PlatformFile): Result<ComposeUploadImage> = error("Unused")
+        override suspend fun translate(text: String, isHtml: Boolean): Result<String> = error("Unused")
+        override suspend fun fetchBangumiStatus(): Result<ComposeBangumiStatus> = error("Unused")
+        override suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease> = error("Unused")
+    }
+
+    private class InMemoryCacheRepository : CacheRepository {
+        private val store = mutableMapOf<Preferences.Key<*>, Any>()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : Any> readSync(key: Preferences.Key<T>): T? = store[key] as? T
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : Any> readSync(key: Preferences.Key<T>, default: T): T =
+            (store[key] as? T) ?: default
+
+        override suspend fun <T : Any> read(key: Preferences.Key<T>): T? = readSync(key)
+
+        override suspend fun <T : Any> write(key: Preferences.Key<T>, value: T): Result<Unit> {
+            store[key] = value
+            return Result.success(Unit)
+        }
+
+        override fun <T : Any> writeAsync(key: Preferences.Key<T>, value: T) {
+            store[key] = value
+        }
+    }
+
+    private class InMemoryDatabaseRepository : DatabaseRepository {
+        override fun fetchCurrentUser(): ComposeUser = ComposeUser.Empty
+        override fun sendSaveUser(composeUser: ComposeUser) = Unit
+        override fun getString(key: String, default: String): String = default
+        override fun getBoolean(key: String, default: Boolean): Boolean = default
+        override fun getLong(key: String, default: Long): Long = default
+        override fun getShort(key: String, default: Short): Short = default
+        override fun getInt(key: String, default: Int): Int = default
+        override fun getFloat(key: String, default: Float): Float = default
+        override fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
+        override fun put(key: String, value: String) = Unit
+        override fun put(key: String, value: Boolean) = Unit
+        override fun put(key: String, value: Long) = Unit
+        override fun put(key: String, value: Short) = Unit
+        override fun put(key: String, value: Int) = Unit
+        override fun put(key: String, value: Float) = Unit
+        override fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
+        override fun clearSubjectPreviewMappings() = Unit
+        override fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
+    }
+
+    private class NoopCookiesStorage : BaseCookiesStorage() {
+        override fun storedCookieJsons(): List<String?> = emptyList()
+        override fun inTransaction(block: () -> Unit) = block()
+        override fun deleteCookie(name: String, domain: String, path: String?) = Unit
+        override fun insertCookie(name: String, domain: String, path: String?, expires: Long?, cookieJson: String) = Unit
+        override fun deleteExpiredCookies(timestamp: Long) = Unit
+        override fun clearCookies() = Unit
+    }
+
+    private class NoopMultiLevelCache : MultiLevelCache {
+        override suspend fun <T : Any> get(key: String, options: CacheOptions, deserializer: (ByteArray) -> T): CacheResult<T>? = null
+        override suspend fun <T : Any> put(key: String, value: T, options: CacheOptions, serializer: (T) -> ByteArray) = Unit
+        override suspend fun <T : Any> getOrFetch(
+            key: String,
+            options: CacheOptions,
+            serializer: (T) -> ByteArray,
+            deserializer: (ByteArray) -> T,
+            fetcher: suspend () -> T,
+        ): CacheResult<T> = error("Unused")
+        override suspend fun remove(key: String) = Unit
+        override suspend fun invalidatePrefix(prefix: String) = Unit
+        override suspend fun invalidateNamespace(@CacheNamespace namespace: String) = Unit
+        override suspend fun invalidateScope(@CacheScope scope: Int) = Unit
+        override suspend fun invalidateTag(tag: String) = Unit
+        override suspend fun pruneExpired(): Int = 0
+        override suspend fun clearAll(): Long = 0L
+        override suspend fun stats(): CacheStats = CacheStats()
+        override suspend fun diskSizeBytes(): Long = 0L
+    }
+
+    private class NoopUserRepository : UserRepository {
+        override fun fetchUserPmConversationPager(): MemoryPagingController<ComposePmConversation, Long> = error("Unused")
+        override fun fetchUserPager(param: ListUserParam): MemoryPagingController<ComposeUserDisplay, String> = error("Unused")
+        override suspend fun fetchUserHomeInfo(): Result<ComposeHome> = error("Unused")
+        override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
+        override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = error("Unused")
+        override suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>> = error("Unused")
+        override suspend fun fetchUserListByPage(param: ListUserParam, offset: Int, limit: Int): ComposePage<ComposeUserDisplay> = error("Unused")
+        override suspend fun fetchUserProfile(): Result<ComposeUser> = error("Unused")
+        override suspend fun fetchUserEditInfo(): Result<ResultZip2<ComposeUserEdit, ComposeUserServicesEdit>> = error("Unused")
+        override suspend fun fetchUserPrivacy(): Result<ComposeUserPrivacy> = error("Unused")
+        override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = error("Unused")
+        override suspend fun fetchUserNotify(unread: Boolean?): Result<List<ComposeNotice>> = error("Unused")
+        override suspend fun fetchUserPmConversation(page: Int): Result<List<ComposePmConversation>> = error("Unused")
+        override suspend fun fetchUserPmMessage(id: Long, thread: Long): Result<ComposePmMessageDetail> = error("Unused")
+        override suspend fun fetchUserCollectionSubject(
+            username: String,
+            @SubjectType subjectType: Int,
+            @CollectionType type: Int,
+            offset: Int,
+            limit: Int,
+        ): Result<List<ComposeSubjectRelation>> = error("Unused")
+        override suspend fun submitLogin(param: NextWebLoginParam): Result<ComposeUser> = error("Unused")
+        override suspend fun submitUserPrivacy(privacy: UpdatePrivacyParam): Result<ComposeUserPrivacy> = error("Unused")
+        override suspend fun submitRequestToken(formHash: String): Result<ComposeAuthToken> = error("Unused")
+        override suspend fun submitUserInfoUpdate(
+            avatarBytes: ByteArray,
+            items: Map<String, String>,
+            networkItems: SerializeMap<String, String>,
+        ): Result<Unit> = error("Unused")
+        override suspend fun submitMarkNotificationRead(notificationId: Long): Result<Unit> = error("Unused")
+        override suspend fun submitMarkAllNotificationRead(): Result<Unit> = error("Unused")
+        override suspend fun submitSendMessage(text: String, topic: String?, inputs: Map<String, String>): Result<Unit> = error("Unused")
+        override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> = error("Unused")
+        override suspend fun submitReport(
+            id: Long,
+            @ReportType type: Int,
+            @ReportReason reason: Int,
+            comment: String,
+        ): Result<ComposeReportResult> = error("Unused")
+    }
+}

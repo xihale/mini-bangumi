@@ -400,9 +400,11 @@ fun StateErrorLayout(
         Spacer(modifier = Modifier.weight(clampedBias))
 
         if (throwable is ApiHttpException && throwable.code == 401) {
-            BgmRequireLoginLayout(modifier = Modifier.fillMaxSize()) {
-                onRefresh(true)
-            }
+            BgmRequireLoginLayout(
+                modifier = Modifier.fillMaxSize(),
+                authExpired = true,
+                onRefresh = { onRefresh(true) },
+            )
         } else {
             ZenErrorState(
                 message = message.ifBlank { throwable.errMsg },
