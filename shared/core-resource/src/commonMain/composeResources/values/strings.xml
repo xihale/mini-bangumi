@@ -1025,6 +1025,9 @@
     <string name="index_dialog_comment_hint">写点推荐理由或备注…</string>
     <string name="index_dialog_login_required">请先登录后再管理目录</string>
     <string name="index_comment_add">发表留言</string>
+    <string name="subject_rating_clear">清除评分</string>
+    <string name="subject_tag_count">%1$d/%2$d</string>
+    <string name="subject_tag_limit_reached">已达上限 %1$d/%2$d</string>
     <string name="subject_tag_loading">正在加载标签…</string>
     <string name="subject_tag_empty">暂无标签</string>
 

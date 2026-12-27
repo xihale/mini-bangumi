@@ -1,9 +1,12 @@
 package top.xihale.bangumi.mini.shared.data
 
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.PrivacyAudience
+import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
 import top.xihale.bangumi.mini.shared.core.types.WikiSubjectRevisionKey
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.api.client.createApiKtorfit
+import top.xihale.bangumi.mini.shared.data.api.next.createCollectionApi
 import top.xihale.bangumi.mini.shared.data.api.next.createSearchApi
 import top.xihale.bangumi.mini.shared.data.api.next.createGroupApi
 import top.xihale.bangumi.mini.shared.data.api.next.createSubjectApi
@@ -11,6 +14,7 @@ import top.xihale.bangumi.mini.shared.data.api.next.createRelationshipApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.createUserApi
 import top.xihale.bangumi.mini.shared.data.api.next.createWikiApi
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacySettings
@@ -33,7 +37,10 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -161,6 +168,59 @@ class NextApiContractTest {
         } finally {
             client.close()
         }
+    }
+
+    @Test
+    fun sendsCollectionClearPayloadExplicitlyAndOmitsNullFieldsOnPartialUpdate(): Unit = runBlocking {
+        val capturedBodies = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Put, request.method)
+            assertEquals("/p1/collections/subjects/42", request.url.encodedPath)
+            capturedBodies += (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+            respond(
+                content = "",
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val client = createClient(engine)
+        try {
+            val api = createApiKtorfit(client, "https://next.bgm.tv/").createCollectionApi()
+
+            // 显式清空评分、吐槽与标签
+            api.updateSubjectCollection(
+                subjectID = 42,
+                param = CollectionSubjectParam(
+                    type = CollectionType.WISH,
+                    rate = ScoreStarType.TYPE_0,
+                    comment = "",
+                    isPrivate = false,
+                    tags = persistentListOf(),
+                ),
+            )
+
+            // 局部更新仅携带 type，其余 null 字段必须省略
+            api.updateSubjectCollection(
+                subjectID = 42,
+                param = CollectionSubjectParam(type = CollectionType.DONE),
+            )
+        } finally {
+            client.close()
+        }
+
+        assertEquals(2, capturedBodies.size)
+
+        val clearJson = defaultJson.parseToJsonElement(capturedBodies[0]).jsonObject
+        assertEquals(setOf("type", "rate", "comment", "private", "tags"), clearJson.keys)
+        assertEquals(CollectionType.WISH, clearJson.getValue("type").jsonPrimitive.int)
+        assertEquals(0, clearJson.getValue("rate").jsonPrimitive.int)
+        assertEquals("", clearJson.getValue("comment").jsonPrimitive.content)
+        assertEquals("false", clearJson.getValue("private").jsonPrimitive.content)
+        assertTrue(clearJson.getValue("tags").jsonArray.isEmpty())
+        assertFalse("progress" in clearJson)
+
+        val partialJson = defaultJson.parseToJsonElement(capturedBodies[1]).jsonObject
+        assertEquals(setOf("type"), partialJson.keys)
+        assertEquals(CollectionType.DONE, partialJson.getValue("type").jsonPrimitive.int)
     }
 
     private fun createClient(engine: MockEngine): HttpClient = HttpClient(engine) {
