@@ -733,8 +733,18 @@ class SubjectRepositoryCollectionSnapshotTest {
             Unit
         }
 
+        override suspend fun touchAccessBatch(updates: List<Pair<String, Long>>) = mutex.withLock {
+            for ((key, accessTime) in updates) {
+                entries[key]?.let { entries[key] = it.copy(lastAccessAt = accessTime) }
+            }
+        }
+
         override suspend fun remove(key: String): CacheEntryMeta? = mutex.withLock {
             entries.remove(key)
+        }
+
+        override suspend fun removeAll(keys: Collection<String>): List<CacheEntryMeta> = mutex.withLock {
+            keys.mapNotNull { entries.remove(it) }
         }
 
         override suspend fun removeByNamespace(@CacheNamespace namespace: String): List<CacheEntryMeta> =
@@ -750,6 +760,24 @@ class SubjectRepositoryCollectionSnapshotTest {
                 removed.forEach { entries.remove(it.key) }
                 removed
             }
+
+        override suspend fun removeByTag(tag: String): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { CacheKey.hasTag(it.tags, tag) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
+
+        override suspend fun removeByPrefix(prefix: String): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { it.key.startsWith(prefix) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
+
+        override suspend fun removeExpired(now: Long): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { it.isExpired(now) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
 
         override suspend fun keysByPrefix(prefix: String): List<String> = mutex.withLock {
             entries.keys.filter { it.startsWith(prefix) }
@@ -833,27 +861,31 @@ class SubjectRepositoryCollectionSnapshotTest {
     private class InMemoryDatabaseRepository(
         private var currentUser: ComposeUser,
     ) : DatabaseRepository {
-        override fun fetchCurrentUser(): ComposeUser = currentUser
-        override fun sendSaveUser(composeUser: ComposeUser) {
+        override suspend fun fetchCurrentUser(): ComposeUser = currentUser
+        override suspend fun sendSaveUser(composeUser: ComposeUser) {
             currentUser = composeUser
         }
 
-        override fun getString(key: String, default: String): String = default
-        override fun getBoolean(key: String, default: Boolean): Boolean = default
-        override fun getLong(key: String, default: Long): Long = default
-        override fun getShort(key: String, default: Short): Short = default
-        override fun getInt(key: String, default: Int): Int = default
-        override fun getFloat(key: String, default: Float): Float = default
-        override fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
-        override fun put(key: String, value: String) = Unit
-        override fun put(key: String, value: Boolean) = Unit
-        override fun put(key: String, value: Long) = Unit
-        override fun put(key: String, value: Short) = Unit
-        override fun put(key: String, value: Int) = Unit
-        override fun put(key: String, value: Float) = Unit
-        override fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
-        override fun clearSubjectPreviewMappings() = Unit
-        override fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
+        override suspend fun getString(key: String, default: String): String = default
+        override suspend fun getBoolean(key: String, default: Boolean): Boolean = default
+        override suspend fun getLong(key: String, default: Long): Long = default
+        override suspend fun getShort(key: String, default: Short): Short = default
+        override suspend fun getInt(key: String, default: Int): Int = default
+        override suspend fun getFloat(key: String, default: Float): Float = default
+        override suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
+        override suspend fun put(key: String, value: String) = Unit
+        override suspend fun put(key: String, value: Boolean) = Unit
+        override suspend fun put(key: String, value: Long) = Unit
+        override suspend fun put(key: String, value: Short) = Unit
+        override suspend fun put(key: String, value: Int) = Unit
+        override suspend fun put(key: String, value: Float) = Unit
+        override suspend fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
+        override suspend fun clearSubjectPreviewMappings() = Unit
+        override suspend fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
+        override suspend fun querySearchHistory(): List<String> = emptyList()
+        override suspend fun saveSearchHistory(keyword: String, timestamp: Long) = Unit
+        override suspend fun deleteSearchHistory(keyword: String) = Unit
+        override suspend fun clearSearchHistory() = Unit
     }
 
     private class StubUserRepository : UserRepository {
