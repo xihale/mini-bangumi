@@ -67,6 +67,13 @@ class AppActionHandler(val actionHandler: ActionHandler) {
     fun openVideo(url: String, headers: Map<String, String> = emptyMap()) =
         actionHandler.openInBrowser(url)
 
+    /**
+     * 处理 Bangumi 链接路由：原生支持的目标直接导航，仅网页承载的目标按 [jumpWeb] 决定新开 [Screen.Web] 或留给当前 WebView 加载。
+     *
+     * @param titleLink 目标链接或相对路径
+     * @param jumpWeb 是否允许为网页目标新开 [Screen.Web] 页面；在 WebView 内拦截时应传 `false`
+     * @return 已由原生导航接管返回 `true`，交由当前 WebView 页内加载返回 `false`
+     */
     fun openBgmLink(titleLink: String, jumpWeb: Boolean = true): Boolean {
         debugLog { "Handle Url: $titleLink" }
 
@@ -77,25 +84,19 @@ class AppActionHandler(val actionHandler: ActionHandler) {
 
         val longId = id.toLongValue()
 
-        // 无法处理的 URL 直接跳转内置浏览器
+        // 无法处理的 URL 按 jumpWeb 决定是否新开内置浏览器
         if (!handleHosts.contains(url.host)) {
-            if (jumpWeb) {
-                onNavScreen(Screen.Web(url.toString()))
-                return true
-            }
-            return false
+            return openWebIfAllowed(url.toString(), jumpWeb)
         }
 
         when {
             // 话题
             titleLink.contains(BgmPathType.TYPE_TOPIC) -> {
-                onNavScreen(Screen.Web(url.toString()))
-                return true
+                return openWebIfAllowed(url.toString(), jumpWeb)
             }
             // 日志
             titleLink.contains(BgmPathType.TYPE_BLOG) -> {
-                onNavScreen(Screen.Web(url.toString()))
-                return true
+                return openWebIfAllowed(url.toString(), jumpWeb)
             }
             // 标签
             titleLink.contains(BgmPathType.TYPE_SEARCH_TAG) -> {
@@ -119,20 +120,21 @@ class AppActionHandler(val actionHandler: ActionHandler) {
             }
             // 条目
             titleLink.contains(BgmPathType.TYPE_SUBJECT) -> {
-                when {
+                return when {
                     // 章节详情
                     titleLink.contains(TopicType.TYPE_EP) -> {
-                        onNavScreen(Screen.Web(url.toString()))
+                        openWebIfAllowed(url.toString(), jumpWeb)
                     }
                     // 条目详情
-                    else -> onNavScreen(Screen.SubjectDetail(longId))
+                    else -> {
+                        onNavScreen(Screen.SubjectDetail(longId))
+                        true
+                    }
                 }
-                return true
             }
             // 小组
             titleLink.contains(BgmPathType.TYPE_GROUP) -> {
-                onNavScreen(Screen.Web(url.toString()))
-                return true
+                return openWebIfAllowed(url.toString(), jumpWeb)
             }
             // 目录
             titleLink.contains(BgmPathType.TYPE_INDEX) -> {
@@ -142,6 +144,19 @@ class AppActionHandler(val actionHandler: ActionHandler) {
         }
 
         return false
+    }
+
+    /**
+     * 在允许跳转内置浏览器时新开 [Screen.Web]，否则交由当前 WebView 页内加载。
+     *
+     * @param url 目标网页地址
+     * @param jumpWeb 是否允许新开 [Screen.Web] 页面
+     * @return 已通过新开页面接管返回 `true`，交由当前 WebView 继续加载返回 `false`
+     */
+    private fun openWebIfAllowed(url: String, jumpWeb: Boolean): Boolean {
+        if (!jumpWeb) return false
+        onNavScreen(Screen.Web(url))
+        return true
     }
 
     internal fun registerScreenRouter(currentOnNavScreen: (Screen) -> Unit) {
