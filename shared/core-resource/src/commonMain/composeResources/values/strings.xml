@@ -1051,6 +1051,19 @@
     <string name="tracking_increase_vol_cd">推进一卷，长按选择卷数</string>
     <string name="tracking_all_done_cd">已全部看完</string>
     <string name="tracking_mark_done_cd">标记为已看</string>
+    <string name="tracking_filter_placeholder">筛选标题（支持中/原名）</string>
+    <string name="tracking_filter_clear_cd">清空筛选</string>
+    <string name="tracking_filter_airing_today">今日放送</string>
+    <string name="tracking_filter_unwatched_aired">有未看已播</string>
+    <string name="tracking_filter_empty">没有符合筛选条件的条目</string>
+    <string name="tracking_filter_reset">重置筛选</string>
+    <string name="tracking_more_actions_cd">更多操作</string>
+    <string name="tracking_action_pin">置顶</string>
+    <string name="tracking_action_unpin">取消置顶</string>
+    <string name="tracking_action_quick_collect">修改收藏</string>
+    <string name="tracking_airing_today">今日放送</string>
+    <string name="tracking_pinned_cd">已置顶</string>
+    <string name="tracking_aired_ep_count">已播 %1$d 话</string>
 
     <!-- 消息中心 -->
     <string name="message_unread_by_recipient">对方未读</string>

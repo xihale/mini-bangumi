@@ -63,5 +63,34 @@ sealed class TrackingEvent {
          */
         data class OnUndoPendingProgress(val undoId: Long) : Action()
         data class OnLoadSubjectTags(val subjectId: Long) : Action()
+
+        /**
+         * 更新内联标题筛选关键词。
+         *
+         * @param query 新的筛选文本。
+         */
+        data class OnFilterQueryChange(val query: String) : Action()
+
+        /**
+         * 切换“今日放送”快捷筛选状态。
+         */
+        data object OnToggleFilterAiringToday : Action()
+
+        /**
+         * 切换“有未看已播”快捷筛选状态。
+         */
+        data object OnToggleFilterHasUnwatchedAired : Action()
+
+        /**
+         * 清空全部内联筛选条件。
+         */
+        data object OnClearFilters : Action()
+
+        /**
+         * 切换指定条目的置顶状态。
+         *
+         * @param subjectId 目标条目 ID。
+         */
+        data class OnTogglePinSubject(val subjectId: Long) : Action()
     }
 }

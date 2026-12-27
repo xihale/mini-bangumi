@@ -41,7 +41,29 @@ data class TrackingState(
      * 当前等待延迟提交的进度更新撤销提示信息；为空时不展示撤销条。
      */
     val pendingUndo: ComposePendingProgressUndo? = null,
-)
+    /**
+     * 内联标题筛选关键词。
+     */
+    val filterQuery: String = "",
+    /**
+     * 是否启用“今日放送”快捷筛选。
+     */
+    val filterAiringToday: Boolean = false,
+    /**
+     * 是否启用“有未看已播”快捷筛选。
+     */
+    val filterHasUnwatchedAired: Boolean = false,
+    /**
+     * 已置顶条目的 ID 列表（按置顶顺序排列）。
+     */
+    val pinnedSubjectIds: SerializeList<Long> = persistentListOf(),
+) {
+    /**
+     * 当前是否存在任意生效中的内联筛选条件。
+     */
+    val hasActiveFilters: Boolean
+        get() = filterQuery.isNotBlank() || filterAiringToday || filterHasUnwatchedAired
+}
 
 /**
  * 追番进度延迟提交时的撤销提示数据模型。

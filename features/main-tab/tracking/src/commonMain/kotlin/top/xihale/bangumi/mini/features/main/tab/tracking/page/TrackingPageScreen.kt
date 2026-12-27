@@ -1,20 +1,31 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.page
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,11 +39,24 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
+import top.xihale.bangumi.mini.core_resource.resources.ic_align_top
+import top.xihale.bangumi.mini.core_resource.resources.ic_collect_to
+import top.xihale.bangumi.mini.core_resource.resources.tracking_action_pin
+import top.xihale.bangumi.mini.core_resource.resources.tracking_action_quick_collect
+import top.xihale.bangumi.mini.core_resource.resources.tracking_action_unpin
+import top.xihale.bangumi.mini.core_resource.resources.tracking_airing_today
 import top.xihale.bangumi.mini.core_resource.resources.tracking_doing_count
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_empty
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_reset
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_more_actions_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_pinned_cd
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.countAiredMainEpisodes
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
@@ -79,8 +103,19 @@ fun TrackingPageScreen(
     items: SerializeList<ComposeHomeProgress>,
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
+    pinnedSubjectIds: Set<Long> = emptySet(),
+    hasActiveFilters: Boolean = false,
+    onClearFilters: () -> Unit = {},
     onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
+    if (items.isEmpty() && hasActiveFilters) {
+        TrackingFilterEmptyState(
+            onClearFilters = onClearFilters,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
@@ -97,6 +132,7 @@ fun TrackingPageScreen(
             key = { it.subject.id },
             contentType = { CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
         ) { item ->
+            val isPinned = item.subject.id in pinnedSubjectIds
             val onClickSubject = remember(item.subject.id, onUiEvent) {
                 {
                     SharedTransitionOrigins.selectSubject(item.subject.id)
@@ -111,6 +147,11 @@ fun TrackingPageScreen(
                             episodes = item.eps,
                         )
                     )
+                }
+            }
+            val onTogglePin = remember(item.subject.id, onActionEvent) {
+                {
+                    onActionEvent(TrackingEvent.Action.OnTogglePinSubject(item.subject.id))
                 }
             }
             val onScheduleEpisodeProgress = remember(item.subject, onActionEvent) {
@@ -148,6 +189,8 @@ fun TrackingPageScreen(
             TrackingPageItem(
                 item = item,
                 subjectType = subjectType,
+                isPinned = isPinned,
+                onTogglePin = onTogglePin,
                 onClickSubject = onClickSubject,
                 onLongClickSubject = onLongClickSubjectItem,
                 onClickEpisode = {},
@@ -161,10 +204,50 @@ fun TrackingPageScreen(
 }
 
 /**
+ * 筛选条件未命中任何条目时的空态提示，提供一键重置筛选按钮。
+ *
+ * @param onClearFilters 点击重置筛选按钮的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TrackingFilterEmptyState(
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.padding(
+            start = ContentMargin,
+            end = ContentMargin,
+            bottom = zenContentBottomPadding(),
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ContentMargin),
+        ) {
+            Text(
+                text = stringResource(Res.string.tracking_filter_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = onClearFilters) {
+                Text(
+                    text = stringResource(Res.string.tracking_filter_reset),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+/**
  * 无边框开放画布上的单条追番进度条目，仅保留封面、标题、内联元数据、快速 `+` 进度条
  * 以及默认折叠为双行的剧集网格。
  *
  * @param item 当前追番进度条目数据。
+ * @param isPinned 当前条目是否已置顶。
+ * @param onTogglePin 切换当前条目置顶状态的回调。
  * @param onClickSubject 点击条目封面或标题的回调。
  * @param onLongClickSubject 长按条目封面或标题的回调。
  * @param onClickEpisode 点击剧集格子的回调。
@@ -177,6 +260,8 @@ fun TrackingPageScreen(
 @Composable
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
     onClickSubject: () -> Unit = {},
     onLongClickSubject: () -> Unit = {},
     onClickEpisode: (ComposeEpisode) -> Unit = {},
@@ -222,27 +307,41 @@ private fun TrackingPageItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .combinedClickable(
-                            onClick = onClickSubject,
-                            onLongClick = onLongClickSubject,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Text(
-                        text = subject.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    TrackingMetadataLine(
-                        score = subject.rating.score,
-                        rank = subject.rating.rank,
-                        doingCount = subject.doing,
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .combinedClickable(
+                                onClick = onClickSubject,
+                                onLongClick = onLongClickSubject,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = subject.displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        TrackingMetadataLine(
+                            score = subject.rating.score,
+                            rank = subject.rating.rank,
+                            doingCount = subject.doing,
+                            todayOnAir = item.todayOnAir &&
+                                (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL),
+                            isPinned = isPinned,
+                        )
+                    }
+                    TrackingCardOverflowButton(
+                        isPinned = isPinned,
+                        onTogglePin = onTogglePin,
+                        onQuickCollect = onLongClickSubject,
                     )
                 }
 
@@ -257,6 +356,9 @@ private fun TrackingPageItem(
                         candidateEps
                             .filter { it.collection.status != CollectionEpisodeType.DONE }
                             .sortedBy { it.sortOrder }
+                    }
+                    val airedCount = remember(item.eps) {
+                        countAiredMainEpisodes(item.eps)
                     }
                     val slideOptions = remember(unwatchedEps) {
                         unwatchedEps
@@ -275,6 +377,7 @@ private fun TrackingPageItem(
                         modifier = Modifier.fillMaxWidth(),
                         status = item.interest.epStatus,
                         total = subject.eps,
+                        airedCount = airedCount,
                         slideOptions = slideOptions,
                         canIncrease = canIncrease,
                         onClickComplete = onMarkSubjectDone,
@@ -416,17 +519,104 @@ private fun buildBookSlideOptions(
 }
 
 /**
- * 单行轻量条目元数据，替代多重徽章胶囊，展示评分、排名与在看人数。
+ * 追番卡片右上角紧凑更多操作按钮，提供置顶/取消置顶与快捷修改收藏入口。
+ *
+ * @param isPinned 当前条目是否已置顶。
+ * @param onTogglePin 切换置顶状态回调。
+ * @param onQuickCollect 打开快捷修改收藏弹窗回调。
+ */
+@Composable
+private fun TrackingCardOverflowButton(
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
+    onQuickCollect: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable { expanded = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = vectorResource(Res.drawable.ic_action_more_vert),
+                contentDescription = stringResource(Res.string.tracking_more_actions_cd),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(
+                            if (isPinned) Res.string.tracking_action_unpin else Res.string.tracking_action_pin,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_align_top),
+                        contentDescription = null,
+                        tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onTogglePin()
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(Res.string.tracking_action_quick_collect),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_collect_to),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onQuickCollect()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * 单行轻量条目元数据，展示置顶标识、今日放送徽标以及评分、排名与在看人数。
  *
  * @param score 条目评分，大于 `0` 时显示。
  * @param rank 条目排名，非 `0` 时显示。
  * @param doingCount 在看人数。
+ * @param todayOnAir 今日是否有新集放送。
+ * @param isPinned 当前条目是否处于置顶状态。
  */
 @Composable
 private fun TrackingMetadataLine(
     score: Double,
     rank: Int,
     doingCount: Int,
+    todayOnAir: Boolean = false,
+    isPinned: Boolean = false,
 ) {
     val doingText = stringResource(Res.string.tracking_doing_count, doingCount)
     val primaryTextColor = MaterialTheme.colorScheme.onSurface
@@ -453,12 +643,38 @@ private fun TrackingMetadataLine(
             withStyle(SpanStyle(color = mutedColor)) { append(doingText) }
         }
     }
-    Text(
-        text = metaText,
-        style = MaterialTheme.typography.labelMedium.tabularNums(),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (isPinned) {
+            Icon(
+                imageVector = vectorResource(Res.drawable.ic_align_top),
+                contentDescription = stringResource(Res.string.tracking_pinned_cd),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        if (todayOnAir) {
+            Text(
+                text = stringResource(Res.string.tracking_airing_today),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
+        Text(
+            modifier = Modifier.weight(1f, fill = false),
+            text = metaText,
+            style = MaterialTheme.typography.labelMedium.tabularNums(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

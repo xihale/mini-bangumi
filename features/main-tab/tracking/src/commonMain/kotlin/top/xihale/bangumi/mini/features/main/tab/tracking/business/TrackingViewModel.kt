@@ -16,10 +16,6 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
-import top.xihale.bangumi.mini.shared.core.utils.formatDate
-import top.xihale.bangumi.mini.shared.core.utils.formatMills
-import top.xihale.bangumi.mini.shared.core.utils.isToday
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -70,6 +66,9 @@ class TrackingViewModel(
     private var activeOptimisticItem: ComposeHomeProgress? = null
     private var pendingCommitJob: Job? = null
     private var undoIdSeed: Long = 0L
+    private var baseAnimeOrderIds: List<Long> = emptyList()
+    private var baseBookOrderIds: List<Long> = emptyList()
+    private var baseRealOrderIds: List<Long> = emptyList()
 
     private sealed class PendingCommit {
         abstract val id: Long
@@ -102,8 +101,20 @@ class TrackingViewModel(
             personalStateStore.updateTrackingSuccess
                 .filter { it.source != TRACKING_EVENT_SOURCE }
                 .collectLatest {
-                    onRefreshTrackingData()
+                    onRefreshTrackingData(resetOrder = false)
                 }
+        }
+        viewModelScope.launch {
+            userManager.notification.collectLatest {
+                val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
+                intent {
+                    if (state.data.pinnedSubjectIds != persistedPins) {
+                        reduceData {
+                            state.copy(pinnedSubjectIds = persistedPins)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -114,7 +125,8 @@ class TrackingViewModel(
             ComposeTextTab(SubjectType.ANIME, Res.string.global_anime),
             ComposeTextTab(SubjectType.BOOK, Res.string.global_book),
             ComposeTextTab(SubjectType.REAL, Res.string.global_real),
-        )
+        ),
+        pinnedSubjectIds = userManager.settings.ui.pinnedTrackingSubjectIds,
     )
 
     override fun onEvent(event: TrackingEvent.Action) {
@@ -140,6 +152,92 @@ class TrackingViewModel(
             )
             is TrackingEvent.Action.OnUndoPendingProgress -> onUndoPendingProgress(event.undoId)
             is TrackingEvent.Action.OnLoadSubjectTags -> onLoadSubjectTags(event.subjectId)
+            is TrackingEvent.Action.OnFilterQueryChange -> onFilterQueryChange(event.query)
+            is TrackingEvent.Action.OnToggleFilterAiringToday -> onToggleFilterAiringToday()
+            is TrackingEvent.Action.OnToggleFilterHasUnwatchedAired -> onToggleFilterHasUnwatchedAired()
+            is TrackingEvent.Action.OnClearFilters -> onClearFilters()
+            is TrackingEvent.Action.OnTogglePinSubject -> onTogglePinSubject(event.subjectId)
+        }
+    }
+
+    /**
+     * 更新内联标题筛选关键词，仅作用于本地列表，不触发网络请求。
+     *
+     * @param query 新的筛选文本。
+     */
+    private fun onFilterQueryChange(query: String) = intent {
+        reduceData { state.copy(filterQuery = query) }
+    }
+
+    /**
+     * 切换“今日放送”快捷筛选开关。
+     */
+    private fun onToggleFilterAiringToday() = intent {
+        reduceData { state.copy(filterAiringToday = !state.filterAiringToday) }
+    }
+
+    /**
+     * 切换“有未看已播”快捷筛选开关。
+     */
+    private fun onToggleFilterHasUnwatchedAired() = intent {
+        reduceData { state.copy(filterHasUnwatchedAired = !state.filterHasUnwatchedAired) }
+    }
+
+    /**
+     * 重置全部内联筛选条件。
+     */
+    private fun onClearFilters() = intent {
+        reduceData {
+            state.copy(
+                filterQuery = "",
+                filterAiringToday = false,
+                filterHasUnwatchedAired = false,
+            )
+        }
+    }
+
+    /**
+     * 切换指定条目的置顶状态，持久化至本地配置并立即重排列表同时重置缓存顺序。
+     *
+     * @param subjectId 目标条目 ID。
+     */
+    private fun onTogglePinSubject(subjectId: Long) = intent {
+        val updatedPins = togglePinnedSubjectId(
+            currentPinnedIds = userManager.settings.ui.pinnedTrackingSubjectIds,
+            subjectId = subjectId,
+        )
+        userManager.updateSettings { current ->
+            current.copy(
+                ui = current.ui.copy(
+                    pinnedTrackingSubjectIds = updatedPins,
+                ),
+            )
+        }
+        reduceData(forceRefresh = true) {
+            val (anime, animeOrder) = resortTrackingItemsForPinChange(
+                items = state.progressAnime,
+                pinnedIds = updatedPins,
+                baseOrderIds = baseAnimeOrderIds,
+            )
+            val (book, bookOrder) = resortTrackingItemsForPinChange(
+                items = state.progressBook,
+                pinnedIds = updatedPins,
+                baseOrderIds = baseBookOrderIds,
+            )
+            val (real, realOrder) = resortTrackingItemsForPinChange(
+                items = state.progressReal,
+                pinnedIds = updatedPins,
+                baseOrderIds = baseRealOrderIds,
+            )
+            state.copy(
+                progressAnime = anime,
+                progressBook = book,
+                progressReal = real,
+                animeOrder = animeOrder,
+                bookOrder = bookOrder,
+                realOrder = realOrder,
+                pinnedSubjectIds = updatedPins,
+            )
         }
     }
 
@@ -173,13 +271,13 @@ class TrackingViewModel(
     }
 
     override suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.refreshSync() {
-        onRefreshTrackingData()
+        onRefreshTrackingData(resetOrder = true)
     }
 
-    private suspend fun onRefreshTrackingData() = subIntent {
+    private suspend fun onRefreshTrackingData(resetOrder: Boolean = false) = subIntent {
         queryTrackingData()
             .onFailure { reduceError { it } }
-            .onSuccess { updateTrackingState(it) }
+            .onSuccess { updateTrackingState(it, resetOrder = resetOrder) }
     }
 
     private fun onUpdateSubjectCollection(
@@ -575,6 +673,7 @@ class TrackingViewModel(
 
     private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.updateTrackingState(
         data: Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>,
+        resetOrder: Boolean = false,
     ) {
         val activePending = pendingCommit
         val optimistic = activeOptimisticItem
@@ -587,11 +686,12 @@ class TrackingViewModel(
         } else {
             data
         }
+        val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
         reduceData(forceRefresh = true) {
-            // 对每一类数据进行稳定排序，保证条目位置不会因状态更新而乱跳
-            val (anime, animeOrder) = overlaid.first.stableSort(state.animeOrder)
-            val (book, bookOrder) = overlaid.second.stableSort(state.bookOrder)
-            val (real, realOrder) = overlaid.third.stableSort(state.realOrder)
+            // 显式下拉刷新时清空缓存顺序以按最新置顶/放送状态重排；普通单集点选保留稳定位置
+            val (anime, animeOrder) = overlaid.first.stableSort(if (resetOrder) emptyList() else state.animeOrder)
+            val (book, bookOrder) = overlaid.second.stableSort(if (resetOrder) emptyList() else state.bookOrder)
+            val (real, realOrder) = overlaid.third.stableSort(if (resetOrder) emptyList() else state.realOrder)
 
             state.copy(
                 progressAnime = anime,
@@ -600,6 +700,7 @@ class TrackingViewModel(
                 animeOrder = animeOrder,
                 bookOrder = bookOrder,
                 realOrder = realOrder,
+                pinnedSubjectIds = persistedPins,
             )
         }
     }
@@ -632,31 +733,27 @@ class TrackingViewModel(
         return userRepository.fetchUserHomeInfo().map { homeInfo ->
             withContext(Dispatchers.Default) {
                 val trackingDesc = userManager.settings.ui.trackingDesc
-                val progresses = if (trackingDesc) homeInfo.progress.reversed() else homeInfo.progress
-                val nowMillis = System.currentTimeMillis()
-                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
-                val subjectProgress = progresses.sortedBy { progress ->
-                    if (!progress.todayOnAir) return@sortedBy 3
-                    val airingTodayEp = progress.eps.find { episode ->
-                        val airdate = episode.airdate
-                        if (airdate.isBlank()) {
-                            false
-                        } else if (airdate.startsWith(todayPrefix)) {
-                            true
-                        } else {
-                            airdate.length != todayPrefix.length && airdate.formatMills().isToday()
-                        }
-                    }
+                val pinnedIds = userManager.settings.ui.pinnedTrackingSubjectIds
+                val baseSorted = sortTrackingProgress(
+                    rawProgresses = homeInfo.progress,
+                    pinnedIds = emptyList(),
+                    trackingDesc = trackingDesc,
+                )
+                baseAnimeOrderIds = baseSorted
+                    .filter { it.subject.type == SubjectType.ANIME }
+                    .map { it.subject.id }
+                baseBookOrderIds = baseSorted
+                    .filter { it.subject.type == SubjectType.BOOK }
+                    .map { it.subject.id }
+                baseRealOrderIds = baseSorted
+                    .filter { it.subject.type == SubjectType.REAL }
+                    .map { it.subject.id }
 
-                    when {
-                        // 今日放送放、且还没有点的格子放在最前面
-                        airingTodayEp != null && airingTodayEp.collection.status == CollectionEpisodeType.UNKNOWN -> 0
-                        // 今日放送放、点过格子的其次
-                        airingTodayEp != null -> 1
-                        // 今日放送放但未匹配到对应的 EP
-                        else -> 2
-                    }
-                }
+                val subjectProgress = sortTrackingProgress(
+                    rawProgresses = homeInfo.progress,
+                    pinnedIds = pinnedIds,
+                    trackingDesc = trackingDesc,
+                )
 
                 val progressAnime = subjectProgress
                     .filter { progress -> progress.subject.type == SubjectType.ANIME }

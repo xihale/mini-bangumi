@@ -1,8 +1,10 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,7 +12,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,9 +53,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,15 +71,22 @@ import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.episode_action_remove
 import top.xihale.bangumi.mini.core_resource.resources.global_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_undo
 import top.xihale.bangumi.mini.core_resource.resources.title_process
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_airing_today
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_clear_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_placeholder
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_reset
+import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_unwatched_aired
 import top.xihale.bangumi.mini.core_resource.resources.tracking_marked_ep_to
 import top.xihale.bangumi.mini.core_resource.resources.tracking_marked_vol_to
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.ComposePendingProgressUndo
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingState
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingViewModel
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.filterTrackingItems
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.TrackingPageScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -86,6 +109,8 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
 
 /**
  * 追番进度页面路由入口，绑定 [TrackingViewModel] 并处理导航回调。
@@ -347,23 +372,236 @@ private fun TrackingScreenContent(
     onActionEvent: (TrackingEvent.Action) -> Unit,
     onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { state.tabs.size },
+    )
+    val activeSubjectType = state.tabs.getOrNull(pagerState.currentPage)?.type ?: SubjectType.ANIME
+    val showAirFilters = activeSubjectType == SubjectType.ANIME || activeSubjectType == SubjectType.REAL
+    val pinnedSubjectIdSet = remember(state.pinnedSubjectIds) {
+        state.pinnedSubjectIds.toHashSet()
+    }
+
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = state.tabs,
+        pagerState = pagerState,
         collapseTabBar = true,
-    ) {
+        divider = {
+            TrackingInlineFilterBar(
+                query = state.filterQuery,
+                filterAiringToday = state.filterAiringToday,
+                filterHasUnwatchedAired = state.filterHasUnwatchedAired,
+                showAirFilters = showAirFilters,
+                hasActiveFilters = state.filterQuery.isNotBlank() ||
+                    (showAirFilters && (state.filterAiringToday || state.filterHasUnwatchedAired)),
+                onQueryChange = { onActionEvent(TrackingEvent.Action.OnFilterQueryChange(it)) },
+                onToggleAiringToday = { onActionEvent(TrackingEvent.Action.OnToggleFilterAiringToday) },
+                onToggleHasUnwatchedAired = { onActionEvent(TrackingEvent.Action.OnToggleFilterHasUnwatchedAired) },
+                onClearFilters = { onActionEvent(TrackingEvent.Action.OnClearFilters) },
+            )
+        },
+    ) { pageIndex ->
+        val pageSubjectType = state.tabs[pageIndex].type
+        val rawItems = when (pageSubjectType) {
+            SubjectType.ANIME -> state.progressAnime
+            SubjectType.REAL -> state.progressReal
+            SubjectType.BOOK -> state.progressBook
+            else -> persistentListOf()
+        }
+        val filteredItems = remember(
+            rawItems,
+            pageSubjectType,
+            state.filterQuery,
+            state.filterAiringToday,
+            state.filterHasUnwatchedAired,
+        ) {
+            filterTrackingItems(
+                items = rawItems,
+                subjectType = pageSubjectType,
+                query = state.filterQuery,
+                airingTodayOnly = state.filterAiringToday,
+                hasUnwatchedAiredOnly = state.filterHasUnwatchedAired,
+            )
+        }
+        val hasActiveFiltersForTab = state.filterQuery.isNotBlank() ||
+            ((pageSubjectType == SubjectType.ANIME || pageSubjectType == SubjectType.REAL) &&
+                (state.filterAiringToday || state.filterHasUnwatchedAired))
+
         TrackingPageScreen(
-            subjectType = state.tabs[it].type,
-            items = when (state.tabs[it].type) {
-                SubjectType.ANIME -> state.progressAnime
-                SubjectType.REAL -> state.progressReal
-                SubjectType.BOOK -> state.progressBook
-                else -> persistentListOf()
-            },
+            subjectType = pageSubjectType,
+            items = filteredItems,
+            pinnedSubjectIds = pinnedSubjectIdSet,
+            hasActiveFilters = hasActiveFiltersForTab,
+            onClearFilters = { onActionEvent(TrackingEvent.Action.OnClearFilters) },
             onUiEvent = onUiEvent,
             onActionEvent = onActionEvent,
             onLongClickSubject = onLongClickSubject,
         )
+    }
+}
+
+/**
+ * 位于分页标签栏下方、随 [ZenCollapsibleHeader] 联动收起的内联筛选栏。
+ *
+ * 包含实时中/原名标题输入框及动画/三次元分页下的“今日放送”、“有未看已播”快捷筛选胶囊。
+ *
+ * @param query 当前标题筛选关键词。
+ * @param filterAiringToday 是否启用“今日放送”快捷筛选。
+ * @param filterHasUnwatchedAired 是否启用“有未看已播”快捷筛选。
+ * @param showAirFilters 当前分页是否展示放送状态快捷筛选胶囊。
+ * @param hasActiveFilters 当前分页是否存在任意生效筛选条件。
+ * @param onQueryChange 关键词变更回调。
+ * @param onToggleAiringToday 切换“今日放送”筛选回调。
+ * @param onToggleHasUnwatchedAired 切换“有未看已播”筛选回调。
+ * @param onClearFilters 清空全部筛选条件回调。
+ * @param modifier 外部修饰符。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TrackingInlineFilterBar(
+    query: String,
+    filterAiringToday: Boolean,
+    filterHasUnwatchedAired: Boolean,
+    showAirFilters: Boolean,
+    hasActiveFilters: Boolean,
+    onQueryChange: (String) -> Unit,
+    onToggleAiringToday: () -> Unit,
+    onToggleHasUnwatchedAired: () -> Unit,
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var isFocused by remember { mutableStateOf(false) }
+    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused || query.isNotBlank()) {
+            ZenControlDefaults.activeBorderColor()
+        } else {
+            ZenControlDefaults.borderColor()
+        },
+        animationSpec = effectsSpec,
+        label = "TrackingFilterBorder",
+    )
+    val clearAlpha by animateFloatAsState(
+        targetValue = if (query.isNotEmpty()) 1f else 0f,
+        label = "TrackingFilterClearAlpha",
+    )
+    val controlShape = ZenControlDefaults.shape()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = ContentMargin,
+                end = ContentMargin,
+                top = ContentMarginHalf / 2,
+                bottom = ContentMarginHalf,
+            ),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ZenControlDefaults.Height)
+                .clip(controlShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(
+                    width = ZenControlDefaults.BorderWidth,
+                    color = borderColor,
+                    shape = controlShape,
+                )
+                .padding(start = ContentMarginHalf + 2.dp, end = ContentMarginHalf / 2),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                imageVector = vectorResource(Res.drawable.ic_action_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.tracking_filter_placeholder),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused },
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = { keyboardController?.hide() },
+                    ),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .graphicsLayer { alpha = clearAlpha }
+                    .clickable(enabled = query.isNotEmpty(), onClick = { onQueryChange("") }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    modifier = Modifier.size(14.dp),
+                    imageVector = vectorResource(Res.drawable.ic_action_close),
+                    contentDescription = stringResource(Res.string.tracking_filter_clear_cd),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (showAirFilters) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ZenSelectablePill(
+                    label = stringResource(Res.string.tracking_filter_airing_today),
+                    selected = filterAiringToday,
+                    onClick = onToggleAiringToday,
+                    height = 30.dp,
+                )
+                ZenSelectablePill(
+                    label = stringResource(Res.string.tracking_filter_unwatched_aired),
+                    selected = filterHasUnwatchedAired,
+                    onClick = onToggleHasUnwatchedAired,
+                    height = 30.dp,
+                )
+                if (hasActiveFilters) {
+                    Text(
+                        text = stringResource(Res.string.tracking_filter_reset),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clickable(onClick = onClearFilters)
+                            .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
