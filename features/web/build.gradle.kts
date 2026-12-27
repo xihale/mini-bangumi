@@ -5,6 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.web"
+        withHostTest {}
     }
 
     sourceSets {
@@ -13,6 +14,9 @@ kotlin {
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
             implementation(libs.ktor.client.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

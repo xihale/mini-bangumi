@@ -8,12 +8,13 @@ import top.xihale.bangumi.mini.features.web.internal.getNativeWebViewCookies
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.toUrl
-import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
+import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import io.ktor.http.Cookie
 import kotlinx.collections.immutable.toPersistentList
@@ -28,7 +29,7 @@ import org.orbitmvi.orbit.syntax.Syntax
  */
 class WebViewModel(
     private val args: Screen.Web,
-    private val cookieStorage: ApiCookiesStorage,
+    private val cookieStorage: BaseCookiesStorage,
 ) : BaseViewModel<WebState, WebSideEffect, WebEvent.Action>() {
 
     override fun initBaseState(): UiState<WebState> = initBaseLoadingState()
@@ -39,10 +40,12 @@ class WebViewModel(
 
     override fun onEvent(event: WebEvent.Action) {
         when (event) {
+            is WebEvent.Action.OnRefresh -> refresh(event.loading)
+            is WebEvent.Action.OnReload -> onReload()
             is WebEvent.Action.OnHandleProtocol -> onHandleProtocol(event.url)
             is WebEvent.Action.OnTitleChange -> onTitleChange(event.title)
+            is WebEvent.Action.OnUrlChange -> onUrlChange(event.url)
             is WebEvent.Action.OnSyncWebCookieToApiStorge -> onSyncWebCookieToApiStorge(event.url)
-            else -> Unit
         }
     }
 
@@ -54,8 +57,17 @@ class WebViewModel(
             }
     }
 
+    private fun onReload() = intent {
+        postEffect { WebSideEffect.OnReload }
+    }
+
     private fun onTitleChange(title: String?) = intent {
         reduceData { state.copy(title = title) }
+    }
+
+    private fun onUrlChange(url: String) = intent {
+        if (url.isBlank() || url == state.data.url) return@intent
+        reduceData { state.copy(url = url) }
     }
 
     private fun onHandleProtocol(rawUrl: String) = intent {

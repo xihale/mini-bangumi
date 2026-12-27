@@ -1322,4 +1322,9 @@
     <string name="community_open_in_browser">在浏览器中打开</string>
     <string name="community_delete_comment_title">删除回复</string>
     <string name="community_delete_comment_message">确定要删除这条回复吗？</string>
+
+    <!-- 内置浏览器错误恢复 -->
+    <string name="web_load_error_title">网页加载失败</string>
+    <string name="web_load_error_message">请检查网络连接后重试</string>
+    <string name="web_load_error_retry">重新加载</string>
 </resources>
