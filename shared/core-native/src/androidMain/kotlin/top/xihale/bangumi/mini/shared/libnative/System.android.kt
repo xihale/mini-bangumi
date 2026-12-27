@@ -52,7 +52,11 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.ExperimentalTime
 
@@ -155,10 +159,60 @@ actual object System {
 
     private val sharedAntiSniDns = AntiSniDns()
 
-    private val sharedDispatcher: Dispatcher by lazy {
-        Dispatcher().apply {
-            this.maxRequests = DEFAULT_HTTP_MAX_REQUESTS
-            this.maxRequestsPerHost = DEFAULT_HTTP_MAX_REQUESTS_PER_HOST
+    /**
+     * 防止单个 Ktor [HttpClient.close] 关闭进程级共享线程池的包装器。
+     *
+     * Ktor `OkHttpEngine.close()` 会在关闭单个客户端时调用 `dispatcher.executorService.shutdown()`；
+     * 屏蔽单客户端关闭信号可避免影响其他仍在运行的客户端与后台驱逐任务，底层线程池仍会通过
+     * 60 秒空闲超时自动回收守护线程。
+     *
+     * @param delegate 实际执行任务的进程级共享线程池。
+     */
+    private class NonShutdownExecutorService(
+        val delegate: ThreadPoolExecutor,
+    ) : ExecutorService by delegate {
+        override fun shutdown() = Unit
+
+        override fun shutdownNow(): MutableList<Runnable> = mutableListOf()
+    }
+
+    /**
+     * 全局共享的 OkHttp 后台调度线程池。
+     *
+     * 所有客户端的独立 [Dispatcher] 复用同一底层无界移交线程池，既保留各客户端独立的
+     * 全局与单域名并发上限，又避免多客户端各自维护空闲工作线程。
+     */
+    private val sharedHttpExecutor: ExecutorService by lazy {
+        val threadIndex = AtomicInteger(0)
+        val threadPool = ThreadPoolExecutor(
+            0,
+            Int.MAX_VALUE,
+            HTTP_EXECUTOR_KEEP_ALIVE_SECONDS,
+            TimeUnit.SECONDS,
+            SynchronousQueue(),
+        ) { runnable ->
+            Thread(runnable, "OkHttp Dispatcher-${threadIndex.incrementAndGet()}").apply {
+                isDaemon = true
+            }
+        }
+        NonShutdownExecutorService(threadPool)
+    }
+
+    /**
+     * 为单个 [HttpClient] 构造独立的 OkHttp [Dispatcher]，并规范化并发上限参数。
+     *
+     * @param maxRequests 期望的全局最大并发请求数，最小收敛为 1。
+     * @param maxRequestsPerHost 期望的单域名最大并发请求数，收敛到 `1..maxRequests` 区间。
+     */
+    private fun createHttpDispatcher(
+        maxRequests: Int,
+        maxRequestsPerHost: Int,
+    ): Dispatcher {
+        val safeMaxRequests = maxRequests.coerceAtLeast(1)
+        val safeMaxRequestsPerHost = maxRequestsPerHost.coerceIn(1, safeMaxRequests)
+        return Dispatcher(sharedHttpExecutor).apply {
+            this.maxRequests = safeMaxRequests
+            this.maxRequestsPerHost = safeMaxRequestsPerHost
         }
     }
 
@@ -207,8 +261,8 @@ actual object System {
                     if (enableKeepAlivePing && H2_PING_INTERVAL_SECONDS > 0L) {
                         pingInterval(H2_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
                     }
-                    dispatcher(sharedDispatcher)
-                    if (isDebugType && enableDebugEventListener) {
+                    dispatcher(createHttpDispatcher(maxRequests, maxRequestsPerHost))
+                    if (enableDebugEventListener && isDebugType) {
                         eventListenerFactory { call -> DebugNetworkEventListener(call) }
                     }
                     if (enableHttpCache) {
@@ -241,7 +295,7 @@ actual object System {
         val pools = connectionPools.values.toList()
         if (pools.isNotEmpty()) {
             try {
-                sharedDispatcher.executorService.execute {
+                sharedHttpExecutor.execute {
                     pools.forEach { pool ->
                         try {
                             pool.evictAll()
@@ -529,5 +583,6 @@ actual object System {
     private const val MAX_CF_PROBE_CONCURRENCY = 12
     private const val CF_WARM_VERIFY_COUNT = 8
     private const val CONNECTION_KEEP_ALIVE_MINUTES = 2L
+    private const val HTTP_EXECUTOR_KEEP_ALIVE_SECONDS = 60L
     private const val H2_PING_INTERVAL_SECONDS = 0L
 }
