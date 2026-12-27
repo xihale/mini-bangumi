@@ -13,22 +13,23 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * 在 Android 端查找当前组合所在的弹窗 [Window]，保持系统状态栏隐藏并支持从顶部边缘下滑临时呼出。
+ * 在 Android 端查找当前组合所在的弹窗 [Window]，根据 [LocalHideStatusBar] 同步系统状态栏显示状态。
  */
 @Composable
 actual fun HideDialogStatusBar() {
+    val hideStatusBar = LocalHideStatusBar.current
     val view = LocalView.current
     val window = findDialogWindow(view) ?: return
 
     SideEffect {
-        applyHideStatusBar(window)
+        applyDialogStatusBarVisibility(window, hideStatusBar)
     }
 
-    DisposableEffect(window, view) {
-        applyHideStatusBar(window)
+    DisposableEffect(window, view, hideStatusBar) {
+        applyDialogStatusBarVisibility(window, hideStatusBar)
         val listener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
             if (hasFocus) {
-                applyHideStatusBar(window)
+                applyDialogStatusBarVisibility(window, hideStatusBar)
             }
         }
         view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
@@ -58,13 +59,22 @@ private fun findDialogWindow(view: View): Window? {
 }
 
 /**
- * 隐藏指定弹窗 [window] 的系统状态栏，并允许用户通过边缘下滑临时查看。
+ * 根据设置切换指定弹窗 [window] 的系统状态栏显示状态。
  *
- * @param window 需要隐藏状态栏的弹窗窗口。
+ * @param window 需要配置的弹窗窗口。
+ * @param hideStatusBar 是否隐藏系统状态栏。
  */
-private fun applyHideStatusBar(window: Window) {
+private fun applyDialogStatusBarVisibility(
+    window: Window,
+    hideStatusBar: Boolean,
+) {
     WindowCompat.getInsetsController(window, window.decorView).apply {
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        hide(WindowInsetsCompat.Type.statusBars())
+        if (hideStatusBar) {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            show(WindowInsetsCompat.Type.statusBars())
+        }
     }
 }

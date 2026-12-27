@@ -33,6 +33,7 @@ data class ComposeSetting(
         @SerialName("cacheState") val cacheState: Boolean = true,
         @SerialName("topAppBarScrollUp") val topAppBarScrollUp: Boolean = true,
         @SerialName("zenMode") val zenMode: Boolean = true,
+        @SerialName("hideStatusBar") val hideStatusBar: Boolean = false,
 
         @SerialName("trackingDesc") val trackingDesc: Boolean = false,
 

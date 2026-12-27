@@ -27,6 +27,8 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_theme
 import top.xihale.bangumi.mini.core_resource.resources.settings_time_machine_grid_limit
 import top.xihale.bangumi.mini.core_resource.resources.settings_top_app_bar_scroll_up
 import top.xihale.bangumi.mini.core_resource.resources.settings_top_app_bar_scroll_up_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_hide_status_bar
+import top.xihale.bangumi.mini.core_resource.resources.settings_hide_status_bar_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_zen_mode
 import top.xihale.bangumi.mini.core_resource.resources.settings_zen_mode_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_desc
@@ -133,7 +135,7 @@ private fun SettingsUiScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_appearance)) }) {
             SettingOptionItem(
                 title = stringResource(Res.string.settings_theme),
-                shape = ListItemDefaults.segmentedShapes(0, 4),
+                shape = ListItemDefaults.segmentedShapes(0, 5),
                 value = stringResource(SettingTheme.string(settings.ui.theme)),
                 items = TabTokens.settingThemeItems,
                 onClick = {
@@ -143,7 +145,7 @@ private fun SettingsUiScreenContent(
 
             SettingOptionItem(
                 title = stringResource(Res.string.settings_indication),
-                shape = ListItemDefaults.segmentedShapes(1, 4),
+                shape = ListItemDefaults.segmentedShapes(1, 5),
                 items = settingIndicationItems,
                 value = stringResource(SettingIndication.string(settings.ui.indication)),
                 onClick = {
@@ -153,7 +155,7 @@ private fun SettingsUiScreenContent(
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_top_app_bar_scroll_up),
-                shape = ListItemDefaults.segmentedShapes(2, 4),
+                shape = ListItemDefaults.segmentedShapes(2, 5),
                 description = stringResource(Res.string.settings_top_app_bar_scroll_up_desc),
                 value = settings.ui.topAppBarScrollUp,
                 onValueChange = {
@@ -163,11 +165,21 @@ private fun SettingsUiScreenContent(
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_zen_mode),
-                shape = ListItemDefaults.segmentedShapes(3, 4),
+                shape = ListItemDefaults.segmentedShapes(3, 5),
                 description = stringResource(Res.string.settings_zen_mode_desc),
                 value = settings.ui.zenMode,
                 onValueChange = {
                     onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(zenMode = it)))
+                },
+            )
+
+            SettingSwitchItem(
+                title = stringResource(Res.string.settings_hide_status_bar),
+                shape = ListItemDefaults.segmentedShapes(4, 5),
+                description = stringResource(Res.string.settings_hide_status_bar_desc),
+                value = settings.ui.hideStatusBar,
+                onValueChange = {
+                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(hideStatusBar = it)))
                 },
             )
         }

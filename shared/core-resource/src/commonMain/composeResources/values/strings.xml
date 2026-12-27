@@ -398,6 +398,8 @@
     <string name="settings_top_app_bar_scroll_up_desc">点击页面标题时，自动将当前内容滚动到顶部</string>
     <string name="settings_zen_mode">沉浸浏览模式</string>
     <string name="settings_zen_mode_desc">浏览信息流向下滑动时自动隐藏标题栏、标签栏与底栏，向上轻滑立即恢复</string>
+    <string name="settings_hide_status_bar">隐藏状态栏</string>
+    <string name="settings_hide_status_bar_desc">开启后隐藏系统状态栏并延伸至刘海区域，可从屏幕顶部边缘下滑临时查看</string>
     <string name="settings_performance">性能</string>
     <string name="settings_indication">触摸反馈</string>
     <string name="settings_indication_none">无</string>

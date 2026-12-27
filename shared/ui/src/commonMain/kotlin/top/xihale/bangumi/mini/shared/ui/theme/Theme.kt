@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.shared.core.types.settings.SettingIndication
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.libnative.component.SideEffectForStatusBar
+import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.LocalHideStatusBar
 import org.koin.compose.KoinApplicationPreview
 import org.koin.dsl.ModuleDeclaration
 import org.koin.dsl.module
@@ -146,7 +147,9 @@ fun BgmAppTheme(
     containerColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) = MinWidthDensityProvider(minWidthDp) {
-    SideEffectForStatusBar(darkTheme)
+    val settings = currentSettings()
+    val hideStatusBar = settings.ui.hideStatusBar
+    SideEffectForStatusBar(darkTheme, hideStatusBar)
 
     val targetColorScheme = if (darkTheme) darkScheme else lightScheme
     val targetSemanticColors = if (darkTheme) DarkBgmSemanticColors else LightBgmSemanticColors
@@ -160,11 +163,11 @@ fun BgmAppTheme(
         content = {
             val rippleIndication = LocalIndication.current
             val contentMargins = rememberContentMargins()
-            val settings = currentSettings()
 
             CompositionLocalProvider(
                 LocalContentMargins provides contentMargins,
                 LocalBgmSemanticColors provides targetSemanticColors,
+                LocalHideStatusBar provides hideStatusBar,
                 LocalMinimumInteractiveComponentSize provides 32.dp,
                 LocalContentColor provides targetColorScheme.onSurface,
                 LocalIndication provides when (settings.ui.indication) {

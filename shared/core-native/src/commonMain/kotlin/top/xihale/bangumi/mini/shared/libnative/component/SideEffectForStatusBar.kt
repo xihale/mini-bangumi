@@ -8,8 +8,17 @@ import androidx.compose.runtime.Composable
  * @author why
  * @since 2025/1/17
  */
+/**
+ * 根据主题与设置同步系统栏图标明暗、状态栏显示状态及刘海区域布局模式。
+ *
+ * @param darkTheme 是否为深色主题。
+ * @param hideStatusBar 是否隐藏系统状态栏。
+ */
 @Composable
-expect fun SideEffectForStatusBar(darkTheme: Boolean)
+expect fun SideEffectForStatusBar(
+    darkTheme: Boolean,
+    hideStatusBar: Boolean = false,
+)
 
 /**
  * 局部覆盖当前页面的系统状态栏图标明暗，并在离开组合时恢复应用主题默认值。

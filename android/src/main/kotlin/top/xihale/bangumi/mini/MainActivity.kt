@@ -9,9 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import top.xihale.bangumi.mini.shared.libnative.component.applyStatusBarPolicy
+import top.xihale.bangumi.mini.shared.libnative.component.isStatusBarHidden
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,7 +24,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        hideStatusBar()
+        applyStatusBarPolicy(window, isStatusBarHidden)
         requestHighestRefreshRate()
         setContent {
             App()
@@ -35,17 +34,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            hideStatusBar()
-        }
-    }
-
-    /**
-     * 默认隐藏系统状态栏，并允许用户从屏幕顶部边缘下滑临时呼出。
-     */
-    private fun hideStatusBar() {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars())
+            applyStatusBarPolicy(window, isStatusBarHidden)
         }
     }
 
