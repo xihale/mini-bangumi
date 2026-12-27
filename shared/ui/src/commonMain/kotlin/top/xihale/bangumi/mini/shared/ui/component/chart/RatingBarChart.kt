@@ -36,11 +36,12 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.kts.isMediumScreen
 import top.xihale.bangumi.mini.shared.ui.kts.isSmallScreen
+import kotlinx.collections.immutable.ImmutableMap
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RatingBarChart(
-    rating: Map<Int, Int>,
+    rating: ImmutableMap<Int, Int>,
     modifier: Modifier = Modifier,
 ) {
     Row(

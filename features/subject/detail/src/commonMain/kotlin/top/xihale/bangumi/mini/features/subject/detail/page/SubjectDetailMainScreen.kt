@@ -68,6 +68,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviatio
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -76,8 +77,15 @@ import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
+import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.ui.component.chart.RatingBarChart
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
@@ -105,6 +113,7 @@ import top.xihale.bangumi.mini.shared.ui.view.mono.MonoCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCollectionDialog
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTagColumn
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -137,56 +146,97 @@ fun SubjectDetailMainScreen(
     ) {
         // 收藏
         item(key = "collection", contentType = "collection") {
-            SubjectDetailCollection(state, onUiEvent, onActionEvent)
+            SubjectDetailCollection(
+                subject = state.subject,
+                myTags = state.myTags,
+                loading = state.loading,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
+            )
         }
 
         // 章节（未加载出章节时隐藏空标题）
         if (hasEpisodeSection && state.subject.episodes.isNotEmpty()) {
             item(key = "episode", contentType = "episode") {
-                SubjectDetailEpisode(state, onUiEvent, onActionEvent)
+                SubjectDetailEpisode(
+                    episodes = state.subject.episodes,
+                    onActionEvent = onActionEvent,
+                )
             }
         }
 
         // 描述
         item(key = "summary", contentType = "summary") {
-            SubjectDetailSummary(state, onUiEvent, onActionEvent)
+            SubjectDetailSummary(
+                summary = state.subject.summary,
+                onUiEvent = onUiEvent,
+            )
         }
         // 标签
         item(key = "tag", contentType = "tag") {
-            SubjectDetailTag(state, onUiEvent, onActionEvent)
+            SubjectDetailTag(
+                subject = state.subject,
+                onUiEvent = onUiEvent,
+            )
         }
 
         // 图片预览 | 巡礼数据（按需组合，避免首屏抢占主线程与图片带宽）
         if (hasVisualMediaSection && state.photo.photos.isNotEmpty()) {
             item(key = "preview", contentType = "preview") {
-                SubjectDetailPreview(state, onUiEvent, onActionEvent)
+                SubjectDetailPreview(
+                    photos = state.photo.photos,
+                    onUiEvent = onUiEvent,
+                )
             }
         }
         if (hasVisualMediaSection && state.parade.litePoints.isNotEmpty()) {
             item(key = "parade", contentType = "parade") {
-                SubjectDetailParade(state, onUiEvent, onActionEvent)
+                SubjectDetailParade(
+                    paradeUrl = state.subject.paradeUrl,
+                    litePoints = state.parade.litePoints,
+                    onUiEvent = onUiEvent,
+                )
             }
         }
 
         // 详细信息
         item(key = "info", contentType = "info") {
-            SubjectDetailInfo(state, onUiEvent, onActionEvent)
+            SubjectDetailInfo(
+                shortInfo = state.subject.webInfo.shortInfo,
+                info = state.subject.webInfo.info,
+                onUiEvent = onUiEvent,
+            )
         }
         // 评分
         item(key = "score", contentType = "score") {
-            SubjectDetailScore(state, onUiEvent, onActionEvent)
+            SubjectDetailScore(
+                rating = state.subject.rating,
+                onUiEvent = onUiEvent,
+            )
         }
         // 相关人物
         item(key = "character", contentType = "character") {
-            SubjectDetailCharacter(state, onUiEvent, onActionEvent)
+            SubjectDetailCharacter(
+                id = state.id,
+                characters = state.characters,
+                onUiEvent = onUiEvent,
+            )
         }
         // 相关条目
         item(key = "related", contentType = "related") {
-            SubjectDetailRelated(state, onUiEvent, onActionEvent)
+            SubjectDetailRelated(
+                id = state.id,
+                related = state.related,
+                onUiEvent = onUiEvent,
+            )
         }
         // 相关目录
         item(key = "index", contentType = "index") {
-            SubjectDetailIndexList(state, onUiEvent, onActionEvent)
+            SubjectDetailIndexList(
+                id = state.id,
+                indexList = state.subject.webInfo.indexList,
+                onUiEvent = onUiEvent,
+            )
         }
     }
 }
@@ -236,7 +286,9 @@ private fun subjectCollectionButtonColors(@CollectionType type: Int): ButtonColo
 
 @Composable
 private fun SubjectDetailCollection(
-    state: SubjectDetailState,
+    subject: ComposeSubject,
+    myTags: ImmutableList<ComposeTag>,
+    loading: LoadingState,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
@@ -255,9 +307,9 @@ private fun SubjectDetailCollection(
 
     SubjectCollectionDialog(
         state = collectionDialogState,
-        loadState = state.loading,
-        subject = state.subject,
-        myTags = state.myTags,
+        loadState = loading,
+        subject = subject,
+        myTags = myTags,
         onCollectionUpdate = {
             onActionEvent(SubjectDetailEvent.Action.OnUpdateSubjectCollection(it, showLoadingDialog = false))
         }
@@ -269,12 +321,12 @@ private fun SubjectDetailCollection(
     ) {
         ZenSectionHeader(
             title = stringResource(Res.string.global_collection),
-            actionText = if (state.subject.interest.type != CollectionType.UNKNOWN) {
+            actionText = if (subject.interest.type != CollectionType.UNKNOWN) {
                 stringResource(Res.string.subject_action_deleted)
             } else {
                 null
             },
-            onActionClick = if (state.subject.interest.type != CollectionType.UNKNOWN) {
+            onActionClick = if (subject.interest.type != CollectionType.UNKNOWN) {
                 { deleteConfirmDialogState.show() }
             } else {
                 null
@@ -293,7 +345,7 @@ private fun SubjectDetailCollection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp),
-                colors = subjectCollectionButtonColors(state.subject.interest.type),
+                colors = subjectCollectionButtonColors(subject.interest.type),
                 shape = MaterialTheme.shapes.medium,
                 onClick = {
                     if (sharedState.isLogin) collectionDialogState.show() else {
@@ -302,13 +354,13 @@ private fun SubjectDetailCollection(
                 },
             ) {
                 Text(
-                    text = state.subject.rememberDisplayMyCollectionText(),
+                    text = subject.rememberDisplayMyCollectionText(),
                     style = MaterialTheme.typography.labelLarge.tabularNums(),
                 )
             }
 
             Text(
-                text = state.subject.rememberDisplayCollectionInfo(),
+                text = subject.rememberDisplayCollectionInfo(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall.tabularNums(),
                 maxLines = 1,
@@ -320,8 +372,7 @@ private fun SubjectDetailCollection(
 
 @Composable
 private fun SubjectDetailEpisode(
-    state: SubjectDetailState,
-    onUiEvent: (SubjectDetailEvent.UI) -> Unit,
+    episodes: ImmutableList<ComposeEpisode>,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
@@ -331,7 +382,7 @@ private fun SubjectDetailEpisode(
         ZenSectionHeader(title = stringResource(Res.string.global_episode))
         EpisodePager(
             modifier = Modifier.fillMaxWidth(),
-            episodes = state.subject.episodes,
+            episodes = episodes,
             onEpisodeChange = { eps, type ->
                 onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
             },
@@ -342,9 +393,8 @@ private fun SubjectDetailEpisode(
 
 @Composable
 private fun SubjectDetailSummary(
-    state: SubjectDetailState,
+    summary: String,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -353,19 +403,19 @@ private fun SubjectDetailSummary(
         ZenSectionHeader(
             title = stringResource(Res.string.global_summary),
             actionText = stringResource(Res.string.subject_action_more),
-            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(summary))) },
         )
         MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.summary))) },
+                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(summary))) },
             maxHeight = 240.dp,
         ) {
             BgmLinkedText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = ContentMargin),
-                text = state.subject.summary.ifBlank { stringResource(Res.string.global_no_summary) },
+                text = summary.ifBlank { stringResource(Res.string.global_no_summary) },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     lineHeight = 23.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
@@ -377,9 +427,8 @@ private fun SubjectDetailSummary(
 
 @Composable
 private fun SubjectDetailTag(
-    state: SubjectDetailState,
+    subject: ComposeSubject,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -391,7 +440,7 @@ private fun SubjectDetailTag(
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin)
                 .animateContentSize(),
-            subject = state.subject,
+            subject = subject,
             initialMaxTags = 9,
             onClick = {
                 onUiEvent(
@@ -411,9 +460,8 @@ private fun SubjectDetailTag(
 }
 @Composable
 private fun SubjectDetailPreview(
-    state: SubjectDetailState,
+    photos: ImmutableList<ComposeDoubanPhoto.Photo>,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -432,7 +480,7 @@ private fun SubjectDetailPreview(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             itemsIndexed(
-                items = state.photo.photos,
+                items = photos,
                 key = { index, item ->
                     val thumbImage = item.image.small ?: item.displayNormalImage
                     thumbImage.url?.ifBlank { "photo_$index" } ?: "photo_$index"
@@ -451,7 +499,7 @@ private fun SubjectDetailPreview(
                                 SubjectDetailEvent.UI.OnNavScreen(
                                     Screen.PreviewMain(
                                         index,
-                                        state.photo.photos.map { it.displayLargeImage.url.orEmpty() }
+                                        photos.map { it.displayLargeImage.url.orEmpty() }
                                     )
                                 )
                             )
@@ -468,9 +516,9 @@ private fun SubjectDetailPreview(
 }
 @Composable
 private fun SubjectDetailParade(
-    state: SubjectDetailState,
+    paradeUrl: String,
+    litePoints: ImmutableList<ComposeParade.LitePoint>,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -480,10 +528,9 @@ private fun SubjectDetailParade(
             title = stringResource(Res.string.global_parade),
             actionText = stringResource(Res.string.subject_action_more),
             onActionClick = {
-                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(state.subject.paradeUrl)))
+                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(paradeUrl)))
             },
         )
-        val photos = state.parade.litePoints.orEmpty()
 
         LazyRow(
             modifier = Modifier
@@ -493,7 +540,7 @@ private fun SubjectDetailParade(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             itemsIndexed(
-                items = photos,
+                items = litePoints,
                 key = { index, item -> "${item.id}_${item.ep}_$index" },
                 contentType = { _, _ -> "Parade" },
             ) { _, item ->
@@ -502,7 +549,7 @@ private fun SubjectDetailParade(
                         .fillMaxHeight()
                         .aspectRatio(16 / 9f)
                         .clip(MaterialTheme.shapes.small)
-                        .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(state.subject.paradeUrl))) }
+                        .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.Web(paradeUrl))) }
                 ) {
                     StateImage(
                         modifier = Modifier.matchParentSize(),
@@ -543,9 +590,9 @@ private fun SubjectDetailParade(
 }
 @Composable
 private fun SubjectDetailInfo(
-    state: SubjectDetailState,
+    shortInfo: String,
+    info: String,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -554,19 +601,19 @@ private fun SubjectDetailInfo(
         ZenSectionHeader(
             title = stringResource(Res.string.global_detail),
             actionText = stringResource(Res.string.subject_action_more),
-            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
+            onActionClick = { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(info))) },
         )
         MaxHeightFadeBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(state.subject.webInfo.info))) },
+                .clickable { onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewText(info))) },
             maxHeight = 260.dp,
         ) {
             BgmLinkedText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = ContentMargin),
-                text = state.subject.webInfo.shortInfo,
+                text = shortInfo,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     lineHeight = 23.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
@@ -577,9 +624,8 @@ private fun SubjectDetailInfo(
 }
 @Composable
 private fun SubjectDetailScore(
-    state: SubjectDetailState,
+    rating: ComposeRating,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -592,7 +638,8 @@ private fun SubjectDetailScore(
                 onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.CHART))
             },
         )
-        val standardDeviation = state.subject.rememberDisplayStandardDeviation()
+        val standardDeviation = rating.rememberDisplayStandardDeviation()
+        val rateCountMap = rating.rememberDisplayRateCountMap()
         if (standardDeviation > 0) {
             val tooltipState = rememberTooltipState(isPersistent = true)
             TooltipBox(
@@ -639,15 +686,15 @@ private fun SubjectDetailScore(
                 .padding(horizontal = ContentMargin)
                 .padding(top = ContentMarginHalf)
                 .height(200.dp),
-            rating = state.subject.displayRateCountMap,
+            rating = rateCountMap,
         )
     }
 }
 @Composable
 private fun SubjectDetailCharacter(
-    state: SubjectDetailState,
+    id: Long,
+    characters: ImmutableList<ComposeMonoDisplay>,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -671,12 +718,12 @@ private fun SubjectDetailCharacter(
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin),
         ) {
-            val items = remember(column, state.characters) {
-                state.characters.take(column * row)
+            val items = remember(column, characters) {
+                characters.take(column * row)
             }
 
             items.fastForEach {
-                val originTag = "subj_char_${state.id}"
+                val originTag = "subj_char_$id"
                 MonoCardItem(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -690,9 +737,9 @@ private fun SubjectDetailCharacter(
                         enabled = it.id > 0L,
                     ),
                     item = it,
-                    onClick = { id, type ->
-                        SharedTransitionOrigins.selectMono(id, type.toString(), originTag)
-                        onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.MonoDetail(id, type)))
+                    onClick = { monoId, type ->
+                        SharedTransitionOrigins.selectMono(monoId, type.toString(), originTag)
+                        onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.MonoDetail(monoId, type)))
                     }
                 )
             }
@@ -701,9 +748,9 @@ private fun SubjectDetailCharacter(
 }
 @Composable
 private fun SubjectDetailRelated(
-    state: SubjectDetailState,
+    id: Long,
+    related: ImmutableList<ComposeSubjectRelation>,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -721,19 +768,19 @@ private fun SubjectDetailRelated(
             contentPadding = PaddingValues(horizontal = ContentMargin),
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
-            items(state.related, key = { it.subject.id }, contentType = { "Subject" }) {
-                val originTag = "subj_rel_${state.id}"
+            items(related, key = { it.subject.id }, contentType = { "Subject" }) {
+                val originTag = "subj_rel_$id"
                 SubjectCardItem(
                     modifier = Modifier
                         .width(LayoutGridWidth)
                         .sharedContainerBounds(
                             key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
                             shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L && it.subject.id != state.id,
+                            enabled = it.subject.id > 0L && it.subject.id != id,
                         ),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
-                        enabled = it.subject.id > 0L && it.subject.id != state.id,
+                        enabled = it.subject.id > 0L && it.subject.id != id,
                     ),
                     display = it,
                     maxLine = 1,
@@ -749,9 +796,9 @@ private fun SubjectDetailRelated(
 
 @Composable
 private fun SubjectDetailIndexList(
-    state: SubjectDetailState,
+    id: Long,
+    indexList: ImmutableList<ComposeIndex>,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -770,11 +817,11 @@ private fun SubjectDetailIndexList(
             horizontalArrangement = Arrangement.spacedBy(ContentMargin)
         ) {
             items(
-                state.subject.webInfo.indexList,
+                indexList,
                 key = { it.id },
                 contentType = { "Index" }
             ) {
-                val originTag = "subj_idx_${state.id}"
+                val originTag = "subj_idx_$id"
                 IndexCardItem(
                     modifier = Modifier
                         .width(180.dp)

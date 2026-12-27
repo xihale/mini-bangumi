@@ -45,6 +45,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeInfobox
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePlatform
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -52,9 +53,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.pow
 import kotlin.math.round
-import kotlin.math.sqrt
 
 /**
  * 条目的播出或发售时间。
@@ -150,7 +149,7 @@ data class ComposeSubject(
 ) {
     val displayName: String get() = nameCn.ifBlank { name }
     val displayRateTotalCount: Int get() = rating.total
-    val displayRateCountMap: Map<Int, Int> get() = rating.count.mapIndexed { index, value -> (index + 1) to value }.toMap()
+    val displayRateCountMap: ImmutableMap<Int, Int> get() = rating.displayRateCountMap
     val displayType: StringResource get() = SubjectType.string(type)
 
     val shareUrl: String get() = WebConstant.URL_BASE_WEB + "subject/" + id
@@ -215,21 +214,7 @@ data class ComposeSubject(
      * 评分标准差的展示文案
      */
     @Composable
-    fun rememberDisplayStandardDeviation(): Double {
-        return remember(rating) {
-            val scoreMap = (1..10).associateWith { displayRateCountMap[it] ?: 0 }
-            val totalPeople = scoreMap.values.sum().toDouble()
-            if (totalPeople == 0.0) 0.0 else {
-                val mean = scoreMap.entries
-                    .sumOf { (score, people) -> score * people } / totalPeople
-
-                val variance = scoreMap.entries
-                    .sumOf { (score, people) -> people * (score - mean).pow(2) } / totalPeople
-
-                sqrt(variance).toFixed(2)
-            }
-        }
-    }
+    fun rememberDisplayStandardDeviation(): Double = rating.rememberDisplayStandardDeviation()
 
     /**
      * 全站收藏信息展示文案
