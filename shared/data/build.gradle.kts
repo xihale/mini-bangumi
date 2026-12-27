@@ -31,6 +31,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+        }
         commonMain.dependencies {
             implementation(projects.shared.core)
             implementation(projects.shared.coreNative)
