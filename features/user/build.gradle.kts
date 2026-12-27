@@ -6,6 +6,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.user"
+        withHostTest {}
     }
 
     sourceSets {
@@ -17,6 +18,10 @@ kotlin {
             implementation(projects.features.friend)
             implementation(projects.features.timeline.page)
             implementation(libs.bundles.vico)
+        }
+        commonTest.dependencies {
+            implementation(libs.androidx.datastore.preferences.core)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }
 }
