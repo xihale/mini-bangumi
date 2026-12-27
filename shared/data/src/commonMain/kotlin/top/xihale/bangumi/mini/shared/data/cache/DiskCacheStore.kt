@@ -51,12 +51,27 @@ interface CacheIndexStore {
     suspend fun touchAccess(key: String, accessTime: Long)
 
     /**
+     * 批量更新多条缓存记录的最近访问时间戳。
+     *
+     * @param updates 缓存键与访问时间戳（毫秒）的有序列表。
+     */
+    suspend fun touchAccessBatch(updates: List<Pair<String, Long>>)
+
+    /**
      * 移除指定键的索引记录。
      *
      * @param key 缓存键。
      * @return 被移除的元数据，不存在时返回 `null`。
      */
     suspend fun remove(key: String): CacheEntryMeta?
+
+    /**
+     * 批量移除指定缓存键集合对应的索引记录。
+     *
+     * @param keys 待移除的缓存键集合。
+     * @return 实际被移除的元数据列表。
+     */
+    suspend fun removeAll(keys: Collection<String>): List<CacheEntryMeta>
 
     /**
      * 移除指定命名空间下的全部索引记录。
@@ -73,6 +88,30 @@ interface CacheIndexStore {
      * @return 被移除的元数据列表。
      */
     suspend fun removeByScope(@CacheScope scope: Int): List<CacheEntryMeta>
+
+    /**
+     * 移除包含指定标签的全部索引记录。
+     *
+     * @param tag 目标业务标签。
+     * @return 被移除的元数据列表。
+     */
+    suspend fun removeByTag(tag: String): List<CacheEntryMeta>
+
+    /**
+     * 移除键匹配指定前缀的全部索引记录。
+     *
+     * @param prefix 缓存键前缀。
+     * @return 被移除的元数据列表。
+     */
+    suspend fun removeByPrefix(prefix: String): List<CacheEntryMeta>
+
+    /**
+     * 移除在指定时间点已过期的全部索引记录。
+     *
+     * @param now 当前时间戳（毫秒）。
+     * @return 被移除的元数据列表。
+     */
+    suspend fun removeExpired(now: Long): List<CacheEntryMeta>
 
     /**
      * 查询所有键匹配指定前缀的缓存键。
@@ -389,14 +428,13 @@ class OkioDiskCacheStore(
     }
 
     private suspend fun flushPendingTouches(pending: LinkedHashMap<String, Long>) {
+        if (pending.isEmpty()) return
         val snapshot = ArrayList<Pair<String, Long>>(pending.size)
         for ((k, ts) in pending) {
             snapshot.add(k to ts)
         }
         pending.clear()
-        for ((k, ts) in snapshot) {
-            runCatching { indexStore.touchAccess(k, ts) }
-        }
+        runCatching { indexStore.touchAccessBatch(snapshot) }
     }
 
     override suspend fun read(key: String): DiskCacheReadResult? = stripeMutex(key).withLock {
@@ -492,40 +530,31 @@ class OkioDiskCacheStore(
 
     override suspend fun invalidateTag(tag: String): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
-            val keys = indexStore.keysByTag(tag)
-            var count = 0
-            for (key in keys) {
-                if (indexStore.remove(key)?.also { deleteFileQuietly(it.fileName) } != null) {
-                    count += 1
-                }
+            val removed = indexStore.removeByTag(tag)
+            for (meta in removed) {
+                deleteFileQuietly(meta.fileName)
             }
-            count
+            removed.size
         }
     }
 
     override suspend fun invalidatePrefix(prefix: String): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
-            val keys = indexStore.keysByPrefix(prefix)
-            var count = 0
-            for (key in keys) {
-                if (indexStore.remove(key)?.also { deleteFileQuietly(it.fileName) } != null) {
-                    count += 1
-                }
+            val removed = indexStore.removeByPrefix(prefix)
+            for (meta in removed) {
+                deleteFileQuietly(meta.fileName)
             }
-            count
+            removed.size
         }
     }
 
     override suspend fun pruneExpired(now: Long): Int = maintenanceMutex.withLock {
         withContext(ioDispatcher) {
-            val keys = indexStore.expiredKeys(now)
-            var count = 0
-            for (key in keys) {
-                if (indexStore.remove(key)?.also { deleteFileQuietly(it.fileName) } != null) {
-                    count += 1
-                }
+            val removed = indexStore.removeExpired(now)
+            for (meta in removed) {
+                deleteFileQuietly(meta.fileName)
             }
-            count
+            removed.size
         }
     }
 
@@ -613,15 +642,23 @@ class OkioDiskCacheStore(
         while (totalBytes > maxBytes || entryCount > maxEntries) {
             val candidates = indexStore.leastRecentlyUsed(batchLimit)
             if (candidates.isEmpty()) break
+            var plannedBytes = totalBytes
+            var plannedCount = entryCount
+            val keysToEvict = ArrayList<String>(candidates.size)
             for (candidate in candidates) {
-                if (totalBytes <= maxBytes && entryCount <= maxEntries) break
-                val removed = indexStore.remove(candidate.key)
-                if (removed != null) {
-                    deleteFileQuietly(removed.fileName)
-                    totalBytes = (totalBytes - removed.sizeBytes).coerceAtLeast(0L)
-                    entryCount = (entryCount - 1).coerceAtLeast(0)
-                    evictedCount += 1
-                }
+                if (plannedBytes <= maxBytes && plannedCount <= maxEntries) break
+                keysToEvict.add(candidate.key)
+                plannedBytes = (plannedBytes - candidate.sizeBytes).coerceAtLeast(0L)
+                plannedCount = (plannedCount - 1).coerceAtLeast(0)
+            }
+            if (keysToEvict.isEmpty()) break
+            val removed = indexStore.removeAll(keysToEvict)
+            if (removed.isEmpty()) break
+            for (meta in removed) {
+                deleteFileQuietly(meta.fileName)
+                totalBytes = (totalBytes - meta.sizeBytes).coerceAtLeast(0L)
+                entryCount = (entryCount - 1).coerceAtLeast(0)
+                evictedCount += 1
             }
         }
         return evictedCount

@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.native.CacheEntry
+import top.xihale.bangumi.mini.shared.native.CacheEntryQueries
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -16,11 +17,13 @@ import kotlinx.coroutines.withContext
  * 所有数据库访问均切换至 [ioDispatcher] 并捕获异常记录日志，避免 SQLite 异常影响上层业务流程。
  *
  * @param ioDispatcher 数据库 I/O 调度器，默认取 [Dispatchers.IO]。
+ * @param queriesProvider `CacheEntryQueries` 获取函数，默认取 [System.database] 中的查询实例，便于测试注入独立 SQLite 实例。
  */
 class SqlDelightCacheIndexStore(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val queriesProvider: () -> CacheEntryQueries = { System.database.cacheEntryQueries },
 ) : CacheIndexStore {
-    private val queries get() = System.database.cacheEntryQueries
+    private val queries get() = queriesProvider()
 
     override suspend fun upsert(meta: CacheEntryMeta) = withContext(ioDispatcher) {
         runCatching {
@@ -60,6 +63,20 @@ class SqlDelightCacheIndexStore(
         Unit
     }
 
+    override suspend fun touchAccessBatch(updates: List<Pair<String, Long>>) = withContext(ioDispatcher) {
+        if (updates.isEmpty()) return@withContext
+        runCatching {
+            queries.transaction {
+                for ((key, accessTime) in updates) {
+                    queries.touchAccess(lastAccessAt = accessTime, cacheKey = key)
+                }
+            }
+        }.onFailure {
+            debugLog { it }
+        }
+        Unit
+    }
+
     override suspend fun remove(key: String): CacheEntryMeta? = withContext(ioDispatcher) {
         runCatching {
             queries.transactionWithResult {
@@ -72,6 +89,25 @@ class SqlDelightCacheIndexStore(
         }.onFailure {
             debugLog { it }
         }.getOrNull()
+    }
+
+    override suspend fun removeAll(keys: Collection<String>): List<CacheEntryMeta> = withContext(ioDispatcher) {
+        if (keys.isEmpty()) return@withContext emptyList()
+        runCatching {
+            queries.transactionWithResult {
+                val removed = ArrayList<CacheEntryMeta>(keys.size)
+                for (key in keys) {
+                    val existing = queries.selectByKey(key).executeAsOneOrNull()?.toMeta()
+                    if (existing != null) {
+                        queries.deleteByKey(key)
+                        removed.add(existing)
+                    }
+                }
+                removed
+            }
+        }.onFailure {
+            debugLog { it }
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun removeByNamespace(@CacheNamespace namespace: String): List<CacheEntryMeta> =
@@ -104,6 +140,52 @@ class SqlDelightCacheIndexStore(
                 debugLog { it }
             }.getOrDefault(emptyList())
         }
+
+    override suspend fun removeByTag(tag: String): List<CacheEntryMeta> = withContext(ioDispatcher) {
+        runCatching {
+            queries.transactionWithResult {
+                val existing = queries.selectByTag(tag).executeAsList().map { it.toMeta() }
+                if (existing.isNotEmpty()) {
+                    for (meta in existing) {
+                        queries.deleteByKey(meta.key)
+                    }
+                }
+                existing
+            }
+        }.onFailure {
+            debugLog { it }
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun removeByPrefix(prefix: String): List<CacheEntryMeta> = withContext(ioDispatcher) {
+        runCatching {
+            queries.transactionWithResult {
+                val existing = queries.selectByPrefix(prefix).executeAsList().map { it.toMeta() }
+                if (existing.isNotEmpty()) {
+                    for (meta in existing) {
+                        queries.deleteByKey(meta.key)
+                    }
+                }
+                existing
+            }
+        }.onFailure {
+            debugLog { it }
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun removeExpired(now: Long): List<CacheEntryMeta> = withContext(ioDispatcher) {
+        runCatching {
+            queries.transactionWithResult {
+                val existing = queries.selectExpired(now).executeAsList().map { it.toMeta() }
+                if (existing.isNotEmpty()) {
+                    queries.deleteExpired(now)
+                }
+                existing
+            }
+        }.onFailure {
+            debugLog { it }
+        }.getOrDefault(emptyList())
+    }
 
     override suspend fun keysByPrefix(prefix: String): List<String> = withContext(ioDispatcher) {
         runCatching {

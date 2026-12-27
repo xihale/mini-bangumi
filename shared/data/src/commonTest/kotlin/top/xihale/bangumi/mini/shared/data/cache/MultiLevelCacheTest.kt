@@ -393,8 +393,19 @@ class MultiLevelCacheTest {
             Unit
         }
 
+        override suspend fun touchAccessBatch(updates: List<Pair<String, Long>>) = mutex.withLock {
+            for ((key, accessTime) in updates) {
+                entries[key]?.let { entries[key] = it.copy(lastAccessAt = accessTime) }
+            }
+            Unit
+        }
+
         override suspend fun remove(key: String): CacheEntryMeta? = mutex.withLock {
             entries.remove(key)
+        }
+
+        override suspend fun removeAll(keys: Collection<String>): List<CacheEntryMeta> = mutex.withLock {
+            keys.mapNotNull { entries.remove(it) }
         }
 
         override suspend fun removeByNamespace(@CacheNamespace namespace: String): List<CacheEntryMeta> =
@@ -410,6 +421,24 @@ class MultiLevelCacheTest {
                 removed.forEach { entries.remove(it.key) }
                 removed
             }
+
+        override suspend fun removeByTag(tag: String): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { CacheKey.hasTag(it.tags, tag) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
+
+        override suspend fun removeByPrefix(prefix: String): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { it.key.startsWith(prefix) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
+
+        override suspend fun removeExpired(now: Long): List<CacheEntryMeta> = mutex.withLock {
+            val removed = entries.values.filter { it.isExpired(now) }
+            removed.forEach { entries.remove(it.key) }
+            removed
+        }
 
         override suspend fun keysByPrefix(prefix: String): List<String> = mutex.withLock {
             entries.keys.filter { it.startsWith(prefix) }
