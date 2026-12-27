@@ -30,9 +30,11 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     private val debouncer: ListRefreshDebouncer = ListRefreshDebouncer.shared,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
 ) {
-    private val mutex = Mutex()
+    private val stateMutex = Mutex()
+    private val loadMutex = Mutex()
     private val items = mutableListOf<T>()
     private val deletedIds = mutableSetOf<Id>()
+    private val itemVersions = mutableMapOf<Id, Long>()
     private val sourcesLock = SynchronizedObject()
     private val activeSources = linkedMapOf<Int, MemoryPagingSource<T, Id>>()
     private val internallyInvalidatedSourceIds = mutableSetOf<Int>()
@@ -41,6 +43,7 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     private var bypassCacheOnNextLoad = false
     private var loadedMorePagesFromNetwork = false
     private var storeGeneration = 0L
+    private var resetEpoch = 0L
 
     private var nextCursor: PageCursor = null
     private var endReached = false
@@ -79,23 +82,27 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
      * @return 包含内存快照及下一页 offset 的加载结果。
      */
     suspend fun load(offset: Int, loadSize: Int): PagingSource.LoadResult.Page<Int, T> {
-        val (snapshot, postAction) = mutex.withLock {
-            if (pendingRefresh.value) {
-                resetLocked(bypassCache = true)
+        val fastSnapshot = stateMutex.withLock {
+            if (!pendingRefresh.value && initialized && (items.size >= offset + loadSize || endReached)) {
+                createPageSnapshotLocked(offset, loadSize)
+            } else {
+                null
             }
+        }
+        if (fastSnapshot != null) {
+            return fastSnapshot.toLoadResultPage(offset, loadSize)
+        }
 
-            val outcome = ensureLoadedLocked(offset + loadSize)
-            createPageSnapshotLocked(offset, loadSize) to outcome
+        val (snapshot, postAction) = loadMutex.withLock {
+            val outcome = ensureLoaded(targetSize = offset + loadSize)
+            val loadedSnapshot = stateMutex.withLock {
+                createPageSnapshotLocked(offset, loadSize)
+            }
+            loadedSnapshot to outcome
         }
         handlePostLoadOutcome(postAction)
 
-        return PagingSource.LoadResult.Page(
-            data = snapshot.data,
-            prevKey = if (offset == 0) null else max(offset - loadSize, 0),
-            nextKey = snapshot.nextKey,
-            itemsBefore = snapshot.startIndex,
-            itemsAfter = max(snapshot.totalCount - snapshot.startIndex - snapshot.data.size, 0),
-        )
+        return snapshot.toLoadResultPage(offset, loadSize)
     }
 
     /**
@@ -108,38 +115,58 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
      * @return 从 index 0 开始、覆盖当前全部已加载项的页面。
      */
     suspend fun loadRefresh(loadSize: Int): PagingSource.LoadResult.Page<Int, T> {
-        val (snapshot, postAction) = mutex.withLock {
-            if (pendingRefresh.value) {
-                resetLocked(bypassCache = true)
+        val fastSnapshot = stateMutex.withLock {
+            if (!pendingRefresh.value && initialized && (items.isNotEmpty() || endReached)) {
+                createPageSnapshotLocked(offset = 0, loadSize = items.size)
+            } else {
+                null
             }
+        }
+        if (fastSnapshot != null) {
+            return fastSnapshot.toRefreshLoadResultPage()
+        }
 
-            val outcome = ensureLoadedLocked(loadSize)
-            createPageSnapshotLocked(offset = 0, loadSize = items.size) to outcome
+        val (snapshot, postAction) = loadMutex.withLock {
+            val readySnapshot = stateMutex.withLock {
+                if (!pendingRefresh.value && initialized && (items.isNotEmpty() || endReached)) {
+                    createPageSnapshotLocked(offset = 0, loadSize = items.size)
+                } else {
+                    null
+                }
+            }
+            if (readySnapshot != null) {
+                readySnapshot to LoadOutcome.None
+            } else {
+                val outcome = ensureLoaded(targetSize = loadSize)
+                val loadedSnapshot = stateMutex.withLock {
+                    createPageSnapshotLocked(offset = 0, loadSize = items.size)
+                }
+                loadedSnapshot to outcome
+            }
         }
         handlePostLoadOutcome(postAction)
 
-        return PagingSource.LoadResult.Page(
-            data = snapshot.data,
-            prevKey = null,
-            nextKey = snapshot.nextKey,
-            itemsBefore = 0,
-            itemsAfter = max(snapshot.totalCount - snapshot.data.size, 0),
-        )
+        return snapshot.toRefreshLoadResultPage()
     }
 
     suspend fun updateById(id: Id, transform: (T) -> T): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, nextGeneration ->
             val index = current.indexOfFirst { idSelector(it) == id }
             if (index < 0) return@mutateLocked false
             val updated = transform(current[index])
             if (updated == current[index]) return@mutateLocked false
             current[index] = updated
+            itemVersions[id] = nextGeneration
+            val updatedId = idSelector(updated)
+            if (updatedId != id) {
+                itemVersions[updatedId] = nextGeneration
+            }
             true
         }
     }
 
     suspend fun updateWhere(predicate: (T) -> Boolean, transform: (T) -> T): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, nextGeneration ->
             var changed = false
             current.indices.forEach { index ->
                 val item = current[index]
@@ -147,6 +174,7 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
                     val updated = transform(item)
                     if (updated != item) {
                         current[index] = updated
+                        itemVersions[idSelector(updated)] = nextGeneration
                         changed = true
                     }
                 }
@@ -156,37 +184,47 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     }
 
     suspend fun replaceById(id: Id, item: T): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, nextGeneration ->
             val index = current.indexOfFirst { idSelector(it) == id }
             if (index < 0) return@mutateLocked false
             if (current[index] == item) return@mutateLocked false
             deletedIds.remove(id)
             current[index] = item
+            itemVersions[id] = nextGeneration
+            val newId = idSelector(item)
+            if (newId != id) {
+                deletedIds.remove(newId)
+                itemVersions[newId] = nextGeneration
+            }
             true
         }
     }
 
     suspend fun removeById(id: Id): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, _ ->
             val tombstoneAdded = deletedIds.add(id)
             val itemRemoved = current.removeAll { idSelector(it) == id }
+            if (tombstoneAdded || itemRemoved) {
+                itemVersions.remove(id)
+            }
             tombstoneAdded || itemRemoved
         }
     }
 
     suspend fun insert(item: T, index: Int): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, nextGeneration ->
             val id = idSelector(item)
             if (current.any { idSelector(it) == id }) return@mutateLocked false
 
             deletedIds.remove(id)
             current.add(index.coerceIn(0, current.size), item)
+            itemVersions[id] = nextGeneration
             true
         }
     }
 
     suspend fun filter(predicate: (T) -> Boolean): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, _ ->
             val filtered = current.filter(predicate)
             if (filtered.size == current.size) return@mutateLocked false
             current.clear()
@@ -196,7 +234,7 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     }
 
     suspend fun sortWith(comparator: Comparator<in T>): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, _ ->
             val sorted = current.sortedWith(comparator)
             if (sorted == current) return@mutateLocked false
             current.clear()
@@ -206,11 +244,18 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     }
 
     suspend fun replaceAll(transform: (List<T>) -> List<T>): Boolean {
-        return mutateLocked { current ->
+        return mutateLocked { current, nextGeneration ->
+            val previousById = current.associateBy(idSelector)
             val replaced = transform(current.toList())
             if (replaced == current) return@mutateLocked false
             current.clear()
             current.addAll(replaced)
+            replaced.forEach { item ->
+                val id = idSelector(item)
+                if (previousById[id] != item) {
+                    itemVersions[id] = nextGeneration
+                }
+            }
             true
         }
     }
@@ -226,10 +271,11 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         sources.forEach { it.invalidate() }
     }
 
-    private suspend fun mutateLocked(block: (MutableList<T>) -> Boolean): Boolean {
-        val changed = mutex.withLock {
-            block(items).also { didChange ->
-                if (didChange) storeGeneration += 1L
+    private suspend fun mutateLocked(block: (MutableList<T>, Long) -> Boolean): Boolean {
+        val changed = stateMutex.withLock {
+            val nextGeneration = storeGeneration + 1L
+            block(items, nextGeneration).also { didChange ->
+                if (didChange) storeGeneration = nextGeneration
             }
         }
 
@@ -240,42 +286,131 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         return changed
     }
 
-    private suspend fun ensureLoadedLocked(targetSize: Int): LoadOutcome<T> {
+    private suspend fun ensureLoaded(targetSize: Int): LoadOutcome<T> {
         var outcome: LoadOutcome<T> = LoadOutcome.None
-        if (!initialized) {
+        val initialPlan = stateMutex.withLock {
+            if (pendingRefresh.value) {
+                resetLocked(bypassCache = true)
+            }
+            if (!initialized) {
+                InitialLoadPlan.NeedInit(
+                    shouldTryCache = cacheAdapter != null && !bypassCacheOnNextLoad,
+                    resetEpoch = resetEpoch,
+                )
+            } else {
+                InitialLoadPlan.AlreadyInitialized
+            }
+        }
+
+        if (initialPlan is InitialLoadPlan.NeedInit) {
             val adapter = cacheAdapter
-            if (adapter != null && !bypassCacheOnNextLoad) {
+            if (initialPlan.shouldTryCache && adapter != null) {
                 val cached = runCatching { adapter.read() }.getOrNull()
                 if (cached != null && cached.data.items.isNotEmpty()) {
                     val transformed = adapter.transform(cached.data.items)
-                        .filterNot { idSelector(it) in deletedIds }
-                    if (transformed.isNotEmpty()) {
-                        items.clear()
-                        items.addAll(transformed)
-                        nextCursor = cached.data.nextCursor
-                        endReached = cached.data.endReached
-                        initialized = true
-                        loadedMorePagesFromNetwork = false
-                        pendingRefresh.value = false
-                        // 命中缓存立即返回首屏数据，不再同步阻塞拉取后续分页
-                        return LoadOutcome.CacheHit(cached.createdAt)
+                    val cacheCommit = stateMutex.withLock {
+                        if (resetEpoch != initialPlan.resetEpoch || pendingRefresh.value) {
+                            CacheCommitResult.Stale
+                        } else {
+                            val filtered = transformed.filterNot { idSelector(it) in deletedIds }
+                            if (filtered.isNotEmpty()) {
+                                if (items.isEmpty()) {
+                                    items.addAll(filtered)
+                                } else {
+                                    val existingIds = items.mapTo(HashSet(items.size)) { idSelector(it) }
+                                    filtered.forEach { cachedItem ->
+                                        if (existingIds.add(idSelector(cachedItem))) {
+                                            items.add(cachedItem)
+                                        }
+                                    }
+                                }
+                                nextCursor = cached.data.nextCursor
+                                endReached = cached.data.endReached
+                                initialized = true
+                                loadedMorePagesFromNetwork = false
+                                bypassCacheOnNextLoad = false
+                                pendingRefresh.value = false
+                                CacheCommitResult.Hit(cached.createdAt)
+                            } else {
+                                CacheCommitResult.Miss
+                            }
+                        }
+                    }
+                    when (cacheCommit) {
+                        is CacheCommitResult.Hit -> {
+                            // 命中缓存立即返回首屏数据，不再同步阻塞拉取后续分页
+                            return LoadOutcome.CacheHit(cacheCommit.createdAt)
+                        }
+
+                        CacheCommitResult.Stale -> return LoadOutcome.None
+                        CacheCommitResult.Miss -> Unit
                     }
                 }
             }
 
-            bypassCacheOnNextLoad = false
-            val firstPage = onLoadData(nextCursor)
-            applyLoadedPageLocked(firstPage)
-            loadedMorePagesFromNetwork = false
+            val firstPageStep = stateMutex.withLock {
+                if (resetEpoch != initialPlan.resetEpoch || pendingRefresh.value) {
+                    null
+                } else {
+                    bypassCacheOnNextLoad = false
+                    FetchStep(
+                        cursor = nextCursor,
+                        resetEpoch = resetEpoch,
+                        generation = storeGeneration,
+                    )
+                }
+            } ?: return LoadOutcome.None
+
+            val firstPage = onLoadData(firstPageStep.cursor)
+            val firstPageCommitted = stateMutex.withLock {
+                if (resetEpoch != firstPageStep.resetEpoch || pendingRefresh.value) {
+                    false
+                } else {
+                    applyLoadedPageLocked(
+                        result = firstPage,
+                        fetchStartGeneration = firstPageStep.generation,
+                    )
+                    loadedMorePagesFromNetwork = false
+                    true
+                }
+            }
+            if (!firstPageCommitted) {
+                return LoadOutcome.None
+            }
             if (adapter != null) {
                 outcome = LoadOutcome.FirstPageFetched(firstPage)
             }
         }
 
-        while (items.size < targetSize && !endReached) {
-            loadedMorePagesFromNetwork = true
-            val page = onLoadData(nextCursor)
-            applyLoadedPageLocked(page)
+        while (true) {
+            val appendStep = stateMutex.withLock {
+                if (pendingRefresh.value || !initialized || items.size >= targetSize || endReached) {
+                    null
+                } else {
+                    FetchStep(
+                        cursor = nextCursor,
+                        resetEpoch = resetEpoch,
+                        generation = storeGeneration,
+                    )
+                }
+            } ?: break
+
+            val page = onLoadData(appendStep.cursor)
+            val appendCommitted = stateMutex.withLock {
+                if (resetEpoch != appendStep.resetEpoch || pendingRefresh.value) {
+                    false
+                } else {
+                    loadedMorePagesFromNetwork = true
+                    applyLoadedPageLocked(
+                        result = page,
+                        fetchStartGeneration = appendStep.generation,
+                    )
+                    true
+                }
+            }
+            if (!appendCommitted) {
+                break
+            }
         }
         return outcome
     }
@@ -318,11 +453,11 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
             ResourcePriorityCoordinator.awaitCriticalIdle(
                 timeoutMs = ResourcePriorityCoordinator.DEFAULT_CRITICAL_WAIT_TIMEOUT_MS
             )
-            val expectedGeneration = mutex.withLock { storeGeneration }
+            val expectedGeneration = stateMutex.withLock { storeGeneration }
             try {
                 val freshPage = onLoadData(null)
-                val refreshResult = mutex.withLock {
-                    if (storeGeneration != expectedGeneration) {
+                val refreshResult = stateMutex.withLock {
+                    if (storeGeneration != expectedGeneration || pendingRefresh.value) {
                         return@withLock null
                     }
                     val filteredFresh = dedupeItems(freshPage.data)
@@ -348,9 +483,16 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
                     val itemsChanged = nextItems != items
                     val metaChanged = nextNextCursor != nextCursor || nextEndReached != endReached
                     if (itemsChanged) {
+                        val previousById = items.associateBy(idSelector)
                         items.clear()
                         items.addAll(nextItems)
                         storeGeneration += 1L
+                        nextItems.forEach { item ->
+                            val id = idSelector(item)
+                            if (previousById[id] != item) {
+                                itemVersions[id] = storeGeneration
+                            }
+                        }
                     }
                     nextCursor = nextNextCursor
                     endReached = nextEndReached
@@ -420,6 +562,26 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         )
     }
 
+    private sealed interface InitialLoadPlan {
+        data object AlreadyInitialized : InitialLoadPlan
+        data class NeedInit(
+            val shouldTryCache: Boolean,
+            val resetEpoch: Long,
+        ) : InitialLoadPlan
+    }
+
+    private sealed interface CacheCommitResult {
+        data class Hit(val createdAt: Long) : CacheCommitResult
+        data object Miss : CacheCommitResult
+        data object Stale : CacheCommitResult
+    }
+
+    private data class FetchStep(
+        val cursor: PageCursor,
+        val resetEpoch: Long,
+        val generation: Long,
+    )
+
     private sealed interface LoadOutcome<out T : Any> {
         data object None : LoadOutcome<Nothing>
         data class CacheHit(val cachedCreatedAt: Long) : LoadOutcome<Nothing>
@@ -433,7 +595,10 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
         val metaChanged: Boolean,
     )
 
-    private fun applyLoadedPageLocked(result: PageResult<T>) {
+    private fun applyLoadedPageLocked(
+        result: PageResult<T>,
+        fetchStartGeneration: Long,
+    ) {
         initialized = true
         val itemCountBefore = items.size
 
@@ -452,7 +617,10 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
                 val existingIndex = indexById[id]
 
                 if (existingIndex != null) {
-                    items[existingIndex] = incoming
+                    val localVersion = itemVersions[id] ?: 0L
+                    if (localVersion <= fetchStartGeneration) {
+                        items[existingIndex] = incoming
+                    }
                 } else {
                     indexById[id] = items.size
                     items.add(incoming)
@@ -469,14 +637,36 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
 
     private fun resetLocked(bypassCache: Boolean = false) {
         items.clear()
+        itemVersions.clear()
         nextCursor = null
         endReached = false
         initialized = false
         pendingRefresh.value = false
         loadedMorePagesFromNetwork = false
         bypassCacheOnNextLoad = bypassCache
+        resetEpoch += 1L
         storeGeneration += 1L
     }
+
+    private fun MemoryPageSnapshot<T>.toLoadResultPage(
+        offset: Int,
+        loadSize: Int,
+    ): PagingSource.LoadResult.Page<Int, T> = PagingSource.LoadResult.Page(
+        data = data,
+        prevKey = if (offset == 0) null else max(offset - loadSize, 0),
+        nextKey = nextKey,
+        itemsBefore = startIndex,
+        itemsAfter = max(totalCount - startIndex - data.size, 0),
+    )
+
+    private fun MemoryPageSnapshot<T>.toRefreshLoadResultPage(): PagingSource.LoadResult.Page<Int, T> =
+        PagingSource.LoadResult.Page(
+            data = data,
+            prevKey = null,
+            nextKey = nextKey,
+            itemsBefore = 0,
+            itemsAfter = max(totalCount - data.size, 0),
+        )
 
     private fun createPageSnapshotLocked(offset: Int, loadSize: Int): MemoryPageSnapshot<T> {
         val startIndex = min(offset, items.size)
