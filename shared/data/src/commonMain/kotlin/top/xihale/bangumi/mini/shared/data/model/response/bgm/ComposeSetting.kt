@@ -37,6 +37,12 @@ data class ComposeSetting(
 
         @SerialName("trackingDesc") val trackingDesc: Boolean = false,
 
+        /**
+         * 追番进度页置顶条目的 ID 列表（按置顶顺序排列）。
+         */
+        @SerialName("pinnedTrackingSubjectIds")
+        val pinnedTrackingSubjectIds: SerializeList<Long> = persistentListOf(),
+
         @field:SettingIndication
         @SerialName("indication")
         val indication: Int = SettingIndication.RIPPLE,

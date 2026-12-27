@@ -73,6 +73,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
 import top.xihale.bangumi.mini.core_resource.resources.ic_add
 import top.xihale.bangumi.mini.core_resource.resources.subject_track_dialog_title
 import top.xihale.bangumi.mini.core_resource.resources.subject_track_input_disable_tip
+import top.xihale.bangumi.mini.core_resource.resources.tracking_aired_ep_count
 import top.xihale.bangumi.mini.core_resource.resources.tracking_all_done_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_mark_done_cd
@@ -277,6 +278,7 @@ private class SlidePopupGeometryHolder {
  * @param onClickIncrease 轻点 `+` 推进一集的回调。
  * @param onSelectOption 长按滑动松开选中某个目标选项的回调。
  * @param modifier 外部修饰符。
+ * @param airedCount 当前已放送主线话数，`0` 表示不展示已播轨道与文案提示（兼容书籍与其他页面）。
  * @param canIncrease 是否允许继续推进进度；为 `false` 时展示完成态勾号按钮。
  * @param onClickComplete 完成态下点击勾号按钮的回调；为空时禁用点击。
  * @param inputDisabledText 禁止手动输入进度时的提示文本。
@@ -294,6 +296,7 @@ fun SubjectQuickTrackingBar(
     onClickIncrease: () -> Unit,
     onSelectOption: (ComposeTrackingStepOption) -> Unit,
     modifier: Modifier = Modifier,
+    airedCount: Int = 0,
     canIncrease: Boolean = total == 0 || status < total,
     onClickComplete: (() -> Unit)? = null,
     inputDisabledText: String = stringResource(Res.string.subject_track_input_disable_tip),
@@ -306,15 +309,31 @@ fun SubjectQuickTrackingBar(
 ) {
     val inputDialogState = rememberAlertInputDialogState()
     val popupTipState = LocalPopupTipState.current
+    val safeAiredCount = airedCount.coerceAtLeast(0)
+    val effectiveTotal = when {
+        total > 0 -> total
+        safeAiredCount > 0 -> max(safeAiredCount, status)
+        else -> 0
+    }
     val targetProgress = when {
-        total > 0 -> (status / total.toFloat()).coerceIn(0f, 1f)
+        effectiveTotal > 0 -> (status / effectiveTotal.toFloat()).coerceIn(0f, 1f)
         status > 0 -> 1f
         else -> 0f
+    }
+    val targetAiredProgress = when {
+        safeAiredCount <= 0 -> 0f
+        effectiveTotal > 0 -> (safeAiredCount / effectiveTotal.toFloat()).coerceIn(0f, 1f)
+        else -> 1f
     }
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "QuickTrackingProgress",
+    )
+    val animatedAiredProgress by animateFloatAsState(
+        targetValue = targetAiredProgress,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "QuickTrackingAiredProgress",
     )
     val dialogTitle = stringResource(Res.string.subject_track_dialog_title)
 
@@ -351,32 +370,65 @@ fun SubjectQuickTrackingBar(
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = buildString {
-                    if (!prefixLabel.isNullOrBlank()) {
-                        append(prefixLabel)
-                        append(' ')
-                    }
-                    append(status)
-                    append(" / ")
-                    append(if (total == 0) "?" else total)
-                },
-                style = MaterialTheme.typography.labelMedium.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            LinearProgressIndicator(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = buildString {
+                        if (!prefixLabel.isNullOrBlank()) {
+                            append(prefixLabel)
+                            append(' ')
+                        }
+                        append(status)
+                        append(" / ")
+                        append(if (total == 0) "?" else total)
+                    },
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                if (safeAiredCount > 0) {
+                    val hasUnwatchedAired = safeAiredCount > status
+                    Text(
+                        text = stringResource(Res.string.tracking_aired_ep_count, safeAiredCount),
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = if (hasUnwatchedAired) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
-                    .clip(BgmPillShape),
-                gapSize = 0.dp,
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                strokeCap = StrokeCap.Round,
-                drawStopIndicator = {},
-                progress = { animatedProgress },
-            )
+                    .clip(BgmPillShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                if (animatedAiredProgress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedAiredProgress.coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .clip(BgmPillShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                    )
+                }
+                if (animatedProgress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .clip(BgmPillShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
         }
 
         QuickAddSlideButton(
@@ -823,7 +875,8 @@ private fun PreviewSubjectTrackingBar() {
         SubjectQuickTrackingBar(
             modifier = Modifier.padding(16.dp),
             status = 5,
-            total = 8,
+            total = 12,
+            airedCount = 8,
             slideOptions = persistentListOf(
                 ComposeTrackingStepOption(3, "8"),
                 ComposeTrackingStepOption(2, "7"),

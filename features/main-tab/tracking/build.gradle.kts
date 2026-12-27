@@ -6,6 +6,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.main.tab.tracking"
+        withHostTest {}
     }
 
     sourceSets {
