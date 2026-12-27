@@ -67,7 +67,7 @@ class SearchResultViewModel(
             search = SubjectSearchBody(
                 keyword = args.query,
                 filter = SubjectSearchBody.SubjectSearchFilter(
-                    type = persistentListOf(SubjectType.ANIME),
+                    type = null,
                     nsfw = true
                 )
             )

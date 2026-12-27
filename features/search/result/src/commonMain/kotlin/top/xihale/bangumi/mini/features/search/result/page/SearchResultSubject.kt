@@ -20,7 +20,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_all
 import top.xihale.bangumi.mini.core_resource.resources.global_date
 import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_score
@@ -59,7 +58,7 @@ import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
-import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectTypeTabs
+import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectAdvanceFilterTextField
 import top.xihale.bangumi.mini.shared.ui.view.subject.splitValue
@@ -73,10 +72,12 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenYearRangeSection
 
+internal const val SEARCH_FILTER_KEY_TYPE = "type"
 private const val SEARCH_FILTER_KEY_DATE = "date"
 private const val SEARCH_FILTER_KEY_RANK = "rank"
 private const val SEARCH_FILTER_KEY_RATING = "rating"
@@ -104,6 +105,12 @@ fun SearchResultSubject(
     val searchBody = param.search
     val filter = searchBody.filter
     var showFilterSheet by remember { mutableStateOf(false) }
+
+    val selectedType = filter.type?.firstOrNull() ?: SubjectType.UNKNOWN
+    val quickTypeOptions = TabTokens.subjectTypeAllTabs.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type, label = label)
+    }.toPersistentList()
 
     val sortLabel = state.filterSubjectSort
         .firstOrNull { it.type == searchBody.sort }
@@ -136,6 +143,26 @@ fun SearchResultSubject(
             searchEnabled = false,
             activeFilterCount = activeFilters.size,
             onFilterClick = { showFilterSheet = true },
+            leadingContent = {
+                ZenQuickDropdownPill(
+                    options = quickTypeOptions,
+                    selected = selectedType,
+                    showChevron = false,
+                    onSelect = { newType ->
+                        if (newType != selectedType) {
+                            onActionEvent(
+                                SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                                    body = searchBody.copy(
+                                        filter = filter.copy(
+                                            type = mapSubjectTypeToSearchFilter(newType),
+                                        ),
+                                    ),
+                                )
+                            )
+                        }
+                    },
+                )
+            },
             sortLabel = sortLabel,
             onSortClick = { showFilterSheet = true },
             activeFilters = activeFilters,
@@ -151,10 +178,7 @@ fun SearchResultSubject(
                 onActionEvent(
                     SearchResultEvent.Action.OnUpdateSearchSubjectParam(
                         body = searchBody.copy(
-                            filter = SubjectSearchBody.SubjectSearchFilter(
-                                type = filter.type,
-                                nsfw = true,
-                            ),
+                            filter = clearAllSearchFilters(),
                         ),
                     )
                 )
@@ -262,18 +286,14 @@ private fun SearchResultSubjectFilterSheet(
             nsfw = draftNsfw,
             rank = rankText.text.splitValue(),
             rating = ratingText.text.splitValue(),
-            type = if (draftType != SubjectType.UNKNOWN) persistentListOf(draftType) else null,
+            type = mapSubjectTypeToSearchFilter(draftType),
             tags = tagsText.text.splitValue(),
         )
     }
 
-    val allLabel = stringResource(Res.string.global_all)
-    val typeOptions = buildList {
-        add(ComposeZenOption(value = SubjectType.UNKNOWN, label = allLabel))
-        subjectTypeTabs.forEach { tab ->
-            val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-            add(ComposeZenOption(value = tab.type, label = label))
-        }
+    val typeOptions = TabTokens.subjectTypeAllTabs.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type, label = label)
     }.toPersistentList()
     val sortOptions = state.filterSubjectSort.map { tab ->
         val label = tab.label?.let { stringResource(it) } ?: tab.labelText
@@ -491,6 +511,30 @@ private fun SearchResultSubjectFilterSheet(
 }
 
 /**
+ * 将选中的 [SubjectType] 映射为搜索请求体中的类型筛选列表。
+ *
+ * 选中 [SubjectType.UNKNOWN]（全部）时返回 `null`，以在序列化请求时省略 `filter.type` 字段。
+ *
+ * @param selectedType 选中的条目类型，取值见 [SubjectType]
+ */
+internal fun mapSubjectTypeToSearchFilter(
+    @SubjectType selectedType: Int,
+): SerializeList<Int>? = if (selectedType != SubjectType.UNKNOWN) {
+    persistentListOf(selectedType)
+} else {
+    null
+}
+
+/**
+ * 构造清空全部搜索筛选条件后的默认筛选对象（全部条目类型且允许 NSFW）。
+ */
+internal fun clearAllSearchFilters(): SubjectSearchBody.SubjectSearchFilter =
+    SubjectSearchBody.SubjectSearchFilter(
+        type = null,
+        nsfw = true,
+    )
+
+/**
  * 将当前 [SubjectSearchBody.SubjectSearchFilter] 转换为工具栏展示的活跃筛选胶囊列表。
  *
  * @param filter 当前搜索筛选条件
@@ -499,39 +543,79 @@ private fun SearchResultSubjectFilterSheet(
 private fun rememberSearchActiveFilters(
     filter: SubjectSearchBody.SubjectSearchFilter,
 ): SerializeList<ComposeZenActiveFilter> {
+    val typeLabel = filter.type
+        ?.takeIf { it.isNotEmpty() }
+        ?.map { stringResource(SubjectType.string(it)) }
+        ?.joinToString(" / ")
     val datePrefix = stringResource(Res.string.global_date)
     val rankPrefix = stringResource(Res.string.global_rank_no)
     val scorePrefix = stringResource(Res.string.global_score)
     val nsfwLabel = stringResource(Res.string.zen_nsfw_filter)
 
-    return remember(filter, datePrefix, rankPrefix, scorePrefix, nsfwLabel) {
-        buildList {
-            if (!filter.date.isNullOrEmpty()) {
-                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_DATE, "$datePrefix ${filter.date.orEmpty().joinToString(" ")}"))
-            }
-            filter.tags.orEmpty().forEach { tag ->
-                add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_TAG_PREFIX$tag", "#$tag"))
-            }
-            filter.metaTags.orEmpty().forEach { tag ->
-                add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_META_PREFIX$tag", tag))
-            }
-            if (!filter.rank.isNullOrEmpty()) {
-                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RANK, "$rankPrefix ${filter.rank.orEmpty().joinToString(" ")}"))
-            }
-            if (!filter.rating.isNullOrEmpty()) {
-                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RATING, "$scorePrefix ${filter.rating.orEmpty().joinToString(" ")}"))
-            }
-            if (!filter.nsfw) {
-                add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_NSFW, "-$nsfwLabel"))
-            }
-        }.toPersistentList()
+    return remember(filter, typeLabel, datePrefix, rankPrefix, scorePrefix, nsfwLabel) {
+        buildSearchActiveFilters(
+            filter = filter,
+            typeLabel = typeLabel,
+            datePrefix = datePrefix,
+            rankPrefix = rankPrefix,
+            scorePrefix = scorePrefix,
+            nsfwLabel = nsfwLabel,
+        )
     }
 }
 
-private fun removeSearchFilterByKey(
+/**
+ * 根据已解析的本地化文案，构建工具栏活跃筛选胶囊列表。
+ *
+ * @param filter 当前搜索筛选条件
+ * @param typeLabel 已解析的条目类型展示文案，为空时表示未限定类型
+ * @param datePrefix 日期前缀文案
+ * @param rankPrefix 排名前缀文案
+ * @param scorePrefix 评分前缀文案
+ * @param nsfwLabel NSFW 筛选文案
+ */
+internal fun buildSearchActiveFilters(
+    filter: SubjectSearchBody.SubjectSearchFilter,
+    typeLabel: String?,
+    datePrefix: String,
+    rankPrefix: String,
+    scorePrefix: String,
+    nsfwLabel: String,
+): SerializeList<ComposeZenActiveFilter> = buildList {
+    if (!filter.type.isNullOrEmpty() && !typeLabel.isNullOrBlank()) {
+        add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_TYPE, typeLabel))
+    }
+    if (!filter.date.isNullOrEmpty()) {
+        add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_DATE, "$datePrefix ${filter.date.orEmpty().joinToString(" ")}"))
+    }
+    filter.tags.orEmpty().forEach { tag ->
+        add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_TAG_PREFIX$tag", "#$tag"))
+    }
+    filter.metaTags.orEmpty().forEach { tag ->
+        add(ComposeZenActiveFilter("$SEARCH_FILTER_KEY_META_PREFIX$tag", tag))
+    }
+    if (!filter.rank.isNullOrEmpty()) {
+        add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RANK, "$rankPrefix ${filter.rank.orEmpty().joinToString(" ")}"))
+    }
+    if (!filter.rating.isNullOrEmpty()) {
+        add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_RATING, "$scorePrefix ${filter.rating.orEmpty().joinToString(" ")}"))
+    }
+    if (!filter.nsfw) {
+        add(ComposeZenActiveFilter(SEARCH_FILTER_KEY_NSFW, "-$nsfwLabel"))
+    }
+}.toPersistentList()
+
+/**
+ * 按胶囊标识移除对应的单个搜索筛选条件。
+ *
+ * @param filter 当前搜索筛选条件
+ * @param key 待移除胶囊的唯一标识
+ */
+internal fun removeSearchFilterByKey(
     filter: SubjectSearchBody.SubjectSearchFilter,
     key: String,
 ): SubjectSearchBody.SubjectSearchFilter = when {
+    key == SEARCH_FILTER_KEY_TYPE -> filter.copy(type = null)
     key == SEARCH_FILTER_KEY_DATE -> filter.copy(date = null)
     key == SEARCH_FILTER_KEY_RANK -> filter.copy(rank = null)
     key == SEARCH_FILTER_KEY_RATING -> filter.copy(rating = null)
