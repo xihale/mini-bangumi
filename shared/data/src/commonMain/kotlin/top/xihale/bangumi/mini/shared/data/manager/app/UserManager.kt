@@ -5,7 +5,7 @@ import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
-import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
+import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
@@ -21,7 +21,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -31,7 +33,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class UserManager(
     private val userRepository: UserRepository,
     private val preferenceStore: PreferenceStore,
-    private val cookieStorage: ApiCookiesStorage,
+    private val cookieStorage: BaseCookiesStorage,
     private val multiLevelCache: MultiLevelCache,
     private val personalStateStore: PersonalStateStore,
 ) : CoroutineScope by MainScope() {
@@ -60,6 +62,13 @@ class UserManager(
 
     private val _notification = MutableStateFlow(nextSeq())
     val notification = _notification.asStateFlow()
+
+    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * 已登录会话因 HTTP 401 失效而被自动清理时发出的单次事件流。
+     */
+    val sessionExpired = _sessionExpired.asSharedFlow()
 
     init {
         launch(Dispatchers.IO) {
@@ -125,12 +134,17 @@ class UserManager(
         val unreadFailure = unreadResult.exceptionOrNull()
         if (unreadFailure is ApiHttpException && unreadFailure.code == 401) {
             profileDeferred.cancel()
+            val hadActiveSession = beforeUser != ComposeUser.Empty
             preferenceStore.userToken = ComposeAuthToken.Empty
             preferenceStore.userInfo = ComposeUser.Empty
+            cookieStorage.removeAll()
             personalStateStore.clear()
             runCatching { multiLevelCache.invalidateScope(CacheScope.USER) }
                 .onFailure { error -> debugLog { error } }
-            return@coroutineScope beforeUser != ComposeUser.Empty
+            if (hadActiveSession) {
+                _sessionExpired.tryEmit(Unit)
+            }
+            return@coroutineScope hadActiveSession
         }
 
         if (unreadResult.isSuccess) {

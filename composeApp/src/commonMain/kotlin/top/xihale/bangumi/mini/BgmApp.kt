@@ -23,6 +23,8 @@ import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.login_session_expired
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
@@ -64,6 +66,7 @@ import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import okio.Path.Companion.toPath
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.KoinApplication
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -201,6 +204,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
     sharedViewModel.collectSideEffect { event ->
         when (event) {
             SharedEvent.OnShowAppUpdate -> appUpdatePopupState.show()
+            SharedEvent.OnSessionExpired -> popupTipState.showToast(getString(Res.string.login_session_expired))
             is SharedEvent.OnRefresh -> Unit
         }
     }

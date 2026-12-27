@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.data.di
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
+import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
 import top.xihale.bangumi.mini.shared.data.cache.CacheIndexStore
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
 import top.xihale.bangumi.mini.shared.data.cache.DiskCacheStore
@@ -69,6 +70,7 @@ import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.ImageRepoUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.MonoRepoUseCase
 import top.xihale.bangumi.mini.shared.data.usecase.SubjectRepoUseCase
+import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
@@ -76,7 +78,7 @@ import org.koin.dsl.module
 private val dataModule = module {
     singleOf(::PreferenceStore)
     singleOf(::ApiClient)
-    singleOf(::ApiCookiesStorage)
+    singleOf(::ApiCookiesStorage) { bind<BaseCookiesStorage>() }
     singleOf(::UserManager)
     singleOf(::PersonalStateStore)
     single { createPagingConfig(20) }

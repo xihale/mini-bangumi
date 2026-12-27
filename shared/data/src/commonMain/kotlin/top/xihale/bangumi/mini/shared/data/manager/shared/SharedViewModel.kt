@@ -61,6 +61,15 @@ class SharedViewModel(
             }
             .launchIn(viewModelScope)
 
+        // 会话因 401 失效被清理时，通知界面展示重新登录提示
+        userManager.sessionExpired
+            .onEach {
+                intent {
+                    postSideEffect(SharedEvent.OnSessionExpired)
+                }
+            }
+            .launchIn(viewModelScope)
+
         // 消息通知轮询：仅在前台可见时按低频周期轮询，避免后台唤醒网络与连接池
         viewModelScope.launch {
             AppForegroundState.isForeground.collectLatest { isForeground ->
