@@ -21,7 +21,6 @@ import top.xihale.bangumi.mini.core_resource.resources.index_detail_remove_relat
 import top.xihale.bangumi.mini.shared.core.types.IndexCatType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeIndexRelatedLazyItems
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexRelatedParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogDisplay
@@ -255,7 +254,7 @@ fun IndexPageItemContent(
                 contentPadding = PaddingValues(ContentMargin),
                 onClick = {
                     if (item.episode.id > 0L) {
-                        onNavScreen(Screen.Web("${WebConstant.URL_BASE_WEB}ep/${item.episode.id}"))
+                        onNavScreen(Screen.EpisodeDetail(item.episode.id))
                     }
                 }
             )
@@ -270,7 +269,7 @@ fun IndexPageItemContent(
                 ),
                 onClick = {
                     if (item.blog.id > 0L) {
-                        onNavScreen(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${item.blog.id}"))
+                        onNavScreen(Screen.BlogDetail(item.blog.id))
                     }
                 },
                 onClickUser = {
@@ -288,7 +287,7 @@ fun IndexPageItemContent(
                 item = item.groupTopic.copy(topicType = TopicType.TYPE_GROUP),
                 onClick = {
                     if (item.groupTopic.id > 0L) {
-                        onNavScreen(Screen.Web("${WebConstant.URL_BASE_WEB}group/topic/${item.groupTopic.id}"))
+                        onNavScreen(Screen.TopicDetail(item.groupTopic.id, TopicType.TYPE_GROUP))
                     }
                 }
             )
@@ -301,7 +300,7 @@ fun IndexPageItemContent(
                 item = item.subjectTopic.copy(topicType = TopicType.TYPE_SUBJECT),
                 onClick = {
                     if (item.subjectTopic.id > 0L) {
-                        onNavScreen(Screen.Web("${WebConstant.URL_BASE_WEB}subject/topic/${item.subjectTopic.id}"))
+                        onNavScreen(Screen.TopicDetail(item.subjectTopic.id, TopicType.TYPE_SUBJECT))
                     }
                 }
             )

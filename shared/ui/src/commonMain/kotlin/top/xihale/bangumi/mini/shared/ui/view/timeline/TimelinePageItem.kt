@@ -32,7 +32,6 @@ import top.xihale.bangumi.mini.shared.core.types.TimelineStatusAction
 import top.xihale.bangumi.mini.shared.core.types.TimelineSubjectAction
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.formatAgo
-import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
@@ -189,10 +188,10 @@ fun TimelinePageItem(
                     color = MaterialTheme.colorScheme.onSurface,
                     text = item.rememberTimelineTitle(
                         onUserClickListener = { onNavigate(Screen.UserDetail(it.username)) },
-                        onGroupClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
+                        onGroupClickListener = { onNavigate(Screen.GroupDetail(it.name)) },
                         onSubjectClickListener = { onNavigate(Screen.SubjectDetail(it.id)) },
-                        onEpisodeClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}ep/${it.id}")) },
-                        onBlogClickListener = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
+                        onEpisodeClickListener = { onNavigate(Screen.EpisodeDetail(it.id)) },
+                        onBlogClickListener = { onNavigate(Screen.BlogDetail(it.id)) },
                         onIndexClickListener = { onNavigate(Screen.IndexDetail(it.id)) },
                         onMonoClickListener = { mono, type -> onNavigate(Screen.MonoDetail(mono.id, type)) },
                     ),
@@ -245,13 +244,13 @@ fun TimelinePageItem(
 
                 TimelineCat.DAILY -> TimelinePageItemDaily(
                     item = item,
-                    onClickGroup = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}group/${it.name}")) },
+                    onClickGroup = { onNavigate(Screen.GroupDetail(it.name)) },
                     onClickUser = { onNavigate(Screen.UserDetail(it.username)) },
                 )
 
                 TimelineCat.BLOG -> TimelinePageItemBlog(
                     item = item,
-                    onClick = { onNavigate(Screen.Web("${WebConstant.URL_BASE_WEB}blog/${it.id}")) },
+                    onClick = { onNavigate(Screen.BlogDetail(it.id)) },
                 )
 
                 TimelineCat.INDEX -> TimelinePageItemIndex(
