@@ -8,13 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,25 +41,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_clear
 import top.xihale.bangumi.mini.core_resource.resources.global_private
 import top.xihale.bangumi.mini.core_resource.resources.global_public
 import top.xihale.bangumi.mini.core_resource.resources.global_update
 import top.xihale.bangumi.mini.core_resource.resources.subject_comment_hint
+import top.xihale.bangumi.mini.core_resource.resources.subject_rating_clear
+import top.xihale.bangumi.mini.core_resource.resources.subject_tag_count
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_empty
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_hint
+import top.xihale.bangumi.mini.core_resource.resources.subject_tag_limit_reached
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_loading
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_mine
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_normal
@@ -67,7 +66,6 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.utils.appendText
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
@@ -82,13 +80,19 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialo
 import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
 import top.xihale.bangumi.mini.shared.ui.component.text.textFieldTransparentColors
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
+
+internal const val SUBJECT_TAG_MAX_COUNT = 10
+
+private val CollectionTagWhitespaceRegex = Regex("\\s+")
 
 private val CollectionTypeOptions = listOf(
     CollectionType.WISH,
@@ -97,6 +101,109 @@ private val CollectionTypeOptions = listOf(
     CollectionType.ASIDE,
     CollectionType.DROP,
 )
+
+/**
+ * 标签芯片切换操作结果。
+ *
+ * @param text 更新后的空格分隔标签输入文本
+ * @param limitReached 是否因达到上限而未添加新标签
+ */
+internal data class CollectionTagToggleResult(
+    val text: String,
+    val limitReached: Boolean,
+)
+
+/**
+ * 将标签输入文本按空白符拆分为去重后的精确标签列表。
+ *
+ * @param raw 原始标签输入文本
+ * @return 去重且保持顺序的标签列表
+ */
+internal fun parseCollectionTags(raw: String): List<String> {
+    if (raw.isBlank()) return emptyList()
+    return raw.trim()
+        .split(CollectionTagWhitespaceRegex)
+        .filter { it.isNotBlank() }
+        .distinct()
+}
+
+/**
+ * 切换指定标签在输入文本中的选中状态。
+ *
+ * 已存在精确标签时直接移除；不存在且未达上限时追加；达到上限时保持原文本并标记 [CollectionTagToggleResult.limitReached]。
+ *
+ * @param raw 当前标签输入文本
+ * @param tagName 点击的标签名
+ * @param maxCount 允许的最大标签数量
+ * @return 切换后的结果
+ */
+internal fun toggleCollectionTag(
+    raw: String,
+    tagName: String,
+    maxCount: Int = SUBJECT_TAG_MAX_COUNT,
+): CollectionTagToggleResult {
+    val normalized = tagName.trim()
+    if (normalized.isEmpty()) {
+        return CollectionTagToggleResult(text = raw, limitReached = false)
+    }
+
+    val currentTags = parseCollectionTags(raw)
+    if (normalized in currentTags) {
+        val remaining = currentTags.filterNot { it == normalized }
+        return CollectionTagToggleResult(
+            text = remaining.joinToString(" "),
+            limitReached = false,
+        )
+    }
+
+    if (currentTags.size >= maxCount) {
+        return CollectionTagToggleResult(
+            text = currentTags.joinToString(" "),
+            limitReached = true,
+        )
+    }
+
+    return CollectionTagToggleResult(
+        text = (currentTags + normalized).joinToString(" "),
+        limitReached = false,
+    )
+}
+
+/**
+ * 构造条目收藏弹窗提交参数，显式输出已清空的评分、吐槽和标签字段，避免被 `explicitNulls = false` 忽略。
+ *
+ * @param type 收藏状态
+ * @param rate 评分（0 表示清空评分）
+ * @param comment 吐槽输入文本
+ * @param isPrivate 是否仅自己可见
+ * @param rawTags 标签输入文本
+ * @return 包含显式清空值的 [CollectionSubjectParam]
+ */
+internal fun buildCollectionSubjectParam(
+    @CollectionType type: Int,
+    @ScoreStarType rate: Int,
+    comment: String,
+    isPrivate: Boolean,
+    rawTags: String,
+): CollectionSubjectParam {
+    val effectiveRate = if (type == CollectionType.WISH || type == CollectionType.UNKNOWN) {
+        ScoreStarType.TYPE_0
+    } else {
+        rate.coerceIn(ScoreStarType.TYPE_0, ScoreStarType.TYPE_10)
+    }
+    val effectiveComment = if (comment.isBlank()) "" else comment
+    val effectiveTags = parseCollectionTags(rawTags)
+        .take(SUBJECT_TAG_MAX_COUNT)
+        .toPersistentList()
+
+    return CollectionSubjectParam(
+        type = type,
+        rate = effectiveRate,
+        comment = effectiveComment,
+        isPrivate = isPrivate,
+        tags = effectiveTags,
+    )
+}
 
 /**
  * 更新条目收藏弹窗。
@@ -188,15 +295,24 @@ fun SubjectCollectionDialogContent(
             textAlign = TextAlign.Center,
         )
 
+        val haptic = LocalHapticFeedback.current
         val value = remember(subject.id, subject.interest) { subject.interest.toCollectionSubjectUpdate() }
         var tagPanelIndex by remember(subject.id) { mutableStateOf(if (subject.tags.isNotEmpty() || onRequestCommonTags == null) 0 else -1) }
         var commonTagsRequested by remember(subject.id) { mutableStateOf(subject.tags.isNotEmpty()) }
         var myTagsRequested by remember(subject.id) { mutableStateOf(myTags.isNotEmpty()) }
         var tagInput by remember(subject.id, subject.interest) { mutableStateOf(value.tags.orEmpty().joinToString(" ").asTextFieldValue()) }
         var commentInput by remember(subject.id, subject.interest) { mutableStateOf(value.comment.orEmpty().asTextFieldValue()) }
-        var rate by remember(subject.id, subject.interest) { mutableStateOf(value.rate ?: 0) }
         var type by remember(subject.id, subject.interest) { mutableStateOf(value.type ?: CollectionType.UNKNOWN) }
+        var rate by remember(subject.id, subject.interest) {
+            mutableStateOf(
+                if (value.type == CollectionType.WISH) ScoreStarType.TYPE_0 else (value.rate ?: ScoreStarType.TYPE_0)
+            )
+        }
         var private by remember(subject.id, subject.interest) { mutableStateOf(value.isPrivate ?: false) }
+
+        val selectedTags by remember { derivedStateOf { parseCollectionTags(tagInput.text) } }
+        val selectedTagSet by remember { derivedStateOf { selectedTags.toSet() } }
+        val isTagLimitReached = selectedTags.size >= SUBJECT_TAG_MAX_COUNT
 
         Column(
             modifier = Modifier
@@ -207,23 +323,49 @@ fun SubjectCollectionDialogContent(
         ) {
             // 评分组件
             if (type != CollectionType.WISH && type != CollectionType.UNKNOWN) {
-                Text(
-                    modifier = Modifier.clickWithoutRipped { rate = ScoreStarType.TYPE_0 },
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                            append(if (rate == 0) stringResource(Res.string.type_score_unset) else ScoreStarType.string(rate))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    Text(
+                        text = if (rate == ScoreStarType.TYPE_0) {
+                            stringResource(Res.string.type_score_unset)
+                        } else {
+                            ScoreStarType.string(rate)
+                        },
+                        color = if (rate == ScoreStarType.TYPE_0) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = if (rate > ScoreStarType.TYPE_0) FontWeight.Medium else FontWeight.Normal,
+                        ),
+                    )
+
+                    if (rate > ScoreStarType.TYPE_0) {
+                        OutlinedButton(
+                            modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                rate = ScoreStarType.TYPE_0
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.subject_rating_clear),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
-                        append(" / ")
-                        append(stringResource(Res.string.global_clear))
-                    },
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                    }
+                }
 
                 RatingSeekBar(
                     rating = rate,
                     stars = 5,
-                    starSize = 40.dp,
+                    starSize = 44.dp,
                     onRatingChanged = { rate = it }
                 )
             }
@@ -244,41 +386,82 @@ fun SubjectCollectionDialogContent(
         )
 
         Row(
-            modifier = Modifier.align(Alignment.Start),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin / 2),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                modifier = Modifier.clickWithoutRipped {
-                    tagPanelIndex = 0
-                    if (!commonTagsRequested && subject.tags.isEmpty()) {
-                        commonTagsRequested = true
-                        onRequestCommonTags?.invoke()
-                    }
-                },
-                text = stringResource(Res.string.subject_tag_normal),
-                color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (tagPanelIndex == 0) FontWeight.Medium else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = "/",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                modifier = Modifier.clickWithoutRipped {
-                    tagPanelIndex = 1
-                    if (!myTagsRequested && myTags.isEmpty()) {
-                        myTagsRequested = true
-                        onRequestMyTags?.invoke()
-                    }
-                },
-                text = stringResource(Res.string.subject_tag_mine),
-                color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (tagPanelIndex == 1) FontWeight.Medium else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickWithoutRipped {
+                            tagPanelIndex = 0
+                            if (!commonTagsRequested && subject.tags.isEmpty()) {
+                                commonTagsRequested = true
+                                onRequestCommonTags?.invoke()
+                            }
+                        },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.subject_tag_normal),
+                        color = if (tagPanelIndex == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (tagPanelIndex == 0) FontWeight.Medium else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Text(
+                    text = "/",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickWithoutRipped {
+                            tagPanelIndex = 1
+                            if (!myTagsRequested && myTags.isEmpty()) {
+                                myTagsRequested = true
+                                onRequestMyTags?.invoke()
+                            }
+                        },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.subject_tag_mine),
+                        color = if (tagPanelIndex == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (tagPanelIndex == 1) FontWeight.Medium else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+
+            if (selectedTags.isNotEmpty()) {
+                Text(
+                    text = if (isTagLimitReached) {
+                        stringResource(
+                            Res.string.subject_tag_limit_reached,
+                            selectedTags.size,
+                            SUBJECT_TAG_MAX_COUNT,
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.subject_tag_count,
+                            selectedTags.size,
+                            SUBJECT_TAG_MAX_COUNT,
+                        )
+                    },
+                    style = MaterialTheme.typography.labelLarge.tabularNums(),
+                    color = if (isTagLimitReached) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
 
         if (tagPanelIndex != -1) {
@@ -291,9 +474,9 @@ fun SubjectCollectionDialogContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 36.dp),
+                            .heightIn(min = 44.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(ContentMargin / 2),
+                        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
@@ -311,9 +494,18 @@ fun SubjectCollectionDialogContent(
                     SubjectTagRow(
                         modifier = Modifier.fillMaxWidth(),
                         tags = activeTags,
-                        onClick = {
-                            if (!tagInput.text.contains(it.name)) {
-                                tagInput = tagInput.appendText(" " + it.name)
+                        selectedTags = selectedTagSet,
+                        onClick = { tag ->
+                            val result = toggleCollectionTag(
+                                raw = tagInput.text,
+                                tagName = tag.name,
+                                maxCount = SUBJECT_TAG_MAX_COUNT,
+                            )
+                            if (result.limitReached) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            } else {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                tagInput = result.text.asTextFieldValue()
                             }
                         }
                     )
@@ -323,7 +515,7 @@ fun SubjectCollectionDialogContent(
                     Text(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = ContentMargin / 2),
+                            .padding(vertical = ContentMarginHalf),
                         text = stringResource(Res.string.subject_tag_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -347,13 +539,15 @@ fun SubjectCollectionDialogContent(
             }
         )
 
-        val haptic = LocalHapticFeedback.current
         CollectionStatusSegmentedBar(
             subjectType = subject.type,
             selectedType = type,
             onSelect = { selected ->
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 type = selected
+                if (selected == CollectionType.WISH) {
+                    rate = ScoreStarType.TYPE_0
+                }
             },
         )
 
@@ -385,15 +579,12 @@ fun SubjectCollectionDialogContent(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onCollectionUpdate(
-                        CollectionSubjectParam(
+                        buildCollectionSubjectParam(
                             type = type,
-                            rate = if (rate == 0) null else rate,
-                            comment = commentInput.text.takeIf { it.isNotBlank() },
+                            rate = rate,
+                            comment = commentInput.text,
                             isPrivate = private,
-                            tags = tagInput.text.split(" ")
-                                .mapNotNull { it.trim().takeIf { tag -> tag.isNotBlank() } }
-                                .take(10)
-                                .takeIf { it.isNotEmpty() }?.toPersistentList(),
+                            rawTags = tagInput.text,
                         )
                     )
                 }
@@ -439,7 +630,7 @@ private fun CollectionStatusSegmentedBar(
 ) {
     ZenSegmentedBar(
         modifier = modifier,
-        height = 40.dp,
+        height = 44.dp,
     ) {
         CollectionTypeOptions.forEachIndexed { index, option ->
             if (index > 0) {
