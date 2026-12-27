@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -29,8 +28,6 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
 import top.xihale.bangumi.mini.shared.data.cache.MemoryLruCache
-import top.xihale.bangumi.mini.shared.data.manager.app.LocalPersonalState
-import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedModelStoreOwner
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
@@ -136,7 +133,6 @@ fun ensureKoinStarted() {
 @Composable
 fun App() = KoinApplication(configuration = appKoinConfiguration) {
     val koin = getKoin()
-    val personalStateStore: PersonalStateStore = koinInject()
 
     LaunchedEffect(koin) {
         // 延迟初始化并错峰执行缓存维护，避免冷启动首帧抢占 SQLite 与 IO
@@ -198,7 +194,6 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
     val sharedViewModelStoreOwner = LocalViewModelStoreOwner.current
     val sharedViewModel = koinViewModel<SharedViewModel>(viewModelStoreOwner = requireNotNull(sharedViewModelStoreOwner))
     val sharedState by sharedViewModel.collectAsState()
-    val personState by personalStateStore.state.collectAsStateWithLifecycle()
     val appUpdatePopupState = rememberAlertDialogState()
 
     sharedViewModel.collectSideEffect { event ->
@@ -218,7 +213,6 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
         LocalSharedModelStoreOwner provides sharedViewModelStoreOwner,
         LocalSharedState provides sharedState,
         LocalActionHandler provides actionHandler,
-        LocalPersonalState provides personState,
         LocalScrollUpState provides scrollUpState,
     ) {
         val quickCollectController = rememberSubjectQuickCollectController()

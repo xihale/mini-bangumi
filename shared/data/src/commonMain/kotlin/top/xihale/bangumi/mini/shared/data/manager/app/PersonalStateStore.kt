@@ -1,9 +1,6 @@
 package top.xihale.bangumi.mini.shared.data.manager.app
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.staticCompositionLocalOf
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
@@ -21,12 +18,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
-
-val LocalPersonalState = staticCompositionLocalOf { PersonalState() }
-
-@ReadOnlyComposable
-@Composable
-fun currentPersonalState() = LocalPersonalState.current
 
 /**
  * [AppEvent]
