@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.web
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -17,29 +20,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_loading
+import top.xihale.bangumi.mini.core_resource.resources.global_refresh
+import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_message
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_retry
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_title
 import top.xihale.bangumi.mini.features.web.business.WebEvent
 import top.xihale.bangumi.mini.features.web.business.WebSideEffect
 import top.xihale.bangumi.mini.features.web.business.WebState
 import top.xihale.bangumi.mini.features.web.business.WebViewModel
 import top.xihale.bangumi.mini.features.web.internal.NativeWebView
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenErrorState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
+import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 
 @Composable
@@ -78,13 +93,36 @@ private fun WebScreen(
     onUiEvent: (WebEvent.UI) -> Unit,
     onActionEvent: (WebEvent.Action) -> Unit,
 ) {
+    val actionHandler = LocalActionHandler.current
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             BgmTopAppBar(
                 title = uiState.data.title ?: stringResource(Res.string.global_loading),
-                onNavigationClick = { onUiEvent(WebEvent.UI.OnNavUp) }
+                onNavigationClick = { onUiEvent(WebEvent.UI.OnNavUp) },
+                actions = {
+                    IconButton(onClick = { onActionEvent(WebEvent.Action.OnReload) }) {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.ic_refresh),
+                            contentDescription = stringResource(Res.string.global_refresh),
+                        )
+                    }
+                    DropMenuActionButton(
+                        options = rememberButtonTypeMenu {
+                            add(ButtonType.CopyLink)
+                            add(ButtonType.OpenInBrowser)
+                        }
+                    ) { item ->
+                        val currentUrl = uiState.data.url
+                        when (item.type) {
+                            ButtonType.CopyLink -> actionHandler.copyContent(currentUrl)
+                            ButtonType.OpenInBrowser -> actionHandler.openInBrowser(currentUrl)
+                            else -> Unit
+                        }
+                    }
+                },
             )
         }
     ) {
@@ -113,6 +151,8 @@ private fun WebScreenContent(
 ) {
     val actionHandler = LocalActionHandler.current
     var progress by remember { mutableFloatStateOf(0f) }
+    var hasLoadError by remember { mutableStateOf(false) }
+    var loadErrorDescription by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NativeWebView(
@@ -126,6 +166,17 @@ private fun WebScreenContent(
             onProgressChange = { newProgress ->
                 progress = newProgress
             },
+            onUrlChange = { currentUrl ->
+                onActionEvent(WebEvent.Action.OnUrlChange(currentUrl))
+            },
+            onPageStarted = {
+                hasLoadError = false
+                loadErrorDescription = null
+            },
+            onLoadError = { description ->
+                hasLoadError = true
+                loadErrorDescription = description
+            },
             onInterceptHttpUrl = { targetUrl ->
                 actionHandler.openBgmLink(targetUrl, jumpWeb = false)
             },
@@ -137,7 +188,27 @@ private fun WebScreenContent(
             },
         )
 
-        if (progress in 0f..<1f) {
+        if (hasLoadError) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                ZenErrorState(
+                    title = stringResource(Res.string.web_load_error_title),
+                    message = loadErrorDescription ?: stringResource(Res.string.web_load_error_message),
+                    actionText = stringResource(Res.string.web_load_error_retry),
+                    onRetry = {
+                        hasLoadError = false
+                        loadErrorDescription = null
+                        onActionEvent(WebEvent.Action.OnReload)
+                    },
+                )
+            }
+        }
+
+        if (!hasLoadError && progress in 0f..<1f) {
             val animatedProgress by animateFloatAsState(
                 targetValue = progress,
                 animationSpec = tween(),

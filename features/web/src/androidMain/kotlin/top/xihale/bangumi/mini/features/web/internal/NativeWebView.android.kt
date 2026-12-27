@@ -1,9 +1,11 @@
 package top.xihale.bangumi.mini.features.web.internal
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -14,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,6 +31,9 @@ actual fun NativeWebView(
     modifier: Modifier,
     onTitleChange: (String) -> Unit,
     onProgressChange: (Float) -> Unit,
+    onUrlChange: (String) -> Unit,
+    onPageStarted: (String) -> Unit,
+    onLoadError: (String?) -> Unit,
     onInterceptHttpUrl: (String) -> Boolean,
     onHandleProtocol: (String) -> Unit,
     onPageFinished: (String) -> Unit,
@@ -35,13 +41,29 @@ actual fun NativeWebView(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
 
+    val currentUrl by rememberUpdatedState(url)
+    val currentOnTitleChange by rememberUpdatedState(onTitleChange)
+    val currentOnProgressChange by rememberUpdatedState(onProgressChange)
+    val currentOnUrlChange by rememberUpdatedState(onUrlChange)
+    val currentOnPageStarted by rememberUpdatedState(onPageStarted)
+    val currentOnLoadError by rememberUpdatedState(onLoadError)
+    val currentOnInterceptHttpUrl by rememberUpdatedState(onInterceptHttpUrl)
+    val currentOnHandleProtocol by rememberUpdatedState(onHandleProtocol)
+    val currentOnPageFinished by rememberUpdatedState(onPageFinished)
+
     BackHandler(enabled = canGoBack) {
         webViewRef?.goBack()
     }
 
-    LaunchedEffect(reloadKey, url) {
+    LaunchedEffect(reloadKey) {
         if (reloadKey > 0) {
-            webViewRef?.loadUrl(url)
+            val view = webViewRef ?: return@LaunchedEffect
+            val loadedUrl = view.url
+            if (loadedUrl.isNullOrBlank() || loadedUrl == "about:blank") {
+                view.loadUrl(currentUrl)
+            } else {
+                view.reload()
+            }
         }
     }
 
@@ -95,18 +117,48 @@ actual fun NativeWebView(
                         val targetUrl = request?.url?.toString().orEmpty()
                         if (targetUrl.isBlank()) return false
                         return if (targetUrl.startsWith("http", ignoreCase = true)) {
-                            onInterceptHttpUrl(targetUrl)
+                            currentOnInterceptHttpUrl(targetUrl)
                         } else {
                             view?.stopLoading()
-                            onHandleProtocol(targetUrl)
+                            currentOnHandleProtocol(targetUrl)
                             true
                         }
+                    }
+
+                    override fun onPageStarted(
+                        view: WebView?,
+                        startedUrl: String?,
+                        favicon: Bitmap?,
+                    ) {
+                        super.onPageStarted(view, startedUrl, favicon)
+                        canGoBack = view?.canGoBack() == true
+                        startedUrl
+                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.let { validUrl ->
+                                currentOnPageStarted(validUrl)
+                                currentOnUrlChange(validUrl)
+                            }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: WebResourceError?,
+                    ) {
+                        super.onReceivedError(view, request, error)
+                        if (request?.isForMainFrame != true) return
+                        currentOnLoadError(error?.description?.toString()?.takeIf { it.isNotBlank() })
                     }
 
                     override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                         super.onPageFinished(view, finishedUrl)
                         canGoBack = view?.canGoBack() == true
-                        finishedUrl?.let(onPageFinished)
+                        finishedUrl
+                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.let { validUrl ->
+                                currentOnUrlChange(validUrl)
+                                currentOnPageFinished(validUrl)
+                            }
                     }
 
                     override fun doUpdateVisitedHistory(
@@ -116,18 +168,21 @@ actual fun NativeWebView(
                     ) {
                         super.doUpdateVisitedHistory(view, historyUrl, isReload)
                         canGoBack = view?.canGoBack() == true
+                        historyUrl
+                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.let(currentOnUrlChange)
                     }
                 }
 
                 webChromeClient = object : WebChromeClient() {
                     override fun onReceivedTitle(view: WebView?, title: String?) {
                         super.onReceivedTitle(view, title)
-                        title?.takeIf { it.isNotBlank() }?.let(onTitleChange)
+                        title?.takeIf { it.isNotBlank() }?.let(currentOnTitleChange)
                     }
 
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         super.onProgressChanged(view, newProgress)
-                        onProgressChange(newProgress / 100f)
+                        currentOnProgressChange(newProgress / 100f)
                     }
                 }
 

@@ -65,7 +65,8 @@ actual val platformContext: coil3.PlatformContext
 actual object System {
 
     actual val isDebugType: Boolean by lazy {
-        (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        ::application.isInitialized &&
+            (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
 
     actual val uiDispatcher: CoroutineContext by lazy { AndroidUiDispatcher.Main }
