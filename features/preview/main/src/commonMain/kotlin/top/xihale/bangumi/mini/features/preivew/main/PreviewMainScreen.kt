@@ -75,6 +75,7 @@ import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.CoilZoomState
 import com.github.panpf.zoomimage.rememberCoilZoomState
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -250,11 +251,13 @@ private fun PreviewMainScreen(
     val backExitAnim = remember { Animatable(0f) }
     val backCache = remember { PredictiveBackProgressCache() }
     var isBackAnimating by remember { mutableStateOf(false) }
+    var backAnimProgress by remember { mutableFloatStateOf(0f) }
+    var backAnimJob by remember { mutableStateOf<Job?>(null) }
 
     val effectiveBackProgress: () -> Float = remember(backEventState, backCache) {
         {
             if (isBackAnimating) {
-                backExitAnim.value
+                backAnimProgress
             } else {
                 val inProgress = backEventState.transitionState as? NavigationEventTransitionState.InProgress
                 if (inProgress != null) {
@@ -298,17 +301,22 @@ private fun PreviewMainScreen(
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
             if (startProgress > 0f) {
+                backAnimProgress = startProgress
                 isBackAnimating = true
                 val durationMs = (startProgress * PREDICTIVE_BACK_CANCEL_DURATION_MS)
                     .toInt()
                     .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
-                scope.launch {
+                backAnimJob?.cancel()
+                backAnimJob = scope.launch {
                     backExitAnim.snapTo(startProgress)
                     backExitAnim.animateTo(
                         targetValue = 0f,
                         animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
-                    )
+                    ) {
+                        backAnimProgress = value
+                    }
                     backCache.progress = 0f
+                    backAnimProgress = 0f
                     isBackAnimating = false
                 }
             } else {
@@ -319,20 +327,26 @@ private fun PreviewMainScreen(
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
             if (animationDisabled || startProgress >= 0.99f) {
+                backAnimProgress = 1f
+                isBackAnimating = true
                 overlayDismissController?.skipExitAnimation()
                 onUiEvent(PreviewMainEvent.UI.OnNavUp)
                 return@NavigationBackHandler
             }
+            backAnimProgress = startProgress
             isBackAnimating = true
             val durationMs = ((1f - startProgress) * PREDICTIVE_BACK_EXIT_DURATION_MS)
                 .toInt()
                 .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
-            scope.launch {
+            backAnimJob?.cancel()
+            backAnimJob = scope.launch {
                 backExitAnim.snapTo(startProgress)
                 backExitAnim.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
-                )
+                ) {
+                    backAnimProgress = value
+                }
                 overlayDismissController?.skipExitAnimation()
                 onUiEvent(PreviewMainEvent.UI.OnNavUp)
             }
@@ -620,20 +634,20 @@ private fun Free2dDismissContainer(
 
     var containerMinDimPx by remember { mutableFloatStateOf(0f) }
     var rawDragOffset by remember { mutableStateOf(Offset.Zero) }
-    var isDragging by remember { mutableStateOf(false) }
+    var dismissProgress by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
 
     val animOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val exitFadeAnim = remember { Animatable(0f) }
 
     val currentOffset: () -> Offset = remember {
-        { if (isDragging) rawDragOffset else animOffset.value }
+        { rawDragOffset }
     }
 
     val currentProgress: () -> Float = remember {
         {
             if (isDismissing) {
-                exitFadeAnim.value
+                dismissProgress
             } else if (containerMinDimPx <= 0f) {
                 0f
             } else {
@@ -654,22 +668,25 @@ private fun Free2dDismissContainer(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
     fun animateReset(from: Offset) {
-        isDragging = false
+        rawDragOffset = from
         scope.launch {
             animOffset.snapTo(from)
-            animOffset.animateTo(Offset.Zero, animationSpec = defaultSpatialOffsetSpec)
+            animOffset.animateTo(Offset.Zero, animationSpec = defaultSpatialOffsetSpec) {
+                rawDragOffset = value
+            }
             rawDragOffset = Offset.Zero
         }
     }
 
     fun animateDismiss(from: Offset, velocity: Offset) {
-        isDragging = false
-        isDismissing = true
         val startProgress = if (containerMinDimPx > 0f) {
             (hypot(from.x, from.y) / (containerMinDimPx * DISMISS_PROGRESS_DIVISOR)).coerceIn(0f, 1f)
         } else {
             0f
         }
+        rawDragOffset = from
+        dismissProgress = startProgress
+        isDismissing = true
         val blendedDir = Offset(
             x = from.x + velocity.x * DISMISS_FLING_DIRECTION_BLEND,
             y = from.y + velocity.y * DISMISS_FLING_DIRECTION_BLEND,
@@ -684,8 +701,16 @@ private fun Free2dDismissContainer(
             animOffset.snapTo(from)
             exitFadeAnim.snapTo(startProgress)
             coroutineScope {
-                launch { animOffset.animateTo(targetOffset, animationSpec = fastSpatialOffsetSpec) }
-                launch { exitFadeAnim.animateTo(1f, animationSpec = fastEffectsSpec) }
+                launch {
+                    animOffset.animateTo(targetOffset, animationSpec = fastSpatialOffsetSpec) {
+                        rawDragOffset = value
+                    }
+                }
+                launch {
+                    exitFadeAnim.animateTo(1f, animationSpec = fastEffectsSpec) {
+                        dismissProgress = value
+                    }
+                }
             }
             currentOnDismiss()
         }
@@ -736,7 +761,6 @@ private fun Free2dDismissContainer(
                             if (currentRequireVertical) {
                                 if (abs(totalDrag.y) > touchSlop && abs(totalDrag.y) > abs(totalDrag.x) * VERTICAL_ENTRY_LOCK_RATIO) {
                                     locked = true
-                                    isDragging = true
                                     rawDragOffset = totalDrag
                                     change.consume()
                                 } else if (abs(totalDrag.x) > touchSlop && abs(totalDrag.x) > abs(totalDrag.y) * VERTICAL_ENTRY_LOCK_RATIO) {
@@ -745,7 +769,6 @@ private fun Free2dDismissContainer(
                                 }
                             } else if (hypot(totalDrag.x, totalDrag.y) > touchSlop) {
                                 locked = true
-                                isDragging = true
                                 rawDragOffset = totalDrag
                                 change.consume()
                             }
