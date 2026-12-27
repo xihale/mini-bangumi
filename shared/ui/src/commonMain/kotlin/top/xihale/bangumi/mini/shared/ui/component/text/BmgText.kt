@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.shared.ui.component.text
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -17,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -32,6 +34,7 @@ import top.xihale.bangumi.mini.shared.ui.component.action.AppActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.image.html.BgmHtmlImageContent
 import com.xiaoyv.library.Html
+import com.xiaoyv.library.HtmlConfig
 import com.xiaoyv.library.HtmlDefaults
 
 @Composable
@@ -168,13 +171,32 @@ fun BgmLinkedText(
             Unit
         }
     }
-    val config = HtmlDefaults.config(
-        textStyle = resolvedTextStyle,
-        quoteTextStyle = resolvedQuoteStyle,
-        image = BgmHtmlImageContent,
-        onClickImage = onClickImage,
-        onClickUrl = onClickUrl,
-    )
+    val textMaskStyle = HtmlDefaults.textMaskSpanStyle()
+    val textMaskShownStyle = HtmlDefaults.textMaskShownSpanStyle()
+    val textLinkStyle = HtmlDefaults.textLinkSpanStyle()
+    val config = remember(
+        resolvedTextStyle,
+        resolvedQuoteStyle,
+        textMaskStyle,
+        textMaskShownStyle,
+        textLinkStyle,
+        onClickImage,
+        onClickUrl,
+    ) {
+        HtmlConfig(
+            textStyle = resolvedTextStyle,
+            quoteTextStyle = resolvedQuoteStyle,
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.Start,
+            image = BgmHtmlImageContent,
+            textMaskStyle = textMaskStyle,
+            textMaskShownStyle = textMaskShownStyle,
+            textLinkStyle = textLinkStyle,
+            spanClassStyle = { null },
+            onClickUrl = onClickUrl,
+            onClickImage = onClickImage,
+        )
+    }
 
     Html(
         modifier = modifier,
