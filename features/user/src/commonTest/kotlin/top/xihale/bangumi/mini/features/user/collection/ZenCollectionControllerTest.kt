@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.error_unknown
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
@@ -20,6 +22,7 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheLayer
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.CacheResult
@@ -225,7 +228,7 @@ class ZenCollectionControllerTest {
             filteredItems = persistentListOf(subjectA),
             facets = ComposeCollectionFacets(tags = persistentListOf(ComposeCollectionTagFacet(name = "科幻", count = 1))),
             isPartial = true,
-            errorMessage = "network error",
+            uiError = UiError.Resource(Res.string.error_unknown),
             loadedKey = "alice:2:2",
         )
 
@@ -240,7 +243,7 @@ class ZenCollectionControllerTest {
         assertTrue(reset.filteredItems.isEmpty())
         assertEquals(ComposeCollectionFacets.Empty, reset.facets)
         assertFalse(reset.isPartial)
-        assertNull(reset.errorMessage)
+        assertNull(reset.uiError)
         assertEquals("", reset.loadedKey)
     }
 
@@ -277,7 +280,7 @@ class ZenCollectionControllerTest {
                 rawSnapshotItems = persistentListOf(subjectA),
                 filteredItems = persistentListOf(subjectA),
                 isPartial = true,
-                errorMessage = "old error",
+                uiError = UiError.Resource(Res.string.error_unknown),
                 loadedKey = "alice:2:2",
             ),
             resolveUsername = { it ?: "alice" },
@@ -297,7 +300,7 @@ class ZenCollectionControllerTest {
         )
         assertEquals(listOf(bookSubject.id), harness.state.filteredItems.map { it.id })
         assertFalse(harness.state.isPartial)
-        assertNull(harness.state.errorMessage)
+        assertNull(harness.state.uiError)
     }
 
     @Test
@@ -338,7 +341,7 @@ class ZenCollectionControllerTest {
         assertEquals(1, repository.myFetchCount)
 
         // 存在错误状态时 EnsureLoaded 应允许重新加载
-        harness.state = harness.state.copy(errorMessage = "stale failure")
+        harness.state = harness.state.copy(uiError = UiError.Resource(Res.string.error_unknown))
         controller.handleAction(harness.host, ZenCollectionAction.EnsureLoaded("alice"))
         advanceUntilIdle()
         assertEquals(2, repository.myFetchCount)
@@ -534,7 +537,7 @@ class ZenCollectionControllerTest {
 
         assertFalse(harness.state.isLoading)
         assertFalse(harness.state.isRefreshing)
-        assertEquals("timeout", harness.state.errorMessage)
+        assertEquals(UiError.Resource(Res.string.error_unknown), harness.state.uiError)
         assertEquals("", harness.state.loadedKey)
     }
 

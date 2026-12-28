@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.KSerializer
+import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
@@ -232,7 +233,7 @@ class SubjectDetailViewModelTest {
         )
         val subjectRepository = RecordingSubjectRepository(detail = initialBook)
         val collectionRepository = RecordingCollectionRepository(
-            progressResult = Result.failure(IllegalStateException("progress error")),
+            progressResult = Result.failure(ApiException("progress error")),
         )
         val personalStateStore = PersonalStateStore()
         val syncedEvents = mutableListOf<ComposeSubject>()

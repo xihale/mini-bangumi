@@ -198,7 +198,10 @@ class SplashViewModelTest {
         override suspend fun uploadImage(file: PlatformFile): Result<ComposeUploadImage> = error("Unused")
         override suspend fun translate(text: String, isHtml: Boolean): Result<String> = error("Unused")
         override suspend fun fetchBangumiStatus(): Result<ComposeBangumiStatus> = error("Unused")
-        override suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease> = error("Unused")
+        override suspend fun fetchAppRelease(
+            @SettingUpdateChannel channel: Int,
+            forceRefresh: Boolean,
+        ): Result<ComposeAppRelease> = error("Unused")
     }
 
     private class InMemoryCacheRepository : CacheRepository {

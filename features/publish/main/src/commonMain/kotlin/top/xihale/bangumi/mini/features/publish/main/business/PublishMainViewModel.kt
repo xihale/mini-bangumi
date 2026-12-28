@@ -18,7 +18,7 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.utils.BBCode
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.insertBBCode
 import top.xihale.bangumi.mini.shared.core.utils.sanitizeImageUrl
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -143,7 +143,7 @@ class PublishMainViewModel(
 
     fun onImagePickResult(file: PlatformFile) = intent {
         withActionLoading { choreRepository.compressImageAndUpload(file) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 val imageUrl = it.thumbUrl.sanitizeImageUrl()
                 val code = BBCode(hint = imageUrl, code = "img")

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,17 +19,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -47,17 +54,20 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_comments_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_comments_title
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_content
+import top.xihale.bangumi.mini.core_resource.resources.global_error_dismiss
 import top.xihale.bangumi.mini.core_resource.resources.global_error_retry_tap
 import top.xihale.bangumi.mini.core_resource.resources.global_error_title
 import top.xihale.bangumi.mini.core_resource.resources.global_no_more
 import top.xihale.bangumi.mini.core_resource.resources.global_no_more_comments_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_refresh
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_image
 import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.UiError
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLoginLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRefresh
@@ -188,6 +198,7 @@ private fun <T> StateLayoutImpl(
                 val errorStatus = status as? PageStatus.Error
                 StateErrorLayout(
                     message = errorStatus?.message.orEmpty(),
+                    uiError = errorStatus?.uiError,
                     throwable = errorStatus?.throwable,
                     onRefresh = onRefresh
                 )
@@ -416,6 +427,7 @@ fun StateEmptyLayout(onRefresh: () -> Unit) {
 @Composable
 fun StateErrorLayout(
     message: String = "",
+    uiError: UiError? = null,
     throwable: Throwable? = null,
     bias: Float = 0.4f,
     onRefresh: (Boolean) -> Unit,
@@ -439,8 +451,9 @@ fun StateErrorLayout(
                 onRefresh = { onRefresh(true) },
             )
         } else {
+            val resolvedError = uiError ?: remember(throwable) { throwable.toUiError() }
             ZenErrorState(
-                message = message.ifBlank { throwable.errMsg },
+                message = message.ifBlank { resolvedError.asString() },
                 onRetry = { onRefresh(true) },
             )
         }
@@ -455,6 +468,7 @@ fun PagingAppendErrorLayout(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val uiError = remember(throwable) { throwable.toUiError() }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -468,7 +482,7 @@ fun PagingAppendErrorLayout(
                 .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f))
                 .clickable(onClick = onRetry)
                 .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-            text = stringResource(Res.string.global_error_retry_tap, throwable.errMsg),
+            text = stringResource(Res.string.global_error_retry_tap, uiError.asString()),
             color = MaterialTheme.colorScheme.onErrorContainer,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
@@ -476,6 +490,127 @@ fun PagingAppendErrorLayout(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * 分页列表已有缓存内容时，刷新失败展示的顶部内联错误提示条，支持一键重试或关闭当前提示。
+ *
+ * @param throwable 刷新失败抛出的异常对象。
+ * @param onRetry 点击重试按钮触发的回调。
+ * @param onDismiss 点击关闭按钮隐藏当前错误提示的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+fun PagingRefreshErrorBanner(
+    throwable: Throwable,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiError = remember(throwable) { throwable.toUiError() }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContentMarginHalf, vertical = ContentMarginHalf),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = ContentMargin,
+                    top = ContentMarginHalf,
+                    end = ContentMarginHalf,
+                    bottom = ContentMarginHalf,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = uiError.asString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            TextButton(
+                onClick = onRetry,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                contentPadding = PaddingValues(horizontal = ContentMarginHalf, vertical = 0.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.global_refresh),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            IconButton(
+                modifier = Modifier.size(32.dp),
+                onClick = onDismiss,
+            ) {
+                Icon(
+                    modifier = Modifier.size(18.dp),
+                    imageVector = vectorResource(Res.drawable.ic_action_close),
+                    contentDescription = stringResource(Res.string.global_error_dismiss),
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 根据分页刷新状态与当前列表条目数计算下拉刷新指示器的目标状态。
+ *
+ * @param refreshState 当前分页刷新 [LoadState]。
+ * @param itemCount 当前已缓存展示的列表条目数。
+ * @param currentRefreshing 当前刷新指示器状态。
+ */
+internal fun resolvePagingRefreshingState(
+    refreshState: LoadState,
+    itemCount: Int,
+    currentRefreshing: Boolean,
+): Boolean = when (refreshState) {
+    is LoadState.Loading if itemCount > 0 -> true
+    is LoadState.Error -> false
+    is LoadState.NotLoading -> false
+    else -> currentRefreshing
+}
+
+/**
+ * 在分页刷新状态离开 [LoadState.Error] 时自动重置已关闭的错误实例记录。
+ *
+ * @param refreshState 当前分页刷新 [LoadState]。
+ * @param dismissedError 用户此前手动关闭的刷新错误实例。
+ */
+internal fun resolveDismissedRefreshError(
+    refreshState: LoadState,
+    dismissedError: LoadState.Error?,
+): LoadState.Error? = if (refreshState is LoadState.Error) dismissedError else null
+
+/**
+ * 计算当前应展示在列表顶部的内联刷新错误实例；无缓存数据或该错误实例已被关闭时返回空。
+ *
+ * @param refreshState 当前分页刷新 [LoadState]。
+ * @param itemCount 当前已缓存展示的列表条目数。
+ * @param dismissedError 用户此前手动关闭的刷新错误实例。
+ */
+internal fun resolveVisibleRefreshError(
+    refreshState: LoadState,
+    itemCount: Int,
+    dismissedError: LoadState.Error?,
+): LoadState.Error? {
+    if (itemCount <= 0) return null
+    val errorState = refreshState as? LoadState.Error ?: return null
+    return if (dismissedError === errorState) null else errorState
 }
 
 @Composable

@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.data.manager.shared
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
@@ -37,6 +38,10 @@ class SharedViewModel(
     private val userRepository: UserRepository,
     private val cloudflareOptimizeUseCase: CloudflareOptimizeUseCase,
 ) : OrbitContainerHost<SharedState, SharedState, SharedEvent>, ViewModel() {
+
+    internal var appVersionProvider: () -> Pair<Long, String> = {
+        AppVersion.versionCode to AppVersion.versionName
+    }
 
     override val container: OrbitContainer<SharedState, SharedState, SharedEvent> by lazy {
         viewModelScope.orbitContainer(
@@ -90,6 +95,7 @@ class SharedViewModel(
     private suspend fun onCreate() {
         coroutineScope {
             launch {
+                userManager.awaitSettingsPreloaded()
                 delay(APP_RELEASE_CHECK_DELAY_MILLIS.milliseconds)
                 onRefreshAppRelease()
             }
@@ -115,23 +121,68 @@ class SharedViewModel(
     }
 
     /**
-     * 根据当前更新渠道刷新应用发布信息。
+     * 根据当前更新渠道在启动阶段静默刷新应用发布信息。
      */
     suspend fun onRefreshAppRelease() = subIntent {
-        choreRepository.fetchAppRelease(state.settings.network.updateChannel).onSuccess { release ->
+        val network = userManager.settings.network
+        val (currentVersionCode, currentVersionName) = appVersionProvider()
+        choreRepository.fetchAppRelease(
+            channel = network.updateChannel,
+            forceRefresh = false,
+        ).onSuccess { release ->
             if (
                 release.isNewerThan(
-                    currentVersionCode = AppVersion.versionCode,
-                    currentVersionName = AppVersion.versionName,
+                    currentVersionCode = currentVersionCode,
+                    currentVersionName = currentVersionName,
                 )
             ) {
                 reduce { state.copy(appRelease = release) }
-                if (state.settings.network.updateNotify) {
+                if (network.updateNotify) {
                     postSideEffect(SharedEvent.OnShowAppUpdate)
                 }
             } else {
                 reduce { state.copy(appRelease = ComposeAppRelease.Empty) }
             }
+        }
+    }
+
+    /**
+     * 手动检查更新或切换更新通道后立即执行一次强制刷新检查。
+     *
+     * 强制绕过并清除 404 冷却期，检查期间标记 [SharedState.isCheckingAppRelease] 防止重复触发，
+     * 并根据结果分别发出展示更新弹窗、已是最新版本或检查失败的反馈事件。
+     *
+     * @param channel 指定检查的更新通道，为空时使用当前用户配置中的更新通道。
+     */
+    fun onCheckAppRelease(
+        @SettingUpdateChannel channel: Int? = null,
+    ) = intent {
+        if (state.isCheckingAppRelease) return@intent
+        val targetChannel = channel ?: userManager.settings.network.updateChannel
+        reduce { state.copy(isCheckingAppRelease = true) }
+        try {
+            val (currentVersionCode, currentVersionName) = appVersionProvider()
+            choreRepository.fetchAppRelease(
+                channel = targetChannel,
+                forceRefresh = true,
+            ).onSuccess { release ->
+                if (
+                    release.isNewerThan(
+                        currentVersionCode = currentVersionCode,
+                        currentVersionName = currentVersionName,
+                    )
+                ) {
+                    reduce { state.copy(appRelease = release) }
+                    postSideEffect(SharedEvent.OnShowAppUpdate)
+                } else {
+                    reduce { state.copy(appRelease = ComposeAppRelease.Empty) }
+                    postSideEffect(SharedEvent.OnAppReleaseUpToDate)
+                }
+            }.onFailure {
+                postSideEffect(SharedEvent.OnAppReleaseCheckFailed)
+            }
+        } finally {
+            reduce { state.copy(isCheckingAppRelease = false) }
         }
     }
 

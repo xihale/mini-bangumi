@@ -12,7 +12,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
@@ -66,7 +66,7 @@ class TopicDetailViewModel(
 
     private fun reloadTopicDetail() = intent {
         topicRepository.fetchTopicDetail(args.topicId, args.type)
-            .onFailure { error -> postToast { error.errMsg } }
+            .onFailure { error -> postToast { error.toUiError().resolve() } }
             .onSuccess { detail ->
                 reduceData { mapDetailToState(state, detail) }
             }
@@ -125,7 +125,7 @@ class TopicDetailViewModel(
                     comments = previousComments,
                 )
             }
-            postToast { error.errMsg }
+            postToast { error.toUiError().resolve() }
         }
     }
 
@@ -133,7 +133,7 @@ class TopicDetailViewModel(
         withActionLoading {
             topicRepository.deleteComment(args.type, commentId)
         }.onFailure { error ->
-            postToast { error.errMsg }
+            postToast { error.toUiError().resolve() }
         }.onSuccess {
             reloadTopicDetail()
         }

@@ -9,6 +9,7 @@ import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.core.utils.isIpv4Address
 import top.xihale.bangumi.mini.shared.core.utils.runResult
+import top.xihale.bangumi.mini.shared.data.api.ChoreApi
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUploadImage
@@ -186,8 +187,6 @@ class ChoreRepositoryImpl(
         const val CF_VERIFY_PATH = "/p1/subjects/400602/characters?limit=12&offset=0"
         const val CF_PROBE_TIMEOUT_MILLIS = 4_500L
         const val MAX_CF_CANDIDATE_COUNT = 48
-        const val RELEASE_NOT_FOUND_COOLDOWN_MS = 6L * 60 * 60 * 1000
-        const val RELEASE_NOT_FOUND_KEY_PREFIX = "APP_RELEASE_404_"
         val IPV4_REGEX = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
         /**
@@ -312,34 +311,70 @@ class ChoreRepositoryImpl(
     override suspend fun fetchBangumiStatus(): Result<ComposeBangumiStatus> =
         client.requestChoreApi { fetchBangumiStatus() }
 
-    override suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease> {
-        val now = System.currentTimeMillis()
-        val cacheKey = "$RELEASE_NOT_FOUND_KEY_PREFIX$channel"
+    override suspend fun fetchAppRelease(
+        @SettingUpdateChannel channel: Int,
+        forceRefresh: Boolean,
+    ): Result<ComposeAppRelease> = fetchAppReleaseWithCooldown(
+        channel = channel,
+        forceRefresh = forceRefresh,
+        databaseRepository = databaseRepository,
+        nowProvider = { System.currentTimeMillis() },
+        requestChoreApi = { block -> client.requestChoreApi(block) },
+    )
+}
+
+internal const val RELEASE_NOT_FOUND_COOLDOWN_MS = 6L * 60 * 60 * 1000
+internal const val RELEASE_NOT_FOUND_KEY_PREFIX = "APP_RELEASE_404_"
+
+/**
+ * 按更新通道查询应用发布信息，并维护 HTTP 404 冷却期保护。
+ *
+ * 当 [forceRefresh] 为 `true` 时会清除并绕过该通道已缓存的 404 冷却期；
+ * 若本次请求仍返回 HTTP 404，会重新写入冷却期以保护后续自动启动检查。
+ *
+ * @param channel 更新渠道。
+ * @param forceRefresh 是否强制绕过并清除 404 冷却期。
+ * @param databaseRepository 本地键值存储。
+ * @param nowProvider 当前时间戳提供者（毫秒）。
+ * @param requestChoreApi 执行 [ChoreApi] 请求的委托。
+ */
+internal suspend fun fetchAppReleaseWithCooldown(
+    @SettingUpdateChannel channel: Int,
+    forceRefresh: Boolean,
+    databaseRepository: DatabaseRepository,
+    nowProvider: () -> Long = { System.currentTimeMillis() },
+    requestChoreApi: suspend (suspend ChoreApi.() -> ComposeAppRelease) -> Result<ComposeAppRelease>,
+): Result<ComposeAppRelease> {
+    val now = nowProvider()
+    val cacheKey = "$RELEASE_NOT_FOUND_KEY_PREFIX$channel"
+    if (forceRefresh) {
+        databaseRepository.put(cacheKey, 0L)
+    } else {
         val cooldownUntil = databaseRepository.getLong(cacheKey, 0L)
         if (cooldownUntil > now) {
             return Result.failure(ApiHttpException(code = HttpStatusCode.NotFound.value))
         }
-        return client.requestChoreApi {
-            try {
-                when (channel) {
-                    SettingUpdateChannel.PREVIEW -> {
-                        val candidates = fetchAppReleases().filterNot { it.isDraft }
-                        candidates.maxWithOrNull(
-                            compareBy<ComposeAppRelease>(
-                                { it.releaseVersionCode() },
-                                { it.publishedAt },
-                            )
-                        ) ?: throw ApiHttpException(code = HttpStatusCode.NotFound.value)
-                    }
+    }
+    return requestChoreApi {
+        try {
+            when (channel) {
+                SettingUpdateChannel.PREVIEW -> {
+                    val candidates = fetchAppReleases().filterNot { it.isDraft }
+                    candidates.maxWithOrNull(
+                        compareBy<ComposeAppRelease>(
+                            { it.releaseVersionCode() },
+                            { it.publishedAt },
+                        )
+                    ) ?: throw ApiHttpException(code = HttpStatusCode.NotFound.value)
+                }
 
-                    else -> fetchLatestAppRelease()
-                }
-            } catch (e: ApiHttpException) {
-                if (e.code == HttpStatusCode.NotFound.value) {
-                    databaseRepository.put(cacheKey, System.currentTimeMillis() + RELEASE_NOT_FOUND_COOLDOWN_MS)
-                }
-                throw e
+                else -> fetchLatestAppRelease()
             }
+        } catch (e: ApiHttpException) {
+            if (e.code == HttpStatusCode.NotFound.value) {
+                databaseRepository.put(cacheKey, nowProvider() + RELEASE_NOT_FOUND_COOLDOWN_MS)
+            }
+            throw e
         }
     }
 }

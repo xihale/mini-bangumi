@@ -23,7 +23,7 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CachePolicy
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
@@ -345,7 +345,7 @@ class ZenCollectionController(
             val collectionType = current.collectionType
             val targetKey = ComposeZenCollectionState.snapshotKey(targetUsername, subjectType, collectionType)
 
-            if (skipIfLoaded && current.loadedKey == targetKey && current.errorMessage == null) {
+            if (skipIfLoaded && current.loadedKey == targetKey && current.uiError == null) {
                 return@dispatchIntent
             }
 
@@ -354,7 +354,7 @@ class ZenCollectionController(
                 state.copy(
                     isLoading = !forceRefresh && !hasData,
                     isRefreshing = forceRefresh || hasData,
-                    errorMessage = null,
+                    uiError = null,
                 )
             }
 
@@ -420,7 +420,7 @@ class ZenCollectionController(
                                 state.copy(
                                     isLoading = false,
                                     isRefreshing = false,
-                                    errorMessage = error.errMsg,
+                                    uiError = error.toUiError(),
                                 )
                             }
                         }
@@ -513,7 +513,7 @@ class ZenCollectionController(
         filteredItems = persistentListOf(),
         facets = ComposeCollectionFacets.Empty,
         isPartial = false,
-        errorMessage = null,
+        uiError = null,
         loadedKey = "",
     )
 
@@ -743,7 +743,7 @@ class ZenCollectionController(
         isPartial = snapshot.isPartial,
         isLoading = false,
         isRefreshing = false,
-        errorMessage = null,
+        uiError = null,
         loadedKey = key,
     )
 
@@ -867,7 +867,7 @@ class ZenCollectionController(
             isPartial = snapshot.isPartial,
             isLoading = false,
             isRefreshing = false,
-            errorMessage = null,
+            uiError = null,
             loadedKey = key,
         )
     }

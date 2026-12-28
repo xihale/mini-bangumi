@@ -11,6 +11,8 @@ import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
+import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
+import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.serialization.SerialName
@@ -98,7 +100,12 @@ data class ComposeSetting(
     @Immutable
     data class NetworkConfig(
         @SerialName("bgmHost") val bgmHost: String = "https://bgm.tv/",
-        @SerialName("updateChannel") @field:SettingUpdateChannel val updateChannel: Int = SettingUpdateChannel.RELEASE,
+        @SerialName("updateChannel") @field:SettingUpdateChannel val updateChannel: Int = defaultUpdateChannel(),
+        /**
+         * 标记旧版本地配置是否已执行过一次测试版默认更新通道迁移。
+         */
+        @SerialName("updateChannelDefaultMigratedV1")
+        val updateChannelDefaultMigratedV1: Boolean = false,
         @SerialName("updateNotify") val updateNotify: Boolean = true,
         @SerialName("connectTimeoutMillis") val connectTimeoutMillis: Long = 15_000,
         @SerialName("socketTimeoutMillis") val socketTimeoutMillis: Long = 15_000,
@@ -145,6 +152,25 @@ data class ComposeSetting(
                 "next.bgm.tv",
                 "lain.bgm.tv",
             )
+
+            /**
+             * 根据应用版本名推导默认更新检测通道。
+             *
+             * 当版本名解析出的 SemVer 含有非空预发布标识（如 `0.0.1-beta.1`）时默认选择
+             * [SettingUpdateChannel.PREVIEW]，否则选择 [SettingUpdateChannel.RELEASE]。
+             *
+             * @param versionName 当前应用版本名，默认读取 [AppVersion.versionName]。
+             */
+            @SettingUpdateChannel
+            fun defaultUpdateChannel(versionName: String = AppVersion.versionName): Int {
+                val parsed = ComposeAppRelease.parseSemVer(versionName)
+                return if (parsed != null && parsed.preRelease.isNotEmpty()) {
+                    SettingUpdateChannel.PREVIEW
+                } else {
+                    SettingUpdateChannel.RELEASE
+                }
+            }
+
             val Default = NetworkConfig()
         }
     }

@@ -3,7 +3,9 @@ package top.xihale.bangumi.mini.features.settings.network
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,6 +36,9 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_timeout_request
 import top.xihale.bangumi.mini.core_resource.resources.settings_timeout_socket
 import top.xihale.bangumi.mini.core_resource.resources.settings_tls_fragment
 import top.xihale.bangumi.mini.core_resource.resources.settings_update_channel
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_check
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_check_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_checking
 import top.xihale.bangumi.mini.core_resource.resources.settings_update_notify
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkEvent
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkState
@@ -41,6 +46,7 @@ import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetwor
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
@@ -50,6 +56,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingInputItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
+import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingOptionItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingSwitchItem
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
@@ -68,12 +75,16 @@ fun SettingsNetworkRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val sharedViewModel = LocalSharedViewModel.current
 
     viewModel.collectBaseSideEffect { }
 
     SettingsNetworkScreen(
         uiState = baseState,
         onActionEvent = viewModel::onEvent,
+        onCheckUpdate = { channel ->
+            sharedViewModel.onCheckAppRelease(channel = channel)
+        },
         onUiEvent = {
             when (it) {
                 is SettingsNetworkEvent.UI.OnNavUp -> onNavUp()
@@ -88,6 +99,7 @@ private fun SettingsNetworkScreen(
     uiState: UiState<SettingsNetworkState>,
     onUiEvent: (SettingsNetworkEvent.UI) -> Unit,
     onActionEvent: (SettingsNetworkEvent.Action) -> Unit,
+    onCheckUpdate: (Int?) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -110,7 +122,7 @@ private fun SettingsNetworkScreen(
                 .padding(it),
             uiState = uiState,
         ) { state ->
-            SettingsNetworkScreenContent(state, onUiEvent, onActionEvent)
+            SettingsNetworkScreenContent(state, onUiEvent, onActionEvent, onCheckUpdate)
         }
     }
 }
@@ -121,8 +133,10 @@ private fun SettingsNetworkScreenContent(
     state: SettingsNetworkState,
     onUiEvent: (SettingsNetworkEvent.UI) -> Unit,
     onActionEvent: (SettingsNetworkEvent.Action) -> Unit,
+    onCheckUpdate: (Int?) -> Unit,
 ) {
     val settings = currentSettings()
+    val isCheckingAppRelease = LocalSharedState.current.isCheckingAppRelease
 
     Column(
         modifier = Modifier.padding(
@@ -229,20 +243,50 @@ private fun SettingsNetworkScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.global_update)) }) {
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_update_notify),
-                shape = ListItemDefaults.segmentedShapes(0, 2),
+                shape = ListItemDefaults.segmentedShapes(0, 3),
                 value = settings.network.updateNotify,
                 onValueChange = {
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(updateNotify = it)))
+                    onActionEvent(SettingsNetworkEvent.Action.OnUpdateNotify(it))
                 },
             )
 
             SettingOptionItem(
                 title = stringResource(Res.string.settings_update_channel),
-                shape = ListItemDefaults.segmentedShapes(1, 2),
+                shape = ListItemDefaults.segmentedShapes(1, 3),
                 value = SettingUpdateChannel.string(settings.network.updateChannel),
                 items = TabTokens.settingUpdateChannels,
+                enabled = !isCheckingAppRelease,
+                onClick = { channel ->
+                    onActionEvent(SettingsNetworkEvent.Action.OnUpdateChannel(channel))
+                    onCheckUpdate(channel)
+                }
+            )
+
+            SettingItem(
+                title = stringResource(Res.string.settings_update_check),
+                supportingContent = {
+                    Text(
+                        text = if (isCheckingAppRelease) {
+                            stringResource(Res.string.settings_update_checking)
+                        } else {
+                            stringResource(Res.string.settings_update_check_desc)
+                        }
+                    )
+                },
+                shape = ListItemDefaults.segmentedShapes(2, 3),
+                enabled = !isCheckingAppRelease,
+                trailingContent = {
+                    if (isCheckingAppRelease) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        SettingItemTrailing()
+                    }
+                },
                 onClick = {
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(updateChannel = it)))
+                    onCheckUpdate(null)
                 }
             )
         }
