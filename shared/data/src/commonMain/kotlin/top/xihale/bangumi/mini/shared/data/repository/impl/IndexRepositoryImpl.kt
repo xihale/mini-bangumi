@@ -26,7 +26,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.data.parser.bgm.IndexParser
 import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
@@ -42,7 +41,6 @@ class IndexRepositoryImpl(
     private val client: ApiClient,
     private val pagingConfig: PagingConfig,
     private val preferenceStore: PreferenceStore,
-    private val indexParser: IndexParser,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,

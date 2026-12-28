@@ -38,7 +38,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
-import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CompletableDeferred
@@ -60,7 +59,6 @@ import org.orbitmvi.orbit.syntax.Syntax
 class SubjectDetailViewModel(
     private val args: Screen.SubjectDetail,
     private val subjectRepository: SubjectRepository,
-    private val topicRepository: TopicRepository,
     private val multiLevelCache: MultiLevelCache,
     private val collectionRepository: CollectionRepository,
     private val personalStateStore: PersonalStateStore,

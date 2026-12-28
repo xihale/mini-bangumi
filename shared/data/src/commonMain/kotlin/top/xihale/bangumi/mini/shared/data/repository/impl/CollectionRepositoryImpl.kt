@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.shared.data.repository.impl
 
-import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
@@ -29,7 +28,6 @@ import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 
 class CollectionRepositoryImpl(
     private val client: ApiClient,
-    private val pagingConfig: PagingConfig,
     private val subjectRepository: SubjectRepository,
     private val preferenceStore: PreferenceStore,
 ) : CollectionRepository {
