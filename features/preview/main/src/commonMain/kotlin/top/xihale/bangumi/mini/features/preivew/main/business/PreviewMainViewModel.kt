@@ -14,7 +14,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -80,7 +80,7 @@ class PreviewMainViewModel(
             choreRepository.fetchPictureFileByUrl(url)
                 .map { FileKit.saveImageToGallery(it) }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             postToast { getString(Res.string.global_save_gallery_success) }
         }
@@ -89,7 +89,7 @@ class PreviewMainViewModel(
     private fun onShareMedia() = intent {
         val url = currentImageUrl(state.data) ?: return@intent
         withActionLoading { choreRepository.fetchPictureFileByUrl(url) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { file ->
                 postEffect { PreviewMainSideEffect.OnShareMedia(file) }
             }
@@ -101,7 +101,7 @@ class PreviewMainViewModel(
             choreRepository.fetchPictureFileByUrl(url)
                 .map { System.setWallpaper(it) }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             postToast { getString(Res.string.global_set_wallpaper_success) }
         }

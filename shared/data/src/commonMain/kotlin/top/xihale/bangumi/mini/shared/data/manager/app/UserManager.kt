@@ -5,7 +5,9 @@ import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.FeatureType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
+import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
@@ -77,6 +79,7 @@ class UserManager(
             preferenceStore.isCachePreloaded.first { it }
             migrateNavigationAnimationDefaultIfNeeded()
             migrateTrackingTabDefaultIfNeeded()
+            migrateUpdateChannelDefaultIfNeeded()
             notificationChanged()
             if (isLogin) {
                 // 延迟会话校验网络请求，避免冷启动首帧抢占 OkHttpClient 初始化与 IO
@@ -164,11 +167,45 @@ class UserManager(
 
     /**
      * 等待本地配置从 DataStore 预加载完成，避免冷启动读取到默认值。
+     *
+     * @param appVersionName 当前应用版本名，默认读取 [AppVersion.versionName]。
      */
-    internal suspend fun awaitSettingsPreloaded() {
+    internal suspend fun awaitSettingsPreloaded(
+        appVersionName: String = AppVersion.versionName,
+    ) {
         preferenceStore.isCachePreloaded.first { it }
         migrateNavigationAnimationDefaultIfNeeded()
         migrateTrackingTabDefaultIfNeeded()
+        migrateUpdateChannelDefaultIfNeeded(appVersionName)
+    }
+
+    /**
+     * 将旧版测试版构建中持久化为 [SettingUpdateChannel.RELEASE] 的更新通道一次性迁移至
+     * [SettingUpdateChannel.PREVIEW]，并记录迁移标记以保留后续用户的手动选择。
+     *
+     * @param versionName 当前应用版本名，默认读取 [AppVersion.versionName]。
+     */
+    private fun migrateUpdateChannelDefaultIfNeeded(
+        versionName: String = AppVersion.versionName,
+    ) {
+        val current = preferenceStore.settings
+        val network = current.network
+        if (network.updateChannelDefaultMigratedV1) return
+        if (ComposeSetting.NetworkConfig.defaultUpdateChannel(versionName) != SettingUpdateChannel.PREVIEW) {
+            return
+        }
+
+        val migratedChannel = if (network.updateChannel == SettingUpdateChannel.RELEASE) {
+            SettingUpdateChannel.PREVIEW
+        } else {
+            network.updateChannel
+        }
+        preferenceStore.settings = current.copy(
+            network = network.copy(
+                updateChannel = migratedChannel,
+                updateChannelDefaultMigratedV1 = true,
+            ),
+        )
     }
 
     /**

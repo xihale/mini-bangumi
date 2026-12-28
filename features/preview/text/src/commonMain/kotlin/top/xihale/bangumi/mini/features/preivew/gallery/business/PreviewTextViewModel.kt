@@ -6,7 +6,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.onCompletion
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -39,7 +39,7 @@ class PreviewTextViewModel(
                 reduceData { state.copy(loading = LoadingState.Loading) }
                 choreRepository.translate(text = args.text, true)
                     .onCompletion { reduceData { state.copy(loading = LoadingState.NotLoading) } }
-                    .onFailure { postToast { it.errMsg } }
+                    .onFailure { postToast { it.toUiError().resolve() } }
                     .onSuccess {
                         reduceData {
                             state.copy(translateText = it, showOrigin = false)

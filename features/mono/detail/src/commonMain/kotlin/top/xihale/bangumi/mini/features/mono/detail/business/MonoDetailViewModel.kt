@@ -19,7 +19,7 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
@@ -200,7 +200,7 @@ class MonoDetailViewModel(
                 if (state.data.mono == ComposeMono.Empty) {
                     reduceError { error }
                 } else {
-                    postToast { error.errMsg }
+                    postToast { error.toUiError().resolve() }
                 }
             }
             .onSuccess { detail ->

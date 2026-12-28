@@ -18,6 +18,7 @@ data class SharedState(
     val user: ComposeUser = ComposeUser.Empty,
     val settings: ComposeSetting = ComposeSetting.Default,
     val appRelease: ComposeAppRelease = ComposeAppRelease.Empty,
+    val isCheckingAppRelease: Boolean = false,
     val unread: ComposeUnRead = ComposeUnRead.Empty,
 ) {
     val isLogin get() = user != ComposeUser.Empty

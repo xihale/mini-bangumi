@@ -10,7 +10,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.types.EditInfoType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.readBytes
@@ -106,7 +106,7 @@ class SettingsAccountViewModel(
         userRepository.submitUserInfoUpdate(state.data.avatarBytes, state.data.items, state.data.networkItems)
             .onFailure {
                 reduceData { state.copy(loading = false) }
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
             }
             .onSuccess {
                 reduceData {

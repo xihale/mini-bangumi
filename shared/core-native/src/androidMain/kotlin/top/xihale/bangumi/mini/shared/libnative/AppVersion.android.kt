@@ -7,18 +7,26 @@ import android.os.Build
  * Android 当前应用版本信息。
  */
 actual object AppVersion {
-    private val packageInfo: PackageInfo by lazy {
-        application.packageManager.getPackageInfo(application.packageName, 0)
+    @Volatile
+    private var cachedPackageInfo: PackageInfo? = null
+
+    private fun currentPackageInfo(): PackageInfo? {
+        cachedPackageInfo?.let { return it }
+        return runCatching {
+            application.packageManager.getPackageInfo(application.packageName, 0)
+        }.getOrNull()?.also { cachedPackageInfo = it }
     }
 
     actual val versionCode: Long
-        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.longVersionCode
-        } else {
-            @Suppress("DEPRECATION")
-            packageInfo.versionCode.toLong()
-        }
+        get() = currentPackageInfo()?.let { info ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } ?: 0L
 
     actual val versionName: String
-        get() = packageInfo.versionName.orEmpty()
+        get() = currentPackageInfo()?.versionName.orEmpty()
 }

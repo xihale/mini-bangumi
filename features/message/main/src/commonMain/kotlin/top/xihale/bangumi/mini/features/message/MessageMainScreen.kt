@@ -42,6 +42,7 @@ import top.xihale.bangumi.mini.shared.data.constant.userImage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
@@ -120,27 +121,33 @@ private fun MessageMainScreen(
             )
         }
     ) {
-        StateLayout(
+        BgmRequireLogin(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(it),
-            uiState = uiState,
-            loadingContent = {
-                SkeletonList(
-                    count = 9,
-                    showDivider = false,
-                    mediaSize = 48.dp,
-                    lineCount = 2,
-                    showTrailing = true,
+        ) {
+            StateLayout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(it),
+                uiState = uiState,
+                loadingContent = {
+                    SkeletonList(
+                        count = 9,
+                        showDivider = false,
+                        mediaSize = 48.dp,
+                        lineCount = 2,
+                        showTrailing = true,
+                    )
+                },
+            ) { state ->
+                MessageMainScreenContent(
+                    state = state,
+                    pagingItems = pagingItems,
+                    onUiEvent = onUiEvent,
+                    onActionEvent = onActionEvent
                 )
-            },
-        ) { state ->
-            MessageMainScreenContent(
-                state = state,
-                pagingItems = pagingItems,
-                onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
-            )
+            }
         }
     }
 }

@@ -83,7 +83,7 @@ import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
@@ -704,10 +704,11 @@ fun SubjectCollectionDialogContent(
                     Text(text = stringResource(Res.string.global_update))
 
                     if (loadState is LoadingState.Error) {
+                        val uiError = remember(loadState.error) { loadState.error.toUiError() }
                         Spacer(Modifier.width(4.dp))
                         Text(
                             modifier = Modifier.weight(1f, false),
-                            text = loadState.error.errMsg,
+                            text = uiError.asString(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
