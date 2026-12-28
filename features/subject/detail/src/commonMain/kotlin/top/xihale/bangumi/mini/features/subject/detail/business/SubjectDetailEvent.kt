@@ -26,7 +26,8 @@ sealed class SubjectDetailEvent {
 
         data class OnUpdateSubjectCollection(
             val update: CollectionSubjectParam,
-            val showLoadingDialog: Boolean
+            val showLoadingDialog: Boolean,
+            val progressUpdate: CollectionSubjectProgressParam? = null,
         ) : Action()
 
         data class OnUpdateSubjectProgress(

@@ -17,6 +17,7 @@ import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
@@ -112,6 +113,8 @@ class SubjectQuickCollectController(
                     .onSuccess { detail ->
                         if (editingSubject.id == subject.id) {
                             editingSubject = editingSubject.copy(
+                                eps = if (editingSubject.eps == 0) detail.eps else editingSubject.eps,
+                                volumes = if (editingSubject.volumes == 0) detail.volumes else editingSubject.volumes,
                                 interest = if (editingSubject.interest == initialInterest) {
                                     detail.interest
                                 } else {
@@ -182,11 +185,17 @@ class SubjectQuickCollectController(
     }
 
     /**
-     * 提交当前弹窗中的收藏修改并广播全局同步事件。
+     * 提交当前弹窗中的收藏修改并广播全局同步事件；若同时修改了书籍阅读进度，则在收藏保存成功后顺次提交进度。
      *
-     * @param param 要更新的收藏参数
+     * 当收藏已保存成功但进度更新失败时，保留已保存的收藏状态并通过提示条上报进度错误。
+     *
+     * @param param 要更新的收藏参数。
+     * @param progressParam 可选的书籍阅读进度更新参数。
      */
-    fun submit(param: CollectionSubjectParam) {
+    fun submit(
+        param: CollectionSubjectParam,
+        progressParam: CollectionSubjectProgressParam? = null,
+    ) {
         val subject = editingSubject
         if (subject == ComposeSubject.Empty || subject.id <= 0L) return
 
@@ -198,10 +207,26 @@ class SubjectQuickCollectController(
                     collectionLoading = LoadingState.Error(it)
                 }
                 .onSuccess {
-                    val updatedSubject = subject.copy(interest = subject.interest.updateFrom(param))
+                    var updatedSubject = subject.copy(interest = subject.interest.updateFrom(param))
                     editingSubject = updatedSubject
+
+                    if (progressParam != null) {
+                        collectionRepository.submitUpdateSubjectProgress(subject.id, progressParam)
+                            .onSuccess {
+                                updatedSubject = updatedSubject.copy(
+                                    interest = updatedSubject.interest.updateFrom(progressParam),
+                                )
+                                editingSubject = updatedSubject
+                                tipState.showToast(getString(Res.string.collect_success))
+                            }
+                            .onFailure { progressError ->
+                                tipState.showToast(progressError.errMsg)
+                            }
+                    } else {
+                        tipState.showToast(getString(Res.string.collect_success))
+                    }
+
                     collectionLoading = LoadingState.NotLoading
-                    tipState.showToast(getString(Res.string.collect_success))
                     personalStateStore.emitSubjectUpdated(
                         id = subject.id,
                         data = updatedSubject,

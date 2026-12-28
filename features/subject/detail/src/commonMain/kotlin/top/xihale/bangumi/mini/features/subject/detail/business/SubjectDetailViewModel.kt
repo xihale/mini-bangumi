@@ -153,7 +153,11 @@ class SubjectDetailViewModel(
             is SubjectDetailEvent.Action.OnRefresh -> refresh(event.loading)
             is SubjectDetailEvent.Action.DeleteCollection -> onDeleteCollection()
             is SubjectDetailEvent.Action.OnUpdateEpisodeCollection -> onUpdateEpisodeCollection(event.episodes, event.type)
-            is SubjectDetailEvent.Action.OnUpdateSubjectCollection -> onUpdateSubjectCollection(event.update, event.showLoadingDialog)
+            is SubjectDetailEvent.Action.OnUpdateSubjectCollection -> onUpdateSubjectCollection(
+                update = event.update,
+                showLoadingDialog = event.showLoadingDialog,
+                progressUpdate = event.progressUpdate,
+            )
             is SubjectDetailEvent.Action.OnUpdateSubjectProgress -> onUpdateSubjectProgress(event.update)
         }
     }
@@ -332,9 +336,19 @@ class SubjectDetailViewModel(
 
 
     /**
-     * 更新收藏
+     * 更新收藏；若同时携带书籍阅读进度更新，则在收藏保存成功后顺次提交进度。
+     *
+     * 当收藏已保存但进度提交失败时，通过提示条上报进度错误且保留已保存的收藏状态。
+     *
+     * @param update 要提交的收藏元数据参数。
+     * @param showLoadingDialog 是否展示全局阻塞加载弹窗。
+     * @param progressUpdate 可选的书籍章节/卷数进度更新参数。
      */
-    private fun onUpdateSubjectCollection(update: CollectionSubjectParam, showLoadingDialog: Boolean) = intent {
+    private fun onUpdateSubjectCollection(
+        update: CollectionSubjectParam,
+        showLoadingDialog: Boolean,
+        progressUpdate: CollectionSubjectProgressParam? = null,
+    ) = intent {
         reduceData { state.copy(loading = LoadingState.Loading) }
 
         withActionLoading(enable = showLoadingDialog) { collectionRepository.submitUpdateSubjectCollection(args.subjectId, update) }
@@ -344,12 +358,36 @@ class SubjectDetailViewModel(
                 reduceData { state.copy(loading = LoadingState.Error(it)) }
             }
             .onSuccess {
-                postToast { getString(Res.string.collect_success) }
-                reduceData { state.copy(loading = LoadingState.NotLoading) }
+                var updatedSubject = state.data.subject.copy(interest = state.data.subject.interest.updateFrom(update))
+                reduceData { state.copy(subject = updatedSubject) }
 
+                if (progressUpdate != null) {
+                    withActionLoading(enable = showLoadingDialog) {
+                        collectionRepository.submitUpdateSubjectProgress(args.subjectId, progressUpdate)
+                    }.onSuccess {
+                        updatedSubject = updatedSubject.copy(
+                            interest = updatedSubject.interest.updateFrom(progressUpdate),
+                        )
+                        reduceData {
+                            state.copy(
+                                subject = updatedSubject,
+                                loading = LoadingState.NotLoading,
+                            )
+                        }
+                        postToast { getString(Res.string.collect_success) }
+                    }.onFailure { progressError ->
+                        postToast { progressError.errMsg }
+                        reduceData { state.copy(loading = LoadingState.NotLoading) }
+                    }
+                } else {
+                    postToast { getString(Res.string.collect_success) }
+                    reduceData { state.copy(loading = LoadingState.NotLoading) }
+                }
+
+                saveCache()
                 personalStateStore.emitSubjectUpdated(
                     id = args.subjectId,
-                    data = state.data.subject.copy(interest = state.data.subject.interest.updateFrom(update)),
+                    data = updatedSubject,
                     isMutation = true,
                 )
                 personalStateStore.emitUpdateTrackingSuccess(args.subjectId)
@@ -358,11 +396,28 @@ class SubjectDetailViewModel(
 
     /**
      * 更新进度
+     *
+     * 未收藏条目时拒绝请求并提示先收藏。
+     *
+     * @param update 要提交的章节或卷数进度参数。
      */
     private fun onUpdateSubjectProgress(update: CollectionSubjectProgressParam) = intent {
+        if (state.data.subject.interest.type == CollectionType.UNKNOWN) {
+            postToast { getString(Res.string.collect_firstly) }
+            return@intent
+        }
+
+        val isBook = state.data.subject.type == SubjectType.BOOK
         withActionLoading {
             collectionRepository.submitUpdateSubjectProgress(args.subjectId, update)
-                .mapCatching { onRefreshTrackingData().getOrThrow() }
+                .mapCatching {
+                    if (isBook) {
+                        val detail = subjectRepository.fetchSubjectDetail(args.subjectId).getOrThrow()
+                        ResultZip2(detail, state.subject.episodes)
+                    } else {
+                        onRefreshTrackingData().getOrThrow()
+                    }
+                }
         }.onFailure {
             postToast { it.toUiError().resolve() }
         }.onSuccess {
@@ -377,6 +432,7 @@ class SubjectDetailViewModel(
             reduceData {
                 state.copy(subject = updatedSubject)
             }
+            saveCache()
 
             personalStateStore.emitSubjectUpdated(
                 id = args.subjectId,

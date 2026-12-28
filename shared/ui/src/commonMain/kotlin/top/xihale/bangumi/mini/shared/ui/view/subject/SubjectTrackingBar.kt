@@ -66,6 +66,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -258,6 +259,51 @@ private val SlidePopupVerticalOvershoot = 16.dp
 private const val SLIDE_LONG_PRESS_TIMEOUT_MS = 380L
 private const val GESTURE_TAP = "tap"
 private const val GESTURE_CANCEL = "cancel"
+private const val BOOK_MAX_SLIDE_OPTIONS = 10
+private const val BOOK_UNKNOWN_TOTAL_SLIDE_STEPS = 5
+
+/**
+ * 将手动输入的书籍章节或卷数进度限制在合法区间内。
+ *
+ * 当 [total] 大于 `0` 时限制在 `0..total`；当 [total] 为 `0`（未知或连载中）时限制为 `>= 0`。
+ *
+ * @param target 用户输入或目标进度值。
+ * @param total 总章节数或卷数，`0` 表示未知。
+ * @return 合法区间内的进度值。
+ */
+fun clampBookProgress(
+    target: Int,
+    total: Int,
+): Int {
+    return if (total > 0) target.coerceIn(0, total) else target.coerceAtLeast(0)
+}
+
+/**
+ * 构建书籍章节或卷数长按滑出的逆序选项列表（最大值在顶部、下一话/卷在底部）。
+ *
+ * @param status 当前已完成进度。
+ * @param total 总章节数或卷数，`0` 表示未知。
+ * @param maxOptions 已知总数时的最大选项数，默认 `10`。
+ * @param unknownTotalSteps 未知总数（`total == 0`）时生成的连续步进选项数，默认 `5`。
+ * @return 逆序排列的步进选项列表。
+ */
+fun buildBookSlideOptions(
+    status: Int,
+    total: Int,
+    maxOptions: Int = BOOK_MAX_SLIDE_OPTIONS,
+    unknownTotalSteps: Int = BOOK_UNKNOWN_TOTAL_SLIDE_STEPS,
+): ImmutableList<ComposeTrackingStepOption> {
+    val safeStatus = status.coerceAtLeast(0)
+    val count = if (total > 0) {
+        (total - safeStatus).coerceIn(0, maxOptions)
+    } else {
+        unknownTotalSteps.coerceAtLeast(0)
+    }
+    if (count <= 0) return persistentListOf()
+    return ((safeStatus + count) downTo (safeStatus + 1))
+        .map { value -> ComposeTrackingStepOption(value = value, label = value.toString()) }
+        .toImmutableList()
+}
 
 /**
  * 缓存悬浮弹窗相对锚点按钮的最终偏移与尺寸，避免在手势命中测试时触发多余重组。
