@@ -1,5 +1,4 @@
 @file:Suppress("UNCHECKED_CAST")
-@file:OptIn(ExperimentalSerializationApi::class)
 
 package top.xihale.bangumi.mini.shared.data.repository
 
@@ -10,20 +9,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.lifecycle.viewModelScope
-import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModelWithUiState
-import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
-import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
-import top.xihale.bangumi.mini.shared.core.utils.defaultProtoBuf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.decodeFromByteArray
-import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import kotlin.concurrent.Volatile
@@ -71,67 +60,6 @@ interface CacheRepository {
 }
 
 private val DefaultPreloadedFlow: StateFlow<Boolean> = MutableStateFlow(true)
-
-/**
- * 将 ViewModel 状态写入 DataStore 字节缓存。
- *
- * @param T 页面状态数据类型。
- * @param cacheRepository 旧版 DataStore 缓存仓库。
- * @param cacheKey Preferences 字节数组键。
- * @param saveCondition 状态写入条件。
- */
-@Deprecated(
-    message = "请改用 top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache，避免大体积状态写入 DataStore",
-)
-inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.writeViewModelCache(
-    cacheRepository: CacheRepository,
-    cacheKey: Preferences.Key<ByteArray>,
-    crossinline saveCondition: (T) -> Boolean = { true },
-) = intent {
-    viewModelScope.launch {
-        if (state.status == PageStatus.Idle && saveCondition(state.data)) {
-            cacheRepository.write(cacheKey, defaultProtoBuf.encodeToByteArray(state.data))
-        }
-    }
-}
-
-/**
- * 从 DataStore 字节缓存同步读取 ViewModel 状态。
- *
- * @param T 页面状态数据类型。
- * @param cacheRepository 旧版 DataStore 缓存仓库。
- * @param cacheKey Preferences 字节数组键。
- * @param loadWhenEmpty 未命中时是否将初始状态设为 [PageStatus.Loading]。
- * @param enable 是否启用缓存读取。
- * @param transform 命中缓存后的状态转换函数。
- * @return 初始页面状态 [UiState]。
- */
-@Deprecated(
-    message = "请改用 top.xihale.bangumi.mini.shared.data.cache.loadMultiLevelCacheIntoState 或 readMultiLevelCache",
-)
-inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.readViewModelCache(
-    cacheRepository: CacheRepository,
-    cacheKey: Preferences.Key<ByteArray>,
-    loadWhenEmpty: Boolean = false,
-    enable: Boolean = true,
-    transform: (T) -> T = { it },
-): UiState<T> {
-    val cacheState = if (enable) cacheRepository.readProtoCache<T>(cacheKey)?.let(transform) else null
-    return cacheState?.let(::UiState) ?: UiState(
-        data = createInitialState(),
-        status = if (loadWhenEmpty) PageStatus.Loading else PageStatus.Idle,
-    )
-}
-
-@PublishedApi
-internal inline fun <reified T : Any> CacheRepository.readProtoCache(
-    cacheKey: Preferences.Key<ByteArray>,
-): T? = runCatching {
-    readSync(cacheKey)?.let { defaultProtoBuf.decodeFromByteArray<T>(it) }
-}.onFailure {
-    debugLog { it }
-}.getOrNull()
-
 
 fun CacheRepository.string(key: String, default: String = ""): ReadWriteProperty<Any, String> {
     return PreferenceDelegate(this, key, default)
