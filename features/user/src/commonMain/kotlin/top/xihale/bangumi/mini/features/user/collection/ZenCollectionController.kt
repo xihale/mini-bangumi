@@ -5,7 +5,16 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
@@ -14,11 +23,13 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CachePolicy
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.getJson
 import top.xihale.bangumi.mini.shared.data.cache.putJson
+import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
 import top.xihale.bangumi.mini.shared.data.model.collection.CollectionFilterEngine
 import top.xihale.bangumi.mini.shared.data.model.collection.CollectionSnapshotIndex
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
@@ -89,21 +100,103 @@ data class ZenPreparedSubjectUpdate(
 )
 
 /**
- * 共享的 Zen 收藏业务控制器，集中处理偏好持久化、快照拉取及后台预计算索引检索状态推导。
+ * 收藏控制器在 MVI `intent` 事务上下文内读写状态的回调接口。
+ */
+interface ZenCollectionIntentScope {
+    /**
+     * 读取当前最新的收藏视图状态。
+     */
+    val collectionState: ComposeZenCollectionState
+
+    /**
+     * 原子更新收藏视图状态。
+     *
+     * @param transform 基于最新收藏状态生成新状态的纯函数。
+     */
+    suspend fun reduceCollection(
+        transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
+    )
+
+    /**
+     * 切换条目类型维度时原子更新收藏状态，允许宿主同步更新关联状态字段（如 `selectedSubjectType`）。
+     *
+     * @param subjectType 目标条目类型，取值见 [SubjectType]。
+     * @param transform 基于最新收藏状态生成重置后状态的纯函数。
+     */
+    suspend fun reduceSubjectTypeChange(
+        @SubjectType subjectType: Int,
+        transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
+    ) {
+        reduceCollection(transform)
+    }
+
+    /**
+     * 切换收藏状态维度时原子更新收藏状态，允许宿主同步更新关联状态字段（如 `selectedCollectType`）。
+     *
+     * @param collectionType 目标收藏状态，取值见 [CollectionType]。
+     * @param transform 基于最新收藏状态生成重置后状态的纯函数。
+     */
+    suspend fun reduceCollectionTypeChange(
+        @CollectionType collectionType: Int,
+        transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
+    ) {
+        reduceCollection(transform)
+    }
+}
+
+/**
+ * 收藏控制器与宿主 ViewModel 之间的编排桥接配置。
  *
- * 通过组合方式供 `ProfileViewModel` 与 `UserViewModel` 共同调用，避免跨模块重复实现筛选与缓存逻辑。
+ * @param scope 宿主协程作用域（通常为 `viewModelScope`）。
+ * @param dispatchIntent 在宿主 MVI `intent` 事务中执行状态读写与归约的调度函数。
+ * @param resolveUsername 解析待加载目标用户名；返回空字符串表示跳过本次加载。
+ * @param isMyCollection 判断目标用户名是否为当前登录用户本人收藏。
+ * @param shouldHandleSubjectUpdate 判断当前是否应响应全局 [AppEvent.SubjectUpdated] 事件。
+ * @param onDimensionChanged 切换条目类型或收藏状态后的可选附加回调（如持久化页面缓存）。
+ */
+class ZenCollectionHost(
+    val scope: CoroutineScope,
+    val dispatchIntent: (suspend ZenCollectionIntentScope.() -> Unit) -> Unit,
+    val resolveUsername: (requestedUsername: String?) -> String,
+    val isMyCollection: (username: String) -> Boolean,
+    val shouldHandleSubjectUpdate: () -> Boolean = { true },
+    val onDimensionChanged: (() -> Unit)? = null,
+)
+
+/**
+ * 共享的 Zen 收藏业务控制器，集中处理偏好持久化、快照拉取、后台预计算索引检索与异步任务编排。
+ *
+ * 通过组合方式供 `ProfileViewModel` 与 `UserViewModel` 共同调用，避免跨模块重复实现筛选、事件监听与任务调度逻辑。
  *
  * @param subjectRepository 条目与收藏快照仓库。
  * @param multiLevelCache 用于持久化展示与排序偏好的多级缓存。
  * @param computeDispatcher 执行索引构建、分面提取与检索排序的计算调度器，默认 [Dispatchers.Default]。
  * @param keywordDebounceMs 关键词输入后台检索防抖时长（毫秒）。
+ * @param ioDispatcher 执行偏好读写与快照网络/磁盘加载的 IO 调度器，默认 [Dispatchers.IO]。
  */
 class ZenCollectionController(
     private val subjectRepository: SubjectRepository,
     private val multiLevelCache: MultiLevelCache,
     val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     val keywordDebounceMs: Long = DEFAULT_KEYWORD_DEBOUNCE_MS,
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    /**
+     * 当前正在执行的收藏快照拉取任务。
+     */
+    var collectionJob: Job? = null
+        private set
+
+    /**
+     * 当前正在执行的后台筛选排序或单条增量更新任务。
+     */
+    var collectionQueryJob: Job? = null
+        private set
+
+    private var collectionQuerySequence: Long = 0L
+    private var cachedSnapshotKey: String = ""
+    private var cachedSnapshotIndex: CollectionSnapshotIndex = CollectionSnapshotIndex.Empty
+
     private val prefsCacheKey = CacheKey.build(CacheNamespace.USER, "collection_zen_prefs")
     private val prefsCacheOptions = CacheOptions(
         policy = CachePolicy.CACHE_FIRST,
@@ -112,6 +205,374 @@ class ZenCollectionController(
         ttlMs = 0L,
         staleTtlMs = 0L,
     )
+
+    /**
+     * 在 [ioDispatcher] 上加载持久化展示与排序偏好并回填到宿主状态；若已有快照条目则自动触发一次后台重排。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     */
+    fun hydratePreferences(host: ZenCollectionHost): Job = host.scope.launch(ioDispatcher) {
+        val prefs = loadPreferences()
+        host.dispatchIntent {
+            val updated = applyPreferencesImmediate(collectionState, prefs)
+            reduceCollection { updated }
+            if (updated.rawSnapshotItems.isNotEmpty()) {
+                scheduleQuery(
+                    host = host,
+                    collectionState = updated,
+                    debounce = false,
+                )
+            }
+        }
+    }
+
+    /**
+     * 监听全局事件流中的 [AppEvent.SubjectUpdated]，按 [ZenCollectionHost.shouldHandleSubjectUpdate] 过滤后增量同步当前快照。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param events 全局个人数据事件流。
+     */
+    fun observeSubjectUpdates(
+        host: ZenCollectionHost,
+        events: Flow<AppEvent>,
+    ): Job = events
+        .filterIsInstance<AppEvent.SubjectUpdated>()
+        .onEach { event ->
+            if (host.shouldHandleSubjectUpdate()) {
+                handleSubjectUpdated(host = host, updated = event.data)
+            }
+        }
+        .launchIn(host.scope)
+
+    /**
+     * 统一分发并编排 Zen 收藏交互动作（加载、刷新、维度切换、本地筛选排序及偏好落盘）。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param action 用户触发的收藏交互动作。
+     */
+    fun handleAction(
+        host: ZenCollectionHost,
+        action: ZenCollectionAction,
+    ) {
+        when (action) {
+            is ZenCollectionAction.EnsureLoaded -> loadCollection(
+                host = host,
+                username = action.username,
+                forceRefresh = false,
+                skipIfLoaded = true,
+            )
+
+            is ZenCollectionAction.OnRefresh -> loadCollection(
+                host = host,
+                username = action.username,
+                forceRefresh = action.forceRefresh,
+                skipIfLoaded = false,
+            )
+
+            is ZenCollectionAction.OnChangeSubjectType -> host.dispatchIntent {
+                resetWorkers()
+                reduceSubjectTypeChange(action.subjectType) { currentState ->
+                    resetSnapshotForDimensionChange(
+                        state = currentState,
+                        subjectType = action.subjectType,
+                    )
+                }
+                host.onDimensionChanged?.invoke()
+                loadCollection(
+                    host = host,
+                    username = null,
+                    forceRefresh = false,
+                    skipIfLoaded = false,
+                )
+            }
+
+            is ZenCollectionAction.OnChangeCollectionType -> host.dispatchIntent {
+                resetWorkers()
+                reduceCollectionTypeChange(action.collectionType) { currentState ->
+                    resetSnapshotForDimensionChange(
+                        state = currentState,
+                        collectionType = action.collectionType,
+                    )
+                }
+                host.onDimensionChanged?.invoke()
+                loadCollection(
+                    host = host,
+                    username = null,
+                    forceRefresh = false,
+                    skipIfLoaded = false,
+                )
+            }
+
+            else -> host.dispatchIntent {
+                val reduction = reduceLocalActionImmediate(collectionState, action)
+                reduceCollection { reduction.state }
+                if (reduction.shouldPersistPreferences) {
+                    val prefs = reduction.state.toPreferences()
+                    host.scope.launch(ioDispatcher) {
+                        savePreferences(prefs)
+                    }
+                }
+                if (reduction.needsRequery) {
+                    scheduleQuery(
+                        host = host,
+                        collectionState = reduction.state,
+                        debounce = reduction.debounceQuery,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 异步加载指定用户的收藏快照，负责 `skipIfLoaded` 门控、取消前序在途任务、后台预计算索引与陈旧键拒绝。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param username 请求加载的用户名，传 `null` 时由 [ZenCollectionHost.resolveUsername] 解析默认目标用户。
+     * @param forceRefresh 是否强制跳过增量状态执行全量刷新。
+     * @param skipIfLoaded 当前维度已加载成功且无错误时是否跳过重复请求。
+     */
+    fun loadCollection(
+        host: ZenCollectionHost,
+        username: String? = null,
+        forceRefresh: Boolean = false,
+        skipIfLoaded: Boolean = false,
+    ) {
+        host.dispatchIntent {
+            val targetUsername = host.resolveUsername(username)
+            if (targetUsername.isBlank()) return@dispatchIntent
+            val current = collectionState
+            val subjectType = current.subjectType
+            val collectionType = current.collectionType
+            val targetKey = ComposeZenCollectionState.snapshotKey(targetUsername, subjectType, collectionType)
+
+            if (skipIfLoaded && current.loadedKey == targetKey && current.errorMessage == null) {
+                return@dispatchIntent
+            }
+
+            val hasData = current.loadedKey == targetKey && current.rawSnapshotItems.isNotEmpty()
+            reduceCollection { state ->
+                state.copy(
+                    isLoading = !forceRefresh && !hasData,
+                    isRefreshing = forceRefresh || hasData,
+                    errorMessage = null,
+                )
+            }
+
+            collectionJob?.cancel()
+            collectionQueryJob?.cancel()
+            val loadSeq = ++collectionQuerySequence
+            val initialQuery = collectionState.query
+
+            collectionJob = host.scope.launch(ioDispatcher) {
+                val result = fetchSnapshot(
+                    username = targetUsername,
+                    isMyCollection = host.isMyCollection(targetUsername),
+                    subjectType = subjectType,
+                    collectionType = collectionType,
+                    forceRefresh = forceRefresh,
+                )
+                result
+                    .onSuccess { snapshot ->
+                        val prepared = prepareSnapshot(
+                            snapshot = snapshot,
+                            query = initialQuery,
+                            subjectType = subjectType,
+                            collectionType = collectionType,
+                        )
+                        host.dispatchIntent {
+                            val currentState = collectionState
+                            val currentKey = ComposeZenCollectionState.snapshotKey(
+                                targetUsername,
+                                currentState.subjectType,
+                                currentState.collectionType,
+                            )
+                            if (currentKey != targetKey) return@dispatchIntent
+                            val queryStillCurrent = loadSeq == collectionQuerySequence
+                            cachedSnapshotKey = targetKey
+                            cachedSnapshotIndex = prepared.index
+                            val updatedState = applyPreparedSnapshot(
+                                state = currentState,
+                                snapshot = snapshot,
+                                prepared = prepared,
+                                key = targetKey,
+                                applyFiltered = queryStillCurrent,
+                            )
+                            reduceCollection { updatedState }
+                            if (!queryStillCurrent) {
+                                scheduleQuery(
+                                    host = host,
+                                    collectionState = updatedState,
+                                    debounce = false,
+                                )
+                            }
+                        }
+                    }
+                    .onFailure { error ->
+                        host.dispatchIntent {
+                            val currentState = collectionState
+                            val currentKey = ComposeZenCollectionState.snapshotKey(
+                                targetUsername,
+                                currentState.subjectType,
+                                currentState.collectionType,
+                            )
+                            if (currentKey != targetKey) return@dispatchIntent
+                            reduceCollection { state ->
+                                state.copy(
+                                    isLoading = false,
+                                    isRefreshing = false,
+                                    errorMessage = error.errMsg,
+                                )
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    /**
+     * 在 [computeDispatcher] 上以单条增量更新方式同步全局条目变更，并取消在途的旧检索任务。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param updated 发生变更的最新条目数据。
+     */
+    fun handleSubjectUpdated(
+        host: ZenCollectionHost,
+        updated: ComposeSubject,
+    ) {
+        host.dispatchIntent {
+            val current = collectionState
+            if (current.rawSnapshotItems.isEmpty() || updated.id <= 0L) return@dispatchIntent
+            val targetKey = current.loadedKey
+            val indexSnapshot = if (cachedSnapshotKey == targetKey && cachedSnapshotIndex.size == current.rawSnapshotItems.size) {
+                if (updated.id !in cachedSnapshotIndex) return@dispatchIntent
+                cachedSnapshotIndex
+            } else {
+                null
+            }
+
+            collectionQueryJob?.cancel()
+            val requestSeq = ++collectionQuerySequence
+            val rawItems = current.rawSnapshotItems
+            val subjectType = current.subjectType
+            val collectionType = current.collectionType
+            val targetQuery = current.query
+
+            collectionQueryJob = host.scope.launch(computeDispatcher) {
+                val prepared = prepareSubjectUpdate(
+                    existingIndex = indexSnapshot,
+                    rawItems = rawItems,
+                    updated = updated,
+                    subjectType = subjectType,
+                    collectionType = collectionType,
+                    query = targetQuery,
+                ) ?: return@launch
+
+                host.dispatchIntent {
+                    if (requestSeq != collectionQuerySequence || collectionState.loadedKey != targetKey) {
+                        return@dispatchIntent
+                    }
+                    cachedSnapshotKey = targetKey
+                    cachedSnapshotIndex = prepared.index
+                    reduceCollection { state ->
+                        applyPreparedSubjectUpdate(
+                            state = state,
+                            prepared = prepared,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 取消所有在途的快照加载与后台筛选任务，递增查询序列号并清空内存索引缓存。
+     */
+    fun resetWorkers() {
+        collectionJob?.cancel()
+        collectionQueryJob?.cancel()
+        collectionQuerySequence += 1L
+        cachedSnapshotKey = ""
+        cachedSnapshotIndex = CollectionSnapshotIndex.Empty
+    }
+
+    /**
+     * 切换条目类型或收藏状态维度时，重置 6 项快照关联字段（原始列表、过滤列表、分面、分片标记、错误文案与加载键）。
+     *
+     * @param state 当前收藏状态。
+     * @param subjectType 目标条目类型，取值见 [SubjectType]，默认保持当前值。
+     * @param collectionType 目标收藏状态，取值见 [CollectionType]，默认保持当前值。
+     */
+    fun resetSnapshotForDimensionChange(
+        state: ComposeZenCollectionState,
+        @SubjectType subjectType: Int = state.subjectType,
+        @CollectionType collectionType: Int = state.collectionType,
+    ): ComposeZenCollectionState = state.copy(
+        subjectType = subjectType,
+        collectionType = collectionType,
+        rawSnapshotItems = persistentListOf(),
+        filteredItems = persistentListOf(),
+        facets = ComposeCollectionFacets.Empty,
+        isPartial = false,
+        errorMessage = null,
+        loadedKey = "",
+    )
+
+    /**
+     * 在 [computeDispatcher] 上执行收藏筛选与排序，使用单调递增序列号与快照键防止陈旧结果覆盖新状态。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param collectionState 发起查询时的收藏状态快照。
+     * @param debounce 是否启用短防抖（关键词连续输入时为 `true`）。
+     */
+    private fun scheduleQuery(
+        host: ZenCollectionHost,
+        collectionState: ComposeZenCollectionState,
+        debounce: Boolean,
+    ) {
+        collectionQueryJob?.cancel()
+        val requestSeq = ++collectionQuerySequence
+        val targetKey = collectionState.loadedKey
+        val targetQuery = collectionState.query
+        val rawItems = collectionState.rawSnapshotItems
+
+        if (rawItems.isEmpty()) {
+            host.dispatchIntent {
+                if (requestSeq != collectionQuerySequence || this.collectionState.loadedKey != targetKey) {
+                    return@dispatchIntent
+                }
+                reduceCollection { state ->
+                    state.copy(filteredItems = persistentListOf())
+                }
+            }
+            return
+        }
+
+        val indexSnapshot = if (cachedSnapshotKey == targetKey && cachedSnapshotIndex.size == rawItems.size) {
+            cachedSnapshotIndex
+        } else {
+            null
+        }
+        collectionQueryJob = host.scope.launch(computeDispatcher) {
+            if (debounce && keywordDebounceMs > 0L) {
+                delay(keywordDebounceMs)
+            }
+            val (activeIndex, filtered) = computeQuery(
+                existingIndex = indexSnapshot,
+                rawItems = rawItems,
+                query = targetQuery,
+            )
+            host.dispatchIntent {
+                if (requestSeq != collectionQuerySequence || this.collectionState.loadedKey != targetKey) {
+                    return@dispatchIntent
+                }
+                cachedSnapshotKey = targetKey
+                cachedSnapshotIndex = activeIndex
+                reduceCollection { state ->
+                    state.copy(filteredItems = filtered)
+                }
+            }
+        }
+    }
 
     /**
      * 读取已持久化的收藏视图展示与排序偏好；若不存在则返回默认偏好。
