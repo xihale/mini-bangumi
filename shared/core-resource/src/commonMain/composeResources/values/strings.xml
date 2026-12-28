@@ -375,6 +375,11 @@
     <string name="settings_proxy_bypass_tip">开启代理时，请将 Bangumi 域名或本应用设为直连。</string>
     <string name="settings_update_channel">更新检测通道</string>
     <string name="settings_update_notify">检测到更新时自动提醒</string>
+    <string name="settings_update_check">检查更新</string>
+    <string name="settings_update_check_desc">立即检查当前通道是否有新版本</string>
+    <string name="settings_update_checking">正在检查更新…</string>
+    <string name="settings_update_up_to_date">当前已是最新版本</string>
+    <string name="settings_update_check_failed">检查更新失败，请稍后重试</string>
     <string name="settings_tls_fragment">解析并直连</string>
     <string name="settings_reboot_active">网络配置变更需要冷重启 App 才能生效</string>
     <string name="settings_timeout_request">请求超时</string>

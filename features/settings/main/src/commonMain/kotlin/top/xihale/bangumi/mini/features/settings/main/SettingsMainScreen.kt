@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState as rememberSheetScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -119,6 +121,9 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_source
 import top.xihale.bangumi.mini.core_resource.resources.settings_source_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_title
 import top.xihale.bangumi.mini.core_resource.resources.settings_ui
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_check
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_check_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_checking
 import top.xihale.bangumi.mini.core_resource.resources.settings_version
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheBreakdown
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheNamespaceItem
@@ -130,6 +135,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
@@ -139,6 +145,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
+import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -161,6 +168,7 @@ fun SettingsMainRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val sharedViewModel = LocalSharedViewModel.current
 
     viewModel.collectBaseSideEffect {
 
@@ -169,6 +177,9 @@ fun SettingsMainRoute(
     SettingsMainScreen(
         uiState = baseState,
         onActionEvent = viewModel::onEvent,
+        onCheckUpdate = {
+            sharedViewModel.onCheckAppRelease()
+        },
         onUiEvent = {
             when (it) {
                 is SettingsMainEvent.UI.OnNavUp -> onNavUp()
@@ -183,6 +194,7 @@ private fun SettingsMainScreen(
     uiState: UiState<SettingsMainState>,
     onUiEvent: (SettingsMainEvent.UI) -> Unit,
     onActionEvent: (SettingsMainEvent.Action) -> Unit,
+    onCheckUpdate: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         snapAnimationSpec = spring(stiffness = Spring.StiffnessHigh)
@@ -213,7 +225,7 @@ private fun SettingsMainScreen(
                 .padding(it),
             uiState = uiState,
         ) { state ->
-            SettingsMainScreenContent(state, onUiEvent, onActionEvent)
+            SettingsMainScreenContent(state, onUiEvent, onActionEvent, onCheckUpdate)
         }
     }
 }
@@ -225,9 +237,11 @@ private fun SettingsMainScreenContent(
     state: SettingsMainState,
     onUiEvent: (SettingsMainEvent.UI) -> Unit,
     onActionEvent: (SettingsMainEvent.Action) -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val actionHandler = LocalActionHandler.current
     val platformContext = LocalPlatformContext.current
+    val isCheckingAppRelease = LocalSharedState.current.isCheckingAppRelease
     val coroutineScope = rememberCoroutineScope()
     var showCacheSheet by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
@@ -240,6 +254,8 @@ private fun SettingsMainScreenContent(
 
     if (showAboutSheet) {
         AboutAppBottomSheet(
+            isCheckingUpdate = isCheckingAppRelease,
+            onCheckUpdate = onCheckUpdate,
             onDismiss = { showAboutSheet = false },
             onOpenForkRepo = {
                 showAboutSheet = false
@@ -457,9 +473,11 @@ private fun SettingsMenuIcon(icon: DrawableResource) {
 /**
  * 关于应用底部弹窗。
  *
- * 展示 Fork 分支说明、对原作者与上游贡献者的致谢以及 GPL-3.0 协议声明，
+ * 展示 Fork 分支说明、对原作者与上游贡献者的致谢、GPL-3.0 协议声明与手动检查更新入口，
  * 并提供访问 Fork 仓库与上游仓库的入口。
  *
+ * @param isCheckingUpdate 当前是否正在检查更新
+ * @param onCheckUpdate 手动检查更新回调
  * @param onDismiss 关闭弹窗回调
  * @param onOpenForkRepo 打开 Fork 仓库回调
  * @param onOpenUpstreamRepo 打开上游原项目仓库回调
@@ -467,6 +485,8 @@ private fun SettingsMenuIcon(icon: DrawableResource) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AboutAppBottomSheet(
+    isCheckingUpdate: Boolean,
+    onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
     onOpenForkRepo: () -> Unit,
     onOpenUpstreamRepo: () -> Unit,
@@ -536,6 +556,32 @@ private fun AboutAppBottomSheet(
                     )
                 }
             }
+
+            SettingItem(
+                title = stringResource(Res.string.settings_update_check),
+                supportingContent = {
+                    Text(
+                        text = if (isCheckingUpdate) {
+                            stringResource(Res.string.settings_update_checking)
+                        } else {
+                            stringResource(Res.string.settings_update_check_desc)
+                        }
+                    )
+                },
+                shape = ListItemDefaults.segmentedShapes(0, 1),
+                enabled = !isCheckingUpdate,
+                trailingContent = {
+                    if (isCheckingUpdate) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        SettingItemTrailing()
+                    }
+                },
+                onClick = onCheckUpdate,
+            )
 
             Spacer(modifier = Modifier.height(ContentMarginHalf))
             Button(

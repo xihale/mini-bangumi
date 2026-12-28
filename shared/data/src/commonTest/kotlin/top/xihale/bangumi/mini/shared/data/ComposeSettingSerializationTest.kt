@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.data
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import top.xihale.bangumi.mini.shared.core.types.FeatureType
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,5 +55,42 @@ class ComposeSettingSerializationTest {
 
         assertEquals(true, decoded.ui.trackingDesc)
         assertEquals(emptyList<Long>(), decoded.ui.pinnedTrackingSubjectIds)
+    }
+
+    @Test
+    fun `defaultUpdateChannel selects PREVIEW for prerelease semver and RELEASE otherwise`() {
+        assertEquals(
+            SettingUpdateChannel.PREVIEW,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel("0.0.1-beta.1"),
+        )
+        assertEquals(
+            SettingUpdateChannel.PREVIEW,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel("v1.2.3-rc.1"),
+        )
+        assertEquals(
+            SettingUpdateChannel.RELEASE,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel("1.0.0"),
+        )
+        assertEquals(
+            SettingUpdateChannel.RELEASE,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel("v2.3.4"),
+        )
+        assertEquals(
+            SettingUpdateChannel.RELEASE,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel(""),
+        )
+        assertEquals(
+            SettingUpdateChannel.RELEASE,
+            ComposeSetting.NetworkConfig.defaultUpdateChannel("invalid"),
+        )
+    }
+
+    @Test
+    fun `legacy NetworkConfig json without updateChannelDefaultMigratedV1 preserves RELEASE and defaults flag to false`() {
+        val legacyJson = """{"network":{"updateChannel":0}}"""
+        val decoded = json.decodeFromString(ComposeSetting.serializer(), legacyJson)
+
+        assertEquals(SettingUpdateChannel.RELEASE, decoded.network.updateChannel)
+        assertFalse(decoded.network.updateChannelDefaultMigratedV1)
     }
 }

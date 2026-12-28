@@ -24,6 +24,8 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.login_session_expired
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_check_failed
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_up_to_date
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
@@ -199,6 +201,8 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
     sharedViewModel.collectSideEffect { event ->
         when (event) {
             SharedEvent.OnShowAppUpdate -> appUpdatePopupState.show()
+            SharedEvent.OnAppReleaseUpToDate -> popupTipState.showToast(getString(Res.string.settings_update_up_to_date))
+            SharedEvent.OnAppReleaseCheckFailed -> popupTipState.showToast(getString(Res.string.settings_update_check_failed))
             SharedEvent.OnSessionExpired -> popupTipState.showToast(getString(Res.string.login_session_expired))
             is SharedEvent.OnRefresh -> Unit
         }
