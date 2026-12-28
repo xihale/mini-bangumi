@@ -12,6 +12,7 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.KSerializer
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.FeatureType
 import top.xihale.bangumi.mini.shared.core.types.ReportReason
 import top.xihale.bangumi.mini.shared.core.types.ReportType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -33,6 +34,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
@@ -205,16 +207,109 @@ class UserManagerTest {
         }
     }
 
+    @Test
+    fun legacyFourTabDefaultMigratesTab4ToTrackingOnce() = runBlocking {
+        val legacySettings = ComposeSetting(
+            homeTab = ComposeSetting.HomeTabConfig(
+                defaultSelected = 3,
+                tab1 = FeatureType.TYPE_HOME,
+                tab2 = FeatureType.TYPE_TIMELINE,
+                tab3 = FeatureType.TYPE_SUBJECT_BROWSER,
+                tab4 = FeatureType.TYPE_UNSET,
+                tab5 = FeatureType.TYPE_PROFILE,
+                trackingTabDefaultMigratedV1 = false,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = legacySettings,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded()
+            val migrated = harness.userManager.settings.homeTab
+            assertEquals(FeatureType.TYPE_TRACKING, migrated.tab4)
+            assertEquals(4, migrated.defaultSelected)
+            assertTrue(migrated.trackingTabDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
+    @Test
+    fun customizedBottomTabsArePreservedAndNotMigrated() = runBlocking {
+        val customSettings = ComposeSetting(
+            homeTab = ComposeSetting.HomeTabConfig(
+                defaultSelected = 0,
+                tab1 = FeatureType.TYPE_HOME,
+                tab2 = FeatureType.TYPE_SCHEDULE,
+                tab3 = FeatureType.TYPE_SUBJECT_BROWSER,
+                tab4 = FeatureType.TYPE_UNSET,
+                tab5 = FeatureType.TYPE_PROFILE,
+                trackingTabDefaultMigratedV1 = false,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = customSettings,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded()
+            val after = harness.userManager.settings.homeTab
+            assertEquals(FeatureType.TYPE_SCHEDULE, after.tab2)
+            assertEquals(FeatureType.TYPE_UNSET, after.tab4)
+            assertTrue(after.trackingTabDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
+    @Test
+    fun alreadyMigratedFourTabLayoutIsNotOverwrittenOnRestart() = runBlocking {
+        val userRemovedTracking = ComposeSetting(
+            homeTab = ComposeSetting.HomeTabConfig(
+                defaultSelected = 0,
+                tab1 = FeatureType.TYPE_HOME,
+                tab2 = FeatureType.TYPE_TIMELINE,
+                tab3 = FeatureType.TYPE_SUBJECT_BROWSER,
+                tab4 = FeatureType.TYPE_UNSET,
+                tab5 = FeatureType.TYPE_PROFILE,
+                trackingTabDefaultMigratedV1 = true,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = userRemovedTracking,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded()
+            val after = harness.userManager.settings.homeTab
+            assertEquals(FeatureType.TYPE_UNSET, after.tab4)
+            assertTrue(after.trackingTabDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
     private fun createHarness(
         unreadResult: Result<ComposeUnRead>,
         initialUser: ComposeUser,
         initialToken: ComposeAuthToken,
+        initialSettings: ComposeSetting? = null,
     ): Harness {
         val cacheRepository = InMemoryCacheRepository()
         val databaseRepository = InMemoryDatabaseRepository(initialUser)
         val preferenceStore = PreferenceStore(cacheRepository, databaseRepository).apply {
             userInfo = initialUser
             userToken = initialToken
+            if (initialSettings != null) {
+                settings = initialSettings
+            }
         }
         val cookieStorage = FakeCookiesStorage()
         val multiLevelCache = RecordingMultiLevelCache()

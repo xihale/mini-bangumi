@@ -25,7 +25,7 @@ class SettingsBarViewModel(
 
     private fun onUpdateConfig(settings: ComposeSetting.HomeTabConfig) = intent {
         userManager.updateSettings {
-            it.copy(homeTab = settings)
+            it.copy(homeTab = settings.copy(trackingTabDefaultMigratedV1 = true))
         }
     }
 }

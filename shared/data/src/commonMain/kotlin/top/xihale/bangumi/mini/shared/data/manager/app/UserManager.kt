@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.shared.data.manager.app
 
 import androidx.compose.runtime.Stable
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.core.types.FeatureType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
@@ -75,6 +76,7 @@ class UserManager(
             preferenceStore.preloadUser()
             preferenceStore.isCachePreloaded.first { it }
             migrateNavigationAnimationDefaultIfNeeded()
+            migrateTrackingTabDefaultIfNeeded()
             notificationChanged()
             if (isLogin) {
                 // 延迟会话校验网络请求，避免冷启动首帧抢占 OkHttpClient 初始化与 IO
@@ -166,6 +168,7 @@ class UserManager(
     internal suspend fun awaitSettingsPreloaded() {
         preferenceStore.isCachePreloaded.first { it }
         migrateNavigationAnimationDefaultIfNeeded()
+        migrateTrackingTabDefaultIfNeeded()
     }
 
     /**
@@ -181,6 +184,35 @@ class UserManager(
                 navigationAnimationDefaultMigratedV1 = true,
             ),
         )
+    }
+
+    /**
+     * 将未自定义底栏的旧四栏默认配置一次性补充追番进度至 `tab4`，
+     * 并持久化迁移标记以保留已自定义配置与后续用户的手动调整。
+     */
+    private fun migrateTrackingTabDefaultIfNeeded() {
+        val current = preferenceStore.settings
+        val homeTab = current.homeTab
+        if (homeTab.trackingTabDefaultMigratedV1) return
+
+        val isLegacyFourTabDefault =
+            homeTab.tab1 == FeatureType.TYPE_HOME &&
+                homeTab.tab2 == FeatureType.TYPE_TIMELINE &&
+                homeTab.tab3 == FeatureType.TYPE_SUBJECT_BROWSER &&
+                homeTab.tab4 == FeatureType.TYPE_UNSET &&
+                homeTab.tab5 == FeatureType.TYPE_PROFILE
+
+        val migratedHomeTab = if (isLegacyFourTabDefault) {
+            homeTab.copy(
+                defaultSelected = if (homeTab.defaultSelected == 3) 4 else homeTab.defaultSelected,
+                tab4 = FeatureType.TYPE_TRACKING,
+                trackingTabDefaultMigratedV1 = true,
+            )
+        } else {
+            homeTab.copy(trackingTabDefaultMigratedV1 = true)
+        }
+
+        preferenceStore.settings = current.copy(homeTab = migratedHomeTab)
     }
 
     /**
