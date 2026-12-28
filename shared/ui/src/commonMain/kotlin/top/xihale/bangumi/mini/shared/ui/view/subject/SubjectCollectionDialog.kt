@@ -24,12 +24,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,9 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +62,11 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_private
 import top.xihale.bangumi.mini.core_resource.resources.global_public
 import top.xihale.bangumi.mini.core_resource.resources.global_update
+import top.xihale.bangumi.mini.core_resource.resources.ic_add
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_decrease_ep_cd
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_decrease_vol_cd
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_increase_ep_cd
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_increase_vol_cd
 import top.xihale.bangumi.mini.core_resource.resources.subject_comment_hint
 import top.xihale.bangumi.mini.core_resource.resources.subject_rating_clear
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_count
@@ -72,6 +87,7 @@ import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.bar.RatingSeekBar
@@ -89,6 +105,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 
 internal const val SUBJECT_TAG_MAX_COUNT = 10
 
@@ -206,6 +223,69 @@ internal fun buildCollectionSubjectParam(
 }
 
 /**
+ * 解析并限制书籍进度输入框中的数字文本。
+ *
+ * 过滤非数字字符并安全处理整数溢出，按 [clampBookProgress] 限制在合法区间内。
+ *
+ * @param raw 输入框原始文本。
+ * @param total 总章节数或卷数，`0` 表示未知。
+ * @return 合法区间内的进度数值。
+ */
+internal fun parseBookProgressInput(
+    raw: String,
+    total: Int,
+): Int {
+    val digits = raw.filter { it.isDigit() }
+    if (digits.isEmpty()) return 0
+    val parsed = digits.toLongOrNull()
+        ?.coerceAtMost(Int.MAX_VALUE.toLong())
+        ?.toInt()
+        ?: Int.MAX_VALUE
+    return clampBookProgress(target = parsed, total = total)
+}
+
+/**
+ * 构造收藏弹窗中的书籍阅读进度更新参数。
+ *
+ * 仅在条目为书籍、所选收藏状态非「想读」且非未收藏、且章节或卷数相对初始值发生变化时返回非空参数；
+ * 仅填充发生变化的字段，未变化的字段保持为 `null`。
+ *
+ * @param subjectType 条目类型。
+ * @param selectedType 当前选中的收藏状态。
+ * @param initialEpStatus 弹窗打开时的初始章节进度。
+ * @param initialVolStatus 弹窗打开时的初始卷数进度。
+ * @param epStatus 当前输入的章节进度。
+ * @param volStatus 当前输入的卷数进度。
+ * @param totalEps 条目总章节数，`0` 表示未知。
+ * @param totalVolumes 条目总卷数，`0` 表示未知。
+ * @return 若需要提交阅读进度则返回 [CollectionSubjectProgressParam]，否则返回 `null`。
+ */
+internal fun buildCollectionBookProgressParam(
+    @SubjectType subjectType: Int,
+    @CollectionType selectedType: Int,
+    initialEpStatus: Int,
+    initialVolStatus: Int,
+    epStatus: Int,
+    volStatus: Int,
+    totalEps: Int,
+    totalVolumes: Int,
+): CollectionSubjectProgressParam? {
+    if (subjectType != SubjectType.BOOK) return null
+    if (selectedType == CollectionType.WISH || selectedType == CollectionType.UNKNOWN) return null
+
+    val safeEp = clampBookProgress(target = epStatus, total = totalEps)
+    val safeVol = clampBookProgress(target = volStatus, total = totalVolumes)
+    val epChanged = safeEp != initialEpStatus
+    val volChanged = safeVol != initialVolStatus
+    if (!epChanged && !volChanged) return null
+
+    return CollectionSubjectProgressParam(
+        epStatus = safeEp.takeIf { epChanged },
+        volStatus = safeVol.takeIf { volChanged },
+    )
+}
+
+/**
  * 更新条目收藏弹窗。
  *
  * @param state 底部弹窗状态
@@ -216,7 +296,7 @@ internal fun buildCollectionSubjectParam(
  * @param myTagsLoading 我的标签是否正在加载
  * @param onRequestCommonTags 用户点击「常用标签」时触发的懒加载回调
  * @param onRequestMyTags 用户点击「我的标签」时触发的懒加载回调
- * @param onCollectionUpdate 保存收藏修改回调
+ * @param onCollectionUpdate 保存收藏修改回调，第二参数为可选的书籍阅读进度更新参数
  */
 @Composable
 fun SubjectCollectionDialog(
@@ -228,7 +308,7 @@ fun SubjectCollectionDialog(
     myTagsLoading: Boolean = false,
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
-    onCollectionUpdate: (CollectionSubjectParam) -> Unit,
+    onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val atTop by remember { derivedStateOf { scrollState.value == 0 } }
@@ -272,7 +352,7 @@ fun SubjectCollectionDialogContent(
     myTagsLoading: Boolean = false,
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
-    onCollectionUpdate: (CollectionSubjectParam) -> Unit,
+    onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -309,6 +389,12 @@ fun SubjectCollectionDialogContent(
             )
         }
         var private by remember(subject.id, subject.interest) { mutableStateOf(value.isPrivate ?: false) }
+        var epInput by remember(subject.id, subject.interest) {
+            mutableStateOf(subject.interest.epStatus.coerceAtLeast(0).toString())
+        }
+        var volInput by remember(subject.id, subject.interest) {
+            mutableStateOf(subject.interest.volStatus.coerceAtLeast(0).toString())
+        }
 
         val selectedTags by remember { derivedStateOf { parseCollectionTags(tagInput.text) } }
         val selectedTagSet by remember { derivedStateOf { selectedTags.toSet() } }
@@ -368,6 +454,17 @@ fun SubjectCollectionDialogContent(
                     starSize = 44.dp,
                     onRatingChanged = { rate = it }
                 )
+
+                if (subject.type == SubjectType.BOOK) {
+                    BookCollectionProgressSection(
+                        epInput = epInput,
+                        totalEps = subject.eps,
+                        onEpInputChange = { epInput = it },
+                        volInput = volInput,
+                        totalVolumes = subject.volumes,
+                        onVolInputChange = { volInput = it },
+                    )
+                }
             }
         }
 
@@ -578,15 +675,24 @@ fun SubjectCollectionDialogContent(
                 enabled = loadState != LoadingState.Loading && type != CollectionType.UNKNOWN,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onCollectionUpdate(
-                        buildCollectionSubjectParam(
-                            type = type,
-                            rate = rate,
-                            comment = commentInput.text,
-                            isPrivate = private,
-                            rawTags = tagInput.text,
-                        )
+                    val collectionParam = buildCollectionSubjectParam(
+                        type = type,
+                        rate = rate,
+                        comment = commentInput.text,
+                        isPrivate = private,
+                        rawTags = tagInput.text,
                     )
+                    val progressParam = buildCollectionBookProgressParam(
+                        subjectType = subject.type,
+                        selectedType = type,
+                        initialEpStatus = subject.interest.epStatus,
+                        initialVolStatus = subject.interest.volStatus,
+                        epStatus = parseBookProgressInput(epInput, subject.eps),
+                        volStatus = parseBookProgressInput(volInput, subject.volumes),
+                        totalEps = subject.eps,
+                        totalVolumes = subject.volumes,
+                    )
+                    onCollectionUpdate(collectionParam, progressParam)
                 }
             ) {
                 if (loadState == LoadingState.Loading) {
@@ -612,6 +718,192 @@ fun SubjectCollectionDialogContent(
     }
 }
 
+
+/**
+ * 收藏弹窗内的书籍阅读进度步进区，包含 `Chp.`（章节）与 `Vol.`（卷数）两行数字步进与输入控件。
+ *
+ * @param epInput 当前章节进度输入文本。
+ * @param totalEps 总章节数，`0` 表示未知。
+ * @param onEpInputChange 章节进度输入文本变化回调。
+ * @param volInput 当前卷数进度输入文本。
+ * @param totalVolumes 总卷数，`0` 表示未知。
+ * @param onVolInputChange 卷数进度输入文本变化回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun BookCollectionProgressSection(
+    epInput: String,
+    totalEps: Int,
+    onEpInputChange: (String) -> Unit,
+    volInput: String,
+    totalVolumes: Int,
+    onVolInputChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        BookProgressStepperRow(
+            label = "Chp.",
+            input = epInput,
+            total = totalEps,
+            decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_ep_cd),
+            increaseContentDescription = stringResource(Res.string.subject_book_progress_increase_ep_cd),
+            onInputChange = onEpInputChange,
+        )
+        BookProgressStepperRow(
+            label = "Vol.",
+            input = volInput,
+            total = totalVolumes,
+            decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_vol_cd),
+            increaseContentDescription = stringResource(Res.string.subject_book_progress_increase_vol_cd),
+            onInputChange = onVolInputChange,
+        )
+    }
+}
+
+/**
+ * 单行书籍进度步进控件，支持点击 `-`/`+` 逐一增减以及直接键入精确数字。
+ *
+ * @param label 行前缀标签（如 `Chp.` 或 `Vol.`）。
+ * @param input 当前输入框文本。
+ * @param total 总数，`0` 表示未知。
+ * @param decreaseContentDescription 减少按钮的无障碍描述。
+ * @param increaseContentDescription 增加按钮的无障碍描述。
+ * @param onInputChange 输入文本变化回调。
+ */
+@Composable
+private fun BookProgressStepperRow(
+    label: String,
+    input: String,
+    total: Int,
+    decreaseContentDescription: String,
+    increaseContentDescription: String,
+    onInputChange: (String) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val currentValue = parseBookProgressInput(raw = input, total = total)
+    val canDecrease = currentValue > 0
+    val canIncrease = total == 0 || currentValue < total
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        Text(
+            modifier = Modifier.width(44.dp),
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Surface(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = decreaseContentDescription
+                }
+                .clickable(enabled = canDecrease) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onInputChange(clampBookProgress(target = currentValue - 1, total = total).toString())
+                },
+            shape = MaterialTheme.shapes.small,
+            color = if (canDecrease) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = "−",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (canDecrease) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    },
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = ContentMarginHalf + 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BasicTextField(
+                modifier = Modifier.width(48.dp),
+                value = input,
+                onValueChange = { next ->
+                    val digits = next.filter { it.isDigit() }
+                    if (digits.isEmpty()) {
+                        onInputChange("")
+                    } else {
+                        onInputChange(parseBookProgressInput(raw = digits, total = total).toString())
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = MaterialTheme.typography.titleSmall.tabularNums().copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            )
+            Text(
+                text = "/ ${if (total == 0) "?" else total}",
+                style = MaterialTheme.typography.bodySmall.tabularNums(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = increaseContentDescription
+                }
+                .clickable(enabled = canIncrease) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onInputChange(clampBookProgress(target = currentValue + 1, total = total).toString())
+                },
+            shape = MaterialTheme.shapes.small,
+            color = if (canIncrease) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_add),
+                    contentDescription = null,
+                    tint = if (canIncrease) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
 
 /**
  * 条目收藏状态五段连体选择器（想看 | 看过 | 在看 | 搁置 | 抛弃）。
@@ -655,7 +947,7 @@ fun SubjectCollectionDialogPreview() {
             PreviewComposeSubject,
             myTags = persistentListOf(),
             loadState = LoadingState.NotLoading,
-            onCollectionUpdate = {
+            onCollectionUpdate = { _, _ ->
 
             },
         )

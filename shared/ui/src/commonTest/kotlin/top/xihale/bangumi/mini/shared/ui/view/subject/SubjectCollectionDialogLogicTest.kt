@@ -3,9 +3,12 @@ package top.xihale.bangumi.mini.shared.ui.view.subject
 import kotlinx.collections.immutable.persistentListOf
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SubjectCollectionDialogLogicTest {
@@ -96,5 +99,155 @@ class SubjectCollectionDialogLogicTest {
 
         assertEquals(SUBJECT_TAG_MAX_COUNT, param.tags?.size)
         assertEquals((1..SUBJECT_TAG_MAX_COUNT).map { "t$it" }, param.tags?.toList())
+    }
+
+    @Test
+    fun clampBookProgressRespectsKnownAndUnknownTotals() {
+        assertEquals(0, clampBookProgress(target = -5, total = 120))
+        assertEquals(42, clampBookProgress(target = 42, total = 120))
+        assertEquals(120, clampBookProgress(target = 999, total = 120))
+
+        // total == 0 表示连载中或未知总数，允许任意非负整数
+        assertEquals(0, clampBookProgress(target = -1, total = 0))
+        assertEquals(0, clampBookProgress(target = 0, total = 0))
+        assertEquals(350, clampBookProgress(target = 350, total = 0))
+    }
+
+    @Test
+    fun buildBookSlideOptionsHandlesKnownCapCompletedAndUnknownTotal() {
+        // 剩余不足 10 时按剩余数量生成逆序列表
+        assertEquals(
+            listOf(12, 11, 10),
+            buildBookSlideOptions(status = 9, total = 12).map { it.value },
+        )
+
+        // 剩余超过 10 时最多生成 10 项
+        assertEquals(
+            (52 downTo 43).toList(),
+            buildBookSlideOptions(status = 42, total = 120).map { it.value },
+        )
+
+        // 已达总数时返回空列表
+        assertEquals(
+            emptyList(),
+            buildBookSlideOptions(status = 12, total = 12).map { it.value },
+        )
+
+        // 总数未知（0）时默认生成 5 个连续步进项
+        assertEquals(
+            listOf(10, 9, 8, 7, 6),
+            buildBookSlideOptions(status = 5, total = 0).map { it.value },
+        )
+    }
+
+    @Test
+    fun parseBookProgressInputFiltersNonDigitsAndClampsSafely() {
+        assertEquals(0, parseBookProgressInput(raw = "", total = 120))
+        assertEquals(0, parseBookProgressInput(raw = "abc", total = 120))
+        assertEquals(42, parseBookProgressInput(raw = "4a2", total = 120))
+        assertEquals(120, parseBookProgressInput(raw = "999999999999999", total = 120))
+        assertEquals(Int.MAX_VALUE, parseBookProgressInput(raw = "999999999999999", total = 0))
+    }
+
+    @Test
+    fun buildCollectionBookProgressParamGuardsTypeStatusAndDiffs() {
+        // 非书籍条目不生成进度参数
+        assertNull(
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.ANIME,
+                selectedType = CollectionType.DOING,
+                initialEpStatus = 0,
+                initialVolStatus = 0,
+                epStatus = 5,
+                volStatus = 1,
+                totalEps = 12,
+                totalVolumes = 0,
+            )
+        )
+
+        // WISH 与 UNKNOWN 状态不生成进度参数
+        assertNull(
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.WISH,
+                initialEpStatus = 0,
+                initialVolStatus = 0,
+                epStatus = 5,
+                volStatus = 1,
+                totalEps = 120,
+                totalVolumes = 12,
+            )
+        )
+        assertNull(
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.UNKNOWN,
+                initialEpStatus = 0,
+                initialVolStatus = 0,
+                epStatus = 5,
+                volStatus = 1,
+                totalEps = 120,
+                totalVolumes = 12,
+            )
+        )
+
+        // 未变化时返回 null
+        assertNull(
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.DOING,
+                initialEpStatus = 42,
+                initialVolStatus = 5,
+                epStatus = 42,
+                volStatus = 5,
+                totalEps = 120,
+                totalVolumes = 12,
+            )
+        )
+
+        // 仅修改章节时仅填充 epStatus
+        assertEquals(
+            CollectionSubjectProgressParam(epStatus = 45, volStatus = null),
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.DOING,
+                initialEpStatus = 42,
+                initialVolStatus = 5,
+                epStatus = 45,
+                volStatus = 5,
+                totalEps = 120,
+                totalVolumes = 12,
+            )
+        )
+
+        // 同时修改且超限时自动裁剪至上限
+        assertEquals(
+            CollectionSubjectProgressParam(epStatus = 120, volStatus = 12),
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.DONE,
+                initialEpStatus = 42,
+                initialVolStatus = 5,
+                epStatus = 999,
+                volStatus = 99,
+                totalEps = 120,
+                totalVolumes = 12,
+            )
+        )
+
+        // total == 0 时允许超过 0 的任意非负整数
+        assertEquals(
+            CollectionSubjectProgressParam(epStatus = 200, volStatus = 18),
+            buildCollectionBookProgressParam(
+                subjectType = SubjectType.BOOK,
+                selectedType = CollectionType.DOING,
+                initialEpStatus = 0,
+                initialVolStatus = 0,
+                epStatus = 200,
+                volStatus = 18,
+                totalEps = 0,
+                totalVolumes = 0,
+            )
+        )
     }
 }

@@ -981,4 +981,12 @@
     <string name="comment_error_dismiss">关闭提示</string>
     <string name="turnstile_load_failed">环境检测加载失败，请点击重试</string>
     <string name="turnstile_retry">重试</string>
+
+    <!-- 书籍阅读进度 -->
+    <string name="subject_book_progress">阅读进度</string>
+    <string name="subject_book_progress_hint">轻点进度条输入数字 · 长按 + 快速跳转</string>
+    <string name="subject_book_progress_decrease_ep_cd">减少一话</string>
+    <string name="subject_book_progress_increase_ep_cd">增加一话</string>
+    <string name="subject_book_progress_decrease_vol_cd">减少一卷</string>
+    <string name="subject_book_progress_increase_vol_cd">增加一卷</string>
 </resources>

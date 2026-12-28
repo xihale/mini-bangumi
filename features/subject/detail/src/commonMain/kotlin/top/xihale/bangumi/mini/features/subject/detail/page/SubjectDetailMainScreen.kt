@@ -63,8 +63,12 @@ import top.xihale.bangumi.mini.core_resource.resources.global_tag
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_deleted
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_more
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_score
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_hint
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation_tip
+import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
@@ -76,6 +80,7 @@ import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
@@ -112,7 +117,10 @@ import top.xihale.bangumi.mini.shared.ui.view.index.IndexCardItem
 import top.xihale.bangumi.mini.shared.ui.view.mono.MonoCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCollectionDialog
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickTrackingBar
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectTagColumn
+import top.xihale.bangumi.mini.shared.ui.view.subject.buildBookSlideOptions
+import top.xihale.bangumi.mini.shared.ui.view.subject.clampBookProgress
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -133,6 +141,8 @@ fun SubjectDetailMainScreen(
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val listState = rememberScrollUpLazyListState()
+    val hasBookProgressSection = state.subject.type == SubjectType.BOOK
+        && state.subject.interest.type != CollectionType.UNKNOWN
     val hasEpisodeSection = state.subject.type == SubjectType.MUSIC
         || state.subject.type == SubjectType.REAL
         || state.subject.type == SubjectType.ANIME
@@ -153,6 +163,16 @@ fun SubjectDetailMainScreen(
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent,
             )
+        }
+
+        // 书籍阅读进度（已收藏的书籍条目直接展示章节与卷数进度）
+        if (hasBookProgressSection) {
+            item(key = "book_progress", contentType = "book_progress") {
+                SubjectDetailBookProgress(
+                    subject = state.subject,
+                    onActionEvent = onActionEvent,
+                )
+            }
         }
 
         // 章节（未加载出章节时隐藏空标题）
@@ -310,8 +330,14 @@ private fun SubjectDetailCollection(
         loadState = loading,
         subject = subject,
         myTags = myTags,
-        onCollectionUpdate = {
-            onActionEvent(SubjectDetailEvent.Action.OnUpdateSubjectCollection(it, showLoadingDialog = false))
+        onCollectionUpdate = { collectionParam, progressParam ->
+            onActionEvent(
+                SubjectDetailEvent.Action.OnUpdateSubjectCollection(
+                    update = collectionParam,
+                    showLoadingDialog = false,
+                    progressUpdate = progressParam,
+                )
+            )
         }
     )
 
@@ -365,6 +391,124 @@ private fun SubjectDetailCollection(
                 style = MaterialTheme.typography.bodySmall.tabularNums(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * 书籍条目详情页的内联阅读进度区块，沿用无边框 Zen Editorial 排布，提供 `Chp.` 与 `Vol.` 两行快速步进与输入条。
+ *
+ * @param subject 当前书籍条目数据。
+ * @param onActionEvent 进度更新业务动作回调。
+ */
+@Composable
+private fun SubjectDetailBookProgress(
+    subject: ComposeSubject,
+    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
+) {
+    val epStatus = subject.interest.epStatus
+    val epSlideOptions = remember(epStatus, subject.eps) {
+        buildBookSlideOptions(status = epStatus, total = subject.eps)
+    }
+    val canIncreaseEp = subject.eps == 0 || epStatus < subject.eps
+
+    val volStatus = subject.interest.volStatus
+    val volSlideOptions = remember(volStatus, subject.volumes) {
+        buildBookSlideOptions(status = volStatus, total = subject.volumes)
+    }
+    val canIncreaseVol = subject.volumes == 0 || volStatus < subject.volumes
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
+    ) {
+        ZenSectionHeader(title = stringResource(Res.string.subject_book_progress))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContentMargin),
+            verticalArrangement = Arrangement.spacedBy(ContentMargin),
+        ) {
+            SubjectQuickTrackingBar(
+                modifier = Modifier.fillMaxWidth(),
+                status = epStatus,
+                total = subject.eps,
+                slideOptions = epSlideOptions,
+                canIncrease = canIncreaseEp,
+                prefixLabel = "Chp.",
+                increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
+                onClickIncrease = {
+                    if (canIncreaseEp) {
+                        onActionEvent(
+                            SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                                CollectionSubjectProgressParam(epStatus = epStatus + 1),
+                            )
+                        )
+                    }
+                },
+                onSelectOption = { option ->
+                    onActionEvent(
+                        SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                            CollectionSubjectProgressParam(
+                                epStatus = clampBookProgress(target = option.value, total = subject.eps),
+                            ),
+                        )
+                    )
+                },
+                onInputChangeConfirm = { target ->
+                    onActionEvent(
+                        SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                            CollectionSubjectProgressParam(
+                                epStatus = clampBookProgress(target = target, total = subject.eps),
+                            ),
+                        )
+                    )
+                },
+            )
+
+            SubjectQuickTrackingBar(
+                modifier = Modifier.fillMaxWidth(),
+                status = volStatus,
+                total = subject.volumes,
+                slideOptions = volSlideOptions,
+                canIncrease = canIncreaseVol,
+                prefixLabel = "Vol.",
+                increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
+                onClickIncrease = {
+                    if (canIncreaseVol) {
+                        onActionEvent(
+                            SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                                CollectionSubjectProgressParam(volStatus = volStatus + 1),
+                            )
+                        )
+                    }
+                },
+                onSelectOption = { option ->
+                    onActionEvent(
+                        SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                            CollectionSubjectProgressParam(
+                                volStatus = clampBookProgress(target = option.value, total = subject.volumes),
+                            ),
+                        )
+                    )
+                },
+                onInputChangeConfirm = { target ->
+                    onActionEvent(
+                        SubjectDetailEvent.Action.OnUpdateSubjectProgress(
+                            CollectionSubjectProgressParam(
+                                volStatus = clampBookProgress(target = target, total = subject.volumes),
+                            ),
+                        )
+                    )
+                },
+            )
+
+            Text(
+                text = stringResource(Res.string.subject_book_progress_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

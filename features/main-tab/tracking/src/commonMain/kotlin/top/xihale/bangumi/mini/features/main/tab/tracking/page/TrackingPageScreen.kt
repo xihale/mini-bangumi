@@ -100,11 +100,12 @@ import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeGrid
 import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickTrackingBar
+import top.xihale.bangumi.mini.shared.ui.view.subject.buildBookSlideOptions
+import top.xihale.bangumi.mini.shared.ui.view.subject.clampBookProgress
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 private const val CONTENT_TYPE_PROGRESS_SUBJECT_ITEM = "CONTENT_TYPE_PROGRESS_SUBJECT_ITEM"
 private const val MAX_SLIDE_EPISODES = 10
-private const val UNKNOWN_TOTAL_SLIDE_STEPS = 5
 private const val TRACKING_EPISODE_COLLAPSED_ROWS = 2
 private val TrackingItemSpacing = 24.dp
 private val TrackingCoverWidth = 72.dp
@@ -501,7 +502,7 @@ private fun TrackingPageItem(
                         prefixLabel = "Chp.",
                         increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
                         onInputChangeConfirm = { target ->
-                            val safeTarget = if (subject.eps > 0) target.coerceIn(0, subject.eps) else target.coerceAtLeast(0)
+                            val safeTarget = clampBookProgress(target = target, total = subject.eps)
                             onScheduleSubjectProgress(
                                 CollectionSubjectProgressParam(epStatus = safeTarget),
                                 safeTarget.toString(),
@@ -542,7 +543,7 @@ private fun TrackingPageItem(
                         prefixLabel = "Vol.",
                         increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
                         onInputChangeConfirm = { target ->
-                            val safeTarget = if (subject.volumes > 0) target.coerceIn(0, subject.volumes) else target.coerceAtLeast(0)
+                            val safeTarget = clampBookProgress(target = target, total = subject.volumes)
                             onScheduleSubjectProgress(
                                 CollectionSubjectProgressParam(volStatus = safeTarget),
                                 safeTarget.toString(),
@@ -584,27 +585,6 @@ private fun TrackingPageItem(
             )
         }
     }
-}
-
-/**
- * 构建书籍章节或卷数长按滑出的逆序选项列表（最大值在顶部、下一话/卷在底部）。
- *
- * @param status 当前已完成进度。
- * @param total 总章节数或卷数，`0` 表示未知。
- */
-private fun buildBookSlideOptions(
-    status: Int,
-    total: Int,
-): kotlinx.collections.immutable.ImmutableList<ComposeTrackingStepOption> {
-    val count = if (total > 0) {
-        (total - status).coerceIn(0, MAX_SLIDE_EPISODES)
-    } else {
-        UNKNOWN_TOTAL_SLIDE_STEPS
-    }
-    if (count <= 0) return persistentListOf()
-    return ((status + count) downTo (status + 1))
-        .map { value -> ComposeTrackingStepOption(value = value, label = value.toString()) }
-        .toImmutableList()
 }
 
 /**
