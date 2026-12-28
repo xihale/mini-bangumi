@@ -11,7 +11,9 @@ data class CommentState(
     val anchor: CommentDialogAnchor = CommentDialogAnchor.Empty,
     val comment: TextFieldValue = TextFieldValue(),
     val sending: Boolean = false,
-    val turnstile: String = ""
+    val turnstile: String = "",
+    val turnstileRefreshKey: Long = 0L,
+    val errorMessage: String? = null,
 )
 
 /**

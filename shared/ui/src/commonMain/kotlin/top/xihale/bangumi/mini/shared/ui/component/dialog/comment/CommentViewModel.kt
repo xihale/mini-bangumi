@@ -6,6 +6,7 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.BBCode
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
+import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.core.utils.extractHtmlText
 import top.xihale.bangumi.mini.shared.core.utils.insertBBCode
 import top.xihale.bangumi.mini.shared.core.utils.onCompletion
@@ -17,6 +18,7 @@ import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.repository.TimelineRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
+import top.xihale.bangumi.mini.shared.libnative.System
 import io.github.vinceglb.filekit.PlatformFile
 
 
@@ -40,7 +42,12 @@ class CommentViewModel(
             is CommentEvent.SendComment -> onSendComment()
             is CommentEvent.OnImagePickResult -> onImagePickResult(event.file)
             is CommentEvent.OnReceiveTurnstileToken -> onReceiveTurnstileToken(event.token)
+            is CommentEvent.DismissError -> onDismissError()
         }
+    }
+
+    private fun onDismissError() = intent {
+        reduce { state.copy(errorMessage = null) }
     }
 
     private fun onReceiveTurnstileToken(token: String) = intent {
@@ -48,14 +55,22 @@ class CommentViewModel(
     }
 
     private fun onTextChange(value: TextFieldValue) = intent {
-        reduce { state.copy(comment = value) }
+        reduce {
+            state.copy(
+                comment = value,
+                errorMessage = if (value.text != state.comment.text) null else state.errorMessage,
+            )
+        }
     }
 
     private fun onImagePickResult(file: PlatformFile) = intent {
-        reduce { state.copy(sending = true) }
+        reduce { state.copy(sending = true, errorMessage = null) }
         choreRepository.compressImageAndUpload(file)
             .onCompletion { reduce { state.copy(sending = false) } }
-            .onFailure { debugLog { it } }
+            .onFailure {
+                debugLog { it }
+                reduce { state.copy(errorMessage = it.errMsg) }
+            }
             .onSuccess {
                 val imageUrl = it.thumbUrl.sanitizeImageUrl()
                 val code = BBCode(hint = imageUrl, code = "img")
@@ -68,7 +83,7 @@ class CommentViewModel(
      * 发表评论
      */
     private fun onSendComment() = intent {
-        reduce { state.copy(sending = true) }
+        reduce { state.copy(sending = true, errorMessage = null) }
 
         val comment = state.comment.text.trim()
         val payload = state.anchor.createSubmitPayload(comment)
@@ -138,13 +153,32 @@ class CommentViewModel(
         }
 
         result
-            .onFailure { reduce { state.copy(sending = false) } }
+            .onFailure {
+                reduce {
+                    state.copy(
+                        sending = false,
+                        errorMessage = it.errMsg,
+                        turnstile = "",
+                        turnstileRefreshKey = nextTurnstileRefreshKey(state.turnstileRefreshKey),
+                    )
+                }
+            }
             .onSuccess {
-                reduce { state.copy(sending = false, comment = TextFieldValue()) }
+                reduce { state.copy(sending = false, comment = TextFieldValue(), errorMessage = null) }
                 postSideEffect(CommentSideEffect.OnSendCommentSuccess(it.id))
             }
     }
 }
+
+/**
+ * 生成严格递增的 Turnstile 刷新键，避免同一毫秒内连续失败导致 key 不变。
+ *
+ * @param currentKey 当前的刷新键
+ */
+internal fun nextTurnstileRefreshKey(
+    currentKey: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+): Long = maxOf(nowMillis, currentKey + 1L)
 
 private data class CommentSubmitPayload(
     val content: String,
