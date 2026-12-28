@@ -39,25 +39,30 @@ class SettingsAccountViewModel(
         userRepository.fetchUserEditInfo()
             .onFailure { reduceError { it } }
             .onSuccess {
+                val items = persistentMapOf(
+                    EditInfoType.TYPE_NICKNAME to it.data1.nickname,
+                    EditInfoType.TYPE_SIGN to it.data1.sign,
+                    EditInfoType.TYPE_TIMEZONE to it.data1.timezone,
+                    EditInfoType.TYPE_SITE to it.data1.site,
+                    EditInfoType.TYPE_INTRO to it.data1.intro
+                )
+                val networkItems = persistentMapOf(
+                    EditInfoType.TYPE_INTERNET_PSN to it.data2.internetPsn,
+                    EditInfoType.TYPE_INTERNET_XBOX to it.data2.internetXbox,
+                    EditInfoType.TYPE_INTERNET_STEAM to it.data2.internetSteam,
+                    EditInfoType.TYPE_INTERNET_PIXI to it.data2.internetPixi,
+                    EditInfoType.TYPE_INTERNET_GITHUB to it.data2.internetGithub,
+                    EditInfoType.TYPE_INTERNET_TWITTER to it.data2.internetTwitter,
+                    EditInfoType.TYPE_INTERNET_INS to it.data2.internetIns,
+                )
                 reduceData {
                     state.copy(
+                        avatarBytes = byteArrayOf(),
                         avatar = it.data1.avatar,
-                        items = persistentMapOf(
-                            EditInfoType.TYPE_NICKNAME to it.data1.nickname,
-                            EditInfoType.TYPE_SIGN to it.data1.sign,
-                            EditInfoType.TYPE_TIMEZONE to it.data1.timezone,
-                            EditInfoType.TYPE_SITE to it.data1.site,
-                            EditInfoType.TYPE_INTRO to it.data1.intro
-                        ),
-                        networkItems = persistentMapOf(
-                            EditInfoType.TYPE_INTERNET_PSN to it.data2.internetPsn,
-                            EditInfoType.TYPE_INTERNET_XBOX to it.data2.internetXbox,
-                            EditInfoType.TYPE_INTERNET_STEAM to it.data2.internetSteam,
-                            EditInfoType.TYPE_INTERNET_PIXI to it.data2.internetPixi,
-                            EditInfoType.TYPE_INTERNET_GITHUB to it.data2.internetGithub,
-                            EditInfoType.TYPE_INTERNET_TWITTER to it.data2.internetTwitter,
-                            EditInfoType.TYPE_INTERNET_INS to it.data2.internetIns,
-                        )
+                        items = items,
+                        networkItems = networkItems,
+                        initialItems = items,
+                        initialNetworkItems = networkItems,
                     )
                 }
             }
@@ -104,7 +109,14 @@ class SettingsAccountViewModel(
                 postToast { it.errMsg }
             }
             .onSuccess {
-                reduceData { state.copy(loading = false) }
+                reduceData {
+                    state.copy(
+                        loading = false,
+                        avatarBytes = byteArrayOf(),
+                        initialItems = state.items,
+                        initialNetworkItems = state.networkItems,
+                    )
+                }
                 postToast { getString(Res.string.global_ok) }
                 postEffect { SettingsAccountSideEffect.OnNavUp }
             }

@@ -69,6 +69,7 @@ class TrackingViewModel(
     private var baseAnimeOrderIds: List<Long> = emptyList()
     private var baseBookOrderIds: List<Long> = emptyList()
     private var baseRealOrderIds: List<Long> = emptyList()
+    private var wasLoggedIn: Boolean = userManager.isLogin
 
     private sealed class PendingCommit {
         abstract val id: Long
@@ -106,12 +107,22 @@ class TrackingViewModel(
         }
         viewModelScope.launch {
             userManager.notification.collectLatest {
+                val isLoggedIn = userManager.isLogin
+                val loginStateChanged = isLoggedIn != wasLoggedIn
+                wasLoggedIn = isLoggedIn
                 val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
                 intent {
                     if (state.data.pinnedSubjectIds != persistedPins) {
                         reduceData {
                             state.copy(pinnedSubjectIds = persistedPins)
                         }
+                    }
+                }
+                if (loginStateChanged) {
+                    if (isLoggedIn) {
+                        refresh(contentLoading = true)
+                    } else {
+                        clearTrackingStateOnLogout()
                     }
                 }
             }
@@ -271,13 +282,36 @@ class TrackingViewModel(
     }
 
     override suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.refreshSync() {
+        if (!userManager.isLogin) return
         onRefreshTrackingData(resetOrder = true)
     }
 
     private suspend fun onRefreshTrackingData(resetOrder: Boolean = false) = subIntent {
+        if (!userManager.isLogin) return@subIntent
         queryTrackingData()
             .onFailure { reduceError { it } }
             .onSuccess { updateTrackingState(it, resetOrder = resetOrder) }
+    }
+
+    private fun clearTrackingStateOnLogout() = intent {
+        pendingCommitJob?.cancel()
+        pendingCommitJob = null
+        pendingCommit = null
+        activeOptimisticItem = null
+        baseAnimeOrderIds = emptyList()
+        baseBookOrderIds = emptyList()
+        baseRealOrderIds = emptyList()
+        reduceData(forceRefresh = true) {
+            state.copy(
+                progressAnime = persistentListOf(),
+                progressBook = persistentListOf(),
+                progressReal = persistentListOf(),
+                animeOrder = persistentListOf(),
+                bookOrder = persistentListOf(),
+                realOrder = persistentListOf(),
+                pendingUndo = null,
+            )
+        }
     }
 
     private fun onUpdateSubjectCollection(

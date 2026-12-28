@@ -44,11 +44,22 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
 import top.xihale.bangumi.mini.core_resource.resources.ic_align_top
 import top.xihale.bangumi.mini.core_resource.resources.ic_collect_to
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_schedule
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_pin
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_quick_collect
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_unpin
 import top.xihale.bangumi.mini.core_resource.resources.tracking_airing_today
 import top.xihale.bangumi.mini.core_resource.resources.tracking_doing_count
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_action
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_title
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_action
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_title
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_action
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_title
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_empty
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_reset
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
@@ -60,18 +71,21 @@ import top.xihale.bangumi.mini.features.main.tab.tracking.business.countAiredMai
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
+import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -111,6 +125,17 @@ fun TrackingPageScreen(
     if (items.isEmpty() && hasActiveFilters) {
         TrackingFilterEmptyState(
             onClearFilters = onClearFilters,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+
+    if (items.isEmpty()) {
+        TrackingCategoryEmptyState(
+            subjectType = subjectType,
+            onAction = {
+                onUiEvent(TrackingEvent.UI.OnNavScreen(trackingEmptyStateDestination(subjectType)))
+            },
             modifier = Modifier.fillMaxSize(),
         )
         return
@@ -201,6 +226,70 @@ fun TrackingPageScreen(
             )
         }
     }
+}
+
+/**
+ * 根据追番进度分类解析空态 CTA 的目标页面：动画跳转每日放送，书籍与三次元跳转对应分类的条目浏览。
+ */
+internal fun trackingEmptyStateDestination(@SubjectType subjectType: Int): Screen = when (subjectType) {
+    SubjectType.ANIME -> Screen.Calendar(true)
+    else -> Screen.SubjectBrowser(
+        body = SubjectBrowserBody(
+            subjectType = subjectType,
+            sort = SubjectSortBrowserType.TRENDS,
+        ),
+    )
+}
+
+private data class TrackingEmptyCopy(
+    val title: org.jetbrains.compose.resources.StringResource,
+    val subtitle: org.jetbrains.compose.resources.StringResource,
+    val action: org.jetbrains.compose.resources.StringResource,
+    val icon: org.jetbrains.compose.resources.DrawableResource,
+)
+
+/**
+ * 某分类下尚无在看/在读条目时的引导空态，复用 [ZenEmptyState] 并提供直接跳转放送表或条目浏览的入口。
+ *
+ * @param subjectType 当前分页对应的条目分类。
+ * @param onAction 点击主引导按钮的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TrackingCategoryEmptyState(
+    @SubjectType subjectType: Int,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val copy = when (subjectType) {
+        SubjectType.BOOK -> TrackingEmptyCopy(
+            title = Res.string.tracking_empty_book_title,
+            subtitle = Res.string.tracking_empty_book_subtitle,
+            action = Res.string.tracking_empty_book_action,
+            icon = Res.drawable.ic_nav_browse,
+        )
+        SubjectType.REAL -> TrackingEmptyCopy(
+            title = Res.string.tracking_empty_real_title,
+            subtitle = Res.string.tracking_empty_real_subtitle,
+            action = Res.string.tracking_empty_real_action,
+            icon = Res.drawable.ic_nav_browse,
+        )
+        else -> TrackingEmptyCopy(
+            title = Res.string.tracking_empty_anime_title,
+            subtitle = Res.string.tracking_empty_anime_subtitle,
+            action = Res.string.tracking_empty_anime_action,
+            icon = Res.drawable.ic_nav_schedule,
+        )
+    }
+
+    ZenEmptyState(
+        title = stringResource(copy.title),
+        subtitle = stringResource(copy.subtitle),
+        icon = copy.icon,
+        actionText = stringResource(copy.action),
+        onAction = onAction,
+        modifier = modifier.padding(bottom = zenContentBottomPadding()),
+    )
 }
 
 /**

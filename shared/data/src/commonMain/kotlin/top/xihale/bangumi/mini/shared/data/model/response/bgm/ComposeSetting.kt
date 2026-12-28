@@ -70,9 +70,14 @@ data class ComposeSetting(
         @SerialName("tab1") @field:FeatureType val tab1: String = FeatureType.TYPE_HOME,
         @SerialName("tab2") @field:FeatureType val tab2: String = FeatureType.TYPE_TIMELINE,
         @SerialName("tab3") @field:FeatureType val tab3: String = FeatureType.TYPE_SUBJECT_BROWSER,
-        @SerialName("tab4") @field:FeatureType val tab4: String = FeatureType.TYPE_UNSET,
+        @SerialName("tab4") @field:FeatureType val tab4: String = FeatureType.TYPE_TRACKING,
         @SerialName("tab5") @field:FeatureType val tab5: String = FeatureType.TYPE_PROFILE,
         @SerialName("homeActions") val homeActions: SerializeList<String> = DefaultHomeActions,
+        /**
+         * 标记旧版本地配置是否已执行过一次默认底栏迁移（将未修改的旧四栏默认配置补充追番进度至 tab4）。
+         */
+        @SerialName("trackingTabDefaultMigratedV1")
+        val trackingTabDefaultMigratedV1: Boolean = false,
     ) {
         companion object {
             /**
