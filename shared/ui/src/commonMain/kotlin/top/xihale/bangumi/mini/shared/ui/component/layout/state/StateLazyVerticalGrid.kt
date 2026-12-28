@@ -36,6 +36,7 @@ private const val LOAD_MORE = "LOAD_MORE"
 private const val REFRESH_LOADING = "REFRESH_LOADING"
 private const val REFRESH_EMPTY = "REFRESH_EMPTY"
 private const val REFRESH_ERROR = "REFRESH_ERROR"
+private const val REFRESH_ERROR_BANNER = "REFRESH_ERROR_BANNER"
 
 @Composable
 fun <T : Any> StateLazyVerticalGrid(
@@ -60,19 +61,47 @@ fun <T : Any> StateLazyVerticalGrid(
             onRefresh = onRefresh
         )
     },
+    refreshErrorBanner: @Composable (
+        error: LoadState.Error,
+        onRetry: () -> Unit,
+        onDismiss: () -> Unit,
+    ) -> Unit = { error, onRetry, onDismiss ->
+        PagingRefreshErrorBanner(
+            throwable = error.error,
+            onRetry = onRetry,
+            onDismiss = onDismiss,
+        )
+    },
     contentType: (index: Int) -> Any? = { null },
     itemContent: @Composable (LazyGridItemScope.(T, Int) -> Unit),
 ) {
     var refreshing by rememberSaveable { mutableStateOf(false) }
+    var dismissedRefreshError by remember { mutableStateOf<LoadState.Error?>(null) }
     val refreshPullState = rememberPullToRefreshState()
     val lazyRefreshState = pagingItems.loadState.refresh
 
     LaunchedEffect(lazyRefreshState) {
-        when (lazyRefreshState) {
-            is LoadState.Error -> refreshing = false
-            is LoadState.NotLoading -> refreshing = false
-            else -> Unit
-        }
+        refreshing = resolvePagingRefreshingState(
+            refreshState = lazyRefreshState,
+            itemCount = pagingItems.itemCount,
+            currentRefreshing = refreshing,
+        )
+        dismissedRefreshError = resolveDismissedRefreshError(
+            refreshState = lazyRefreshState,
+            dismissedError = dismissedRefreshError,
+        )
+    }
+
+    val visibleRefreshError = resolveVisibleRefreshError(
+        refreshState = lazyRefreshState,
+        itemCount = pagingItems.itemCount,
+        dismissedError = dismissedRefreshError,
+    )
+
+    val triggerPullRefresh = {
+        dismissedRefreshError = null
+        refreshing = true
+        onRefresh(false)
     }
 
     BgmRefreshBox(
@@ -88,10 +117,7 @@ fun <T : Any> StateLazyVerticalGrid(
                 color = MaterialTheme.colorScheme.primary
             )
         },
-        onRefresh = {
-            refreshing = true
-            onRefresh(false)
-        }
+        onRefresh = triggerPullRefresh
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val loadingFooter = remember {
@@ -128,6 +154,20 @@ fun <T : Any> StateLazyVerticalGrid(
                 horizontalArrangement = horizontalArrangement,
             ) {
                 header()
+
+                if (visibleRefreshError != null) {
+                    item(
+                        key = REFRESH_ERROR_BANNER,
+                        contentType = REFRESH_ERROR_BANNER,
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        refreshErrorBanner(
+                            visibleRefreshError,
+                            triggerPullRefresh,
+                            { dismissedRefreshError = visibleRefreshError },
+                        )
+                    }
+                }
 
                 items(
                     count = pagingItems.itemCount,
