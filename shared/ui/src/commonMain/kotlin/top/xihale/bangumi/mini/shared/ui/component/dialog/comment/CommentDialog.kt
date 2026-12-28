@@ -3,10 +3,10 @@ package top.xihale.bangumi.mini.shared.ui.component.dialog.comment
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState as rememberHorizontalScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,8 +30,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -59,12 +65,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_bold
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_code
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_font_color
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_font_size
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_italic
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_link
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_mask
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_quote
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_strikethrough
+import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_underline
+import top.xihale.bangumi.mini.core_resource.resources.composer_action_emoji
+import top.xihale.bangumi.mini.core_resource.resources.composer_action_keyboard
 import top.xihale.bangumi.mini.core_resource.resources.emoji_bgm
 import top.xihale.bangumi.mini.core_resource.resources.emoji_blake
 import top.xihale.bangumi.mini.core_resource.resources.emoji_musume
 import top.xihale.bangumi.mini.core_resource.resources.emoji_tv
 import top.xihale.bangumi.mini.core_resource.resources.emoji_tv_1
 import top.xihale.bangumi.mini.core_resource.resources.emoji_tv_2
+import top.xihale.bangumi.mini.core_resource.resources.global_image
 import top.xihale.bangumi.mini.core_resource.resources.global_preview
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_add_link
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_code
@@ -128,6 +147,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import kotlinx.collections.immutable.persistentListOf
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -360,72 +380,181 @@ fun InputActionBar(
     onPickImage: () -> Unit = {},
 ) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-        FlowRow(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-            itemVerticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = modifier.horizontalScroll(rememberHorizontalScrollState()),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_bold), size = 24.dp, bbCode = bbcodeBold) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_bold),
+                contentDescription = stringResource(Res.string.bbcode_action_bold),
+                size = 24.dp,
+                bbCode = bbcodeBold,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_italic), size = 22.dp, bbCode = bbcodeItalic) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_italic),
+                contentDescription = stringResource(Res.string.bbcode_action_italic),
+                size = 22.dp,
+                bbCode = bbcodeItalic,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_underlined), bbCode = bbcodeUnderline) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_underlined),
+                contentDescription = stringResource(Res.string.bbcode_action_underline),
+                bbCode = bbcodeUnderline,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_strikethrough), bbCode = bbcodeStrikethrough) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_strikethrough),
+                contentDescription = stringResource(Res.string.bbcode_action_strikethrough),
+                bbCode = bbcodeStrikethrough,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_size), bbCode = bbcodeFontSize) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_size),
+                contentDescription = stringResource(Res.string.bbcode_action_font_size),
+                bbCode = bbcodeFontSize,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_visibility_off), bbCode = bbcodeMask) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_visibility_off),
+                contentDescription = stringResource(Res.string.bbcode_action_mask),
+                bbCode = bbcodeMask,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_color_text), bbCode = bbcodeFontColor) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_color_text),
+                contentDescription = stringResource(Res.string.bbcode_action_font_color),
+                bbCode = bbcodeFontColor,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_add_link), bbCode = bbcodeLink) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_add_link),
+                contentDescription = stringResource(Res.string.bbcode_action_link),
+                bbCode = bbcodeLink,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_code), bbCode = bbcodeCode) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_code),
+                contentDescription = stringResource(Res.string.bbcode_action_code),
+                bbCode = bbcodeCode,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_format_quote), bbCode = bbcodeQuote) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_format_quote),
+                contentDescription = stringResource(Res.string.bbcode_action_quote),
+                bbCode = bbcodeQuote,
+            ) {
                 onValueChange(value.insertBBCode(it))
             }
-            InputActionBarButton(vectorResource(Res.drawable.ic_action_image)) {
+            InputActionBarButton(
+                icon = vectorResource(Res.drawable.ic_action_image),
+                contentDescription = stringResource(Res.string.global_image),
+            ) {
                 onPickImage()
             }
-            InputActionBarButton(if (showEmojiPanel) vectorResource(Res.drawable.ic_action_keyboard) else vectorResource(Res.drawable.ic_action_emoji_emotions)) {
+            InputActionBarButton(
+                icon = if (showEmojiPanel) {
+                    vectorResource(Res.drawable.ic_action_keyboard)
+                } else {
+                    vectorResource(Res.drawable.ic_action_emoji_emotions)
+                },
+                contentDescription = stringResource(resolveEmojiPanelActionLabel(showEmojiPanel)),
+            ) {
                 onToggleEmojiPanel(!showEmojiPanel)
             }
-            InputActionBarButton(if (showPreviewPanel) vectorResource(Res.drawable.ic_action_keyboard) else vectorResource(Res.drawable.ic_action_preview)) {
+            InputActionBarButton(
+                icon = if (showPreviewPanel) {
+                    vectorResource(Res.drawable.ic_action_keyboard)
+                } else {
+                    vectorResource(Res.drawable.ic_action_preview)
+                },
+                contentDescription = stringResource(resolvePreviewPanelActionLabel(showPreviewPanel)),
+            ) {
                 onTogglePreviewPanel(!showPreviewPanel)
             }
         }
     }
 }
 
+/**
+ * 解析表情面板切换按钮的无障碍与提示文案资源。
+ *
+ * @param showEmojiPanel 当前是否正在展示表情面板。
+ */
+internal fun resolveEmojiPanelActionLabel(showEmojiPanel: Boolean): StringResource =
+    if (showEmojiPanel) Res.string.composer_action_keyboard else Res.string.composer_action_emoji
+
+/**
+ * 解析预览面板切换按钮的无障碍与提示文案资源。
+ *
+ * @param showPreviewPanel 当前是否正在展示预览面板。
+ */
+internal fun resolvePreviewPanelActionLabel(showPreviewPanel: Boolean): StringResource =
+    if (showPreviewPanel) Res.string.composer_action_keyboard else Res.string.global_preview
+
+/**
+ * 评论与发帖工具栏图标按钮，保留 Material 3 默认 `48.dp` 触控热区并附带长按或悬停提示。
+ *
+ * @param icon 按钮图标矢量资源。
+ * @param contentDescription 按钮无障碍标签与提示文案。
+ * @param size 图标视觉尺寸，默认 `20.dp`。
+ * @param modifier 外部修饰符。
+ * @param bbCode 关联的 BBCode 标签定义。
+ * @param onClick 点击按钮时的回调。
+ */
 @Composable
 private fun InputActionBarButton(
     icon: ImageVector,
+    contentDescription: String,
     size: Dp = 20.dp,
     modifier: Modifier = Modifier,
     bbCode: BBCode = bbcodeEmpty,
     onClick: (BBCode) -> Unit = {},
 ) {
-    IconButton(
-        modifier = modifier.size(32.dp),
-        onClick = { onClick(bbCode) }
+    val tooltipState = rememberTooltipState(isPersistent = false)
+
+    TooltipBox(
+        state = tooltipState,
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above, 4.dp),
+        focusable = false,
+        tooltip = {
+            PlainTooltip(
+                modifier = Modifier.padding(horizontal = ContentMargin),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.small,
+                shadowElevation = 1.dp,
+            ) {
+                Text(
+                    modifier = Modifier.padding(ContentMarginHalf),
+                    text = contentDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
     ) {
-        Icon(
-            icon,
-            modifier = Modifier.size(size),
-            contentDescription = null
-        )
+        IconButton(
+            modifier = modifier,
+            onClick = { onClick(bbCode) },
+        ) {
+            Icon(
+                imageVector = icon,
+                modifier = Modifier.size(size),
+                contentDescription = contentDescription,
+            )
+        }
     }
 }
 

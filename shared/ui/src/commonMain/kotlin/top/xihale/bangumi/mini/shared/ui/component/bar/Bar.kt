@@ -54,7 +54,7 @@ fun BgmTopAppBar(
             IconButton(onClick = onNavigationClick) {
                 Icon(
                     imageVector = vectorResource(Res.drawable.ic_action_arrow_back),
-                    contentDescription = null
+                    contentDescription = stringResource(Res.string.global_back)
                 )
             }
         }
