@@ -6,7 +6,7 @@ import androidx.paging.cachedIn
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
@@ -84,7 +84,7 @@ class SubjectDetailRantViewModel(
                     _pendingReactions.update { it - comment.id }
                 }.onFailure { error ->
                     _pendingReactions.update { it - comment.id }
-                    intent { postToast { error.errMsg } }
+                    intent { postToast { error.toUiError().resolve() } }
                 }
             } catch (e: CancellationException) {
                 throw e

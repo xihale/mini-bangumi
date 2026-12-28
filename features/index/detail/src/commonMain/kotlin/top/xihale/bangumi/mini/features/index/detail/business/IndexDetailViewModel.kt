@@ -32,7 +32,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceStatus
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.IndexCatWebTabType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdateIndexParam
@@ -125,7 +125,7 @@ class IndexDetailViewModel(
                 if (state.data.index.id == 0L) {
                     reduceError { it }
                 } else {
-                    postToast { it.errMsg }
+                    postToast { it.toUiError().resolve() }
                 }
             }
             .onSuccess { index ->
@@ -168,7 +168,7 @@ class IndexDetailViewModel(
         val toast = if (isBookmarked) getString(Res.string.collect_cancel_success) else getString(Res.string.collect_success)
 
         withActionLoading { indexRepository.submitBookmarkOrCancelIndex(args.id, !isBookmarked) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { bookmarked ->
                 val delta = if (bookmarked) 1 else -1
                 val updatedIndex = state.data.index.copy(
@@ -186,7 +186,7 @@ class IndexDetailViewModel(
 
     private fun onAppendComment() = intent {
         indexRepository.fetchIndexComments(args.id)
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { replies ->
                 val updatedIndex = state.data.index.copy(replies = replies.size)
                 val updatedTabs = createTabs(updatedIndex, replies.size)
@@ -216,7 +216,7 @@ class IndexDetailViewModel(
                 ),
             )
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val updatedIndex = state.data.index.copy(
                 title = title,
@@ -233,7 +233,7 @@ class IndexDetailViewModel(
 
     private fun onDeleteIndex() = intent {
         withActionLoading { indexRepository.submitDeleteIndex(args.id) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 personalStateStore.emitIndexDeleted(args.id)
                 postToast { getString(Res.string.index_detail_delete_success) }

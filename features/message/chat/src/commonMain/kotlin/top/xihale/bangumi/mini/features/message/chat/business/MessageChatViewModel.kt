@@ -10,7 +10,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.limit
 import top.xihale.bangumi.mini.shared.core.utils.onCompletion
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmThread
@@ -94,7 +94,7 @@ class MessageChatViewModel(
             }.onCompletion {
                 reduceData { state.copy(sending = LoadingState.NotLoading) }
             }.onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
             }.onSuccess {
                 reduceData {
                     state.copy(

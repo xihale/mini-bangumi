@@ -9,7 +9,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.LoginParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeLoginResult
@@ -75,7 +75,7 @@ class SignInViewModel(
         // 拉取登录表单
         signRepo.fetchLoginForm()
             .onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
 
                 reduceData {
                     state.copy(
@@ -138,7 +138,7 @@ class SignInViewModel(
                 )
             }
         ).onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
 
             reduceData {
                 state.copy(
@@ -183,7 +183,7 @@ class SignInViewModel(
             user.copy(id = info.id, group = info.group, sign = info.sign) to token
         }.onFailure {
             reduceData { state.copy(loggingRunning = false, loginResult = ComposeLoginResult.Empty) }
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val (userInfo, userToken) = it
 

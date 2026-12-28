@@ -5,7 +5,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
@@ -48,7 +48,7 @@ class SearchSubjectDialogViewModel(
                 offset = 0,
                 pageSize = 20,
             ).onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
             }.onSuccess { result ->
                 reduceData { state.copy(subjects = result.map { it.subject }.toPersistentList()) }
             }

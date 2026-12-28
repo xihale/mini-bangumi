@@ -10,6 +10,7 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
 import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
@@ -61,7 +62,7 @@ data class ComposeCollectionDisplayPreferences(
  * @param isPartial 当服务端总数超过本地全量拉取上限时为 `true`，用于优雅回退到分页接口。
  * @param isLoading 是否正在执行首次快照加载。
  * @param isRefreshing 是否正在执行下拉刷新（强刷快照）。
- * @param errorMessage 首次加载失败且无本地缓存时的错误提示文案。
+ * @param uiError 首次加载失败且无本地缓存时的强类型错误信息。
  * @param loadedKey 当前已加载快照对应的复合键（`username:subjectType:collectionType`）。
  */
 @Immutable
@@ -81,7 +82,7 @@ data class ComposeZenCollectionState(
     val isPartial: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
-    val errorMessage: String? = null,
+    val uiError: UiError? = null,
     val loadedKey: String = "",
 ) {
     /**

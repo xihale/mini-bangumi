@@ -8,7 +8,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.toPrivacyUpdate
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
@@ -54,7 +54,7 @@ class SettingsPrivacyViewModel(
         userRepository.submitUserPrivacy(update)
             .onFailure {
                 reduceData { state.copy(privacy = previousPrivacy, loading = false) }
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
             }
             .onSuccess { updated ->
                 reduceData { state.copy(privacy = updated, loading = false) }

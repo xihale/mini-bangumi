@@ -13,7 +13,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
@@ -82,7 +82,7 @@ class GroupDetailViewModel(
                 isJoin = targetJoin,
             )
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
             reduceData { state.copy(isMembershipUpdating = false) }
         }.onSuccess { updatedGroup ->
             reduceData {

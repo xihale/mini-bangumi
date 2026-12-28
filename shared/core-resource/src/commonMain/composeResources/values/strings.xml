@@ -987,4 +987,15 @@
     <string name="comment_error_dismiss">关闭提示</string>
     <string name="turnstile_load_failed">环境检测加载失败，请点击重试</string>
     <string name="turnstile_retry">重试</string>
+
+    <!-- 通用错误提示 -->
+    <string name="error_network_timeout">网络连接超时，请检查网络后重试</string>
+    <string name="error_server">服务器开小差了，请稍后重试</string>
+    <string name="error_request_failed">请求失败，请稍后重试</string>
+    <string name="error_request_redirect">请求地址已变更，请稍后重试</string>
+    <string name="error_request_cancelled">请求已取消</string>
+    <string name="error_invalid_parameter">请求参数有误，请稍后重试</string>
+    <string name="error_dns_timeout">域名解析超时，请检查网络后重试</string>
+    <string name="error_cloudflare_optimize_failed">未能获取可用优选节点，请检查网络后重试</string>
+    <string name="error_unknown">加载失败，请稍后重试</string>
 </resources>

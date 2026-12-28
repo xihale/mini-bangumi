@@ -15,7 +15,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -328,7 +328,7 @@ class TrackingViewModel(
             collectionRepository.submitUpdateSubjectCollection(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
             if (fromDialog) {
                 reduceData { state.copy(collectionLoading = LoadingState.Error(it)) }
             }
@@ -350,7 +350,7 @@ class TrackingViewModel(
             collectionRepository.submitUpdateSubjectProgress(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject)
@@ -367,7 +367,7 @@ class TrackingViewModel(
             collectionRepository.submitUpdateUserEpisode(subject.id, episodes, type)
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject) ?: subject
@@ -548,7 +548,7 @@ class TrackingViewModel(
                             state.replaceItem(commit.subject.id, commit.previousItem)
                         }
                     }
-                    postToast { error.errMsg }
+                    postToast { error.toUiError().resolve() }
                 }
             }.onSuccess {
                 val refreshed = queryTrackingData()

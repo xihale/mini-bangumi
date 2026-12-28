@@ -5,12 +5,11 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseMviViewModel
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.BBCode
-import top.xihale.bangumi.mini.shared.core.utils.debugLog
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
 import top.xihale.bangumi.mini.shared.core.utils.extractHtmlText
 import top.xihale.bangumi.mini.shared.core.utils.insertBBCode
 import top.xihale.bangumi.mini.shared.core.utils.onCompletion
 import top.xihale.bangumi.mini.shared.core.utils.sanitizeImageUrl
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.repository.BlogRepository
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
@@ -68,8 +67,8 @@ class CommentViewModel(
         choreRepository.compressImageAndUpload(file)
             .onCompletion { reduce { state.copy(sending = false) } }
             .onFailure {
-                debugLog { it }
-                reduce { state.copy(errorMessage = it.errMsg) }
+                val errorMessage = it.toUiError().resolve()
+                reduce { state.copy(errorMessage = errorMessage) }
             }
             .onSuccess {
                 val imageUrl = it.thumbUrl.sanitizeImageUrl()
@@ -154,10 +153,11 @@ class CommentViewModel(
 
         result
             .onFailure {
+                val errorMessage = it.toUiError().resolve()
                 reduce {
                     state.copy(
                         sending = false,
-                        errorMessage = it.errMsg,
+                        errorMessage = errorMessage,
                         turnstile = "",
                         turnstileRefreshKey = nextTurnstileRefreshKey(state.turnstileRefreshKey),
                     )
