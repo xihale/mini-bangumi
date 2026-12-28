@@ -2,14 +2,18 @@ package top.xihale.bangumi.mini.features.web.internal
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.net.http.SslError
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import io.ktor.http.Cookie
+import top.xihale.bangumi.mini.features.web.business.WebLoadError
+
+private fun String?.isNavigableWebUrl(): Boolean {
+    val trimmed = this?.trim().orEmpty()
+    return trimmed.isNotBlank() &&
+        !trimmed.equals("about:blank", ignoreCase = true) &&
+        !trimmed.startsWith("chrome-error://", ignoreCase = true)
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -33,13 +46,16 @@ actual fun NativeWebView(
     onProgressChange: (Float) -> Unit,
     onUrlChange: (String) -> Unit,
     onPageStarted: (String) -> Unit,
-    onLoadError: (String?) -> Unit,
+    onLoadError: (WebLoadError) -> Unit,
     onInterceptHttpUrl: (String) -> Boolean,
     onHandleProtocol: (String) -> Unit,
     onPageFinished: (String) -> Unit,
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
+    var mainFrameHasStarted by remember { mutableStateOf(false) }
+    var pendingMainFrameUrl by remember { mutableStateOf(url) }
+    val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
 
     val currentUrl by rememberUpdatedState(url)
     val currentOnTitleChange by rememberUpdatedState(onTitleChange)
@@ -58,10 +74,13 @@ actual fun NativeWebView(
     LaunchedEffect(reloadKey) {
         if (reloadKey > 0) {
             val view = webViewRef ?: return@LaunchedEffect
+            mainFrameHasStarted = false
             val loadedUrl = view.url
-            if (loadedUrl.isNullOrBlank() || loadedUrl == "about:blank") {
+            if (!loadedUrl.isNavigableWebUrl()) {
+                pendingMainFrameUrl = currentUrl
                 view.loadUrl(currentUrl)
             } else {
+                pendingMainFrameUrl = loadedUrl.orEmpty()
                 view.reload()
             }
         }
@@ -99,6 +118,7 @@ actual fun NativeWebView(
             cookieManager.flush()
 
             WebView(context).apply {
+                setBackgroundColor(surfaceColor)
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
@@ -117,7 +137,12 @@ actual fun NativeWebView(
                         val targetUrl = request?.url?.toString().orEmpty()
                         if (targetUrl.isBlank()) return false
                         return if (targetUrl.startsWith("http", ignoreCase = true)) {
-                            currentOnInterceptHttpUrl(targetUrl)
+                            val intercepted = currentOnInterceptHttpUrl(targetUrl)
+                            if (!intercepted && request?.isForMainFrame == true) {
+                                pendingMainFrameUrl = targetUrl
+                                mainFrameHasStarted = false
+                            }
+                            intercepted
                         } else {
                             view?.stopLoading()
                             currentOnHandleProtocol(targetUrl)
@@ -133,8 +158,10 @@ actual fun NativeWebView(
                         super.onPageStarted(view, startedUrl, favicon)
                         canGoBack = view?.canGoBack() == true
                         startedUrl
-                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.takeIf { it.isNavigableWebUrl() }
                             ?.let { validUrl ->
+                                mainFrameHasStarted = true
+                                pendingMainFrameUrl = validUrl
                                 currentOnPageStarted(validUrl)
                                 currentOnUrlChange(validUrl)
                             }
@@ -147,14 +174,59 @@ actual fun NativeWebView(
                     ) {
                         super.onReceivedError(view, request, error)
                         if (request?.isForMainFrame != true) return
-                        currentOnLoadError(error?.description?.toString()?.takeIf { it.isNotBlank() })
+                        currentOnProgressChange(1f)
+                        currentOnLoadError(
+                            WebLoadError.Network(
+                                description = error?.description?.toString()?.takeIf { it.isNotBlank() },
+                            ),
+                        )
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: WebResourceResponse?,
+                    ) {
+                        super.onReceivedHttpError(view, request, errorResponse)
+                        if (request?.isForMainFrame != true) return
+                        val statusCode = errorResponse?.statusCode ?: return
+                        if (statusCode < 400) return
+                        currentOnProgressChange(1f)
+                        currentOnLoadError(
+                            WebLoadError.Http(
+                                statusCode = statusCode,
+                                reasonPhrase = errorResponse.reasonPhrase?.takeIf { it.isNotBlank() },
+                            ),
+                        )
+                    }
+
+                    override fun onReceivedSslError(
+                        view: WebView?,
+                        handler: SslErrorHandler?,
+                        error: SslError?,
+                    ) {
+                        handler?.cancel()
+                        val mainUrl = view?.url?.takeIf { it.isNavigableWebUrl() } ?: pendingMainFrameUrl
+                        if (!shouldReportSslError(
+                                errorUrl = error?.url,
+                                mainFrameUrl = mainUrl,
+                                mainFrameHasStarted = mainFrameHasStarted,
+                            )
+                        ) {
+                            return
+                        }
+                        currentOnProgressChange(1f)
+                        currentOnLoadError(
+                            WebLoadError.Ssl(primaryError = error?.primaryError),
+                        )
                     }
 
                     override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                         super.onPageFinished(view, finishedUrl)
                         canGoBack = view?.canGoBack() == true
+                        currentOnProgressChange(1f)
                         finishedUrl
-                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.takeIf { it.isNavigableWebUrl() }
                             ?.let { validUrl ->
                                 currentOnUrlChange(validUrl)
                                 currentOnPageFinished(validUrl)
@@ -169,7 +241,7 @@ actual fun NativeWebView(
                         super.doUpdateVisitedHistory(view, historyUrl, isReload)
                         canGoBack = view?.canGoBack() == true
                         historyUrl
-                            ?.takeIf { it.isNotBlank() && it != "about:blank" }
+                            ?.takeIf { it.isNavigableWebUrl() }
                             ?.let(currentOnUrlChange)
                     }
                 }
@@ -177,7 +249,8 @@ actual fun NativeWebView(
                 webChromeClient = object : WebChromeClient() {
                     override fun onReceivedTitle(view: WebView?, title: String?) {
                         super.onReceivedTitle(view, title)
-                        title?.takeIf { it.isNotBlank() }?.let(currentOnTitleChange)
+                        if (view?.url?.startsWith("chrome-error://", ignoreCase = true) == true) return
+                        currentOnTitleChange(title.orEmpty())
                     }
 
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -186,10 +259,15 @@ actual fun NativeWebView(
                     }
                 }
 
+                pendingMainFrameUrl = url
+                mainFrameHasStarted = false
                 loadUrl(url)
                 webViewRef = this
             }
-        }
+        },
+        update = { view ->
+            view.setBackgroundColor(surfaceColor)
+        },
     )
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -305,6 +306,8 @@ fun ZenEmptyState(
  * @param modifier 外部修饰符。
  * @param title 错误主标题。
  * @param actionText 重试按钮文案。
+ * @param secondaryActionText 可选次级操作按钮文案（例如在浏览器中打开）。
+ * @param onSecondaryAction 可选次级操作回调。
  */
 @Composable
 fun ZenErrorState(
@@ -313,6 +316,8 @@ fun ZenErrorState(
     modifier: Modifier = Modifier,
     title: String = stringResource(Res.string.global_error_title),
     actionText: String = stringResource(Res.string.global_refresh),
+    secondaryActionText: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -353,15 +358,43 @@ fun ZenErrorState(
             )
         }
         Spacer(modifier = Modifier.height(ContentMarginHalf))
-        Button(
-            onClick = onRetry,
-            shape = MaterialTheme.shapes.small,
-        ) {
-            Text(
-                text = actionText,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+        if (!secondaryActionText.isNullOrBlank() && onSecondaryAction != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onRetry,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = actionText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onSecondaryAction,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = secondaryActionText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        } else {
+            Button(
+                onClick = onRetry,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    text = actionText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

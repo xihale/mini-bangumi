@@ -17,10 +17,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,12 +29,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_loading
+import top.xihale.bangumi.mini.core_resource.resources.global_open_browser
 import top.xihale.bangumi.mini.core_resource.resources.global_refresh
+import top.xihale.bangumi.mini.core_resource.resources.ic_open_in_browser
 import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_http
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_http_reason
 import top.xihale.bangumi.mini.core_resource.resources.web_load_error_message
 import top.xihale.bangumi.mini.core_resource.resources.web_load_error_retry
+import top.xihale.bangumi.mini.core_resource.resources.web_load_error_ssl
 import top.xihale.bangumi.mini.core_resource.resources.web_load_error_title
 import top.xihale.bangumi.mini.features.web.business.WebEvent
+import top.xihale.bangumi.mini.features.web.business.WebLoadError
 import top.xihale.bangumi.mini.features.web.business.WebSideEffect
 import top.xihale.bangumi.mini.features.web.business.WebState
 import top.xihale.bangumi.mini.features.web.business.WebViewModel
@@ -100,7 +106,7 @@ private fun WebScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             BgmTopAppBar(
-                title = uiState.data.title ?: stringResource(Res.string.global_loading),
+                title = uiState.data.displayTitleOrHost() ?: stringResource(Res.string.global_loading),
                 onNavigationClick = { onUiEvent(WebEvent.UI.OnNavUp) },
                 actions = {
                     IconButton(onClick = { onActionEvent(WebEvent.Action.OnReload) }) {
@@ -109,17 +115,19 @@ private fun WebScreen(
                             contentDescription = stringResource(Res.string.global_refresh),
                         )
                     }
+                    IconButton(onClick = { actionHandler.openInBrowser(uiState.data.url) }) {
+                        Icon(
+                            imageVector = vectorResource(Res.drawable.ic_open_in_browser),
+                            contentDescription = stringResource(Res.string.global_open_browser),
+                        )
+                    }
                     DropMenuActionButton(
                         options = rememberButtonTypeMenu {
                             add(ButtonType.CopyLink)
-                            add(ButtonType.OpenInBrowser)
                         }
                     ) { item ->
-                        val currentUrl = uiState.data.url
-                        when (item.type) {
-                            ButtonType.CopyLink -> actionHandler.copyContent(currentUrl)
-                            ButtonType.OpenInBrowser -> actionHandler.openInBrowser(currentUrl)
-                            else -> Unit
+                        if (item.type == ButtonType.CopyLink) {
+                            actionHandler.copyContent(uiState.data.url)
                         }
                     }
                 },
@@ -151,8 +159,13 @@ private fun WebScreenContent(
 ) {
     val actionHandler = LocalActionHandler.current
     var progress by remember { mutableFloatStateOf(0f) }
-    var hasLoadError by remember { mutableStateOf(false) }
-    var loadErrorDescription by remember { mutableStateOf<String?>(null) }
+    val loadError = state.loadError
+
+    LaunchedEffect(reloadKey) {
+        if (reloadKey > 0) {
+            progress = 0f
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NativeWebView(
@@ -169,13 +182,13 @@ private fun WebScreenContent(
             onUrlChange = { currentUrl ->
                 onActionEvent(WebEvent.Action.OnUrlChange(currentUrl))
             },
-            onPageStarted = {
-                hasLoadError = false
-                loadErrorDescription = null
+            onPageStarted = { startedUrl ->
+                progress = 0f
+                onActionEvent(WebEvent.Action.OnPageStarted(startedUrl))
             },
-            onLoadError = { description ->
-                hasLoadError = true
-                loadErrorDescription = description
+            onLoadError = { error ->
+                progress = 1f
+                onActionEvent(WebEvent.Action.OnLoadError(error))
             },
             onInterceptHttpUrl = { targetUrl ->
                 actionHandler.openBgmLink(targetUrl, jumpWeb = false)
@@ -184,11 +197,12 @@ private fun WebScreenContent(
                 onActionEvent(WebEvent.Action.OnHandleProtocol(targetUrl))
             },
             onPageFinished = { finishedUrl ->
+                progress = 1f
                 onActionEvent(WebEvent.Action.OnSyncWebCookieToApiStorge(finishedUrl))
             },
         )
 
-        if (hasLoadError) {
+        if (loadError != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -197,18 +211,16 @@ private fun WebScreenContent(
             ) {
                 ZenErrorState(
                     title = stringResource(Res.string.web_load_error_title),
-                    message = loadErrorDescription ?: stringResource(Res.string.web_load_error_message),
+                    message = formatWebLoadErrorMessage(loadError),
                     actionText = stringResource(Res.string.web_load_error_retry),
-                    onRetry = {
-                        hasLoadError = false
-                        loadErrorDescription = null
-                        onActionEvent(WebEvent.Action.OnReload)
-                    },
+                    onRetry = { onActionEvent(WebEvent.Action.OnReload) },
+                    secondaryActionText = stringResource(Res.string.global_open_browser),
+                    onSecondaryAction = { actionHandler.openInBrowser(state.url) },
                 )
             }
         }
 
-        if (!hasLoadError && progress in 0f..<1f) {
+        if (loadError == null && progress in 0f..<1f) {
             val animatedProgress by animateFloatAsState(
                 targetValue = progress,
                 animationSpec = tween(),
@@ -220,6 +232,23 @@ private fun WebScreenContent(
                 gapSize = 0.dp,
             )
         }
+    }
+}
+
+@Composable
+private fun formatWebLoadErrorMessage(error: WebLoadError): String {
+    return when (error) {
+        is WebLoadError.Network -> error.description?.takeIf { it.isNotBlank() }
+            ?: stringResource(Res.string.web_load_error_message)
+        is WebLoadError.Http -> {
+            val reason = error.reasonPhrase?.takeIf { it.isNotBlank() }
+            if (reason != null) {
+                stringResource(Res.string.web_load_error_http_reason, error.statusCode, reason)
+            } else {
+                stringResource(Res.string.web_load_error_http, error.statusCode)
+            }
+        }
+        is WebLoadError.Ssl -> stringResource(Res.string.web_load_error_ssl)
     }
 }
 
