@@ -6,11 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.collect_success
-import top.xihale.bangumi.mini.core_resource.resources.login_first
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
@@ -50,6 +50,8 @@ val LocalSubjectQuickCollect = staticCompositionLocalOf<(ComposeSubject) -> Unit
  * @param personalStateStoreProvider 全局个人状态存储提供函数
  * @param tipState 全局提示条状态
  * @param dialogState 底部收藏弹窗状态
+ * @param onRequireSignIn 未登录时触发的登录跳转回调
+ * @param isLoginProvider 当前登录态提供函数，默认读取 [userManagerProvider]
  */
 @Stable
 class SubjectQuickCollectController(
@@ -60,10 +62,11 @@ class SubjectQuickCollectController(
     private val personalStateStoreProvider: () -> PersonalStateStore,
     private val tipState: PopupTipState,
     val dialogState: BottomSheetDialogState,
+    private val onRequireSignIn: () -> Unit = {},
+    private val isLoginProvider: () -> Boolean = { userManagerProvider().isLogin },
 ) {
     private val subjectRepository: SubjectRepository get() = subjectRepositoryProvider()
     private val collectionRepository: CollectionRepository get() = collectionRepositoryProvider()
-    private val userManager: UserManager get() = userManagerProvider()
     private val personalStateStore: PersonalStateStore get() = personalStateStoreProvider()
     var editingSubject by mutableStateOf(ComposeSubject.Empty)
         private set
@@ -90,8 +93,8 @@ class SubjectQuickCollectController(
      */
     fun open(subject: ComposeSubject) {
         if (subject == ComposeSubject.Empty || subject.id <= 0L) return
-        if (!userManager.isLogin) {
-            scope.launch { tipState.showToast(getString(Res.string.login_first)) }
+        if (!isLoginProvider()) {
+            onRequireSignIn()
             return
         }
 
@@ -212,13 +215,18 @@ class SubjectQuickCollectController(
 
 /**
  * 创建并记住 [SubjectQuickCollectController]。
+ *
+ * @param onRequireSignIn 未登录时触发的登录跳转回调
  */
 @Composable
-fun rememberSubjectQuickCollectController(): SubjectQuickCollectController {
+fun rememberSubjectQuickCollectController(
+    onRequireSignIn: () -> Unit = {},
+): SubjectQuickCollectController {
     val scope = rememberCoroutineScope()
     val koinScope = currentKoinScope()
     val tipState = LocalPopupTipState.current
     val dialogState = rememberSheetDialogState()
+    val currentOnRequireSignIn by rememberUpdatedState(onRequireSignIn)
 
     return remember(scope, koinScope, tipState, dialogState) {
         SubjectQuickCollectController(
@@ -229,6 +237,7 @@ fun rememberSubjectQuickCollectController(): SubjectQuickCollectController {
             personalStateStoreProvider = { koinScope.get() },
             tipState = tipState,
             dialogState = dialogState,
+            onRequireSignIn = { currentOnRequireSignIn() },
         )
     }
 }

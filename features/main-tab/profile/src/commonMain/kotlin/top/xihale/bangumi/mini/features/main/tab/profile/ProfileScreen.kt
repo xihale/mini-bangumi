@@ -220,36 +220,38 @@ private fun ProfileScreen(
                     )
                 },
                 actions = {
-                    BadgedBox(
-                        badge = {
-                            if (sharedState.unread.notifyCount > 0) {
-                                Badge { Text(text = sharedState.unread.notifyCount.toString()) }
+                    if (sharedState.isLogin) {
+                        BadgedBox(
+                            badge = {
+                                if (sharedState.unread.notifyCount > 0) {
+                                    Badge { Text(text = sharedState.unread.notifyCount.toString()) }
+                                }
+                            },
+                            content = {
+                                IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.Notification)) }) {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.ic_section_notification),
+                                        contentDescription = stringResource(Res.string.global_notification)
+                                    )
+                                }
                             }
-                        },
-                        content = {
-                            IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.Notification)) }) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.ic_section_notification),
-                                    contentDescription = stringResource(Res.string.global_notification)
-                                )
+                        )
+                        BadgedBox(
+                            badge = {
+                                if (sharedState.unread.pmCount > 0) {
+                                    Badge { Text(text = sharedState.unread.pmCount.toString()) }
+                                }
+                            },
+                            content = {
+                                IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.MessageMain)) }) {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.ic_section_mail),
+                                        contentDescription = stringResource(Res.string.global_message)
+                                    )
+                                }
                             }
-                        }
-                    )
-                    BadgedBox(
-                        badge = {
-                            if (sharedState.unread.pmCount > 0) {
-                                Badge { Text(text = sharedState.unread.pmCount.toString()) }
-                            }
-                        },
-                        content = {
-                            IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.MessageMain)) }) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.ic_section_mail),
-                                    contentDescription = stringResource(Res.string.global_message)
-                                )
-                            }
-                        }
-                    )
+                        )
+                    }
                     IconButton(onClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsMain)) }) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_section_settings),
@@ -467,7 +469,10 @@ private fun ProfileScreenHeader(
         contentPadding = compactPadding,
         minHeight = 136.dp,
         avatarSize = 52.dp,
-        onAvatarClick = { onUiEvent(ProfileEvent.UI.OnNavScreen(Screen.SettingsAccount)) },
+        onAvatarClick = {
+            val target = if (isLogin) Screen.SettingsAccount else Screen.SignIn
+            onUiEvent(ProfileEvent.UI.OnNavScreen(target))
+        },
         avatarOverlay = if (isLogin) {
             {
                 Icon(

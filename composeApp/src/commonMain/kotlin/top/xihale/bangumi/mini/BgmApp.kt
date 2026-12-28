@@ -45,6 +45,7 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDia
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.image.ImagePriorityGateInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupLoadingState
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
 import top.xihale.bangumi.mini.shared.ui.component.popup.PopupLoadingScreen
@@ -219,7 +220,9 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
         LocalActionHandler provides actionHandler,
         LocalScrollUpState provides scrollUpState,
     ) {
-        val quickCollectController = rememberSubjectQuickCollectController()
+        val quickCollectController = rememberSubjectQuickCollectController(
+            onRequireSignIn = { navigator.navigate(Screen.SignIn) },
+        )
         CompositionLocalProvider(
             LocalSubjectQuickCollect provides quickCollectController::open,
         ) {

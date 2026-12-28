@@ -47,6 +47,7 @@ import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
@@ -124,25 +125,31 @@ private fun NotificationScreen(
             )
         }
     ) {
-        StateLayout(
+        BgmRequireLogin(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(it),
-            enablePullRefresh = true,
-            onRefresh = { loading -> onActionEvent(NotificationEvent.Action.OnRefresh(loading = loading)) },
-            uiState = uiState,
-            loadingContent = {
-                SkeletonList(
-                    count = 8,
-                    showDivider = false,
-                    mediaSize = 44.dp,
-                    mediaShape = MaterialTheme.shapes.small,
-                    lineCount = 3,
-                    showTrailing = true,
-                )
-            },
-        ) { state ->
-            NotificationScreenContent(state, onUiEvent, onActionEvent)
+        ) {
+            StateLayout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(it),
+                enablePullRefresh = true,
+                onRefresh = { loading -> onActionEvent(NotificationEvent.Action.OnRefresh(loading = loading)) },
+                uiState = uiState,
+                loadingContent = {
+                    SkeletonList(
+                        count = 8,
+                        showDivider = false,
+                        mediaSize = 44.dp,
+                        mediaShape = MaterialTheme.shapes.small,
+                        lineCount = 3,
+                        showTrailing = true,
+                    )
+                },
+            ) { state ->
+                NotificationScreenContent(state, onUiEvent, onActionEvent)
+            }
         }
     }
 }

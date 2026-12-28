@@ -43,11 +43,13 @@ import top.xihale.bangumi.mini.features.settings.account.business.SettingsAccoun
 import top.xihale.bangumi.mini.features.settings.account.business.SettingsAccountViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.EditInfoType
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.button.LoadingIconButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertInputDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesBackGuard
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonCircle
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
@@ -123,16 +125,18 @@ private fun SettingsAccountScreen(
                 title = stringResource(Res.string.settings_account_info),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    uiState.data.run {
-                        LoadingIconButton(
-                            loading = loading,
-                            enabled = loading.not() && hasUnsavedChanges,
-                            onClick = { onActionEvent(SettingsAccountEvent.Action.OnSave) }
-                        ) {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_section_save),
-                                contentDescription = stringResource(Res.string.global_save)
-                            )
+                    if (LocalSharedState.current.isLogin) {
+                        uiState.data.run {
+                            LoadingIconButton(
+                                loading = loading,
+                                enabled = loading.not() && hasUnsavedChanges,
+                                onClick = { onActionEvent(SettingsAccountEvent.Action.OnSave) }
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_section_save),
+                                    contentDescription = stringResource(Res.string.global_save)
+                                )
+                            }
                         }
                     }
                 },
@@ -140,16 +144,22 @@ private fun SettingsAccountScreen(
             )
         }
     ) {
-        StateLayout(
+        BgmRequireLogin(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(it),
-            onRefresh = { onActionEvent(SettingsAccountEvent.Action.OnRefresh(it)) },
-            uiState = uiState,
-            loadingContent = { SettingsAccountSkeletonContent() },
-        ) { state ->
-            SettingsAccountScreenContent(state, onUiEvent, onActionEvent)
+        ) {
+            StateLayout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(it),
+                onRefresh = { onActionEvent(SettingsAccountEvent.Action.OnRefresh(it)) },
+                uiState = uiState,
+                loadingContent = { SettingsAccountSkeletonContent() },
+            ) { state ->
+                SettingsAccountScreenContent(state, onUiEvent, onActionEvent)
+            }
         }
     }
 }
