@@ -220,7 +220,12 @@ class PublishMainViewModel(
                 else -> Result.failure(IllegalStateException(getString(Res.string.publish_not_supported)))
             }
         }.onFailure {
-            reduceData { state.copy(turnstileRefreshKey = System.currentTimeMillis()) }
+            reduceData {
+                state.copy(
+                    turnstileToken = "",
+                    turnstileRefreshKey = maxOf(System.currentTimeMillis(), state.turnstileRefreshKey + 1L),
+                )
+            }
         }.onSuccess {
             personalStateStore.emitPublishSuccess(
                 type = args.type,

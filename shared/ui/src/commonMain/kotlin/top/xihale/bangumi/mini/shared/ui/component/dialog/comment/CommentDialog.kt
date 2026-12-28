@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.comment_error_dismiss
 import top.xihale.bangumi.mini.core_resource.resources.emoji_bgm
 import top.xihale.bangumi.mini.core_resource.resources.emoji_blake
 import top.xihale.bangumi.mini.core_resource.resources.emoji_musume
@@ -67,6 +69,7 @@ import top.xihale.bangumi.mini.core_resource.resources.emoji_tv_1
 import top.xihale.bangumi.mini.core_resource.resources.emoji_tv_2
 import top.xihale.bangumi.mini.core_resource.resources.global_preview
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_add_link
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_code
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_emoji_emotions
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_format_bold
@@ -249,11 +252,24 @@ fun CommentDialogContent(
                 }
             )
 
+            val errorMessage = state.errorMessage
+            if (!errorMessage.isNullOrBlank()) {
+                CommentErrorBanner(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ContentMarginHalf)
+                        .padding(bottom = ContentMarginHalf),
+                    message = errorMessage,
+                    onDismiss = { onEvent(CommentEvent.DismissError) },
+                )
+            }
+
             if (state.comment.text.isNotBlank()) {
                 BgmTurnstile(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ContentMarginHalf),
+                    refreshKey = state.turnstileRefreshKey,
                     onToken = {
                         onEvent(CommentEvent.OnReceiveTurnstileToken(it))
                     }
@@ -347,6 +363,56 @@ fun CommentDialogContent(
     }
 }
 
+
+/**
+ * 评论弹窗内联错误提示条，展示发送或上传失败原因并支持手动关闭。
+ *
+ * @param message 错误信息文案
+ * @param onDismiss 关闭错误提示条的回调
+ * @param modifier 修饰符
+ */
+@Composable
+private fun CommentErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = ContentMarginHalf, top = ContentMarginHalf / 2, end = ContentMarginHalf / 2, bottom = ContentMarginHalf / 2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            IconButton(
+                modifier = Modifier.size(28.dp),
+                onClick = onDismiss,
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_action_close),
+                    contentDescription = stringResource(Res.string.comment_error_dismiss),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun InputActionBar(
