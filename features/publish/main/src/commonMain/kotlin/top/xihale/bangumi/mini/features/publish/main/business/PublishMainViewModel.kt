@@ -54,22 +54,27 @@ class PublishMainViewModel(
     private val personalStateStore: PersonalStateStore,
 ) : BaseViewModel<PublishMainState, PublishMainSideEffect, PublishMainEvent.Action>() {
 
-    override fun createInitialState() = PublishMainState(
-        type = args.type,
-        subject = args.publishAttachTitle.asTextFieldValue(),
-        attachSubjects = args.attachSubjects.toPersistentList(),
-        title = when (args.type) {
-            PublishPostType.TIMELINE_STATUS -> Res.string.timeline_add
-            PublishPostType.TOPIC_GROUP -> Res.string.publish_title_group
-            PublishPostType.TOPIC_SUBJECT -> Res.string.publish_title_subject
-            PublishPostType.BLOG -> Res.string.publish_title_blog
-            PublishPostType.COMMENT_CHARACTER -> Res.string.publish_title_comment
-            PublishPostType.COMMENT_PERSON -> Res.string.publish_title_comment
-            PublishPostType.COMMENT_EP -> Res.string.publish_title_comment
-            PublishPostType.COMMENT_INDEX -> Res.string.publish_title_comment
-            else -> Res.string.timeline_add
-        }
-    )
+    override fun createInitialState(): PublishMainState {
+        val initialAttachSubjects = args.attachSubjects.toPersistentList()
+        return PublishMainState(
+            type = args.type,
+            subject = args.publishAttachTitle.asTextFieldValue(),
+            attachSubjects = initialAttachSubjects,
+            initialSubject = args.publishAttachTitle,
+            initialAttachSubjects = initialAttachSubjects,
+            title = when (args.type) {
+                PublishPostType.TIMELINE_STATUS -> Res.string.timeline_add
+                PublishPostType.TOPIC_GROUP -> Res.string.publish_title_group
+                PublishPostType.TOPIC_SUBJECT -> Res.string.publish_title_subject
+                PublishPostType.BLOG -> Res.string.publish_title_blog
+                PublishPostType.COMMENT_CHARACTER -> Res.string.publish_title_comment
+                PublishPostType.COMMENT_PERSON -> Res.string.publish_title_comment
+                PublishPostType.COMMENT_EP -> Res.string.publish_title_comment
+                PublishPostType.COMMENT_INDEX -> Res.string.publish_title_comment
+                else -> Res.string.timeline_add
+            }
+        )
+    }
 
     override fun onEvent(event: PublishMainEvent.Action) {
         when (event) {

@@ -36,6 +36,8 @@ import top.xihale.bangumi.mini.core_resource.resources.global_public
 import top.xihale.bangumi.mini.core_resource.resources.global_title
 import top.xihale.bangumi.mini.core_resource.resources.publish_add_subject
 import top.xihale.bangumi.mini.core_resource.resources.publish_add_tag
+import top.xihale.bangumi.mini.core_resource.resources.publish_discard_draft_desc
+import top.xihale.bangumi.mini.core_resource.resources.publish_discard_draft_title
 import top.xihale.bangumi.mini.core_resource.resources.publish_tag_tip
 import top.xihale.bangumi.mini.core_resource.resources.timeline_add
 import top.xihale.bangumi.mini.core_resource.resources.timeline_add_placeholder
@@ -54,6 +56,7 @@ import top.xihale.bangumi.mini.shared.core.utils.resetSize
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertInputDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesBackGuard
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogPanel
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.InputActionBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
@@ -84,6 +87,12 @@ fun PublishMainRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val uiState by viewModel.collectAsState()
+    val requestExit = rememberUnsavedChangesBackGuard(
+        hasUnsavedChanges = uiState.data.hasUnsavedDraft,
+        onDiscard = onNavUp,
+        title = stringResource(Res.string.publish_discard_draft_title),
+        text = stringResource(Res.string.publish_discard_draft_desc),
+    )
 
     viewModel.collectBaseSideEffect {
         when (it) {
@@ -96,7 +105,7 @@ fun PublishMainRoute(
         onActionEvent = viewModel::onEvent,
         onUiEvent = { event ->
             when (event) {
-                is PublishMainEvent.UI.OnNavUp -> onNavUp()
+                is PublishMainEvent.UI.OnNavUp -> requestExit()
                 is PublishMainEvent.UI.OnNavScreen -> onNavScreen(event.screen)
             }
         },

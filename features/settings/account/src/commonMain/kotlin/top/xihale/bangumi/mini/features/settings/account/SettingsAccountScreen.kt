@@ -47,6 +47,7 @@ import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.button.LoadingIconButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertInputDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesBackGuard
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonCircle
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
@@ -78,6 +79,10 @@ fun SettingsAccountRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val requestExit = rememberUnsavedChangesBackGuard(
+        hasUnsavedChanges = baseState.data.hasUnsavedChanges,
+        onDiscard = onNavUp,
+    )
     val avatarPickLauncher = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
         if (file != null) viewModel.onEvent(SettingsAccountEvent.Action.OnPickAvatar(file))
     }
@@ -93,7 +98,7 @@ fun SettingsAccountRoute(
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
-                is SettingsAccountEvent.UI.OnNavUp -> onNavUp()
+                is SettingsAccountEvent.UI.OnNavUp -> requestExit()
                 is SettingsAccountEvent.UI.OnNavScreen -> onNavScreen(it.screen)
                 is SettingsAccountEvent.UI.OnPickAvatar -> avatarPickLauncher.launch()
             }
@@ -121,7 +126,7 @@ private fun SettingsAccountScreen(
                     uiState.data.run {
                         LoadingIconButton(
                             loading = loading,
-                            enabled = loading.not(),
+                            enabled = loading.not() && hasUnsavedChanges,
                             onClick = { onActionEvent(SettingsAccountEvent.Action.OnSave) }
                         ) {
                             Icon(

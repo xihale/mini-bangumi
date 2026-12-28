@@ -13,6 +13,9 @@
     <string name="global_email">邮箱</string>
     <string name="global_confirm">确认</string>
     <string name="global_cancel">取消</string>
+    <string name="global_unsaved_changes_title">放弃未保存的修改</string>
+    <string name="global_unsaved_changes_desc">当前页面有尚未保存的修改，确定要离开并放弃吗？</string>
+    <string name="global_unsaved_changes_discard">放弃</string>
     <string name="global_clear">清理</string>
     <string name="global_delete">删除</string>
     <string name="global_download">去下载</string>
@@ -352,6 +355,8 @@
     <string name="settings_bar_tab">底栏</string>
     <string name="settings_bar_home_actions">主页快捷入口</string>
     <string name="settings_bar_editor_reset">恢复默认</string>
+    <string name="settings_bar_editor_reset_title">恢复默认布局</string>
+    <string name="settings_bar_editor_reset_desc">确定将底栏与主页快捷入口恢复为默认布局吗？</string>
     <string name="settings_bar_canvas_pool_title">组件池</string>
     <string name="settings_bar_canvas_drop_remove">松手移出画布</string>
     <string name="settings_bar_canvas_empty_home">从下方拖入组件到首页</string>
@@ -474,6 +479,8 @@
     <string name="publish_add_tag">添加标签</string>
     <string name="publish_attach_subject_cannot_remove">当前条目不可移除哦~</string>
     <string name="publish_tag_tip">在 Bangumi 发表日志只需要在 Tag 中添加『动画 / 书籍 / 音乐 / 游戏 / 三次元』 你的日志就会出现在频道的日志汇总页面中</string>
+    <string name="publish_discard_draft_title">放弃当前草稿</string>
+    <string name="publish_discard_draft_desc">当前内容尚未发布，确定要离开并放弃草稿吗？</string>
 
     <string name="topic_title">详情</string>
     <string name="topic_list_title">话题列表</string>
