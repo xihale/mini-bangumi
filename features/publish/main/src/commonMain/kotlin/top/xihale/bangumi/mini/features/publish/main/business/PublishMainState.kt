@@ -26,7 +26,23 @@ data class PublishMainState(
     val attachSubjects: SerializeList<ComposeSubject> = persistentListOf(),
     val attachTags: SerializeList<String> = persistentListOf(),
     val public: Boolean = true,
+
+    val initialSubject: String = "",
+    val initialContent: String = "",
+    val initialAttachSubjects: SerializeList<ComposeSubject> = persistentListOf(),
+    val initialAttachTags: SerializeList<String> = persistentListOf(),
+    val initialPublic: Boolean = true,
 ) {
+    /**
+     * 当前是否存在尚未发布的草稿内容或元信息改动。
+     */
+    val hasUnsavedDraft: Boolean
+        get() = subject.text != initialSubject
+                || content.text != initialContent
+                || attachSubjects != initialAttachSubjects
+                || attachTags != initialAttachTags
+                || public != initialPublic
+
     val canPublish: Boolean
         get() = content.text.isNotBlank() && turnstileToken.isNotBlank() && (needsTitle.not() || subject.text.isNotBlank())
 

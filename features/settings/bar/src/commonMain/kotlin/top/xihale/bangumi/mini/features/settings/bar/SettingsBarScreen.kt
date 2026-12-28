@@ -18,6 +18,8 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_undo
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar_editor_reset
+import top.xihale.bangumi.mini.core_resource.resources.settings_bar_editor_reset_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_bar_editor_reset_title
 import top.xihale.bangumi.mini.features.settings.bar.business.SettingsBarEvent
 import top.xihale.bangumi.mini.features.settings.bar.business.SettingsBarState
 import top.xihale.bangumi.mini.features.settings.bar.business.SettingsBarViewModel
@@ -29,6 +31,8 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
@@ -70,6 +74,19 @@ private fun SettingsBarScreen(
     onActionEvent: (SettingsBarEvent.Action) -> Unit,
 ) {
     val controller = rememberLayoutCanvasController()
+    val isDefaultLayout = currentSettings().homeTab == ComposeSetting.HomeTabConfig.Default
+    val resetConfirmDialog = rememberAlertDialogState()
+
+    BgmAlertDialog(
+        state = resetConfirmDialog,
+        title = stringResource(Res.string.settings_bar_editor_reset_title),
+        text = stringResource(Res.string.settings_bar_editor_reset_desc),
+        onConfirm = {
+            onActionEvent(
+                SettingsBarEvent.Action.OnUpdate(ComposeSetting.HomeTabConfig.Default)
+            )
+        },
+    )
 
     Box(
         modifier = Modifier
@@ -86,11 +103,8 @@ private fun SettingsBarScreen(
                     onNavigationClick = { onUiEvent(SettingsBarEvent.UI.OnNavUp) },
                     actions = {
                         IconButton(
-                            onClick = {
-                                onActionEvent(
-                                    SettingsBarEvent.Action.OnUpdate(ComposeSetting.HomeTabConfig.Default)
-                                )
-                            }
+                            enabled = !isDefaultLayout,
+                            onClick = { resetConfirmDialog.show() },
                         ) {
                             Icon(
                                 painter = painterResource(Res.drawable.ic_action_undo),
