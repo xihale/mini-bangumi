@@ -374,4 +374,265 @@ class CollectionFilterEngineTest {
         assertTrue(rankRich.resolveSortCapability().exactSortSupported)
         assertEquals(SubjectSortSearchType.RANK, rankRich.resolveSortCapability().effectiveSearchSort)
     }
+
+    @Test
+    fun indexedQueriesAndFacetsMatchUnindexedAcrossAllSortFieldsDirectionsAndFilters() {
+        val extraMixedCase = ComposeSubject(
+            id = 4L,
+            name = "Frieren Beyond",
+            nameCn = "",
+            type = SubjectType.BOOK,
+            eps = 0,
+            volumes = 12,
+            airDate = "2020-04-28",
+            airtime = Airtime(date = "", year = 0, month = 0),
+            rating = ComposeRating(rank = 0, score = 0.0, total = 0),
+            tags = persistentListOf(
+                ComposeTag(name = "Fantasy", count = 200),
+                ComposeTag(name = "fantasy", count = 50),
+                ComposeTag(name = "奇幻", count = 100),
+            ),
+            metaTags = persistentListOf("Manga", "manga", "TV"),
+            info = "2020 / Kanehito Yamada",
+            interest = ComposeSubjectInterest(
+                type = CollectionType.DONE,
+                rate = 9,
+                comment = "Frieren manga is awesome",
+                tags = persistentListOf(" 神作 ", "神作", "Frieren"),
+                epStatus = 3,
+                volStatus = 9,
+                updatedAt = 1_700_000_300_000L, // Same updatedAt as frieren to test ID tie-breaker
+            ),
+        )
+        val dataset = allItems + extraMixedCase
+        val index = CollectionFilterEngine.buildIndex(dataset)
+
+        val sortFields = listOf(
+            CollectionSortField.UPDATED,
+            CollectionSortField.RATE,
+            CollectionSortField.SCORE,
+            CollectionSortField.RANK,
+            CollectionSortField.DATE,
+            CollectionSortField.TITLE,
+            CollectionSortField.PROGRESS,
+            CollectionSortField.MATCH,
+        )
+        val directions = listOf(SortDirection.ASC, SortDirection.DESC)
+        val keywords = listOf("", "frieren", "芙莉莲", "神作", "斋藤圭一郎", "tv")
+
+        for (field in sortFields) {
+            for (direction in directions) {
+                for (keyword in keywords) {
+                    val query = ComposeCollectionQuery(
+                        keyword = keyword,
+                        sortField = field,
+                        sortDirection = direction,
+                    )
+                    val unindexed = CollectionFilterEngine.query(dataset, query)
+                    val indexed = CollectionFilterEngine.query(index, query)
+                    assertEquals(
+                        unindexed.map { it.id },
+                        indexed.map { it.id },
+                        "Mismatch for sortField=$field direction=$direction keyword='$keyword'",
+                    )
+                }
+            }
+        }
+
+        // Tag & metaTag filters parity
+        val tagQuery = ComposeCollectionQuery(
+            selectedTags = persistentListOf("神作", "奇幻"),
+            selectedMetaTags = persistentListOf("TV"),
+            sortField = CollectionSortField.RATE,
+            sortDirection = SortDirection.DESC,
+        )
+        assertEquals(
+            CollectionFilterEngine.query(dataset, tagQuery).map { it.id },
+            CollectionFilterEngine.query(index, tagQuery).map { it.id },
+        )
+
+        // Match score ordering: exact/prefix title > user tag > comment/meta/community/info/infobox
+        val matchOrder = CollectionFilterEngine.query(
+            index,
+            ComposeCollectionQuery(
+                keyword = "frieren",
+                sortField = CollectionSortField.MATCH,
+                sortDirection = SortDirection.DESC,
+            ),
+        ).map { it.id }
+        assertEquals(listOf(extraMixedCase.id, frieren.id), matchOrder)
+
+        // Facets exact parity (including mixed-case tags and maxTags cap)
+        assertEquals(
+            CollectionFilterEngine.extractFacets(dataset),
+            CollectionFilterEngine.extractFacets(index),
+        )
+        assertEquals(
+            CollectionFilterEngine.extractFacets(dataset, maxTags = 2),
+            CollectionFilterEngine.extractFacets(index, maxTags = 2),
+        )
+    }
+
+    @Test
+    fun incrementalIndexUpdatesPreserveExactParityWithFullRebuild() {
+        val initialIndex = CollectionFilterEngine.buildIndex(allItems)
+        assertTrue(frieren.id in initialIndex)
+        assertFalse(999L in initialIndex)
+
+        // Unknown ID is a no-op returning the same instance
+        val untouched = CollectionFilterEngine.updateIndexItem(
+            index = initialIndex,
+            updated = frieren.copy(id = 999L),
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.UNKNOWN,
+        )
+        assertTrue(untouched === initialIndex)
+
+        // In-place update of rating, comment, and tags
+        val updatedFrieren = frieren.copy(
+            interest = frieren.interest.copy(
+                rate = 10,
+                comment = "二刷更神",
+                tags = persistentListOf("二刷", "奇幻"),
+                updatedAt = 1_700_000_999_000L,
+            ),
+        )
+        val afterUpdate = CollectionFilterEngine.updateIndexItem(
+            index = initialIndex,
+            updated = updatedFrieren,
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.UNKNOWN,
+        )
+        val expectedAfterUpdate = listOf(updatedFrieren, cowboyBebop, unratedOva)
+        assertEquals(
+            CollectionFilterEngine.extractFacets(expectedAfterUpdate),
+            CollectionFilterEngine.extractFacets(afterUpdate),
+        )
+        val searchQuery = ComposeCollectionQuery(
+            keyword = "二刷",
+            sortField = CollectionSortField.MATCH,
+            sortDirection = SortDirection.DESC,
+        )
+        assertEquals(
+            listOf(updatedFrieren.id),
+            CollectionFilterEngine.query(afterUpdate, searchQuery).map { it.id },
+        )
+        assertEquals(
+            CollectionFilterEngine.query(expectedAfterUpdate, ComposeCollectionQuery(sortField = CollectionSortField.RATE)).map { it.id },
+            CollectionFilterEngine.query(afterUpdate, ComposeCollectionQuery(sortField = CollectionSortField.RATE)).map { it.id },
+        )
+
+        // Status change removes item from filtered snapshot index
+        val movedOutFrieren = updatedFrieren.copy(
+            interest = updatedFrieren.interest.copy(type = CollectionType.ASIDE),
+        )
+        val afterMoveOut = CollectionFilterEngine.updateIndexItem(
+            index = afterUpdate,
+            updated = movedOutFrieren,
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.DONE,
+        )
+        assertFalse(frieren.id in afterMoveOut)
+        assertEquals(listOf(cowboyBebop.id, unratedOva.id), afterMoveOut.items.map { it.id })
+        assertEquals(
+            CollectionFilterEngine.extractFacets(listOf(cowboyBebop, unratedOva)),
+            CollectionFilterEngine.extractFacets(afterMoveOut),
+        )
+
+        // Explicit removal
+        val afterRemove = CollectionFilterEngine.removeIndexItem(afterMoveOut, unratedOva.id)
+        assertEquals(listOf(cowboyBebop.id), afterRemove.items.map { it.id })
+    }
+
+    @Test
+    fun benchmarkRepeatedQueriesAndSortingOn1000SyntheticItems() {
+        val syntheticItems = (1..1000).map { i ->
+            ComposeSubject(
+                id = i.toLong(),
+                name = "Synthetic Anime Title $i Series",
+                nameCn = "合成测试动画 第${i}部",
+                type = SubjectType.ANIME,
+                eps = 12 + (i % 24),
+                airtime = Airtime(
+                    date = "${1990 + (i % 36)}-${((i % 12) + 1).toString().padStart(2, '0')}-01",
+                    year = 1990 + (i % 36),
+                    month = (i % 12) + 1,
+                ),
+                rating = ComposeRating(
+                    rank = if (i % 15 == 0) 0 else i,
+                    score = if (i % 15 == 0) 0.0 else 5.0 + (i % 45) / 10.0,
+                    total = 1000 + i,
+                ),
+                tags = persistentListOf(
+                    ComposeTag(name = "Tag${i % 25}", count = 100 + i),
+                    ComposeTag(name = "Genre${i % 10}", count = 50 + i),
+                ),
+                metaTags = persistentListOf(if (i % 2 == 0) "TV" else "OVA", "Year${1990 + (i % 36)}"),
+                info = "${1990 + (i % 36)}年 / Director ${i % 40} / Studio ${i % 20}",
+                infobox = persistentListOf(
+                    ComposeInfobox(
+                        key = "导演",
+                        value = buildJsonArray {
+                            add(buildJsonObject { put("v", "StaffMember${i % 50}") })
+                        },
+                    ),
+                ),
+                interest = ComposeSubjectInterest(
+                    type = CollectionType.DONE,
+                    rate = i % 11,
+                    comment = if (i % 3 == 0) "Review comment for anime $i with StaffMember${i % 50}" else "",
+                    tags = persistentListOf("MyTag${i % 15}", "Tag${i % 25}"),
+                    epStatus = i % 12,
+                    updatedAt = 1_700_000_000_000L + i * 1000L,
+                ),
+            )
+        }
+
+        val queries = listOf(
+            ComposeCollectionQuery(keyword = "staffmember7", sortField = CollectionSortField.MATCH, sortDirection = SortDirection.DESC),
+            ComposeCollectionQuery(keyword = "studio 5", sortField = CollectionSortField.TITLE, sortDirection = SortDirection.ASC),
+            ComposeCollectionQuery(keyword = "第50", sortField = CollectionSortField.DATE, sortDirection = SortDirection.DESC),
+            ComposeCollectionQuery(selectedTags = persistentListOf("MyTag3"), sortField = CollectionSortField.PROGRESS, sortDirection = SortDirection.DESC),
+            ComposeCollectionQuery(keyword = "review", sortField = CollectionSortField.RATE, sortDirection = SortDirection.DESC),
+        )
+
+        // Warmup
+        val prebuiltIndex = CollectionFilterEngine.buildIndex(syntheticItems)
+        for (q in queries) {
+            assertEquals(
+                CollectionFilterEngine.query(syntheticItems, q).map { it.id },
+                CollectionFilterEngine.query(prebuiltIndex, q).map { it.id },
+            )
+        }
+
+        val iterations = 20
+        val baselineStart = kotlin.time.TimeSource.Monotonic.markNow()
+        var baselineChecksum = 0
+        repeat(iterations) {
+            for (q in queries) {
+                baselineChecksum += CollectionFilterEngine.query(syntheticItems, q).size
+            }
+        }
+        val baselineElapsed = baselineStart.elapsedNow()
+
+        val indexedStart = kotlin.time.TimeSource.Monotonic.markNow()
+        val index = CollectionFilterEngine.buildIndex(syntheticItems)
+        var indexedChecksum = 0
+        repeat(iterations) {
+            for (q in queries) {
+                indexedChecksum += CollectionFilterEngine.query(index, q).size
+            }
+        }
+        val indexedElapsed = indexedStart.elapsedNow()
+
+        assertEquals(baselineChecksum, indexedChecksum)
+        println(
+            "CollectionFilterEngine 1000-item benchmark (${iterations * queries.size} queries): " +
+                "unindexed=$baselineElapsed, indexed=$indexedElapsed"
+        )
+        assertTrue(
+            indexedElapsed < baselineElapsed,
+            "Expected prebuilt index ($indexedElapsed) to be faster than repeated unindexed queries ($baselineElapsed)",
+        )
+    }
 }

@@ -107,6 +107,13 @@ class SubjectRepositoryImpl(
         syncedAtMs: Long,
         serverTotal: Int?,
     ) -> ComposeCollectionSnapshot = CollectionFilterEngine::mergeSnapshot,
+    private val collectionSorter: (
+        items: List<ComposeSubject>,
+        query: ComposeCollectionQuery,
+    ) -> List<ComposeSubject> = CollectionFilterEngine::query,
+    private val subjectRelationMapper: (ComposeSubject) -> ComposeSubjectRelation = {
+        ComposeSubjectRelation(subject = it)
+    },
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
@@ -115,6 +122,8 @@ class SubjectRepositoryImpl(
     private val collectionSnapshotMutex = Mutex()
     private val collectionSnapshotCache = mutableMapOf<CollectionSnapshotCacheKey, ComposeCollectionSnapshot>()
     private val collectionSnapshotFreshness = mutableMapOf<CollectionSnapshotCacheKey, SnapshotFreshness>()
+    private val sortedCollectionCache = LinkedHashMap<SortedCollectionCacheKey, List<ComposeSubject>>()
+    private var sortedCollectionCacheEpoch: Long = 0L
     private var myCollectionFreshnessEpoch: Long = 0L
 
     private fun createMyCollectionCacheAdapter(
@@ -681,6 +690,7 @@ class SubjectRepositoryImpl(
             collectionSnapshotMutex.withLock {
                 collectionSnapshotCache.keys.removeAll { it.username == username }
                 collectionSnapshotFreshness.keys.removeAll { it.username == username }
+                invalidateSortedCollectionCacheLocked { it.snapshotKey.username == username }
             }
             multiLevelCache.invalidateTag(collectionSnapshotTag(username))
             return
@@ -695,12 +705,18 @@ class SubjectRepositoryImpl(
                     collectionSnapshotCache.remove(it)
                     collectionSnapshotFreshness.remove(it)
                 }
+                invalidateSortedCollectionCacheLocked { sortedKey ->
+                    sortedKey.snapshotKey.username == username &&
+                        (subjectType == SubjectType.UNKNOWN || sortedKey.snapshotKey.subjectType == subjectType) &&
+                        (collectionType == CollectionType.UNKNOWN || sortedKey.snapshotKey.collectionType == collectionType)
+                }
             }
         }
         matchingKeys.forEach { multiLevelCache.remove(collectionSnapshotCacheKey(it)) }
         val exactKey = CollectionSnapshotCacheKey(username, subjectType, collectionType)
         collectionSnapshotMutex.withLock {
             collectionSnapshotFreshness.remove(exactKey)
+            invalidateSortedCollectionCacheLocked { it.snapshotKey == exactKey }
         }
         multiLevelCache.remove(collectionSnapshotCacheKey(exactKey))
     }
@@ -722,6 +738,8 @@ class SubjectRepositoryImpl(
         collectionSnapshotMutex.withLock {
             collectionSnapshotCache.clear()
             collectionSnapshotFreshness.clear()
+            sortedCollectionCache.clear()
+            sortedCollectionCacheEpoch += 1L
             myCollectionFreshnessEpoch += 1L
         }
     }
@@ -738,6 +756,7 @@ class SubjectRepositoryImpl(
                     val updated = CollectionFilterEngine.removeItem(snapshot, subjectId)
                     if (updated !== snapshot) {
                         collectionSnapshotCache[key] = updated
+                        invalidateSortedCollectionCacheLocked { it.snapshotKey == key }
                         key to updated
                     } else {
                         null
@@ -799,15 +818,46 @@ class SubjectRepositoryImpl(
         } else {
             SortDirection.DESC
         }
-        val sorted = CollectionFilterEngine.query(
-            items = snapshot.items,
-            query = ComposeCollectionQuery(
-                sortField = sortField,
-                sortDirection = sortDirection,
-            ),
-        ).map { ComposeSubjectRelation(subject = it) }
+        val snapshotKey = CollectionSnapshotCacheKey(
+            username = param.collection.username,
+            subjectType = param.collection.subjectType,
+            collectionType = param.collection.collectionType,
+        )
+        val sortedCacheKey = SortedCollectionCacheKey(
+            snapshotKey = snapshotKey,
+            lastSyncedAtMs = snapshot.lastSyncedAtMs,
+            sortField = sortField,
+            sortDirection = sortDirection,
+        )
 
-        return Result.success(sorted.slicePage(page, WEB_COLLECTION_PAGE_SIZE))
+        val (cachedSorted, observedEpoch) = collectionSnapshotMutex.withLock {
+            val hit = sortedCollectionCache.remove(sortedCacheKey)
+            if (hit != null) {
+                sortedCollectionCache[sortedCacheKey] = hit
+            }
+            hit to sortedCollectionCacheEpoch
+        }
+
+        val sortedSubjects = cachedSorted ?: run {
+            val computed = withContext(Dispatchers.Default) {
+                collectionSorter(
+                    snapshot.items,
+                    ComposeCollectionQuery(
+                        sortField = sortField,
+                        sortDirection = sortDirection,
+                    ),
+                )
+            }
+            collectionSnapshotMutex.withLock {
+                if (sortedCollectionCacheEpoch == observedEpoch) {
+                    putSortedCollectionCacheLocked(sortedCacheKey, computed)
+                }
+            }
+            computed
+        }
+
+        val pageSlice = sortedSubjects.slicePage(page, WEB_COLLECTION_PAGE_SIZE)
+        return Result.success(pageSlice.map(subjectRelationMapper))
     }
 
     private suspend fun fetchAllCollectionPages(
@@ -944,6 +994,7 @@ class SubjectRepositoryImpl(
             collectionSnapshotMutex.withLock {
                 collectionSnapshotCache.remove(key)
                 collectionSnapshotFreshness.remove(key)
+                invalidateSortedCollectionCacheLocked { it.snapshotKey == key }
             }
             return null
         }
@@ -962,6 +1013,7 @@ class SubjectRepositoryImpl(
     ) {
         collectionSnapshotMutex.withLock {
             collectionSnapshotCache[key] = snapshot
+            invalidateSortedCollectionCacheLocked { it.snapshotKey == key }
             if (isMyCollection && !snapshot.isPartial) {
                 collectionSnapshotFreshness[key] = SnapshotFreshness(
                     verifiedAtMs = verifiedAtMs,
@@ -974,6 +1026,36 @@ class SubjectRepositoryImpl(
             value = snapshot,
             options = collectionSnapshotCacheOptions(key.username, isMyCollection),
         )
+    }
+
+    /**
+     * 写入有界 LRU 排序结果缓存（调用方需持有 [collectionSnapshotMutex]）。
+     *
+     * @param key 排序缓存键（包含快照维度、同步时间戳与排序规则）。
+     * @param sorted 已排序的条目列表。
+     */
+    private fun putSortedCollectionCacheLocked(
+        key: SortedCollectionCacheKey,
+        sorted: List<ComposeSubject>,
+    ) {
+        sortedCollectionCache.remove(key)
+        while (sortedCollectionCache.size >= MAX_SORTED_COLLECTION_CACHE_ENTRIES) {
+            val oldestKey = sortedCollectionCache.keys.firstOrNull() ?: break
+            sortedCollectionCache.remove(oldestKey)
+        }
+        sortedCollectionCache[key] = sorted
+    }
+
+    /**
+     * 按条件清理排序结果缓存并递增版本号，防止并发排序回写陈旧结果（调用方需持有 [collectionSnapshotMutex]）。
+     *
+     * @param predicate 匹配待失效缓存键的谓词。
+     */
+    private fun invalidateSortedCollectionCacheLocked(
+        predicate: (SortedCollectionCacheKey) -> Boolean,
+    ) {
+        sortedCollectionCache.keys.removeAll(predicate)
+        sortedCollectionCacheEpoch += 1L
     }
 
     private suspend fun captureMyCollectionFreshnessEpoch(): Long =
@@ -1071,6 +1153,13 @@ class SubjectRepositoryImpl(
         val storageKey: String get() = "$username:$subjectType:$collectionType"
     }
 
+    private data class SortedCollectionCacheKey(
+        val snapshotKey: CollectionSnapshotCacheKey,
+        val lastSyncedAtMs: Long,
+        @field:CollectionSortField val sortField: String,
+        @field:SortDirection val sortDirection: Int,
+    )
+
     private data class SnapshotFreshness(
         val verifiedAtMs: Long,
         val epoch: Long,
@@ -1086,6 +1175,7 @@ class SubjectRepositoryImpl(
         const val WEB_COLLECTION_PAGE_SIZE = 24
         const val NEXT_MAX_PAGE_SIZE = 100
         const val MAX_LOCAL_SORT_COUNT = 1000
+        const val MAX_SORTED_COLLECTION_CACHE_ENTRIES = 16
         const val MAX_CONCURRENT_COLLECTION_PAGE_PREFETCH = 3
         const val COLLECTION_SNAPSHOT_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         const val COLLECTION_SNAPSHOT_STALE_TTL_MS = 5L * 60 * 1000
