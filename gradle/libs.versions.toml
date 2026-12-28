@@ -35,7 +35,6 @@ dataStore = "1.3.0"
 sqldelight = "2.4.1"
 vico = "2.5.2"
 file-kit = "0.17.1"
-krop = "0.2.0"
 junit = "4.13.2"
 junit-android = "1.3.0"
 espressoCore = "3.7.0"
@@ -168,9 +167,6 @@ filekit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "file
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "file-kit" }
 filekit-coil = { module = "io.github.vinceglb:filekit-coil", version.ref = "file-kit" }
 
-krop = { module = "com.attafitamim.krop:core", version.ref = "krop" }
-krop-file = { module = "com.attafitamim.krop:extensions-filekit", version.ref = "krop" }
-
 
 
 [bundles]
@@ -245,10 +241,6 @@ file-kit = [
     "filekit-coil",
     "filekit-core",
     "filekit-dialogs-compose",
-]
-krop = [
-    "krop",
-    "krop-file",
 ]
 markdown = [
     "compose-markdown-core",

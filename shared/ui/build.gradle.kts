@@ -20,7 +20,6 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.bundles.markdown)
             implementation(libs.bundles.file.kit)
-            implementation(libs.bundles.krop)
         }
 
         commonTest.dependencies {
