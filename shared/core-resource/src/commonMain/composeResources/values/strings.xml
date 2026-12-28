@@ -743,6 +743,15 @@
     <string name="tracking_airing_today">今日放送</string>
     <string name="tracking_pinned_cd">已置顶</string>
     <string name="tracking_aired_ep_count">已播 %1$d 话</string>
+    <string name="tracking_empty_anime_title">暂无在看动画</string>
+    <string name="tracking_empty_anime_subtitle">去每日放送挑几部新番加入在看，就能在这里追踪进度。</string>
+    <string name="tracking_empty_anime_action">浏览每日放送</string>
+    <string name="tracking_empty_book_title">暂无在读书籍</string>
+    <string name="tracking_empty_book_subtitle">去条目浏览发现漫画或轻小说，加入在读即可记录章节进度。</string>
+    <string name="tracking_empty_book_action">浏览书籍</string>
+    <string name="tracking_empty_real_title">暂无在看三次元</string>
+    <string name="tracking_empty_real_subtitle">去条目浏览发现剧集或电影，加入在看即可追踪观看进度。</string>
+    <string name="tracking_empty_real_action">浏览三次元</string>
 
     <!-- 人物 / 角色 / 浏览与详情 -->
     <string name="mono_sort">排序</string>

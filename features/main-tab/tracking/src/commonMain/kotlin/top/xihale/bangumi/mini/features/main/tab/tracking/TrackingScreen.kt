@@ -93,6 +93,7 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
@@ -177,26 +178,33 @@ private fun TrackingScreen(
                     }
                 }
             ) { innerPadding ->
-                StateLayout(
+                BgmRequireLogin(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    enablePullRefresh = true,
-                    pullRefreshIndicatorPaddingTop = 48.dp,
-                    onRefresh = { loading -> onActionEvent(TrackingEvent.Action.OnRefresh(loading)) },
-                    uiState = uiState,
-                    loadingContent = {
-                        TrackingScreenSkeleton(tabCount = uiState.data.tabs.size.coerceAtLeast(3))
-                    },
-                ) { state ->
-                    TrackingScreenContent(
-                        state = state,
-                        onUiEvent = onUiEvent,
-                        onActionEvent = onActionEvent,
-                        onLongClickSubject = { subject ->
-                            quickCollect(subject)
+                        .padding(innerPadding)
+                        .padding(bottom = zenContentBottomPadding()),
+                ) {
+                    StateLayout(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        enablePullRefresh = true,
+                        pullRefreshIndicatorPaddingTop = 48.dp,
+                        onRefresh = { loading -> onActionEvent(TrackingEvent.Action.OnRefresh(loading)) },
+                        uiState = uiState,
+                        loadingContent = {
+                            TrackingScreenSkeleton(tabCount = uiState.data.tabs.size.coerceAtLeast(3))
                         },
-                    )
+                    ) { state ->
+                        TrackingScreenContent(
+                            state = state,
+                            onUiEvent = onUiEvent,
+                            onActionEvent = onActionEvent,
+                            onLongClickSubject = { subject ->
+                                quickCollect(subject)
+                            },
+                        )
+                    }
                 }
             }
 
