@@ -136,7 +136,6 @@ actual fun BlurImage(
                     .scale(Scale.FIT)
                     .transformations(
                         BlurTransformation(
-                            context,
                             radius = androidRadius.toFloat(),
                             sampling = androidSampling
                         )
