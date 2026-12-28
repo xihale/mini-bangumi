@@ -220,7 +220,7 @@ class SubjectQuickCollectController(
                                 tipState.showToast(getString(Res.string.collect_success))
                             }
                             .onFailure { progressError ->
-                                tipState.showToast(progressError.errMsg)
+                                tipState.showToast(progressError.toUiError().resolve())
                             }
                     } else {
                         tipState.showToast(getString(Res.string.collect_success))

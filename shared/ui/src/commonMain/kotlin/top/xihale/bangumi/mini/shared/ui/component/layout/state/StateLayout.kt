@@ -507,6 +507,7 @@ fun PagingRefreshErrorBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val uiError = remember(throwable) { throwable.toUiError() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -529,7 +530,7 @@ fun PagingRefreshErrorBanner(
         ) {
             Text(
                 modifier = Modifier.weight(1f),
-                text = throwable.errMsg,
+                text = uiError.asString(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 maxLines = 2,

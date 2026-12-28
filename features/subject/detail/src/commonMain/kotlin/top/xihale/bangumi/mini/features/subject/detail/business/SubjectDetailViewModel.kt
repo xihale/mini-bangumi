@@ -376,7 +376,7 @@ class SubjectDetailViewModel(
                         }
                         postToast { getString(Res.string.collect_success) }
                     }.onFailure { progressError ->
-                        postToast { progressError.errMsg }
+                        postToast { progressError.toUiError().resolve() }
                         reduceData { state.copy(loading = LoadingState.NotLoading) }
                     }
                 } else {
