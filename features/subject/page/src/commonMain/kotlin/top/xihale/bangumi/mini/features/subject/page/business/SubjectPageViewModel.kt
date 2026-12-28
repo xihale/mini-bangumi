@@ -11,7 +11,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
@@ -130,7 +130,7 @@ class SubjectPageViewModel(
                     detailDeferred.await().map { it to tagsDeferred.await().getOrDefault(emptyList()) }
                 }
             }.onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
             }.onSuccess { (detail, tags) ->
                 reduceData {
                     state.copy(
@@ -152,7 +152,7 @@ class SubjectPageViewModel(
 
         collectionRepository.submitUpdateSubjectCollection(subject.id, update)
             .onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
                 reduceData { state.copy(collectionLoading = LoadingState.Error(it)) }
             }
             .onSuccess {

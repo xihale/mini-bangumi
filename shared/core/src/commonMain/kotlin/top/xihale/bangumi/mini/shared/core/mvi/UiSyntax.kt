@@ -7,7 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Loading
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Toast
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Wrapped
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import org.orbitmvi.orbit.syntax.IntentContext
 import org.orbitmvi.orbit.syntax.Syntax
 
@@ -35,7 +35,12 @@ suspend inline fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<
     crossinline reducer: IntentContext<UiState<T>>.() -> Throwable,
 ) = reduce {
     val throwable = IntentContext(state).reducer()
-    state.copy(status = PageStatus.Error(throwable.errMsg, throwable))
+    state.copy(
+        status = PageStatus.Error(
+            uiError = throwable.toUiError(),
+            throwable = throwable,
+        )
+    )
 }
 
 suspend inline fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<SIDE_EFFECT>>.postToast(
@@ -65,7 +70,7 @@ suspend inline fun <T : Any, SIDE_EFFECT : Any, R> Syntax<UiState<T>, UiSideEffe
     return block(IntentContext(state.data))
         .onFailure {
             if (enable) postLoading { false }
-            if (showError) postToast { it.errMsg }
+            if (showError) postToast { it.toUiError().resolve() }
         }
         .onSuccess {
             if (enable && autoDismiss) postLoading { false }

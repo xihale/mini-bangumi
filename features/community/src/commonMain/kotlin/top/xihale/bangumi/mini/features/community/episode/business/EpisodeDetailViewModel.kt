@@ -13,7 +13,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
@@ -69,7 +69,7 @@ class EpisodeDetailViewModel(
             .onFailure { error -> reduceError { error } }
             .onSuccess { episode ->
                 val comments = commentsResult
-                    .onFailure { error -> postToast { error.errMsg } }
+                    .onFailure { error -> postToast { error.toUiError().resolve() } }
                     .getOrNull()
                 reduceData {
                     state.copy(
@@ -83,7 +83,7 @@ class EpisodeDetailViewModel(
 
     private fun reloadComments() = intent {
         subjectRepository.fetchSubjectEpisodeComments(args.episodeId)
-            .onFailure { error -> postToast { error.errMsg } }
+            .onFailure { error -> postToast { error.toUiError().resolve() } }
             .onSuccess { comments ->
                 reduceData {
                     state.copy(
@@ -108,7 +108,7 @@ class EpisodeDetailViewModel(
         subjectRepository.submitEpisodeCommentReaction(commentId, apiValue)
             .onFailure { error ->
                 reduceData { state.copy(comments = previousComments) }
-                postToast { error.errMsg }
+                postToast { error.toUiError().resolve() }
             }
     }
 
@@ -116,7 +116,7 @@ class EpisodeDetailViewModel(
         withActionLoading {
             topicRepository.deleteComment(TopicType.TYPE_EP, commentId)
         }.onFailure { error ->
-            postToast { error.errMsg }
+            postToast { error.toUiError().resolve() }
         }.onSuccess {
             reloadComments()
         }

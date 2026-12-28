@@ -6,6 +6,7 @@ kotlin {
 
     android {
         namespace = "top.xihale.bangumi.mini.shared.core"
+        withHostTest {}
     }
     sourceSets {
         commonMain.dependencies {
@@ -13,6 +14,11 @@ kotlin {
             api(projects.shared.coreResource)
             implementation(libs.ksoup)
             implementation(libs.ktor.client.core)
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.ktor.client.mock)
         }
     }
 }

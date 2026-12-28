@@ -13,7 +13,7 @@ import top.xihale.bangumi.mini.core_resource.resources.collect_success
 import top.xihale.bangumi.mini.core_resource.resources.login_first
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
@@ -140,7 +140,7 @@ class SubjectQuickCollectController(
                         }
                     }
                     .onFailure {
-                        tipState.showToast(it.errMsg)
+                        tipState.showToast(it.toUiError().resolve())
                     }
             } finally {
                 if (editingSubject.id == subject.id) {
@@ -168,7 +168,7 @@ class SubjectQuickCollectController(
                         }
                     }
                     .onFailure {
-                        tipState.showToast(it.errMsg)
+                        tipState.showToast(it.toUiError().resolve())
                     }
             } finally {
                 if (editingSubject.id == subject.id) {
@@ -191,7 +191,7 @@ class SubjectQuickCollectController(
         scope.launch {
             collectionRepository.submitUpdateSubjectCollection(subject.id, param)
                 .onFailure {
-                    tipState.showToast(it.errMsg)
+                    tipState.showToast(it.toUiError().resolve())
                     collectionLoading = LoadingState.Error(it)
                 }
                 .onSuccess {

@@ -12,7 +12,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
@@ -130,7 +130,7 @@ class NotificationViewModel(
             userRepository.submitMarkNotificationRead(item.id)
                 .mapCatching { userRepository.fetchUserNotify(null).getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             reduceData { state.copy(notifications = it.toPersistentList()) }
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }
@@ -142,7 +142,7 @@ class NotificationViewModel(
             userRepository.submitMarkNotificationRead(item.id)
                 .mapCatching { userRepository.fetchUserNotify(null).getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             reduceData { state.copy(notifications = it.toPersistentList()) }
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }

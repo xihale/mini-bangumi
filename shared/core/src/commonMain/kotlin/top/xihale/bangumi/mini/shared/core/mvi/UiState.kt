@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.core.mvi
 
 import androidx.compose.runtime.Immutable
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 
 /**
  * Page-level loading and error status.
@@ -11,9 +12,11 @@ sealed interface PageStatus {
 
     data object Loading : PageStatus
 
+    @Immutable
     data class Error(
-        val message: String,
+        val uiError: UiError,
         val throwable: Throwable? = null,
+        val message: String = "",
     ) : PageStatus
 }
 
@@ -38,6 +41,9 @@ data class UiState<T>(
     val isIdle: Boolean
         get() = status is PageStatus.Idle
 
+    val uiError: UiError?
+        get() = (status as? PageStatus.Error)?.uiError
+
     val errorMessage: String?
-        get() = (status as? PageStatus.Error)?.message
+        get() = (status as? PageStatus.Error)?.message?.ifBlank { null }
 }

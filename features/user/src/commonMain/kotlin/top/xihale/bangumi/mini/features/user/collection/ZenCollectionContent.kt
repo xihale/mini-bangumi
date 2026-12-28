@@ -425,9 +425,9 @@ private fun ZenCollectionBody(
             ZenCollectionSkeleton(viewMode = state.viewMode)
         }
 
-        state.errorMessage != null && state.rawSnapshotItems.isEmpty() -> {
+        state.uiError != null && state.rawSnapshotItems.isEmpty() -> {
             ZenCollectionErrorState(
-                message = state.errorMessage,
+                message = state.uiError.asString(),
                 onRetry = onRetry,
             )
         }

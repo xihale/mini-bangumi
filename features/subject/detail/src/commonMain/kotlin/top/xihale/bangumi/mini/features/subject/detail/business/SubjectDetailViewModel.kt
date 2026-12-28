@@ -21,7 +21,7 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
 import top.xihale.bangumi.mini.shared.core.utils.awaitAll
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
@@ -192,7 +192,7 @@ class SubjectDetailViewModel(
                 if (state.data.subject == ComposeSubject.Empty) {
                     reduceError { error }
                 } else {
-                    postToast { error.errMsg }
+                    postToast { error.toUiError().resolve() }
                 }
             }
             .onSuccess { detail ->
@@ -339,7 +339,7 @@ class SubjectDetailViewModel(
 
         withActionLoading(enable = showLoadingDialog) { collectionRepository.submitUpdateSubjectCollection(args.subjectId, update) }
             .onFailure {
-                postToast { it.errMsg }
+                postToast { it.toUiError().resolve() }
 
                 reduceData { state.copy(loading = LoadingState.Error(it)) }
             }
@@ -364,7 +364,7 @@ class SubjectDetailViewModel(
             collectionRepository.submitUpdateSubjectProgress(args.subjectId, update)
                 .mapCatching { onRefreshTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val updatedSubject = state.data.subject.copy(
                 episodes = it.data2.toPersistentList(),
@@ -400,7 +400,7 @@ class SubjectDetailViewModel(
             collectionRepository.submitUpdateUserEpisode(args.subjectId, episodes, type)
                 .mapCatching { onRefreshTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val updatedSubject = state.data.subject.copy(
                 episodes = it.data2.toPersistentList(),
@@ -428,7 +428,7 @@ class SubjectDetailViewModel(
      */
     private fun onDeleteCollection() = intent {
         withActionLoading { collectionRepository.submitRemoveSubjectCollection(args.subjectId) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 personalStateStore.emitSubjectUpdated(
                     id = args.subjectId,

@@ -9,7 +9,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexRelatedParam
 import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import org.jetbrains.compose.resources.getString
@@ -54,7 +54,7 @@ class IndexDetailPageViewModel(
         withActionLoading {
             indexRepository.submitDeleteIndexRelated(indexId = param.indexId, relatedId = relatedId)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             indexRelatedPager.removeById(relatedId)
             postToast { getString(Res.string.index_detail_remove_related_success) }

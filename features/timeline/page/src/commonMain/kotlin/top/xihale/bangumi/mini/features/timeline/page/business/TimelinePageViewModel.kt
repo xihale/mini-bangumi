@@ -6,7 +6,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.list.timeline.ListTimelineParam
@@ -75,7 +75,7 @@ class TimelinePageViewModel(
         withActionLoading {
             timelineRepository.submitTimelineReaction(timeline.id, if (isLiked) null else reaction.value)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineUpdated(timeline.id, timeline.refreshReaction(userManager, reaction))
         }
@@ -85,7 +85,7 @@ class TimelinePageViewModel(
         withActionLoading {
             timelineRepository.submitDeleteTimeline(timeline.id)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineDeleted(timeline.id)
         }

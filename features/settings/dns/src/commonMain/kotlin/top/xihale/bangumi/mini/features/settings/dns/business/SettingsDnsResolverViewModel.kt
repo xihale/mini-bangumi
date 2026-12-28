@@ -10,16 +10,23 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.error_cloudflare_optimize_failed
+import top.xihale.bangumi.mini.core_resource.resources.error_network_timeout
+import top.xihale.bangumi.mini.core_resource.resources.error_request_cancelled
+import top.xihale.bangumi.mini.core_resource.resources.error_server
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_failed
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_success
 import top.xihale.bangumi.mini.core_resource.resources.splash_resolve_empty_ip_tip
 import top.xihale.bangumi.mini.core_resource.resources.splash_resolve_finish_empty_ip_tip
+import top.xihale.bangumi.mini.shared.core.exception.DnsTimeoutException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
+import top.xihale.bangumi.mini.shared.core.utils.UiError
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
@@ -164,8 +171,9 @@ class SettingsDnsResolverViewModel(
                     onFailure = { error ->
                         failedCount++
                         restoreCloudflareNodes(hasCache = hasCache, fallbackHosts = fallbackHosts)
+                        val uiError = mapCloudflareOptimizeError(error)
                         postToast {
-                            getString(Res.string.splash_cf_optimize_failed, error.message.orEmpty())
+                            getString(Res.string.splash_cf_optimize_failed, uiError.resolve())
                         }
                     }
                 )
@@ -180,7 +188,7 @@ class SettingsDnsResolverViewModel(
                             withTimeoutOrNull(DNS_QUERY_TIMEOUT_MILLIS.milliseconds) {
                                 choreRepository.fetchDns(hostname)
                             } ?: Result.failure(
-                                IllegalStateException("DNS query timed out for $hostname")
+                                DnsTimeoutException(hostname)
                             )
                         }
                         resultChannel.send(DnsResolveResult(hostname, result))
@@ -197,7 +205,8 @@ class SettingsDnsResolverViewModel(
                                 copy(addresses = addresses, status = DnsNodeStatus.Resolved)
                             }
                         },
-                        onFailure = {
+                        onFailure = { error ->
+                            error.toUiError()
                             failedCount++
                             updateNode(hostname) {
                                 copy(
@@ -290,7 +299,7 @@ class SettingsDnsResolverViewModel(
                         withTimeoutOrNull(DNS_QUERY_TIMEOUT_MILLIS.milliseconds) {
                             choreRepository.fetchDns(hostname)
                         } ?: Result.failure(
-                            IllegalStateException("DNS query timed out for $hostname")
+                            DnsTimeoutException(hostname)
                         )
                     }
                     resultChannel.send(DnsResolveResult(hostname, result))
@@ -310,7 +319,8 @@ class SettingsDnsResolverViewModel(
                             copy(addresses = addresses, status = DnsNodeStatus.Resolved)
                         }
                     },
-                    onFailure = {
+                    onFailure = { error ->
+                        error.toUiError()
                         failedCount++
                         updateNode(hostname) {
                             copy(
@@ -407,6 +417,15 @@ class SettingsDnsResolverViewModel(
         hasCache && addresses.isNotEmpty() -> DnsNodeStatus.Resolved
         addresses.isNotEmpty() -> DnsNodeStatus.Fallback
         else -> DnsNodeStatus.Queued
+    }
+
+    private fun mapCloudflareOptimizeError(error: Throwable): UiError = when (val mapped = error.toUiError()) {
+        UiError.Resource(Res.string.error_network_timeout),
+        UiError.Resource(Res.string.error_request_cancelled),
+        UiError.Resource(Res.string.error_server),
+        -> mapped
+
+        else -> UiError.Resource(Res.string.error_cloudflare_optimize_failed)
     }
 
     private companion object {

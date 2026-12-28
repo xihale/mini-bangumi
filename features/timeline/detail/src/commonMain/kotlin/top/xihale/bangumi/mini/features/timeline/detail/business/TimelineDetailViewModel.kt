@@ -10,7 +10,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
@@ -68,7 +68,7 @@ class TimelineDetailViewModel(
         withActionLoading {
             timelineRepository.submitTimelineReaction(timeline.id, if (isLiked) null else reaction.value)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineUpdated(timeline.id, timeline.refreshReaction(userManager, reaction))
         }
@@ -78,7 +78,7 @@ class TimelineDetailViewModel(
         withActionLoading {
             timelineRepository.submitDeleteTimeline(timeline.id)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineDeleted(timeline.id)
             postEffect { TimelineDetailSideEffect.OnNavUp }
@@ -87,7 +87,7 @@ class TimelineDetailViewModel(
 
     private fun onAppendComment() = intent {
         timelineRepository.fetchTimelineReplies(args.timeline.id)
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { replies ->
                 val updatedTimeline = state.data.timeline.copy(replies = state.data.timeline.replies + 1)
                 personalStateStore.emitTimelineUpdated(updatedTimeline.id, updatedTimeline)

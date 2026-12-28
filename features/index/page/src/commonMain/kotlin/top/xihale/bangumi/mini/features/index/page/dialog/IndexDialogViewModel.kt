@@ -13,7 +13,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateIndexParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
@@ -89,7 +89,7 @@ class IndexDialogViewModel(
     private fun onSaveToCollection(indexId: Long, comment: String) = intent {
         val requestParam = param.copy(comment = comment.trim().ifBlank { null })
         withActionLoading { indexRepository.submitIndexAddRelated(indexId, requestParam) }
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 postToast { getString(Res.string.index_add_related_success) }
 
@@ -111,7 +111,7 @@ class IndexDialogViewModel(
                 )
             )
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             postToast { getString(Res.string.index_create_success) }
             onRefreshCollection()

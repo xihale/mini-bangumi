@@ -13,7 +13,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.errMsg
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.repository.BlogRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
@@ -56,7 +56,7 @@ class BlogDetailViewModel(
      */
     private fun onAppendComment() = intent {
         blogRepository.fetchBlogComments(args.blogId)
-            .onFailure { postToast { it.errMsg } }
+            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { replies ->
                 val updatedBlog = state.data.blog.copy(replies = state.data.blog.replies + 1)
                 reduceData {
@@ -78,10 +78,10 @@ class BlogDetailViewModel(
         withActionLoading {
             topicRepository.deleteComment(TopicType.TYPE_BLOG, commentId)
         }.onFailure {
-            postToast { it.errMsg }
+            postToast { it.toUiError().resolve() }
         }.onSuccess {
             blogRepository.fetchBlogComments(args.blogId)
-                .onFailure { postToast { it.errMsg } }
+                .onFailure { postToast { it.toUiError().resolve() } }
                 .onSuccess { replies ->
                     val updatedBlog = state.data.blog.copy(
                         replies = (state.data.blog.replies - 1).coerceAtLeast(0),
@@ -113,7 +113,7 @@ class BlogDetailViewModel(
                 reduceError { it }
             }
             .onSuccess { detail ->
-                commentsResult.onFailure { postToast { it.errMsg } }
+                commentsResult.onFailure { postToast { it.toUiError().resolve() } }
                 val replies = commentsResult.getOrNull()?.toImmutableList() ?: state.data.replies
                 val relatedSubjects = subjectsResult.getOrNull()?.toImmutableList() ?: state.data.relatedSubjects
                 reduceData {
