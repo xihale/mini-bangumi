@@ -18,6 +18,7 @@ import top.xihale.bangumi.mini.shared.core.types.ReportType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
@@ -291,6 +292,77 @@ class UserManagerTest {
             val after = harness.userManager.settings.homeTab
             assertEquals(FeatureType.TYPE_UNSET, after.tab4)
             assertTrue(after.trackingTabDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
+    @Test
+    fun betaInstallWithPersistedReleaseChannelMigratesOnceToPreview() = runBlocking {
+        val legacyBetaSettings = ComposeSetting(
+            network = ComposeSetting.NetworkConfig(
+                updateChannel = SettingUpdateChannel.RELEASE,
+                updateChannelDefaultMigratedV1 = false,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = legacyBetaSettings,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded(appVersionName = "0.0.1-beta.1")
+            val migrated = harness.userManager.settings.network
+            assertEquals(SettingUpdateChannel.PREVIEW, migrated.updateChannel)
+            assertTrue(migrated.updateChannelDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
+    @Test
+    fun manualSwitchBackToReleaseAfterBetaMigrationIsPreservedAcrossRestarts() = runBlocking {
+        val userChoseReleaseAfterMigration = ComposeSetting(
+            network = ComposeSetting.NetworkConfig(
+                updateChannel = SettingUpdateChannel.RELEASE,
+                updateChannelDefaultMigratedV1 = true,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = userChoseReleaseAfterMigration,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded(appVersionName = "0.0.1-beta.1")
+            val after = harness.userManager.settings.network
+            assertEquals(SettingUpdateChannel.RELEASE, after.updateChannel)
+            assertTrue(after.updateChannelDefaultMigratedV1)
+        } finally {
+            harness.userManager.cancel()
+        }
+    }
+
+    @Test
+    fun stableBuildDoesNotMigrateReleaseChannelToPreview() = runBlocking {
+        val stableSettings = ComposeSetting(
+            network = ComposeSetting.NetworkConfig(
+                updateChannel = SettingUpdateChannel.RELEASE,
+                updateChannelDefaultMigratedV1 = false,
+            ),
+        )
+        val harness = createHarness(
+            unreadResult = Result.success(ComposeUnRead()),
+            initialUser = ComposeUser.Empty,
+            initialToken = ComposeAuthToken.Empty,
+            initialSettings = stableSettings,
+        )
+        try {
+            harness.userManager.awaitSettingsPreloaded(appVersionName = "1.0.0")
+            val after = harness.userManager.settings.network
+            assertEquals(SettingUpdateChannel.RELEASE, after.updateChannel)
         } finally {
             harness.userManager.cancel()
         }

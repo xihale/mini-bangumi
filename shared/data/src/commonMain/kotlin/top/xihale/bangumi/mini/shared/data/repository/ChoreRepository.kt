@@ -49,8 +49,12 @@ interface ChoreRepository {
      * 根据更新渠道获取应用发布信息。
      *
      * @param channel 更新渠道
+     * @param forceRefresh 是否强制刷新并绕过/清除 404 冷却期
      */
-    suspend fun fetchAppRelease(@SettingUpdateChannel channel: Int): Result<ComposeAppRelease>
+    suspend fun fetchAppRelease(
+        @SettingUpdateChannel channel: Int,
+        forceRefresh: Boolean = false,
+    ): Result<ComposeAppRelease>
 
     companion object {
         const val DEFAULT_HOST_PROBE_TIMEOUT_MILLIS = 4_000L
