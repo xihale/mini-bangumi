@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import top.xihale.bangumi.mini.shared.libnative.component.applyStatusBarPolicy
 import top.xihale.bangumi.mini.shared.libnative.component.isStatusBarHidden
+import top.xihale.bangumi.mini.shared.libnative.component.loadCachedHideStatusBar
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        loadCachedHideStatusBar(this)
         applyStatusBarPolicy(window, isStatusBarHidden)
         requestHighestRefreshRate()
         setContent {
