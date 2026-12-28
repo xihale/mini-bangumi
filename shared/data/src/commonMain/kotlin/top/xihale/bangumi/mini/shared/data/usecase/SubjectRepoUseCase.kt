@@ -1,13 +1,11 @@
 package top.xihale.bangumi.mini.shared.data.usecase
 
-import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
-
 /**
  * [SubjectRepoUseCase]
  *
  * @since 2025/5/18
  */
-class SubjectRepoUseCase(private val subjectRepository: SubjectRepository) {
+class SubjectRepoUseCase {
 
     private val sortRelation = arrayOf(
         "前传",

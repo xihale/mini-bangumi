@@ -32,7 +32,6 @@ import top.xihale.bangumi.mini.shared.data.cache.readMultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.writeMultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
-import top.xihale.bangumi.mini.shared.data.repository.AniListRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 
@@ -42,7 +41,6 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
  * @param args 页面路由参数。
  * @param multiLevelCache 全局放送表多级缓存。
  * @param subjectRepository 条目与个人收藏快照仓库。
- * @param aniListRepository AniList 数据仓库。
  * @param userManager 用户会话管理器。
  * @param personalStateStore 全局个人状态存储。
  */
@@ -50,7 +48,6 @@ class CalendarViewModel(
     private val args: Screen.Calendar,
     private val multiLevelCache: MultiLevelCache,
     private val subjectRepository: SubjectRepository,
-    private val aniListRepository: AniListRepository,
     private val userManager: UserManager,
     private val personalStateStore: PersonalStateStore,
 ) : BaseViewModel<CalendarState, CalendarSideEffect, CalendarEvent.Action>() {

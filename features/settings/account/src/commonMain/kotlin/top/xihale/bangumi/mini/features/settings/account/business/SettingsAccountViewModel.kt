@@ -11,7 +11,6 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.types.EditInfoType
 import top.xihale.bangumi.mini.shared.core.utils.errMsg
-import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.readBytes
@@ -31,7 +30,6 @@ import org.orbitmvi.orbit.syntax.Syntax
  */
 class SettingsAccountViewModel(
     private val userRepository: UserRepository,
-    private val userManager: UserManager,
 ) : BaseViewModel<SettingsAccountState, SettingsAccountSideEffect, SettingsAccountEvent.Action>() {
     override fun initBaseState(): UiState<SettingsAccountState> = initBaseLoadingState()
 
