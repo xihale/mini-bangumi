@@ -538,6 +538,110 @@ class SubjectRepositoryCollectionSnapshotTest {
         }
     }
 
+    @Test
+    fun sortedUserCollectionsSortsOncePerSnapshotMapsOnly24ItemsPerPageAndInvalidatesOnMutation() = runBlocking {
+        var currentItems = (1..120).map { index ->
+            subject(
+                id = index.toLong(),
+                rate = (index % 10) + 1,
+                score = 5.0 + (index % 50) / 10.0,
+            )
+        }
+        var deltaItems: List<ComposeSubject> = emptyList()
+        val harness = createHarness(
+            initialItemsProvider = { currentItems },
+            deltaItemsProvider = { deltaItems },
+        )
+        val rateParam = ListSubjectParam(
+            type = ListSubjectType.USER_COLLECTION,
+            collection = SubjectCollectionBody(
+                username = SIGNED_IN_USER.username,
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+                collectionSort = CollectionWebSortType.RATE,
+            ),
+        )
+        val titleParam = rateParam.copy(
+            collection = rateParam.collection.copy(collectionSort = CollectionWebSortType.TITLE),
+        )
+        try {
+            // 连续读取 5 页（每页 24 条共 120 条）：整份快照仅排序 1 次，且每页仅映射 24 条
+            val pageIds = mutableListOf<Long>()
+            for (pageIndex in 0 until 5) {
+                val beforeMapCount = harness.mapCount
+                val pageItems = harness.repository.fetchSubjectList(
+                    param = rateParam,
+                    offset = pageIndex * 24,
+                    pageSize = 24,
+                ).getOrThrow()
+                assertEquals(24, pageItems.size)
+                assertEquals(24, harness.mapCount - beforeMapCount)
+                pageIds += pageItems.map { it.subject.id }
+            }
+            assertEquals(120, pageIds.distinct().size)
+            assertEquals(1, harness.sortCount)
+            assertEquals(120, harness.mapCount)
+
+            // 切换排序字段触发新排序并缓存，切回原排序命中缓存不重复排序
+            val titlePage1 = harness.repository.fetchSubjectList(
+                param = titleParam,
+                offset = 0,
+                pageSize = 24,
+            ).getOrThrow()
+            assertEquals(24, titlePage1.size)
+            assertEquals(2, harness.sortCount)
+            assertEquals(144, harness.mapCount)
+
+            val cachedRatePage2 = harness.repository.fetchSubjectList(
+                param = rateParam,
+                offset = 24,
+                pageSize = 24,
+            ).getOrThrow()
+            assertEquals(24, cachedRatePage2.size)
+            assertEquals(2, harness.sortCount)
+            assertEquals(168, harness.mapCount)
+
+            // 移除单条快照条目后，对应排序缓存应立即失效并重新排序
+            val removedId = pageIds.first()
+            harness.repository.removeItemFromCollectionSnapshots(SIGNED_IN_USER.username, removedId)
+            val afterRemovalPage1 = harness.repository.fetchSubjectList(
+                param = rateParam,
+                offset = 0,
+                pageSize = 24,
+            ).getOrThrow()
+            assertEquals(3, harness.sortCount)
+            assertTrue(afterRemovalPage1.none { it.subject.id == removedId })
+
+            // 过期增量合并更新快照后，排序缓存失效并反映新数据
+            deltaItems = listOf(subject(id = 999L, rate = 10, score = 9.9))
+            now += FIVE_MINUTES_MS
+            val afterDeltaPage1 = harness.repository.fetchSubjectList(
+                param = rateParam,
+                offset = 0,
+                pageSize = 24,
+            ).getOrThrow()
+            assertEquals(4, harness.sortCount)
+            assertTrue(afterDeltaPage1.any { it.subject.id == 999L })
+
+            // 显式失效快照后，排序缓存同步清理
+            currentItems = (201..248).map { index -> subject(id = index.toLong(), rate = 9) }
+            harness.repository.invalidateCollectionSnapshot(
+                username = SIGNED_IN_USER.username,
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+            )
+            val afterInvalidatePage1 = harness.repository.fetchSubjectList(
+                param = rateParam,
+                offset = 0,
+                pageSize = 24,
+            ).getOrThrow()
+            assertEquals(5, harness.sortCount)
+            assertTrue(afterInvalidatePage1.all { it.subject.id in 201L..248L })
+        } finally {
+            harness.dispose()
+        }
+    }
+
     private fun createHarness(
         initialItems: List<ComposeSubject> = emptyList(),
         initialItemsProvider: (() -> List<ComposeSubject>)? = null,
@@ -587,6 +691,8 @@ class SubjectRepositoryCollectionSnapshotTest {
         )
         val fetchCalls = mutableListOf<FetchCall>()
         val mergeCountRef = atomic(0)
+        val sortCountRef = atomic(0)
+        val mapCountRef = atomic(0)
 
         fun buildRepo(): SubjectRepositoryImpl = SubjectRepositoryImpl(
             client = apiClient,
@@ -633,6 +739,14 @@ class SubjectRepositoryCollectionSnapshotTest {
                     serverTotal = serverTotal,
                 )
             },
+            collectionSorter = { items, query ->
+                sortCountRef.incrementAndGet()
+                CollectionFilterEngine.query(items, query)
+            },
+            subjectRelationMapper = { subject ->
+                mapCountRef.incrementAndGet()
+                ComposeSubjectRelation(subject = subject)
+            },
         )
 
         val repository = buildRepo()
@@ -658,6 +772,8 @@ class SubjectRepositoryCollectionSnapshotTest {
             userManager = userManager,
             fetchCalls = fetchCalls,
             mergeCountProvider = { mergeCountRef.value },
+            sortCountProvider = { sortCountRef.value },
+            mapCountProvider = { mapCountRef.value },
             createRepositoryInstance = ::buildRepo,
         )
     }
@@ -703,9 +819,13 @@ class SubjectRepositoryCollectionSnapshotTest {
         val userManager: UserManager,
         val fetchCalls: List<FetchCall>,
         private val mergeCountProvider: () -> Int,
+        private val sortCountProvider: () -> Int,
+        private val mapCountProvider: () -> Int,
         val createRepositoryInstance: () -> SubjectRepositoryImpl,
     ) {
         val mergeCount: Int get() = mergeCountProvider()
+        val sortCount: Int get() = sortCountProvider()
+        val mapCount: Int get() = mapCountProvider()
 
         fun dispose() {
             userManager.cancel()

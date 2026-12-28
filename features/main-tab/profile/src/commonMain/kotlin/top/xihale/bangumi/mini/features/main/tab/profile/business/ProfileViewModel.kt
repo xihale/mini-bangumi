@@ -5,6 +5,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -36,7 +37,9 @@ import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.model.collection.CollectionSnapshotIndex
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 
@@ -55,20 +58,26 @@ class ProfileViewModel(
     personalStateStore: PersonalStateStore,
 ) : BaseViewModel<ProfileState, ProfileSideEffect, ProfileEvent.Action>() {
 
-    private val collectionController = ZenCollectionController(
+    internal var collectionController = ZenCollectionController(
         subjectRepository = subjectRepository,
         multiLevelCache = multiLevelCache,
     )
-    private var collectionJob: Job? = null
+    internal var collectionJob: Job? = null
+    internal var collectionQueryJob: Job? = null
+    private var collectionQuerySequence: Long = 0L
+    private var cachedSnapshotKey: String = ""
+    private var cachedSnapshotIndex: CollectionSnapshotIndex = CollectionSnapshotIndex.Empty
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val prefs = collectionController.loadPreferences()
             intent {
+                val updated = collectionController.applyPreferencesImmediate(state.data.collection, prefs)
                 reduceData {
-                    state.copy(
-                        collection = collectionController.applyPreferences(state.collection, prefs)
-                    )
+                    state.copy(collection = updated)
+                }
+                if (updated.rawSnapshotItems.isNotEmpty()) {
+                    scheduleCollectionQuery(collectionState = updated, debounce = false)
                 }
             }
         }
@@ -76,13 +85,7 @@ class ProfileViewModel(
         personalStateStore.events
             .filterIsInstance<AppEvent.SubjectUpdated>()
             .onEach { event ->
-                intent {
-                    reduceData {
-                        state.copy(
-                            collection = collectionController.applySubjectUpdate(state.collection, event.data)
-                        )
-                    }
-                }
+                handleSubjectUpdated(event.data)
             }
             .launchIn(viewModelScope)
     }
@@ -144,6 +147,7 @@ class ProfileViewModel(
             )
 
             is ZenCollectionAction.OnChangeSubjectType -> intent {
+                resetCollectionWorkers()
                 reduceData {
                     state.copy(
                         collection = state.collection.copy(
@@ -164,6 +168,7 @@ class ProfileViewModel(
             }
 
             is ZenCollectionAction.OnChangeCollectionType -> intent {
+                resetCollectionWorkers()
                 reduceData {
                     state.copy(
                         collection = state.collection.copy(
@@ -184,20 +189,142 @@ class ProfileViewModel(
             }
 
             else -> intent {
-                val (updated, shouldPersist) = collectionController.reduceLocalAction(state.data.collection, action)
-                reduceData { state.copy(collection = updated) }
-                if (shouldPersist) {
-                    val prefs = updated.toPreferences()
+                val reduction = collectionController.reduceLocalActionImmediate(state.data.collection, action)
+                reduceData { state.copy(collection = reduction.state) }
+                if (reduction.shouldPersistPreferences) {
+                    val prefs = reduction.state.toPreferences()
                     viewModelScope.launch(Dispatchers.IO) {
                         collectionController.savePreferences(prefs)
                     }
+                }
+                if (reduction.needsRequery) {
+                    scheduleCollectionQuery(
+                        collectionState = reduction.state,
+                        debounce = reduction.debounceQuery,
+                    )
                 }
             }
         }
     }
 
     /**
-     * 异步加载当前登录用户的收藏快照，命中缓存后自动执行 `since` 增量同步。
+     * 在后台计算调度器上执行收藏筛选与排序，使用单调递增序列号与快照键防止陈旧结果覆盖新状态。
+     *
+     * @param collectionState 发起查询时的收藏状态快照。
+     * @param debounce 是否启用短防抖（关键词连续输入时为 `true`）。
+     */
+    private fun scheduleCollectionQuery(
+        collectionState: ComposeZenCollectionState,
+        debounce: Boolean,
+    ) {
+        collectionQueryJob?.cancel()
+        val requestSeq = ++collectionQuerySequence
+        val targetKey = collectionState.loadedKey
+        val targetQuery = collectionState.query
+        val rawItems = collectionState.rawSnapshotItems
+
+        if (rawItems.isEmpty()) {
+            intent {
+                if (requestSeq != collectionQuerySequence || state.data.collection.loadedKey != targetKey) {
+                    return@intent
+                }
+                reduceData {
+                    state.copy(collection = state.collection.copy(filteredItems = persistentListOf()))
+                }
+            }
+            return
+        }
+
+        val indexSnapshot = if (cachedSnapshotKey == targetKey && cachedSnapshotIndex.size == rawItems.size) {
+            cachedSnapshotIndex
+        } else {
+            null
+        }
+        val controller = collectionController
+        collectionQueryJob = viewModelScope.launch(controller.computeDispatcher) {
+            if (debounce && controller.keywordDebounceMs > 0L) {
+                delay(controller.keywordDebounceMs)
+            }
+            val (activeIndex, filtered) = controller.computeQuery(
+                existingIndex = indexSnapshot,
+                rawItems = rawItems,
+                query = targetQuery,
+            )
+            intent {
+                if (requestSeq != collectionQuerySequence || state.data.collection.loadedKey != targetKey) {
+                    return@intent
+                }
+                cachedSnapshotKey = targetKey
+                cachedSnapshotIndex = activeIndex
+                reduceData {
+                    state.copy(collection = state.collection.copy(filteredItems = filtered))
+                }
+            }
+        }
+    }
+
+    /**
+     * 在后台计算调度器上以单条增量更新方式同步全局条目变更，并取消在途的旧检索任务。
+     *
+     * @param updated 发生变更的最新条目数据。
+     */
+    private fun handleSubjectUpdated(updated: ComposeSubject) = intent {
+        val current = state.data.collection
+        if (current.rawSnapshotItems.isEmpty() || updated.id <= 0L) return@intent
+        val targetKey = current.loadedKey
+        val indexSnapshot = if (cachedSnapshotKey == targetKey && cachedSnapshotIndex.size == current.rawSnapshotItems.size) {
+            if (updated.id !in cachedSnapshotIndex) return@intent
+            cachedSnapshotIndex
+        } else {
+            null
+        }
+
+        collectionQueryJob?.cancel()
+        val requestSeq = ++collectionQuerySequence
+        val rawItems = current.rawSnapshotItems
+        val subjectType = current.subjectType
+        val collectionType = current.collectionType
+        val targetQuery = current.query
+        val controller = collectionController
+
+        collectionQueryJob = viewModelScope.launch(controller.computeDispatcher) {
+            val prepared = controller.prepareSubjectUpdate(
+                existingIndex = indexSnapshot,
+                rawItems = rawItems,
+                updated = updated,
+                subjectType = subjectType,
+                collectionType = collectionType,
+                query = targetQuery,
+            ) ?: return@launch
+
+            intent {
+                if (requestSeq != collectionQuerySequence || state.data.collection.loadedKey != targetKey) {
+                    return@intent
+                }
+                cachedSnapshotKey = targetKey
+                cachedSnapshotIndex = prepared.index
+                reduceData {
+                    state.copy(
+                        collection = controller.applyPreparedSubjectUpdate(
+                            state = state.collection,
+                            prepared = prepared,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun resetCollectionWorkers() {
+        collectionJob?.cancel()
+        collectionQueryJob?.cancel()
+        collectionQuerySequence += 1L
+        cachedSnapshotKey = ""
+        cachedSnapshotIndex = CollectionSnapshotIndex.Empty
+    }
+
+    /**
+     * 异步加载当前登录用户的收藏快照，命中缓存后自动执行 `since` 增量同步，并在后台计算调度器构建索引与分面。
      *
      * @param username 当前登录用户名。
      * @param forceRefresh 是否强制跳过增量状态全量刷新。
@@ -229,34 +356,60 @@ class ProfileViewModel(
         }
 
         collectionJob?.cancel()
+        collectionQueryJob?.cancel()
+        val loadSeq = ++collectionQuerySequence
+        val initialQuery = state.data.collection.query
+        val controller = collectionController
+
         collectionJob = viewModelScope.launch(Dispatchers.IO) {
-            val result = collectionController.fetchSnapshot(
+            val result = controller.fetchSnapshot(
                 username = username,
                 isMyCollection = true,
                 subjectType = subjectType,
                 collectionType = collectionType,
                 forceRefresh = forceRefresh,
             )
-            intent {
-                val currentKey = ComposeZenCollectionState.snapshotKey(
-                    username,
-                    state.data.collection.subjectType,
-                    state.data.collection.collectionType,
-                )
-                if (currentKey != targetKey) return@intent
-                result
-                    .onSuccess { snapshot ->
+            result
+                .onSuccess { snapshot ->
+                    val prepared = controller.prepareSnapshot(
+                        snapshot = snapshot,
+                        query = initialQuery,
+                        subjectType = subjectType,
+                        collectionType = collectionType,
+                    )
+                    intent {
+                        val currentKey = ComposeZenCollectionState.snapshotKey(
+                            username,
+                            state.data.collection.subjectType,
+                            state.data.collection.collectionType,
+                        )
+                        if (currentKey != targetKey) return@intent
+                        val queryStillCurrent = loadSeq == collectionQuerySequence
+                        cachedSnapshotKey = targetKey
+                        cachedSnapshotIndex = prepared.index
+                        val updatedState = controller.applyPreparedSnapshot(
+                            state = state.data.collection,
+                            snapshot = snapshot,
+                            prepared = prepared,
+                            key = targetKey,
+                            applyFiltered = queryStillCurrent,
+                        )
                         reduceData {
-                            state.copy(
-                                collection = collectionController.applySnapshot(
-                                    state = state.collection,
-                                    snapshot = snapshot,
-                                    key = targetKey,
-                                )
-                            )
+                            state.copy(collection = updatedState)
+                        }
+                        if (!queryStillCurrent) {
+                            scheduleCollectionQuery(collectionState = updatedState, debounce = false)
                         }
                     }
-                    .onFailure { error ->
+                }
+                .onFailure { error ->
+                    intent {
+                        val currentKey = ComposeZenCollectionState.snapshotKey(
+                            username,
+                            state.data.collection.subjectType,
+                            state.data.collection.collectionType,
+                        )
+                        if (currentKey != targetKey) return@intent
                         reduceData {
                             state.copy(
                                 collection = state.collection.copy(
@@ -267,7 +420,7 @@ class ProfileViewModel(
                             )
                         }
                     }
-            }
+                }
         }
     }
 }
