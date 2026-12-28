@@ -39,6 +39,7 @@ import androidx.compose.ui.util.fastForEach
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.global_unselected
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_arrow_drop_down
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
@@ -56,7 +57,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
  * @param imageVector 默认图标矢量资源。
  * @param imageTint 图标着色。
  * @param iconPainter 可选的自定义图标 Painter，优先于 [imageVector]。
- * @param iconContentDescription 图标无障碍描述。
+ * @param iconContentDescription 图标无障碍描述，默认使用 [Res.string.global_more]。
  * @param onOptionClick 点击菜单项后的回调。
  */
 @Composable
@@ -66,7 +67,7 @@ fun <T : Any> DropMenuActionButton(
     imageVector: ImageVector = vectorResource(Res.drawable.ic_action_more_vert),
     imageTint: Color = LocalContentColor.current,
     iconPainter: Painter? = null,
-    iconContentDescription: String? = null,
+    iconContentDescription: String? = stringResource(Res.string.global_more),
     onOptionClick: (ComposeTextTab<T>) -> Unit = {},
 ) {
     Box {
