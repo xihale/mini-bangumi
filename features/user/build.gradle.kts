@@ -20,6 +20,7 @@ kotlin {
             implementation(libs.bundles.vico)
         }
         commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
             implementation(libs.androidx.datastore.preferences.core)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }

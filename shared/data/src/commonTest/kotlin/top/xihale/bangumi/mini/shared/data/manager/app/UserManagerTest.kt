@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.shared.data.manager.app
 
-import androidx.datastore.preferences.core.Preferences
 import io.ktor.http.Cookie
 import io.ktor.http.Url
 import io.ktor.util.date.GMTDate
@@ -9,49 +8,20 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
-import kotlinx.serialization.KSerializer
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
-import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.FeatureType
-import top.xihale.bangumi.mini.shared.core.types.ReportReason
-import top.xihale.bangumi.mini.shared.core.types.ReportType
-import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
-import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
-import top.xihale.bangumi.mini.shared.core.utils.defaultJson
-import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
-import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
-import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
-import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
-import top.xihale.bangumi.mini.shared.data.cache.CacheResult
-import top.xihale.bangumi.mini.shared.data.cache.CacheStats
-import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
-import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessageDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDisplay
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserEdit
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserServicesEdit
-import top.xihale.bangumi.mini.shared.data.repository.CacheRepository
-import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
-import top.xihale.bangumi.mini.shared.data.repository.UserRepository
-import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCookiesStorage
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
+import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -375,7 +345,7 @@ class UserManagerTest {
         initialSettings: ComposeSetting? = null,
     ): Harness {
         val cacheRepository = InMemoryCacheRepository()
-        val databaseRepository = InMemoryDatabaseRepository(initialUser)
+        val databaseRepository = InMemoryDatabaseRepository(currentUser = initialUser)
         val preferenceStore = PreferenceStore(cacheRepository, databaseRepository).apply {
             userInfo = initialUser
             userToken = initialToken
@@ -383,10 +353,13 @@ class UserManagerTest {
                 settings = initialSettings
             }
         }
-        val cookieStorage = FakeCookiesStorage()
-        val multiLevelCache = RecordingMultiLevelCache()
+        val cookieStorage = InMemoryCookiesStorage()
+        val multiLevelCache = NoOpMultiLevelCache()
         val personalStateStore = PersonalStateStore()
-        val userRepository = StubUserRepository(unreadResult)
+        val userRepository = object : StubUserRepository() {
+            override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = unreadResult
+            override suspend fun fetchUserProfile(): Result<ComposeUser> = Result.success(signedInUser)
+        }
         val userManager = UserManager(
             userRepository = userRepository,
             preferenceStore = preferenceStore,
@@ -404,189 +377,10 @@ class UserManagerTest {
 
     private data class Harness(
         val userManager: UserManager,
-        val cookieStorage: FakeCookiesStorage,
-        val multiLevelCache: RecordingMultiLevelCache,
+        val cookieStorage: InMemoryCookiesStorage,
+        val multiLevelCache: NoOpMultiLevelCache,
         val personalStateStore: PersonalStateStore,
     )
-
-    private class FakeCookiesStorage : BaseCookiesStorage() {
-        val rows = mutableListOf<Row>()
-        var clearCalls = 0
-
-        override fun storedCookieJsons(): List<String?> = rows.map { it.json }
-
-        override fun inTransaction(block: () -> Unit) = block()
-
-        override fun deleteCookie(name: String, domain: String, path: String?) {
-            rows.removeAll { it.name == name && it.domain == domain && it.path == path }
-        }
-
-        override fun insertCookie(
-            name: String,
-            domain: String,
-            path: String?,
-            expires: Long?,
-            cookieJson: String,
-        ) {
-            rows += Row(name, domain, path, expires, cookieJson)
-        }
-
-        override fun deleteExpiredCookies(timestamp: Long) {
-            rows.removeAll { row -> row.expires != null && row.expires <= timestamp }
-        }
-
-        override fun clearCookies() {
-            clearCalls += 1
-            rows.clear()
-        }
-
-        data class Row(
-            val name: String,
-            val domain: String,
-            val path: String?,
-            val expires: Long?,
-            val json: String,
-        )
-    }
-
-    private class InMemoryCacheRepository : CacheRepository {
-        private val store = mutableMapOf<Preferences.Key<*>, Any>()
-
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : Any> readSync(key: Preferences.Key<T>): T? = store[key] as? T
-
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : Any> readSync(key: Preferences.Key<T>, default: T): T =
-            (store[key] as? T) ?: default
-
-        override suspend fun <T : Any> read(key: Preferences.Key<T>): T? = readSync(key)
-
-        override suspend fun <T : Any> write(key: Preferences.Key<T>, value: T): Result<Unit> {
-            store[key] = value
-            return Result.success(Unit)
-        }
-
-        override fun <T : Any> writeAsync(key: Preferences.Key<T>, value: T) {
-            store[key] = value
-        }
-    }
-
-    private class InMemoryDatabaseRepository(
-        private var currentUser: ComposeUser,
-    ) : DatabaseRepository {
-        override suspend fun fetchCurrentUser(): ComposeUser = currentUser
-        override suspend fun sendSaveUser(composeUser: ComposeUser) {
-            currentUser = composeUser
-        }
-
-        override suspend fun getString(key: String, default: String): String = default
-        override suspend fun getBoolean(key: String, default: Boolean): Boolean = default
-        override suspend fun getLong(key: String, default: Long): Long = default
-        override suspend fun getShort(key: String, default: Short): Short = default
-        override suspend fun getInt(key: String, default: Int): Int = default
-        override suspend fun getFloat(key: String, default: Float): Float = default
-        override suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
-        override suspend fun put(key: String, value: String) = Unit
-        override suspend fun put(key: String, value: Boolean) = Unit
-        override suspend fun put(key: String, value: Long) = Unit
-        override suspend fun put(key: String, value: Short) = Unit
-        override suspend fun put(key: String, value: Int) = Unit
-        override suspend fun put(key: String, value: Float) = Unit
-        override suspend fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
-        override suspend fun clearSubjectPreviewMappings() = Unit
-        override suspend fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
-        override suspend fun querySearchHistory(): List<String> = emptyList()
-        override suspend fun saveSearchHistory(keyword: String, timestamp: Long) = Unit
-        override suspend fun deleteSearchHistory(keyword: String) = Unit
-        override suspend fun clearSearchHistory() = Unit
-    }
-
-    private class RecordingMultiLevelCache : MultiLevelCache {
-        val invalidatedScopes = mutableListOf<Int>()
-
-        override suspend fun <T : Any> get(
-            key: String,
-            options: CacheOptions,
-            deserializer: (ByteArray) -> T,
-        ): CacheResult<T>? = null
-
-        override suspend fun <T : Any> put(
-            key: String,
-            value: T,
-            options: CacheOptions,
-            serializer: (T) -> ByteArray,
-        ) = Unit
-
-        override suspend fun <T : Any> getOrFetch(
-            key: String,
-            options: CacheOptions,
-            serializer: (T) -> ByteArray,
-            deserializer: (ByteArray) -> T,
-            fetcher: suspend () -> T,
-        ): CacheResult<T> = error("Not used in test")
-
-        override suspend fun remove(key: String) = Unit
-        override suspend fun invalidatePrefix(prefix: String) = Unit
-        override suspend fun invalidateNamespace(@CacheNamespace namespace: String) = Unit
-        override suspend fun invalidateScope(@CacheScope scope: Int) {
-            invalidatedScopes += scope
-        }
-
-        override suspend fun invalidateTag(tag: String) = Unit
-        override suspend fun pruneExpired(): Int = 0
-        override suspend fun clearAll(): Long = 0L
-        override suspend fun stats(): CacheStats = CacheStats()
-        override suspend fun diskSizeBytes(): Long = 0L
-    }
-
-    private class StubUserRepository(
-        private val unreadResult: Result<ComposeUnRead>,
-    ) : UserRepository {
-        override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = unreadResult
-        override suspend fun fetchUserProfile(): Result<ComposeUser> = Result.success(signedInUser)
-
-        override fun fetchUserPmConversationPager(): MemoryPagingController<ComposePmConversation, Long> = error("Unused")
-        override fun fetchUserPager(param: ListUserParam): MemoryPagingController<ComposeUserDisplay, String> = error("Unused")
-        override suspend fun fetchUserHomeInfo(): Result<ComposeHome> = error("Unused")
-        override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
-        override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = error("Unused")
-        override suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>> = error("Unused")
-        override suspend fun fetchUserListByPage(param: ListUserParam, offset: Int, limit: Int): ComposePage<ComposeUserDisplay> = error("Unused")
-        override suspend fun fetchUserEditInfo(): Result<ResultZip2<ComposeUserEdit, ComposeUserServicesEdit>> = error("Unused")
-        override suspend fun fetchUserPrivacy(): Result<ComposeUserPrivacy> = error("Unused")
-        override suspend fun fetchUserNotify(unread: Boolean?): Result<List<ComposeNotice>> = error("Unused")
-        override suspend fun fetchUserPmConversation(page: Int): Result<List<ComposePmConversation>> = error("Unused")
-        override suspend fun fetchUserPmMessage(id: Long, thread: Long): Result<ComposePmMessageDetail> = error("Unused")
-        override suspend fun fetchUserCollectionSubject(
-            username: String,
-            @SubjectType subjectType: Int,
-            @CollectionType type: Int,
-            offset: Int,
-            limit: Int,
-        ): Result<List<ComposeSubjectRelation>> = error("Unused")
-        override suspend fun submitLogin(param: NextWebLoginParam): Result<ComposeUser> = error("Unused")
-        override suspend fun submitUserPrivacy(privacy: UpdatePrivacyParam): Result<ComposeUserPrivacy> = error("Unused")
-        override suspend fun submitRequestToken(formHash: String): Result<ComposeAuthToken> = error("Unused")
-        override suspend fun submitUserInfoUpdate(
-            avatarBytes: ByteArray,
-            items: Map<String, String>,
-            networkItems: SerializeMap<String, String>,
-        ): Result<Unit> = error("Unused")
-        override suspend fun submitMarkNotificationRead(notificationId: Long): Result<Unit> = error("Unused")
-        override suspend fun submitMarkAllNotificationRead(): Result<Unit> = error("Unused")
-        override suspend fun submitSendMessage(
-            text: String,
-            topic: String?,
-            inputs: Map<String, String>,
-        ): Result<Unit> = error("Unused")
-        override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> = error("Unused")
-        override suspend fun submitReport(
-            id: Long,
-            @ReportType type: Int,
-            @ReportReason reason: Int,
-            comment: String,
-        ): Result<ComposeReportResult> = error("Unused")
-    }
 
     private companion object {
         val signedInUser = ComposeUser(
