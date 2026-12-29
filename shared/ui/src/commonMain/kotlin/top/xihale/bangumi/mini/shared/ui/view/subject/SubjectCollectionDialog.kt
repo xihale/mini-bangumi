@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,14 +47,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -462,6 +468,9 @@ fun SubjectCollectionDialogContent(
         )
 
         val haptic = LocalHapticFeedback.current
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val commentFocusRequester = remember { FocusRequester() }
         val value = remember(subject.id, subject.interest) { subject.interest.toCollectionSubjectUpdate() }
         var tagPanelIndex by remember(subject.id) { mutableStateOf(if (subject.tags.isNotEmpty() || onRequestCommonTags == null) 0 else -1) }
         var commonTagsRequested by remember(subject.id) { mutableStateOf(subject.tags.isNotEmpty()) }
@@ -578,6 +587,10 @@ fun SubjectCollectionDialogContent(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             value = tagInput,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(
+                onNext = { commentFocusRequester.requestFocus() },
+            ),
             onValueChange = { tagInput = it },
             colors = textFieldTransparentColors(),
             placeholder = {
@@ -730,8 +743,16 @@ fun SubjectCollectionDialogContent(
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             value = commentInput,
+            focusRequester = commentFocusRequester,
             maxLines = 4,
             minLines = 4,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+            ),
             onValueChange = { commentInput = it },
             colors = textFieldTransparentColors(),
             placeholder = {
@@ -844,6 +865,10 @@ private fun BookCollectionProgressSection(
     onVolInputChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val volFocusRequester = remember { FocusRequester() }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
@@ -854,6 +879,10 @@ private fun BookCollectionProgressSection(
             total = totalEps,
             decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_ep_cd),
             increaseContentDescription = stringResource(Res.string.subject_book_progress_increase_ep_cd),
+            imeAction = ImeAction.Next,
+            keyboardActions = KeyboardActions(
+                onNext = { volFocusRequester.requestFocus() },
+            ),
             onInputChange = onEpInputChange,
         )
         BookProgressStepperRow(
@@ -862,6 +891,14 @@ private fun BookCollectionProgressSection(
             total = totalVolumes,
             decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_vol_cd),
             increaseContentDescription = stringResource(Res.string.subject_book_progress_increase_vol_cd),
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+            ),
+            focusRequester = volFocusRequester,
             onInputChange = onVolInputChange,
         )
     }
@@ -875,6 +912,9 @@ private fun BookCollectionProgressSection(
  * @param total 总数，`0` 表示未知。
  * @param decreaseContentDescription 减少按钮的无障碍描述。
  * @param increaseContentDescription 增加按钮的无障碍描述。
+ * @param imeAction 软键盘动作键类型。
+ * @param keyboardActions 软键盘动作回调。
+ * @param focusRequester 可选输入框焦点请求器。
  * @param onInputChange 输入文本变化回调。
  */
 @Composable
@@ -884,6 +924,9 @@ private fun BookProgressStepperRow(
     total: Int,
     decreaseContentDescription: String,
     increaseContentDescription: String,
+    imeAction: ImeAction = ImeAction.Done,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    focusRequester: FocusRequester? = null,
     onInputChange: (String) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -948,7 +991,9 @@ private fun BookProgressStepperRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             BasicTextField(
-                modifier = Modifier.width(48.dp),
+                modifier = Modifier
+                    .width(48.dp)
+                    .let { base -> if (focusRequester != null) base.focusRequester(focusRequester) else base },
                 value = input,
                 onValueChange = { next ->
                     val digits = next.filter { it.isDigit() }
@@ -959,7 +1004,11 @@ private fun BookProgressStepperRow(
                     }
                 },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = imeAction,
+                ),
+                keyboardActions = keyboardActions,
                 textStyle = MaterialTheme.typography.titleSmall.tabularNums().copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.End,
