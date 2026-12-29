@@ -57,6 +57,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -201,7 +202,7 @@ private fun TimelineDetailScreenContent(
             state = rememberScrollUpLazyListState(),
             contentPadding = PaddingValues(
                 top = ContentMarginHalf,
-                bottom = zenContentBottomPadding(),
+                bottom = zenFabContentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
         ) {

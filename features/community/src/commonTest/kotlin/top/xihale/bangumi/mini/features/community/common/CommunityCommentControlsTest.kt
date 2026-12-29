@@ -259,4 +259,12 @@ class CommunityCommentControlsTest {
         assertEquals(CommunityCommentFilter.Liked, filtered.filter)
         assertEquals(CommunityCommentFilter.All, filtered.resetFilter().filter)
     }
+
+    @Test
+    fun floorJumpScrollOffset_negatesMeasuredStickyHeaderHeightAndClampsNegativeInput() {
+        assertEquals(0, communityFloorJumpScrollOffset(0))
+        assertEquals(0, communityFloorJumpScrollOffset(-48))
+        assertEquals(-168, communityFloorJumpScrollOffset(168))
+        assertEquals(-312, communityFloorJumpScrollOffset(312))
+    }
 }

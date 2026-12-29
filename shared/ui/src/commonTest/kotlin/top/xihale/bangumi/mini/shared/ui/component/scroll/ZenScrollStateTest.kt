@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.ui.component.scroll
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -48,5 +49,10 @@ class ZenScrollStateTest {
     fun collapsibleFabModifierReturnsOriginalModifierWhenChromeStateIsNull() {
         val base = Modifier
         assertSame(base, base.zenCollapsibleFab(chromeState = null))
+    }
+
+    @Test
+    fun fabBottomClearanceMatchesStandard76DpClearance() {
+        assertEquals(76.dp, ZenFabBottomClearance)
     }
 }
