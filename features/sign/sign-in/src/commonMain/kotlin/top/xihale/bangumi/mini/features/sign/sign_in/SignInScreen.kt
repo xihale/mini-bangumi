@@ -289,7 +289,10 @@ private fun SignInScreenContent(
                             singleLine = true,
                             shape = fieldShape,
                             colors = tonalFieldColors,
-                            keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+                            keyboardOptions = KeyboardOptions.Default.copy(
+                                imeAction = ImeAction.Next,
+                                keyboardType = KeyboardType.Email,
+                            ),
                             placeholder = { Text(text = stringResource(Res.string.global_email)) },
                             label = { Text(text = stringResource(Res.string.login_email)) }
                         )

@@ -446,7 +446,7 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_date_hint),
                 description = stringResource(Res.string.search_filter_date_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Next,
                 ),
             )
@@ -458,7 +458,7 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_rank_hint),
                 description = stringResource(Res.string.search_filter_rank_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Next,
                 ),
             )
@@ -470,7 +470,7 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_score_hint),
                 description = stringResource(Res.string.search_filter_score_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Done,
                 ),
             )

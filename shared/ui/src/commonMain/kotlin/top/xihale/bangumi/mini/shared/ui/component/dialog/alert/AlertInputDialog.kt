@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
@@ -70,6 +72,14 @@ fun BgmAlertInputDialog(
             mutableStateOf(TextFieldValue(data.value, TextRange(data.value.length)))
         }
 
+        val submitConfirm = {
+            state.dismiss()
+            scope.launch {
+                delay(200.milliseconds)
+                onConfirm(data.copy(value = text.text.trim()))
+            }
+        }
+
         AlertDialog(
             modifier = modifier.padding(WindowInsets.ime.asPaddingValues()),
             onDismissRequest = { state.dismiss() },
@@ -79,13 +89,7 @@ fun BgmAlertInputDialog(
                 HideDialogStatusBar()
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = {
-                        state.dismiss()
-                        scope.launch {
-                            delay(200.milliseconds)
-                            onConfirm(data.copy(value = text.text.trim()))
-                        }
-                    },
+                    onClick = { submitConfirm() },
                     content = { Text(confirm) }
                 )
             },
@@ -134,7 +138,15 @@ fun BgmAlertInputDialog(
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent,
                         ),
-                        keyboardOptions = KeyboardOptions(keyboardType = if (data.onlyNumber) KeyboardType.Number else KeyboardType.Text),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (data.onlyNumber) KeyboardType.Number else KeyboardType.Text,
+                            imeAction = if (data.singleLine) ImeAction.Done else ImeAction.Default,
+                        ),
+                        keyboardActions = if (data.singleLine) {
+                            KeyboardActions(onDone = { submitConfirm() })
+                        } else {
+                            KeyboardActions.Default
+                        },
                         singleLine = data.singleLine,
                         minLines = data.minLines,
                         maxLines = data.maxLines,
