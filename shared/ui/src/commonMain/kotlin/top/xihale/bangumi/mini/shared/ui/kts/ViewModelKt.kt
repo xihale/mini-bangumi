@@ -5,10 +5,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupLoadingState
 import top.xihale.bangumi.mini.shared.ui.component.popup.LocalPopupTipState
 import top.xihale.bangumi.mini.shared.ui.component.popup.PopupLoadingState
 import top.xihale.bangumi.mini.shared.ui.component.popup.PopupTipState
+import org.koin.mp.KoinPlatform
 import org.orbitmvi.orbit.OrbitContainerHost
 import org.orbitmvi.orbit.compose.collectSideEffect
 
@@ -18,6 +21,9 @@ inline fun <STATE : Any, SIDE_EFFECT : Any> OrbitContainerHost<UiState<STATE>, U
     lifecycleState: Lifecycle.State = Lifecycle.State.STARTED,
     crossinline onToastEffect: suspend (PopupTipState, UiSideEffect.Toast<SIDE_EFFECT>) -> Unit,
     crossinline onLoadingEffect: suspend (PopupLoadingState, UiSideEffect.Loading<SIDE_EFFECT>) -> Unit,
+    crossinline onRequireLoginEffect: suspend () -> Unit = {
+        KoinPlatform.getKoin().get<Navigator>().navigate(Screen.SignIn)
+    },
     crossinline sideEffect: (suspend (sideEffect: SIDE_EFFECT) -> Unit),
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -29,6 +35,7 @@ inline fun <STATE : Any, SIDE_EFFECT : Any> OrbitContainerHost<UiState<STATE>, U
         when (it) {
             is UiSideEffect.Loading -> onLoadingEffect(loadingState, it)
             is UiSideEffect.Toast -> onToastEffect(popupTipState, it)
+            is UiSideEffect.RequireLogin -> onRequireLoginEffect()
             is UiSideEffect.Wrapped -> sideEffect(it.effect)
         }
     }

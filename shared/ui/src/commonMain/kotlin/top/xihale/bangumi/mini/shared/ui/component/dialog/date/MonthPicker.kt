@@ -45,6 +45,7 @@ import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 
 @Composable
@@ -102,7 +103,23 @@ fun <T> WheelPicker(
             }
     }
 
+    val inDarkTheme = currentInDarkTheme()
+
     Box(modifier = modifier) {
+        // 中心高亮条置于滚轮文字下方，避免深色主题下遮罩压暗前景数字
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(itemHeight)
+                .clip(MaterialTheme.shapes.medium)
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer.copy(
+                        alpha = if (inDarkTheme) 0.65f else 0.42f,
+                    ),
+                ),
+        )
+
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -146,16 +163,6 @@ fun <T> WheelPicker(
                 )
             }
         }
-
-        // 中心高亮条
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .height(itemHeight)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f))
-        )
     }
 }
 

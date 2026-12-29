@@ -100,6 +100,7 @@ private fun EpisodeDetailScreen(
         },
         uiState = uiState,
         onNavUp = { onUiEvent(EpisodeDetailEvent.UI.OnNavUp) },
+        onNavScreen = { screen -> onUiEvent(EpisodeDetailEvent.UI.OnNavScreen(screen)) },
         onRefresh = { loading -> onActionEvent(EpisodeDetailEvent.Action.OnRefresh(loading)) },
         onAppendComment = { onActionEvent(EpisodeDetailEvent.Action.OnAppendComment) },
         onDeleteComment = { commentId ->

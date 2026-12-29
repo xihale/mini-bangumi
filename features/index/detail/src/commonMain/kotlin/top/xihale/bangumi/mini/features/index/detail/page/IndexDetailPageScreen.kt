@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_index_detail_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_index_detail_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_checklist
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_remove_related_confirm
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_remove_related_title
 import top.xihale.bangumi.mini.shared.core.types.IndexCatType
@@ -33,6 +36,7 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -119,6 +123,12 @@ private fun IndexDetailPageScreenContent(
             bottom = zenContentBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_action_checklist,
+            titleRes = Res.string.empty_index_detail_title,
+            subtitleRes = Res.string.empty_index_detail_subtitle,
+            primaryAction = null,
+        ),
         loadLayout = {
             SkeletonList(
                 count = 7,

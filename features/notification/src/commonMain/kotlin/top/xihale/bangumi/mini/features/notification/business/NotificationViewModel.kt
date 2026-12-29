@@ -1,8 +1,5 @@
 package top.xihale.bangumi.mini.features.notification.business
 
-import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.notification_no_data
-import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -14,7 +11,6 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
@@ -50,7 +46,6 @@ class NotificationViewModel(
 
     override suspend fun Syntax<UiState<NotificationState>, UiSideEffect<NotificationSideEffect>>.refreshSync() {
         userRepository.fetchUserNotify(null)
-            .mapCatching { it.ifEmpty { throw UiMessageException(UiError.Resource(Res.string.notification_no_data)) } }
             .onFailure { reduceError { it } }
             .onSuccess { reduceData { state.copy(notifications = it.toPersistentList()) } }
     }
@@ -102,6 +97,16 @@ class NotificationViewModel(
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }
         }
     }
+}
+
+/**
+ * 判断点击通知卡片时是否应自动标记为已读。
+ * 好友请求通知需保留未读状态与“同意/忽略”操作按钮，直到用户显式操作。
+ *
+ * @param item 通知条目。
+ */
+internal fun shouldAutoMarkReadOnCardClick(item: ComposeNotice): Boolean {
+    return item.unread && item.type != NoticeType.REQUEST_FRIEND
 }
 
 /**

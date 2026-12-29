@@ -2,7 +2,6 @@ package top.xihale.bangumi.mini.features.publish.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -193,13 +192,13 @@ private fun PublishMainScreenContent(
     )
 
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf)
-                .padding(bottom = 56.dp),
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
             val contentFocusRequester = remember { FocusRequester() }
@@ -275,7 +274,6 @@ private fun PublishMainScreenContent(
 
         PublishMainToolbar(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow),
             state = state,

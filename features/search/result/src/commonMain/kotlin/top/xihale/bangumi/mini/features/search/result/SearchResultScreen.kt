@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -204,6 +203,7 @@ private fun SearchResultTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(end = ContentMargin)
                     .height(40.dp)
                     .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -233,19 +233,6 @@ private fun SearchResultTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        },
-        actions = {
-            IconButton(
-                onClick = {
-                    onUiEvent(SearchResultEvent.UI.OnNavScreen(Screen.SearchInput(state.query)))
-                },
-                content = {
-                    Icon(
-                        imageVector = vectorResource(Res.drawable.ic_action_search),
-                        contentDescription = stringResource(Res.string.global_search),
-                    )
-                }
-            )
         },
         onNavigationClick = { onUiEvent(SearchResultEvent.UI.OnNavUp) }
     )

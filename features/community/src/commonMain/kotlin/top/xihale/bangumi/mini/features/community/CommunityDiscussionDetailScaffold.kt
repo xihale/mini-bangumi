@@ -31,6 +31,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_share
 import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
@@ -40,6 +41,7 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogAnchor
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
@@ -56,11 +58,13 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
  * @param commentTarget 发表评论对应的目标锚点。
  * @param uiState 页面通用状态包装。
  * @param onNavUp 返回上一级回调。
+ * @param onNavScreen 跳转目标页面回调。
  * @param onRefresh 页面刷新回调。
  * @param onAppendComment 发表回复成功后的刷新回调。
  * @param onDeleteComment 确认删除回复后的回调，参数为目标评论 ID。
  * @param loadingContent 加载态骨架屏内容插槽。
  * @param modifier 外部修饰符。
+ * @param enablePullRefresh 是否启用下拉刷新，默认关闭。
  * @param content 成功态页面主体内容插槽，接收业务状态、回复点击回调与删除点击回调。
  */
 @Composable
@@ -70,11 +74,13 @@ internal fun <T> CommunityDiscussionDetailScaffold(
     commentTarget: CommentTarget,
     uiState: UiState<T>,
     onNavUp: () -> Unit,
+    onNavScreen: (Screen) -> Unit,
     onRefresh: (Boolean) -> Unit,
     onAppendComment: () -> Unit,
     onDeleteComment: (Long) -> Unit,
     loadingContent: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
+    enablePullRefresh: Boolean = false,
     content: @Composable (
         state: T,
         onReplyClick: (ComposeReply) -> Unit,
@@ -82,6 +88,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
     ) -> Unit,
 ) {
     val actionHandler = LocalActionHandler.current
+    val sharedState = LocalSharedState.current
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
     var pendingDeleteCommentId by remember { mutableStateOf(0L) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -161,8 +168,12 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {
-                    replyTarget = ComposeReply.Empty
-                    commentDialogState.show()
+                    if (sharedState.isLogin) {
+                        replyTarget = ComposeReply.Empty
+                        commentDialogState.show()
+                    } else {
+                        onNavScreen(Screen.SignIn)
+                    }
                 },
             ) {
                 Icon(
@@ -178,14 +189,19 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                     .fillMaxSize()
                     .padding(innerPadding),
                 uiState = uiState,
+                enablePullRefresh = enablePullRefresh,
                 onRefresh = onRefresh,
                 loadingContent = loadingContent,
             ) { state ->
                 content(
                     state,
                     { reply ->
-                        replyTarget = reply
-                        commentDialogState.show()
+                        if (sharedState.isLogin) {
+                            replyTarget = reply
+                            commentDialogState.show()
+                        } else {
+                            onNavScreen(Screen.SignIn)
+                        }
                     },
                     { commentId ->
                         pendingDeleteCommentId = commentId

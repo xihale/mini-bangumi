@@ -6,6 +6,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
+import top.xihale.bangumi.mini.shared.core.mvi.postRequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
@@ -63,6 +64,11 @@ class TimelineDetailViewModel(
     }
 
     private fun onClickReaction(timeline: ComposeTimeline, reaction: ComposeReaction) = intent {
+        if (!userManager.isLogin) {
+            postRequireLogin()
+            return@intent
+        }
+
         val isLiked = reaction.users.any { it.username == userManager.userInfo.username }
 
         withActionLoading {

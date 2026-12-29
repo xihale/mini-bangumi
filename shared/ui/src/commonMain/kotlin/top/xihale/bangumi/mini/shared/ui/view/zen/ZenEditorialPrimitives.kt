@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -68,6 +69,7 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScaffoldContentWindowInsets
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -1070,6 +1072,7 @@ fun ZenProfileHeroHeader(
  * @param zenEnabled 是否启用沉浸式滚动收起，默认跟随用户设置。
  * @param preserveStatusBarInset 顶栏收起时是否保留状态栏遮罩，默认开启。
  * @param containerColor 页面背景色，默认 `MaterialTheme.colorScheme.surface`。
+ * @param contentWindowInsets 传递给内部 `Scaffold` 的窗口内边距，默认排除底部 `navigationBars`，由 `zenContentBottomPadding()` 统一承担底部留白。
  * @param floatingActionButton 可选悬浮按钮插槽。
  * @param content 页面主体内容，接收 [PaddingValues]。
  */
@@ -1080,6 +1083,7 @@ fun ZenHeaderScaffold(
     zenEnabled: Boolean = currentSettings().ui.zenMode,
     preserveStatusBarInset: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    contentWindowInsets: WindowInsets = zenScaffoldContentWindowInsets(),
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -1090,6 +1094,7 @@ fun ZenHeaderScaffold(
                 .fillMaxSize()
                 .zenScrollSource(zenScope),
             containerColor = containerColor,
+            contentWindowInsets = contentWindowInsets,
             topBar = {
                 ZenCollapsibleHeader(preserveStatusBarInset = preserveStatusBarInset) {
                     topBar()

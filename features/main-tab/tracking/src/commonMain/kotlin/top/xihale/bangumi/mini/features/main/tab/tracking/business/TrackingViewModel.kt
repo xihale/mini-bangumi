@@ -70,9 +70,6 @@ class TrackingViewModel(
     private var rawAnimeOrderIds: List<Long> = emptyList()
     private var rawBookOrderIds: List<Long> = emptyList()
     private var rawRealOrderIds: List<Long> = emptyList()
-    private var baseAnimeOrderIds: List<Long> = emptyList()
-    private var baseBookOrderIds: List<Long> = emptyList()
-    private var baseRealOrderIds: List<Long> = emptyList()
     private var wasLoggedIn: Boolean = userManager.isLogin
 
     private sealed class PendingCommit {
@@ -303,7 +300,7 @@ class TrackingViewModel(
     }
 
     /**
-     * 按给定排序模式与方向在本地重算基准顺序、即时重排三类进度列表并重置缓存顺序。
+     * 按给定排序模式与方向在本地即时重排三类进度列表并重置缓存顺序。
      *
      * @param sortMode 目标排序模式。
      * @param sortDesc 目标排序方向。
@@ -320,25 +317,6 @@ class TrackingViewModel(
             val rawAnime = reorderByRawIds(state.progressAnime, rawAnimeOrderIds)
             val rawBook = reorderByRawIds(state.progressBook, rawBookOrderIds)
             val rawReal = reorderByRawIds(state.progressReal, rawRealOrderIds)
-
-            baseAnimeOrderIds = sortTrackingProgress(
-                rawProgresses = rawAnime,
-                pinnedIds = emptyList(),
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            ).map { it.subject.id }
-            baseBookOrderIds = sortTrackingProgress(
-                rawProgresses = rawBook,
-                pinnedIds = emptyList(),
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            ).map { it.subject.id }
-            baseRealOrderIds = sortTrackingProgress(
-                rawProgresses = rawReal,
-                pinnedIds = emptyList(),
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            ).map { it.subject.id }
 
             val anime = sortTrackingProgress(
                 rawProgresses = rawAnime,
@@ -412,21 +390,21 @@ class TrackingViewModel(
             val (anime, animeOrder) = resortTrackingItemsForPinChange(
                 items = state.progressAnime,
                 pinnedIds = updatedPins,
-                baseOrderIds = baseAnimeOrderIds,
+                baseOrderIds = rawAnimeOrderIds,
                 sortMode = sortMode,
                 trackingDesc = sortDesc,
             )
             val (book, bookOrder) = resortTrackingItemsForPinChange(
                 items = state.progressBook,
                 pinnedIds = updatedPins,
-                baseOrderIds = baseBookOrderIds,
+                baseOrderIds = rawBookOrderIds,
                 sortMode = sortMode,
                 trackingDesc = sortDesc,
             )
             val (real, realOrder) = resortTrackingItemsForPinChange(
                 items = state.progressReal,
                 pinnedIds = updatedPins,
-                baseOrderIds = baseRealOrderIds,
+                baseOrderIds = rawRealOrderIds,
                 sortMode = sortMode,
                 trackingDesc = sortDesc,
             )
@@ -491,9 +469,6 @@ class TrackingViewModel(
         rawAnimeOrderIds = emptyList()
         rawBookOrderIds = emptyList()
         rawRealOrderIds = emptyList()
-        baseAnimeOrderIds = emptyList()
-        baseBookOrderIds = emptyList()
-        baseRealOrderIds = emptyList()
         reduceData(forceRefresh = true) {
             state.copy(
                 progressAnime = persistentListOf(),
@@ -973,21 +948,6 @@ class TrackingViewModel(
                     .filter { it.subject.type == SubjectType.BOOK }
                     .map { it.subject.id }
                 rawRealOrderIds = homeInfo.progress
-                    .filter { it.subject.type == SubjectType.REAL }
-                    .map { it.subject.id }
-                val baseSorted = sortTrackingProgress(
-                    rawProgresses = homeInfo.progress,
-                    pinnedIds = emptyList(),
-                    trackingDesc = trackingDesc,
-                    sortMode = sortMode,
-                )
-                baseAnimeOrderIds = baseSorted
-                    .filter { it.subject.type == SubjectType.ANIME }
-                    .map { it.subject.id }
-                baseBookOrderIds = baseSorted
-                    .filter { it.subject.type == SubjectType.BOOK }
-                    .map { it.subject.id }
-                baseRealOrderIds = baseSorted
                     .filter { it.subject.type == SubjectType.REAL }
                     .map { it.subject.id }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,6 +22,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.collections.immutable.ImmutableMap
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_search_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_subject_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_subject_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageEvent
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageState
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageViewModel
@@ -28,6 +39,7 @@ import top.xihale.bangumi.mini.features.subject.page.business.koinSubjectPageVie
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
+import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.utils.ignoreLazyGridContentPadding
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.LocalListSubjectParam
@@ -36,6 +48,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -75,6 +89,7 @@ private const val CONTENT_TYPE_SUBJECT_DETAILED = "SubjectDetailed"
  * @param headerSticky 头部是否吸顶
  * @param viewMode 列表视图模式，取值见 [CollectionViewMode]；默认依据 `param.ui.gridLayout` 回退
  * @param displayOptions 元数据展示开关配置
+ * @param emptySpec 可选语义化空态规格；为空时依据 [param] 类型自动回退默认规格
  * @param onNavScreen 路由跳转回调
  */
 @Composable
@@ -84,6 +99,7 @@ fun SubjectPageRoute(
     headerSticky: Boolean = false,
     @CollectionViewMode viewMode: Int = if (param.ui.gridLayout) CollectionViewMode.GRID else CollectionViewMode.MINIMAL,
     displayOptions: ComposeZenSubjectDisplayOptions = ComposeZenSubjectDisplayOptions.BrowseDefault,
+    emptySpec: ZenEmptySpec? = null,
     onNavScreen: (Screen) -> Unit,
 ) = HideInPreview {
     val viewModel: SubjectPageViewModel = koinSubjectPageViewModel(param)
@@ -101,6 +117,10 @@ fun SubjectPageRoute(
         }
     }
 
+    val resolvedEmptySpec = emptySpec ?: remember(param.type) {
+        defaultSubjectPageEmptySpec(param.type)
+    }
+
     CompositionLocalProvider(LocalListSubjectParam provides param) {
         SubjectPageScreen(
             uiState = baseState,
@@ -111,10 +131,39 @@ fun SubjectPageRoute(
             headerSticky = headerSticky,
             viewMode = viewMode,
             displayOptions = displayOptions,
+            emptySpec = resolvedEmptySpec,
             onActionEvent = viewModel::onEvent,
             onUiEvent = onUiEvent,
         )
     }
+}
+
+/**
+ * 根据条目分页请求类型提供默认的语义化空态规格。
+ *
+ * @param type 条目分页请求类型，取值见 [ListSubjectType]。
+ */
+private fun defaultSubjectPageEmptySpec(@ListSubjectType type: Int): ZenEmptySpec = when (type) {
+    ListSubjectType.SEARCH -> ZenEmptySpec(
+        icon = Res.drawable.ic_action_search,
+        titleRes = Res.string.zen_empty_filtered_title,
+        subtitleRes = Res.string.empty_search_subtitle,
+        primaryAction = null,
+    )
+
+    ListSubjectType.BROWSER -> ZenEmptySpec(
+        icon = Res.drawable.ic_filter,
+        titleRes = Res.string.empty_filter_title,
+        subtitleRes = Res.string.zen_empty_filtered_desc,
+        primaryAction = ZenEmptyAction.refresh(),
+    )
+
+    else -> ZenEmptySpec(
+        icon = Res.drawable.ic_nav_browse,
+        titleRes = Res.string.empty_subject_title,
+        subtitleRes = Res.string.empty_subject_subtitle,
+        primaryAction = ZenEmptyAction.refresh(),
+    )
 }
 
 @Composable
@@ -127,6 +176,7 @@ private fun SubjectPageScreen(
     headerSticky: Boolean = false,
     @CollectionViewMode viewMode: Int,
     displayOptions: ComposeZenSubjectDisplayOptions,
+    emptySpec: ZenEmptySpec,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
     onActionEvent: (SubjectPageEvent.Action) -> Unit,
 ) {
@@ -150,6 +200,7 @@ private fun SubjectPageScreen(
             headerSticky = headerSticky,
             viewMode = viewMode,
             displayOptions = displayOptions,
+            emptySpec = emptySpec,
             onUiEvent = onUiEvent,
         )
     }
@@ -164,6 +215,7 @@ private fun SubjectPageScreenContent(
     headerSticky: Boolean = false,
     @CollectionViewMode viewMode: Int,
     displayOptions: ComposeZenSubjectDisplayOptions,
+    emptySpec: ZenEmptySpec,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
 ) {
     val isExtraSmall = isExtraSmallScreen
@@ -177,6 +229,7 @@ private fun SubjectPageScreenContent(
                 modifier = Modifier.fillMaxSize(),
                 columns = gridCells,
                 pagingItems = pagingItems,
+                emptySpec = emptySpec,
                 header = {
                     if (header != null) {
                         if (headerSticky) stickyHeader(
@@ -189,6 +242,7 @@ private fun SubjectPageScreenContent(
                         else item(
                             key = ITEM_HEADER,
                             contentType = ITEM_HEADER,
+                            span = { GridItemSpan(maxLineSpan) },
                             content = {
                                 Box(modifier = Modifier.ignoreLazyGridContentPadding(ContentMargin)) { header() }
                             },
@@ -253,6 +307,7 @@ private fun SubjectPageScreenContent(
             StateLazyColumn(
                 state = lazyListState,
                 pagingItems = pagingItems,
+                emptySpec = emptySpec,
                 header = {
                     if (header != null) {
                         if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
@@ -313,6 +368,7 @@ private fun SubjectPageScreenContent(
             StateLazyColumn(
                 state = lazyListState,
                 pagingItems = pagingItems,
+                emptySpec = emptySpec,
                 header = {
                     if (header != null) {
                         if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }

@@ -22,12 +22,21 @@ import androidx.compose.ui.Modifier
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_reset_filters
+import top.xihale.bangumi.mini.core_resource.resources.empty_works_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_works_title
 import top.xihale.bangumi.mini.core_resource.resources.global_kind
 import top.xihale.bangumi.mini.core_resource.resources.global_staff
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailEvent
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailState
 import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -92,8 +101,34 @@ fun MonoDetailWorksScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
+            val hasActiveFilters = selectedSubjectType != SubjectType.UNKNOWN || selectedPosition != 0
+            val emptySpec = remember(hasActiveFilters) {
+                if (hasActiveFilters) {
+                    ZenEmptySpec(
+                        icon = Res.drawable.ic_filter,
+                        titleRes = Res.string.empty_filter_title,
+                        subtitleRes = Res.string.zen_empty_filtered_desc,
+                        primaryAction = ZenEmptyAction(
+                            textRes = Res.string.empty_reset_filters,
+                            onClick = {
+                                selectedSubjectType = SubjectType.UNKNOWN
+                                selectedPosition = 0
+                            },
+                        ),
+                        secondaryAction = ZenEmptyAction.refresh(),
+                    )
+                } else {
+                    ZenEmptySpec(
+                        icon = Res.drawable.ic_nav_browse,
+                        titleRes = Res.string.empty_works_title,
+                        subtitleRes = Res.string.empty_works_subtitle,
+                        primaryAction = null,
+                    )
+                }
+            }
             SubjectPageRoute(
                 param = state.rememberPersonWorkParam(selectedSubjectType, selectedPosition),
+                emptySpec = emptySpec,
                 onNavScreen = { screen ->
                     onUiEvent(MonoDetailEvent.UI.OnNavScreen(screen))
                 }
