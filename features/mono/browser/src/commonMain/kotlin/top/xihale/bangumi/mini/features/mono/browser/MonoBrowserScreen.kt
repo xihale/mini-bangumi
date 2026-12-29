@@ -57,9 +57,6 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedBar
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 
-private const val CONTENT_TYPE_FILTER_HEADER = "FilterHeader"
-private const val CONTENT_TYPE_FILTER_CHIP = "FilterChip"
-
 /**
  * 人物/角色浏览页路由入口。
  *

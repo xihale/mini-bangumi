@@ -1209,63 +1209,6 @@ fun ZenStatusPill(
 }
 
 /**
- * 统一的剧集矩阵胶囊格；“下一话待看”固定采用实心珊瑚 `primary` 突出显示。
- *
- * @param label 剧集序号文本（如 `14`）。
- * @param isNextToWatch 是否为下一话待看剧集。
- * @param containerColor 非待看态的背景色。
- * @param contentColor 非待看态的文字色。
- * @param onClick 点击回调。
- * @param modifier 外部修饰符。
- * @param minWidth 最小宽度。
- * @param height 高度。
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun ZenEpisodePill(
-    label: String,
-    isNextToWatch: Boolean,
-    containerColor: Color,
-    contentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    minWidth: Dp = 36.dp,
-    height: Dp = 30.dp,
-) {
-    val targetBg = if (isNextToWatch) MaterialTheme.colorScheme.primary else containerColor
-    val targetFg = if (isNextToWatch) MaterialTheme.colorScheme.onPrimary else contentColor
-    val animatedBg by animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "ZenEpisodePillBg",
-    )
-    val animatedFg by animateColorAsState(
-        targetValue = targetFg,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "ZenEpisodePillFg",
-    )
-
-    Box(
-        modifier = modifier
-            .height(height)
-            .width(minWidth)
-            .clip(MaterialTheme.shapes.small)
-            .background(animatedBg)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.tabularNums().copy(
-                fontWeight = if (isNextToWatch) FontWeight.Bold else FontWeight.SemiBold,
-            ),
-            color = animatedFg,
-            maxLines = 1,
-        )
-    }
-}
-
-/**
  * 统一的编辑风分节标题行，可选右侧轻量文字链接与箭头。
  *
  * @param title 分节主标题。

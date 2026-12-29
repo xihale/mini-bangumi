@@ -67,10 +67,6 @@ val MinTabWidth: Dp
         }
     }
 
-val ThinBorderStroke: BorderStroke
-    @Composable @ReadOnlyComposable
-    get() = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
-
 val ThinBorderStrokeVariant: BorderStroke
     @Composable @ReadOnlyComposable
     get() = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)

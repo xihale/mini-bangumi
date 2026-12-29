@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.features.subject.browser
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +69,6 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_software
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_tv_series
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_variety
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_category
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_date
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rank
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rating
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_meta_tags
@@ -135,7 +132,6 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectDetailedSkeletonItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridSkeletonCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalSkeletonItem
@@ -151,9 +147,6 @@ private const val FILTER_KEY_NSFW = "nsfw"
 private const val FILTER_KEY_TAG_PREFIX = "tag:"
 private const val FILTER_KEY_META_TAG_PREFIX = "meta:"
 
-private val RankPresets = persistentListOf(100, 500, 1000, 2500)
-private val RatingPresets = persistentListOf(9, 8, 7, 6)
-private val YearPresets = persistentListOf(2026, 2025, 2024, 2023, 2022)
 private val AnimePresetTags = persistentListOf("原创", "漫改", "轻改", "科幻", "悬疑", "日常", "恋爱", "治愈", "校园", "战斗", "喜剧")
 private val BookPresetTags = persistentListOf("漫画", "轻小说", "科幻", "悬疑", "恋爱", "治愈", "校园", "百合")
 private val GamePresetTags = persistentListOf("RPG", "AVG", "GAL", "独立", "剧情", "悬疑", "科幻", "策略")
@@ -857,80 +850,6 @@ private fun SubjectBrowserFilterSheet(
             }
         }
     }
-}
-
-/**
- * 筛选面板内的年份快捷胶囊行，末尾附带“自选年月…”触发按钮。
- *
- * @param year 已选年份，0 表示不限
- * @param month 已选月份，0 表示不限
- * @param onSelectYear 点击预设年份回调
- * @param onOpenPicker 点击自定义年月回调
- */
-@Composable
-private fun BrowserYearQuickRow(
-    year: Int,
-    month: Int,
-    onSelectYear: (Int) -> Unit,
-    onOpenPicker: () -> Unit,
-) {
-    val hasCustomDate = (year > 0 && !YearPresets.contains(year)) || month > 0
-    val customLabel = if (hasCustomDate) {
-        buildString {
-            if (year > 0) append("$year${stringResource(Res.string.subject_browser_year_unit)}")
-            if (month > 0) append("$month${stringResource(Res.string.subject_browser_month_unit)}")
-        }
-    } else {
-        stringResource(Res.string.zen_filter_custom_date)
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val allSelected = year == 0 && month == 0
-        BrowserDateChip(
-            label = stringResource(Res.string.global_all),
-            selected = allSelected,
-            onClick = { onSelectYear(0) },
-        )
-        YearPresets.forEach { presetYear ->
-            BrowserDateChip(
-                label = presetYear.toString(),
-                selected = year == presetYear && month == 0,
-                onClick = { onSelectYear(presetYear) },
-            )
-        }
-        BrowserDateChip(
-            label = customLabel,
-            selected = hasCustomDate,
-            onClick = onOpenPicker,
-        )
-    }
-}
-
-/**
- * 浏览器筛选面板中的年份/自定义日期胶囊按钮。
- *
- * @param label 显示文案。
- * @param selected 是否处于选中态。
- * @param onClick 点击回调。
- */
-@Composable
-private fun BrowserDateChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    ZenSelectablePill(
-        label = label,
-        selected = selected,
-        onClick = onClick,
-        useTabularNums = true,
-    )
 }
 
 /**

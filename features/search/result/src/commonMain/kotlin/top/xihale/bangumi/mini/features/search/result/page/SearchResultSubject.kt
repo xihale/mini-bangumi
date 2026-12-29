@@ -85,9 +85,6 @@ private const val SEARCH_FILTER_KEY_NSFW = "nsfw"
 private const val SEARCH_FILTER_KEY_TAG_PREFIX = "tag:"
 private const val SEARCH_FILTER_KEY_META_PREFIX = "meta:"
 
-private val SearchRankPresets = persistentListOf("<=100", "<=500", "<=1000")
-private val SearchRatingPresets = persistentListOf(6, 7, 8, 9)
-
 /**
  * 搜索结果页：条目标签页，集成 Zen 筛选工具栏、底部筛选面板与多种视图模式。
  *

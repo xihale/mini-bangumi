@@ -1,16 +1,5 @@
 package top.xihale.bangumi.mini.shared.ui.component.navigation
 
-const val EXTRA_URI = "uri"
-const val EXTRA_USERNAME = "username"
-const val EXTRA_NAME = "name"
-const val EXTRA_BOOLEAN = "boolean"
-const val EXTRA_ID = "id"
-const val EXTRA_INDEX = "index"
-const val EXTRA_TYPE = "type"
-const val EXTRA_OBJ = "obj"
-const val EXTRA_TEXT = "text"
-const val EXTRA_TITLE = "title"
-
 const val SCREEN_ROUTE_SPLASH = "splash"
 const val SCREEN_ROUTE_DNS = "dns"
 const val SCREEN_ROUTE_MAIN = "main"
