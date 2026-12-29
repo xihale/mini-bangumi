@@ -92,5 +92,10 @@ sealed class TrackingEvent {
          * @param subjectId 目标条目 ID。
          */
         data class OnTogglePinSubject(val subjectId: Long) : Action()
+
+        /**
+         * 关闭并持久化隐藏追番进度 `+` 按钮长按滑动提示。
+         */
+        data object OnDismissTrackingSlideHint : Action()
     }
 }

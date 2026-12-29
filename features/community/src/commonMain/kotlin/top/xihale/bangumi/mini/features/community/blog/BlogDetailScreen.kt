@@ -45,6 +45,7 @@ import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_
 import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
 import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_confirm
+import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
 import top.xihale.bangumi.mini.core_resource.resources.reply_comment
@@ -57,7 +58,7 @@ import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailViewMo
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
@@ -198,7 +199,7 @@ private fun BlogDetailScreen(
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
                                     imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(Res.string.global_more),
                                 )
                             }
                             DropdownMenu(
@@ -384,7 +385,7 @@ private fun BlogHeaderSection(
     blog: ComposeBlogEntry,
     onClickUser: (String) -> Unit,
 ) {
-    val createdAgo = remember(blog.createdAt) { blog.createdAt.formatAgo() }
+    val createdAgo = blog.createdAt.rememberRelativeTimeText()
 
     Column(
         modifier = Modifier

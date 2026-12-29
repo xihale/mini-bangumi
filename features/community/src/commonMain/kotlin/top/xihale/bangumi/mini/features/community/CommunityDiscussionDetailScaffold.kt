@@ -24,6 +24,7 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_message
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_title
 import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
+import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.global_share
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
@@ -132,7 +133,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = vectorResource(Res.drawable.ic_action_more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(Res.string.global_more),
                             )
                         }
                         DropdownMenu(

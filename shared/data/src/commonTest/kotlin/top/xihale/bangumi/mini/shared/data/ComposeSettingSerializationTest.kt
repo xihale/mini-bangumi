@@ -55,6 +55,20 @@ class ComposeSettingSerializationTest {
 
         assertEquals(true, decoded.ui.trackingDesc)
         assertEquals(emptyList<Long>(), decoded.ui.pinnedTrackingSubjectIds)
+        assertFalse(decoded.ui.trackingSlideHintDismissed)
+    }
+
+    @Test
+    fun `trackingSlideHintDismissed serializes and deserializes`() {
+        val original = ComposeSetting(
+            ui = ComposeSetting.UIConfig(
+                trackingSlideHintDismissed = true,
+            ),
+        )
+        val encoded = json.encodeToString(ComposeSetting.serializer(), original)
+        val decoded = json.decodeFromString(ComposeSetting.serializer(), encoded)
+
+        assertEquals(true, decoded.ui.trackingSlideHintDismissed)
     }
 
     @Test

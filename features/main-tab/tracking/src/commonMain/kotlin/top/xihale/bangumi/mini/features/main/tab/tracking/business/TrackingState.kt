@@ -57,6 +57,10 @@ data class TrackingState(
      * 已置顶条目的 ID 列表（按置顶顺序排列）。
      */
     val pinnedSubjectIds: SerializeList<Long> = persistentListOf(),
+    /**
+     * 是否已关闭追番进度 `+` 按钮长按滑动批量跳转提示。
+     */
+    val trackingSlideHintDismissed: Boolean = false,
 ) {
     /**
      * 当前是否存在任意生效中的内联筛选条件。

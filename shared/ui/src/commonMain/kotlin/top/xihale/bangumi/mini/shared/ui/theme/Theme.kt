@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -168,7 +167,6 @@ fun BgmAppTheme(
                 LocalContentMargins provides contentMargins,
                 LocalBgmSemanticColors provides targetSemanticColors,
                 LocalHideStatusBar provides hideStatusBar,
-                LocalMinimumInteractiveComponentSize provides 32.dp,
                 LocalContentColor provides targetColorScheme.onSurface,
                 LocalIndication provides when (settings.ui.indication) {
                     SettingIndication.RIPPLE -> rippleIndication

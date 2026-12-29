@@ -23,12 +23,16 @@ fun koinSubjectDetailChartViewModel(subjectId: Long): SubjectDetailChartViewMode
 class SubjectDetailChartViewModel(
     private val subjectRepository: SubjectRepository,
     private val subjectId: Long,
-) : BaseViewModel<SubjectDetailChartState, Any, Any>() {
+) : BaseViewModel<SubjectDetailChartState, Any, SubjectDetailChartEvent.Action>() {
     override fun initBaseState(): UiState<SubjectDetailChartState> = initBaseLoadingState()
 
     override fun createInitialState() = SubjectDetailChartState()
 
-    override fun onEvent(event: Any) = Unit
+    override fun onEvent(event: SubjectDetailChartEvent.Action) {
+        when (event) {
+            is SubjectDetailChartEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
+        }
+    }
 
     override suspend fun Syntax<UiState<SubjectDetailChartState>, UiSideEffect<Any>>.refreshSync() {
         subjectRepository.fetchSubjectStats(subjectId)

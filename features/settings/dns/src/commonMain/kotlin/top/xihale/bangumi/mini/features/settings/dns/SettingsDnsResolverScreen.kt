@@ -55,7 +55,7 @@ import top.xihale.bangumi.mini.features.settings.dns.business.DnsResolverState
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverEvent
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverSideEffect
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverViewModel
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
@@ -207,7 +207,7 @@ private fun DnsActionsSection(
         isRefreshingAndOptimizing -> stringResource(Res.string.splash_cf_optimizing)
         state.lastUpdatedAt > 0L -> stringResource(
             Res.string.splash_refresh_and_optimize_updated,
-            state.lastUpdatedAt.formatAgo(),
+            state.lastUpdatedAt.rememberRelativeTimeText(),
         )
         else -> stringResource(Res.string.splash_refresh_and_optimize_desc)
     }

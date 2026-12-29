@@ -72,10 +72,80 @@ fun Long.formatHMS(): String {
 
 
 /**
- * xx 秒前，xx 分钟
+ * 相对时间分桶结果，不包含具体语言文案，便于在 UI 层通过本地化资源格式化。
  */
-fun Long.formatAgo(now: Long = Clock.System.now().toEpochMilliseconds()): String {
-    if (this <= 0) return ""
+sealed interface RelativeTime {
+    /**
+     * 无效或空时间戳（`<= 0`）。
+     */
+    data object Empty : RelativeTime
+
+    /**
+     * 10 秒以内。
+     */
+    data object JustNow : RelativeTime
+
+    /**
+     * 秒级相对时间（10 秒 ~ 59 秒）。
+     *
+     * @param value 相差秒数。
+     */
+    data class SecondsAgo(val value: Long) : RelativeTime
+
+    /**
+     * 分钟级相对时间（1 分钟 ~ 59 分钟）。
+     *
+     * @param value 相差分钟数。
+     */
+    data class MinutesAgo(val value: Long) : RelativeTime
+
+    /**
+     * 小时级相对时间（1 小时 ~ 23 小时）。
+     *
+     * @param value 相差小时数。
+     */
+    data class HoursAgo(val value: Long) : RelativeTime
+
+    /**
+     * 天级相对时间（1 天 ~ 29 天）。
+     *
+     * @param value 相差天数。
+     */
+    data class DaysAgo(val value: Long) : RelativeTime
+
+    /**
+     * 月级相对时间（30 天 ~ 364 天，按 30 天为一月）。
+     *
+     * @param value 相差月数。
+     */
+    data class MonthsAgo(val value: Long) : RelativeTime
+
+    /**
+     * 年级相对时间（365 天 ~ 729 天，按 365 天为一年）。
+     *
+     * @param value 相差年数。
+     */
+    data class YearsAgo(val value: Long) : RelativeTime
+
+    /**
+     * 超过 2 年时回退为 `yyyy-MM-dd` 绝对日期。
+     *
+     * @param formatted 格式化后的日期字符串。
+     */
+    data class Date(val formatted: String) : RelativeTime
+}
+
+/**
+ * 将毫秒时间戳按固定阈值分桶为语言无关的 [RelativeTime]。
+ *
+ * @param now 当前参考时间戳（毫秒），默认取系统当前时间。
+ * @param timeZone 超过两年回退日期格式时使用的时区。
+ */
+fun Long.toRelativeTime(
+    now: Long = Clock.System.now().toEpochMilliseconds(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): RelativeTime {
+    if (this <= 0L) return RelativeTime.Empty
     val diff = (now - this).coerceAtLeast(0L)
 
     val second = 1000L
@@ -86,14 +156,14 @@ fun Long.formatAgo(now: Long = Clock.System.now().toEpochMilliseconds()): String
     val year = 365 * day
 
     return when {
-        diff < 10_000 -> "刚刚"
-        diff < minute -> "${diff / second}秒前"
-        diff < hour -> "${diff / minute}分钟前"
-        diff < day -> "${diff / hour}小时前"
-        diff < month -> "${diff / day}天前"
-        diff < year -> "${diff / month}个月前"
-        diff < 2 * year -> "${diff / year}年前"
-        else -> formatDate("yyyy-MM-dd")
+        diff < 10_000L -> RelativeTime.JustNow
+        diff < minute -> RelativeTime.SecondsAgo(diff / second)
+        diff < hour -> RelativeTime.MinutesAgo(diff / minute)
+        diff < day -> RelativeTime.HoursAgo(diff / hour)
+        diff < month -> RelativeTime.DaysAgo(diff / day)
+        diff < year -> RelativeTime.MonthsAgo(diff / month)
+        diff < 2 * year -> RelativeTime.YearsAgo(diff / year)
+        else -> RelativeTime.Date(formatDate("yyyy-MM-dd", timeZone))
     }
 }
 

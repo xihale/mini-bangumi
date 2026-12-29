@@ -9,13 +9,23 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_action_batch_done
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_action_done
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_action_dropped
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_action_wish
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_batch_eps
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_batch_vols
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_single_episode
+import top.xihale.bangumi.mini.core_resource.resources.timeline_progress_updated
 import top.xihale.bangumi.mini.shared.core.types.TimelineProgressAction
 import top.xihale.bangumi.mini.shared.core.utils.addUrl
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisodeRelated
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 @Immutable
 @Serializable
@@ -29,40 +39,81 @@ data class ComposeTimelineProgress(
         highlightColor: Color = MaterialTheme.colorScheme.primary,
         onEpisodeClickListener: (ComposeEpisodeRelated) -> Unit = {},
         onSubjectClickListener: (ComposeSubject) -> Unit = {},
-    ): AnnotatedString = remember(this, action, highlightColor, onEpisodeClickListener, onSubjectClickListener) {
-        buildAnnotatedString {
-            when (action) {
-                TimelineProgressAction.WISH -> append("想看")
-                TimelineProgressAction.DONE -> append("看过")
-                TimelineProgressAction.DROPPED -> append("抛弃了")
-                TimelineProgressAction.BATCH_DONE -> append("完成了")
-            }
-            append(" ")
+    ): AnnotatedString {
+        val actionText = when (action) {
+            TimelineProgressAction.WISH -> stringResource(Res.string.timeline_progress_action_wish)
+            TimelineProgressAction.DONE -> stringResource(Res.string.timeline_progress_action_done)
+            TimelineProgressAction.DROPPED -> stringResource(Res.string.timeline_progress_action_dropped)
+            TimelineProgressAction.BATCH_DONE -> stringResource(Res.string.timeline_progress_action_batch_done)
+            else -> ""
+        }
+        val singleEpisodeText = if (single != ComposeTimelineSingle.Empty) {
+            stringResource(
+                Res.string.timeline_progress_single_episode,
+                single.episode.sort.toTrimString(),
+                single.episode.displayName,
+            ).trim()
+        } else {
+            ""
+        }
+        val batchVolsText = if (batch != ComposeTimelineBatch.Empty && batch.volsUpdate > 0) {
+            stringResource(Res.string.timeline_progress_batch_vols, batch.volsUpdate, batch.volsTotal)
+        } else {
+            ""
+        }
+        val batchEpsText = if (batch != ComposeTimelineBatch.Empty && batch.epsUpdate > 0) {
+            stringResource(Res.string.timeline_progress_batch_eps, batch.epsUpdate, batch.epsTotal)
+        } else {
+            ""
+        }
+        val fallbackUpdatedText = if (single == ComposeTimelineSingle.Empty && batch == ComposeTimelineBatch.Empty) {
+            stringResource(Res.string.timeline_progress_updated)
+        } else {
+            ""
+        }
 
-            when {
-                single != ComposeTimelineSingle.Empty -> {
-                    addUrl(
-                        text = "Ep.${single.episode.sort.toTrimString()} " + single.episode.displayName,
-                        style = SpanStyle(highlightColor, textDecoration = TextDecoration.Underline),
-                        listener = { onEpisodeClickListener(single.episode) }
-                    )
-                }
+        return remember(
+            this,
+            actionText,
+            singleEpisodeText,
+            batchVolsText,
+            batchEpsText,
+            fallbackUpdatedText,
+            highlightColor,
+            onEpisodeClickListener,
+            onSubjectClickListener,
+        ) {
+            buildAnnotatedString {
+                append(actionText)
+                append(" ")
 
-                batch != ComposeTimelineBatch.Empty -> {
-                    addUrl(
-                        text = batch.subject.displayName,
-                        style = SpanStyle(highlightColor, textDecoration = TextDecoration.Underline),
-                        listener = { onSubjectClickListener(batch.subject) }
-                    )
-                    if (batch.volsUpdate > 0) {
-                        append(" ${batch.volsUpdate}/${batch.volsTotal} 卷")
+                when {
+                    single != ComposeTimelineSingle.Empty -> {
+                        addUrl(
+                            text = singleEpisodeText,
+                            style = SpanStyle(highlightColor, textDecoration = TextDecoration.Underline),
+                            listener = { onEpisodeClickListener(single.episode) }
+                        )
                     }
-                    if (batch.epsUpdate > 0) {
-                        append(" ${batch.epsUpdate}/${batch.epsTotal} 话")
-                    }
-                }
 
-                else -> append("更新了进度")
+                    batch != ComposeTimelineBatch.Empty -> {
+                        addUrl(
+                            text = batch.subject.displayName,
+                            style = SpanStyle(highlightColor, textDecoration = TextDecoration.Underline),
+                            listener = { onSubjectClickListener(batch.subject) }
+                        )
+                        if (batchVolsText.isNotEmpty()) {
+                            append(" ")
+                            append(batchVolsText)
+                        }
+                        if (batchEpsText.isNotEmpty()) {
+                            append(" ")
+                            append(batchEpsText)
+                        }
+                    }
+
+                    else -> append(fallbackUpdatedText)
+                }
             }
         }
     }

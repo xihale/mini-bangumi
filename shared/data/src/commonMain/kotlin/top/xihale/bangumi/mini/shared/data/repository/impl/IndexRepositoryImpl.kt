@@ -243,14 +243,14 @@ class IndexRepositoryImpl(
     override suspend fun submitDeleteIndex(indexId: Long): Result<Unit> = client.requestNextIndexApi {
         val response = deleteIndex(indexID = indexId)
         if (!response.status.isSuccess()) {
-            throw ApiHttpException(response.status.value, response.status.description)
+            throw ApiHttpException(code = response.status.value, errorMsg = null)
         }
     }
 
     override suspend fun submitDeleteIndexRelated(indexId: Long, relatedId: Long): Result<Unit> = client.requestNextIndexApi {
         val response = deleteIndexRelated(indexID = indexId, id = relatedId)
         if (!response.status.isSuccess()) {
-            throw ApiHttpException(response.status.value, response.status.description)
+            throw ApiHttpException(code = response.status.value, errorMsg = null)
         }
     }
 

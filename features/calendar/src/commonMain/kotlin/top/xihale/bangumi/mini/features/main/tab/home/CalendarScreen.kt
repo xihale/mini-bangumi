@@ -43,6 +43,8 @@ import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_sub
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_title
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_only_collected
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_show_all
+import top.xihale.bangumi.mini.core_resource.resources.calendar_switch_to_grid_cd
+import top.xihale.bangumi.mini.core_resource.resources.calendar_switch_to_list_cd
 import top.xihale.bangumi.mini.core_resource.resources.calendar_title
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_add
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_added
@@ -87,6 +89,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginGrid
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectButton
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineSkeletonItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
@@ -161,7 +164,13 @@ private fun CalendarScreen(
                                             } else {
                                                 vectorResource(Res.drawable.ic_action_grid_view)
                                             },
-                                            contentDescription = null
+                                            contentDescription = stringResource(
+                                                if (isGrid) {
+                                                    Res.string.calendar_switch_to_list_cd
+                                                } else {
+                                                    Res.string.calendar_switch_to_grid_cd
+                                                }
+                                            )
                                         )
                                     }
                                 }
@@ -434,15 +443,26 @@ private fun CalendarSubjectListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             ) {
-                Text(
-                    text = subject.displayName,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        text = subject.displayName,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    SubjectQuickCollectButton(
+                        subject = subject,
+                        isCollected = hasCollectionBadge || subject.interest.type != CollectionType.UNKNOWN,
+                    )
+                }
 
                 if (subtitle.isNotBlank()) {
                     Text(

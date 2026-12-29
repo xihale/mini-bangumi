@@ -51,8 +51,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,10 +73,12 @@ import top.xihale.bangumi.mini.core_resource.resources.global_timeout
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_visibility
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_visibility_off
 import top.xihale.bangumi.mini.core_resource.resources.login_email
+import top.xihale.bangumi.mini.core_resource.resources.login_hide_password_cd
 import top.xihale.bangumi.mini.core_resource.resources.login_no_account
 import top.xihale.bangumi.mini.core_resource.resources.login_password
 import top.xihale.bangumi.mini.core_resource.resources.login_result_error
 import top.xihale.bangumi.mini.core_resource.resources.login_result_known
+import top.xihale.bangumi.mini.core_resource.resources.login_show_password_cd
 import top.xihale.bangumi.mini.core_resource.resources.login_signup_now
 import top.xihale.bangumi.mini.core_resource.resources.login_verify_code
 import top.xihale.bangumi.mini.core_resource.resources.login_welcome
@@ -283,9 +283,7 @@ private fun SignInScreenContent(
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         TextField(
-                            modifier = Modifier
-                                .semantics { contentDescription = "username" }
-                                .fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             value = state.email,
                             onValueChange = { onActionEvent(SignInEvent.Action.OnEmailChange(it)) },
                             singleLine = true,
@@ -297,9 +295,7 @@ private fun SignInScreenContent(
                         )
 
                         TextField(
-                            modifier = Modifier
-                                .semantics { contentDescription = "password" }
-                                .fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             value = state.password,
                             onValueChange = { onActionEvent(SignInEvent.Action.OnPasswordChange(it)) },
                             singleLine = true,
@@ -316,7 +312,13 @@ private fun SignInScreenContent(
                                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                     Icon(
                                         imageVector = if (passwordVisible) vectorResource(Res.drawable.ic_action_visibility) else vectorResource(Res.drawable.ic_action_visibility_off),
-                                        contentDescription = stringResource(Res.string.login_password)
+                                        contentDescription = stringResource(
+                                            if (passwordVisible) {
+                                                Res.string.login_hide_password_cd
+                                            } else {
+                                                Res.string.login_show_password_cd
+                                            }
+                                        )
                                     )
                                 }
                             }

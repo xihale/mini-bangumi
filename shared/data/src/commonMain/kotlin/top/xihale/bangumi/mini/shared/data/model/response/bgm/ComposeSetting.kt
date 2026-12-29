@@ -45,6 +45,12 @@ data class ComposeSetting(
         @SerialName("pinnedTrackingSubjectIds")
         val pinnedTrackingSubjectIds: SerializeList<Long> = persistentListOf(),
 
+        /**
+         * 标记用户是否已关闭或已使用过追番进度页 `+` 按钮长按滑动批量跳转提示。
+         */
+        @SerialName("trackingSlideHintDismissed")
+        val trackingSlideHintDismissed: Boolean = false,
+
         @field:SettingIndication
         @SerialName("indication")
         val indication: Int = SettingIndication.RIPPLE,

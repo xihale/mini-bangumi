@@ -79,6 +79,7 @@ import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_underline
 import top.xihale.bangumi.mini.core_resource.resources.comment_error_dismiss
 import top.xihale.bangumi.mini.core_resource.resources.composer_action_emoji
 import top.xihale.bangumi.mini.core_resource.resources.composer_action_keyboard
+import top.xihale.bangumi.mini.core_resource.resources.composer_emoji_item_cd
 import top.xihale.bangumi.mini.core_resource.resources.emoji_bgm
 import top.xihale.bangumi.mini.core_resource.resources.emoji_blake
 import top.xihale.bangumi.mini.core_resource.resources.emoji_musume
@@ -135,6 +136,7 @@ import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesDismissGuard
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -166,38 +168,49 @@ fun CommentDialog(
     anchor: CommentDialogAnchor,
     onSendCommentSuccess: (Long) -> Unit = { },
 ) {
-    if (dialogState.showing) TransparentDialog(
-        onDismissRequest = { dialogState.dismiss() },
-        properties = commentDialogProperties,
-        content = {
-            val viewModel = koinViewModel<CommentViewModel>(
-                key = anchor.key,
-                parameters = { parametersOf(anchor) }
-            )
-            val state by viewModel.collectAsState()
+    if (dialogState.showing) {
+        val viewModel = koinViewModel<CommentViewModel>(
+            key = anchor.key,
+            parameters = { parametersOf(anchor) }
+        )
+        val state by viewModel.collectAsState()
+        val requestDismiss = rememberUnsavedChangesDismissGuard(
+            hasUnsavedChanges = state.hasUnsavedDraft,
+            onDiscard = {
+                viewModel.onEvent(CommentEvent.OnTextChange(TextFieldValue()))
+                dialogState.dismiss()
+            },
+        )
 
-            viewModel.collectSideEffect {
-                when (it) {
-                    is CommentSideEffect.OnSendCommentSuccess -> {
-                        onSendCommentSuccess(it.replyId)
-                        dialogState.dismiss()
-                    }
+        viewModel.collectSideEffect {
+            when (it) {
+                is CommentSideEffect.OnSendCommentSuccess -> {
+                    onSendCommentSuccess(it.replyId)
+                    dialogState.dismiss()
                 }
             }
-
-            CommentDialogContent(
-                state = state,
-                dialogState = dialogState,
-                onEvent = viewModel::onEvent
-            )
         }
-    )
+
+        TransparentDialog(
+            onDismissRequest = requestDismiss,
+            properties = commentDialogProperties,
+            content = {
+                CommentDialogContent(
+                    state = state,
+                    dialogState = dialogState,
+                    onDismissRequest = requestDismiss,
+                    onEvent = viewModel::onEvent
+                )
+            }
+        )
+    }
 }
 
 @Composable
 fun CommentDialogContent(
     state: CommentState,
     dialogState: AlertDialogState,
+    onDismissRequest: () -> Unit = { dialogState.dismiss() },
     onEvent: (CommentEvent) -> Unit = {},
 ) {
     Column(
@@ -210,7 +223,7 @@ fun CommentDialogContent(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                 .weight(1f)
-                .clickWithoutRipped { dialogState.dismiss() }
+                .clickWithoutRipped { onDismissRequest() }
         )
 
         BgmHorizontalDivider()
@@ -668,6 +681,7 @@ fun CommentDialogPanel(
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
                 ) {
                     items(emojis, key = { emoji -> emoji.smileId }) { emoji ->
+                        val emojiDescription = stringResource(Res.string.composer_emoji_item_cd, emoji.smileId)
                         val modifier = Modifier
                             .clip(MaterialTheme.shapes.small)
                             .fillMaxWidth()
@@ -680,14 +694,14 @@ fun CommentDialogPanel(
                                 model = emoji.url,
                                 modifier = modifier,
                                 contentScale = ContentScale.Crop,
-                                contentDescription = null,
+                                contentDescription = emojiDescription,
                             )
                         } else {
                             Image(
                                 modifier = modifier,
                                 painter = painterResource(requireNotNull(emoji.image)),
                                 contentScale = ContentScale.Crop,
-                                contentDescription = null,
+                                contentDescription = emojiDescription,
                             )
                         }
                     }

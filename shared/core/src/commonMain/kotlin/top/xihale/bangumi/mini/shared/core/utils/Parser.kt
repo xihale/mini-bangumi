@@ -6,6 +6,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.select.Elements
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.parse_data_none
+import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -78,7 +79,7 @@ fun Elements.parseStar(): Double {
 suspend fun <T : Element> T.requireNoError() {
     val errorMsg = select("#colunmNotice .text").text().trim()
     if (errorMsg.isNotBlank()) {
-        throw IllegalArgumentException(errorMsg.ifBlank { getString(Res.string.parse_data_none) })
+        throw ApiException(errorMsg.ifBlank { getString(Res.string.parse_data_none) })
     }
 }
 

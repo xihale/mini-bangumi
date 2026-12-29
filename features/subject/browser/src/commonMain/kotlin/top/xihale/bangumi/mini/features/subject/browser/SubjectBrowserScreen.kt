@@ -42,6 +42,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_score
 import top.xihale.bangumi.mini.core_resource.resources.global_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_arrow_back
+import top.xihale.bangumi.mini.core_resource.resources.global_back
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.mikan_kind
@@ -224,7 +225,7 @@ private fun SubjectBrowserScreen(
                         IconButton(onClick = { onUiEvent(SubjectBrowserEvent.UI.OnNavUp) }) {
                             Icon(
                                 imageVector = vectorResource(Res.drawable.ic_action_arrow_back),
-                                contentDescription = null,
+                                contentDescription = stringResource(Res.string.global_back),
                             )
                         }
                     }
