@@ -44,7 +44,6 @@ import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryPageLimitPagingController
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.libnative.component.toPinYin
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -52,6 +51,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import kotlinx.collections.immutable.persistentListOf
+import kotlin.time.Clock
 
 /**
  * [UserRepositoryImpl]
@@ -215,7 +215,7 @@ class UserRepositoryImpl(
     }
 
     override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = client.requestWebApi {
-        fetchUserUnreadNotification(System.currentTimeMillis()).let {
+        fetchUserUnreadNotification(Clock.System.now().toEpochMilliseconds()).let {
             val info = requireNotNull(it.text().fromJson<ComposeUnRead>())
             if (info.count == null) throw ApiHttpException(code = 401)
             info

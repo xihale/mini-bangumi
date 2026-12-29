@@ -6,6 +6,7 @@ import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
 
 /**
  * Cloudflare 优选并写入配置后的结果摘要。
@@ -65,7 +66,7 @@ class CloudflareOptimizeUseCase(
      */
     internal fun shouldAutoOptimize(
         network: ComposeSetting.NetworkConfig,
-        nowMillis: Long = System.currentTimeMillis(),
+        nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     ): Boolean {
         if (!network.customResolve) return false
         val isAttemptCoolingDown = network.cfLastAttemptAt > 0L &&
@@ -79,7 +80,7 @@ class CloudflareOptimizeUseCase(
     private suspend fun runOptimizeAndApply(
         onlyIfAutoDue: Boolean,
     ): Result<CloudflareOptimizeResult?> {
-        val startedAt = System.currentTimeMillis()
+        val startedAt = Clock.System.now().toEpochMilliseconds()
         val initialNetwork = userManager.settings.network
         if (onlyIfAutoDue && !shouldAutoOptimize(initialNetwork, startedAt)) {
             return Result.success(null)
@@ -126,7 +127,7 @@ class CloudflareOptimizeUseCase(
 
                 val summary = "${best.ip} · ${best.rttMillis}ms" +
                     if (best.colo.isNotBlank()) " (${best.colo})" else ""
-                val updatedAt = System.currentTimeMillis()
+                val updatedAt = Clock.System.now().toEpochMilliseconds()
 
                 userManager.updateSettings { settings ->
                     settings.copy(

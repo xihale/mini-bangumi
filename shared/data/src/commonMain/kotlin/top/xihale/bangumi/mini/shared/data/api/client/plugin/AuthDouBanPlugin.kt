@@ -11,10 +11,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
 import io.ktor.http.encodeURLQueryComponent
-import io.ktor.util.date.getTimeMillis
 import io.ktor.utils.io.KtorDsl
 import io.ktor.utils.io.core.toByteArray
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 /**
  * 豆瓣 API 请求签名配置。
@@ -72,7 +72,7 @@ private fun generateSign(
     requestUrl: String,
     method: String,
     key: String,
-    time: Long = getTimeMillis(),
+    time: Long = Clock.System.now().toEpochMilliseconds(),
 ): Pair<String, String> {
     val encodedPath = Url(requestUrl).segments
         .joinToString("/")

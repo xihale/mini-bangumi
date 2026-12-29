@@ -1,9 +1,9 @@
 package top.xihale.bangumi.mini.shared.data.model.response.bgm
 
 import androidx.compose.runtime.Immutable
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 /**
  * Class: [ComposeAuthToken]
@@ -27,7 +27,7 @@ data class ComposeAuthToken(
     @SerialName("user_id")
     val userId: Long = 0,
     @SerialName("saveAt")
-    val saveAt: Long = System.currentTimeMillis(),
+    val saveAt: Long = Clock.System.now().toEpochMilliseconds(),
 ) {
     companion object {
         val Empty: ComposeAuthToken = ComposeAuthToken()
@@ -40,6 +40,6 @@ data class ComposeAuthToken(
         get() {
             if (accessToken.isBlank()) return true
             if (refreshToken.isBlank()) return true
-            return System.currentTimeMillis() > (saveAt + expiresIn * 1000)
+            return Clock.System.now().toEpochMilliseconds() > (saveAt + expiresIn * 1000)
         }
 }

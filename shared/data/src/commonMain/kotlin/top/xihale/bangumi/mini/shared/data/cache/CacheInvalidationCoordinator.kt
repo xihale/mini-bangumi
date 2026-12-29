@@ -8,7 +8,6 @@ import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /**
  * 缓存失效与维护协调器。
@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
  * @param databaseRepository 本地数据库仓库，用于清理过期的可序列化条目。
  * @param ioDispatcher 后台维护与事件监听调度器，默认取 [Dispatchers.IO]。
  * @param scope 监听事件流的协程作用域，默认使用独立 [SupervisorJob] + [ioDispatcher]。
- * @param nowMillis 当前时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param nowMillis 当前时间戳提供函数，默认取 [Clock.System]。
  * @param onMyCollectionMutated 本地收藏发生变更时的回调，用于立即重置已登录用户收藏快照新鲜度。
  * @param onUserScopeCleared 清理用户作用域时的回调，用于同步清理内存中的用户收藏快照缓存。
  */
@@ -42,7 +42,7 @@ class CacheInvalidationCoordinator(
     private val databaseRepository: DatabaseRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val onMyCollectionMutated: suspend () -> Unit = {},
     private val onUserScopeCleared: suspend () -> Unit = {},
 ) {

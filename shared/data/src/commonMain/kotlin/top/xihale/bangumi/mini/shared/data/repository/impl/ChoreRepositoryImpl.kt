@@ -57,6 +57,7 @@ import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
 import kotlinx.io.buffered
 import okio.ByteString.Companion.encodeUtf8
+import kotlin.time.Clock
 
 class ChoreRepositoryImpl(
     private val client: ApiClient,
@@ -318,7 +319,7 @@ class ChoreRepositoryImpl(
         channel = channel,
         forceRefresh = forceRefresh,
         databaseRepository = databaseRepository,
-        nowProvider = { System.currentTimeMillis() },
+        nowProvider = { Clock.System.now().toEpochMilliseconds() },
         requestChoreApi = { block -> client.requestChoreApi(block) },
     )
 }
@@ -342,7 +343,7 @@ internal suspend fun fetchAppReleaseWithCooldown(
     @SettingUpdateChannel channel: Int,
     forceRefresh: Boolean,
     databaseRepository: DatabaseRepository,
-    nowProvider: () -> Long = { System.currentTimeMillis() },
+    nowProvider: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     requestChoreApi: suspend (suspend ChoreApi.() -> ComposeAppRelease) -> Result<ComposeAppRelease>,
 ): Result<ComposeAppRelease> {
     val now = nowProvider()

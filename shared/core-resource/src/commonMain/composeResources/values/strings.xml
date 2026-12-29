@@ -446,8 +446,6 @@
 
     <!-- 网页解析功能 -->
     <string name="parse_search_comment">讨论：%1$s</string>
-    <string name="parse_mine_x">我的%1$s</string>
-    <string name="parse_them_x">Ta 的%1$s</string>
     <string name="parse_data_none">Bangumi娘：报告数据不不见了</string>
 
     <!-- 标题 TAB -->

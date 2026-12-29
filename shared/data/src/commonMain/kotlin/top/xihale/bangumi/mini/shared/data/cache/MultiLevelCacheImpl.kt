@@ -4,7 +4,6 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheLayer
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CachePolicy
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -14,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /**
  * 多级缓存核心实现。
@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * @param singleFlight 并发请求去重器。
  * @param backgroundScope 用于执行 SWR 后台刷新的协程作用域。
  * @param ioDispatcher 用于磁盘读写的调度器，默认取 [Dispatchers.IO]。
- * @param nowMillis 可注入的时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param nowMillis 可注入的时间戳提供函数，默认取 [Clock.System]。
  */
 class MultiLevelCacheImpl(
     private val memoryCache: MemoryLruCache,
@@ -34,7 +34,7 @@ class MultiLevelCacheImpl(
     private val backgroundScope: CoroutineScope,
     private val singleFlight: SingleFlight = SingleFlight(backgroundScope),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : MultiLevelCache {
 
     private val generationLock = SynchronizedObject()

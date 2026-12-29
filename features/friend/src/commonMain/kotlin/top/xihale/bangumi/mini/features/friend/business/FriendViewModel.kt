@@ -32,12 +32,12 @@ import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDisplay
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.time.Clock
 
 
 @Composable
@@ -161,7 +161,7 @@ class FriendViewModel(
         val acquired = debouncer.tryAcquire(
             key = cacheKey,
             cachedCreatedAt = cachedCreatedAt,
-            now = System.currentTimeMillis(),
+            now = Clock.System.now().toEpochMilliseconds(),
             debounceMs = CacheDefaults.DEFAULT_LIST_REFRESH_DEBOUNCE_MS,
             failureBackoffMs = CacheDefaults.DEFAULT_LIST_CACHE_FAILURE_BACKOFF_MS,
         )
@@ -176,7 +176,7 @@ class FriendViewModel(
                     return@launch
                 }
                 result.onFailure {
-                    debouncer.markFailure(cacheKey, System.currentTimeMillis())
+                    debouncer.markFailure(cacheKey, Clock.System.now().toEpochMilliseconds())
                 }.onSuccess { freshUsers ->
                     val freshSnapshot = freshUsers.take(CacheDefaults.DEFAULT_FRIEND_CACHE_MAX_ITEMS)
                     val uiChanged = freshUsers != lastDisplayedUsers
@@ -210,13 +210,13 @@ class FriendViewModel(
                             }
                         }
                     }
-                    debouncer.markSuccess(cacheKey, System.currentTimeMillis())
+                    debouncer.markSuccess(cacheKey, Clock.System.now().toEpochMilliseconds())
                 }
             } catch (throwable: CancellationException) {
                 debouncer.release(cacheKey)
                 throw throwable
             } catch (_: Throwable) {
-                debouncer.markFailure(cacheKey, System.currentTimeMillis())
+                debouncer.markFailure(cacheKey, Clock.System.now().toEpochMilliseconds())
             }
         }
     }
@@ -224,7 +224,7 @@ class FriendViewModel(
     private fun persistFriendsCacheAsync(users: List<ComposeUserDisplay>) {
         val snapshotItems = users.take(CacheDefaults.DEFAULT_FRIEND_CACHE_MAX_ITEMS)
         lastCachedUsers = snapshotItems
-        ListRefreshDebouncer.shared.markSuccess(cacheKey, System.currentTimeMillis())
+        ListRefreshDebouncer.shared.markSuccess(cacheKey, Clock.System.now().toEpochMilliseconds())
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 multiLevelCache.putProto(

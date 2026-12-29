@@ -34,7 +34,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeRe
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.usecase.MonoRepoUseCase
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.time.Clock
 
 /**
  * [MonoDetailViewModel]
@@ -227,7 +227,7 @@ class MonoDetailViewModel(
                 postToast { toast }
 
                 // 更新
-                personalStateStore.emitMonoUpdated(args.id, state.data.mono.copy(collectedAt = if (it) System.currentTimeMillis() else 0))
+                personalStateStore.emitMonoUpdated(args.id, state.data.mono.copy(collectedAt = if (it) Clock.System.now().toEpochMilliseconds() else 0))
                 personalStateStore.emitMonoBookmarkChanged(args.id, it)
             }
     }

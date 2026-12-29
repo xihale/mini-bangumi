@@ -38,7 +38,6 @@ import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdateIndexParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
@@ -50,6 +49,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.time.Clock
 
 /**
  * [IndexDetailViewModel]
@@ -172,7 +172,7 @@ class IndexDetailViewModel(
             .onSuccess { bookmarked ->
                 val delta = if (bookmarked) 1 else -1
                 val updatedIndex = state.data.index.copy(
-                    collectedAt = if (bookmarked) System.currentTimeMillis() else 0,
+                    collectedAt = if (bookmarked) Clock.System.now().toEpochMilliseconds() else 0,
                     collects = (state.data.index.collects + delta).coerceAtLeast(0),
                 )
                 reduceData {

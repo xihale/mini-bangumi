@@ -3,7 +3,6 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,11 +46,11 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyLi
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyStaggeredGridState
 import org.jetbrains.compose.resources.stringResource
 
-private const val LOAD_MORE = "LOAD_MORE"
-private const val REFRESH_LOADING = "REFRESH_LOADING"
-private const val REFRESH_EMPTY = "REFRESH_EMPTY"
-private const val REFRESH_ERROR = "REFRESH_ERROR"
-private const val REFRESH_ERROR_BANNER = "REFRESH_ERROR_BANNER"
+internal const val LOAD_MORE = "LOAD_MORE"
+internal const val REFRESH_LOADING = "REFRESH_LOADING"
+internal const val REFRESH_EMPTY = "REFRESH_EMPTY"
+internal const val REFRESH_ERROR = "REFRESH_ERROR"
+internal const val REFRESH_ERROR_BANNER = "REFRESH_ERROR_BANNER"
 
 /**
  * A composable function that provides a lazy column with built-in support for paging, loading states, and error handling.
@@ -110,32 +109,67 @@ fun <T : Any> StateLazyColumn(
     contentType: (index: Int) -> Any? = { null },
     itemContent: @Composable (LazyItemScope.(T, Int) -> Unit),
 ) {
-    StateLazyLayoutImpl(
-        columns = null,
+    StatePagingContainer(
         pagingItems = pagingItems,
         modifier = modifier,
         key = key,
-        state = state,
-        contentPadding = contentPadding,
-        showContentLoadingWhenRefresh = showContentLoadingWhenRefresh,
-        userScrollEnabled = userScrollEnabled,
-        reverseLayout = reverseLayout,
-        listVerticalArrangement = verticalArrangement,
-        listHorizontalAlignment = horizontalAlignment,
-        listHeader = header,
-        listFooter = footer,
         onRefresh = onRefresh,
-        emptyLayout = emptyLayout,
-        loadLayout = loadLayout,
-        errorLayout = errorLayout,
-        refreshErrorBanner = refreshErrorBanner,
-        contentType = contentType,
-        itemContent = { data, index ->
-            with(this as LazyItemScope) {
-                itemContent(data, index)
+    ) { refreshing, visibleRefreshError, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = contentPadding,
+            reverseLayout = reverseLayout,
+            userScrollEnabled = userScrollEnabled,
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment,
+        ) {
+            header()
+
+            emitRefreshErrorBanner(
+                visibleRefreshError = visibleRefreshError,
+                onRetry = onRetryRefresh,
+                onDismiss = onDismissRefreshError,
+                refreshErrorBanner = refreshErrorBanner,
+                addItem = { itemKey, itemContentType, content ->
+                    item(key = itemKey, contentType = itemContentType) {
+                        content()
+                    }
+                },
+            )
+
+            items(
+                count = pagingItems.itemCount,
+                key = resolvedKey,
+                contentType = contentType,
+            ) { index ->
+                pagingItems[index]?.let { item ->
+                    itemContent(item, index)
+                }
             }
+
+            footer()
+
+            emitPagingLoadStateItems(
+                refreshState = pagingItems.loadState.refresh,
+                appendState = pagingItems.loadState.append,
+                itemCount = pagingItems.itemCount,
+                refreshing = refreshing,
+                showContentLoadingWhenRefresh = showContentLoadingWhenRefresh,
+                showNoMoreFooter = true,
+                onRetryAppend = { pagingItems.retry() },
+                emptyLayout = emptyLayout,
+                loadLayout = loadLayout,
+                errorLayout = errorLayout,
+                loadingFooter = loadingFooter,
+                addItem = { itemKey, itemContentType, content ->
+                    item(key = itemKey, contentType = itemContentType) {
+                        content()
+                    }
+                },
+            )
         }
-    )
+    }
 }
 
 /**
@@ -198,90 +232,102 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
     contentType: (index: Int) -> Any? = { null },
     itemContent: @Composable (LazyStaggeredGridItemScope.(T, Int) -> Unit),
 ) {
-    StateLazyLayoutImpl(
-        columns = columns,
+    StatePagingContainer(
         pagingItems = pagingItems,
         modifier = modifier,
         key = key,
-        state = state,
-        contentPadding = contentPadding,
-        showContentLoadingWhenRefresh = showContentLoadingWhenPullRefresh,
-        userScrollEnabled = userScrollEnabled,
-        reverseLayout = reverseLayout,
-        gridVerticalItemSpacing = verticalItemSpacing,
-        gridHorizontalArrangement = horizontalArrangement,
-        gridHeader = header,
-        gridFooter = footer,
         onRefresh = onRefresh,
-        emptyLayout = emptyLayout,
-        loadLayout = loadLayout,
-        errorLayout = errorLayout,
-        refreshErrorBanner = refreshErrorBanner,
-        contentType = contentType,
-        itemContent = { data, index ->
-            with(this as LazyStaggeredGridItemScope) {
-                itemContent(data, index)
+    ) { refreshing, visibleRefreshError, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
+        LazyVerticalStaggeredGrid(
+            modifier = Modifier.fillMaxSize(),
+            columns = columns,
+            state = state,
+            contentPadding = contentPadding,
+            userScrollEnabled = userScrollEnabled,
+            reverseLayout = reverseLayout,
+            horizontalArrangement = horizontalArrangement,
+            verticalItemSpacing = verticalItemSpacing,
+        ) {
+            header()
+
+            emitRefreshErrorBanner(
+                visibleRefreshError = visibleRefreshError,
+                onRetry = onRetryRefresh,
+                onDismiss = onDismissRefreshError,
+                refreshErrorBanner = refreshErrorBanner,
+                addItem = { itemKey, itemContentType, content ->
+                    item(
+                        key = itemKey,
+                        contentType = itemContentType,
+                        span = StaggeredGridItemSpan.FullLine,
+                    ) {
+                        content()
+                    }
+                },
+            )
+
+            items(
+                count = pagingItems.itemCount,
+                key = resolvedKey,
+                contentType = contentType,
+            ) { index ->
+                pagingItems[index]?.let { item ->
+                    itemContent(item, index)
+                }
             }
+
+            footer()
+
+            emitPagingLoadStateItems(
+                refreshState = pagingItems.loadState.refresh,
+                appendState = pagingItems.loadState.append,
+                itemCount = pagingItems.itemCount,
+                refreshing = refreshing,
+                showContentLoadingWhenRefresh = showContentLoadingWhenPullRefresh,
+                showNoMoreFooter = false,
+                onRetryAppend = { pagingItems.retry() },
+                emptyLayout = emptyLayout,
+                loadLayout = loadLayout,
+                errorLayout = errorLayout,
+                loadingFooter = loadingFooter,
+                addItem = { itemKey, itemContentType, content ->
+                    item(
+                        key = itemKey,
+                        contentType = itemContentType,
+                        span = StaggeredGridItemSpan.FullLine,
+                    ) {
+                        content()
+                    }
+                },
+            )
         }
-    )
+    }
 }
 
 /**
- * A composable function that displays a lazy layout (either LazyColumn or LazyVerticalStaggeredGrid)
- * based on the provided parameters. It handles loading states, empty states, and errors,
- * as well as provides pull-to-refresh functionality.
+ * 分页懒加载容器公共外层，统一管理下拉刷新状态、顶部错误横幅状态、默认加载更多指示器与条目键值解析。
  *
- * @param T The type of items in the PagingData.
- * @param columns The number of columns for a StaggeredGrid layout. If null, a LazyColumn is used.
- * @param pagingItems The LazyPagingItems object containing the data to display.
- * @param modifier The modifier to apply to the layout.
- * @param key A function to generate a key for each item in the list.
- * @param state The ScrollableState object for the layout (either LazyListState or LazyStaggeredGridState).
- * @param contentPadding The padding values for the layout content.
- * @param showContentLoadingWhenRefresh Whether to show the loading layout when refreshing and there's cached data.
- * @param onRefresh A function to execute when the user performs a pull-to-refresh gesture.
- * @param emptyLayout A composable function to display when the data is empty.
- * @param loadLayout A composable function to display while the data is loading.
- * @param errorLayout A composable function to display when there's an error loading the data.
- * @param reverseLayout Whether the layout should be reversed.
- * @param listHeader A composable function to display as the header for a LazyColumn.
- * @param listVerticalArrangement The vertical arrangement of items in a LazyColumn.
- * @param listHorizontalAlignment The horizontal alignment of items in a LazyColumn.
- * @param gridHeader A composable function to display as the header for a LazyVerticalStaggeredGrid.
- * @param gridVerticalItemSpacing The vertical spacing between items in a LazyVerticalStaggeredGrid.
- * @param gridHorizontalArrangement The horizontal arrangement of items in a LazyVerticalStaggeredGrid.
- * @param itemContent A composable function to display each item in the list.
+ * @param T 分页数据条目类型。
+ * @param pagingItems 分页数据集合。
+ * @param modifier 应用于外层刷新容器的修饰符。
+ * @param key 为每个数据条目生成唯一键值的可选函数。
+ * @param onRefresh 触发刷新时的回调，参数表示是否为用户主动展示空态重试。
+ * @param content 接收解析后刷新状态与辅助回调的内部懒加载布局内容。
  */
 @Composable
-private fun <T : Any> StateLazyLayoutImpl(
-    columns: StaggeredGridCells?,
+internal fun <T : Any> StatePagingContainer(
     pagingItems: LazyPagingItems<T>,
     modifier: Modifier = Modifier,
     key: ((T, index: Int) -> Any)? = null,
-    state: ScrollableState,
-    contentPadding: PaddingValues,
-    showContentLoadingWhenRefresh: Boolean,
     onRefresh: (Boolean) -> Unit,
-    emptyLayout: @Composable () -> Unit,
-    loadLayout: @Composable () -> Unit,
-    errorLayout: @Composable (LoadState.Error) -> Unit,
-    refreshErrorBanner: @Composable (
-        error: LoadState.Error,
-        onRetry: () -> Unit,
-        onDismiss: () -> Unit,
+    content: @Composable (
+        refreshing: Boolean,
+        visibleRefreshError: LoadState.Error?,
+        onRetryRefresh: () -> Unit,
+        onDismissRefreshError: (LoadState.Error) -> Unit,
+        loadingFooter: @Composable () -> Unit,
+        resolvedKey: ((Int) -> Any)?,
     ) -> Unit,
-    reverseLayout: Boolean,
-    userScrollEnabled: Boolean,
-    listHeader: LazyListScope.() -> Unit = {},
-    listFooter: LazyListScope.() -> Unit = {},
-    listVerticalArrangement: Arrangement.Vertical = Arrangement.Top,
-    listHorizontalAlignment: Alignment.Horizontal = Alignment.Start,
-    gridHeader: LazyStaggeredGridScope.() -> Unit = {},
-    gridFooter: LazyStaggeredGridScope.() -> Unit = {},
-    gridVerticalItemSpacing: Dp = 0.dp,
-    gridHorizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
-    contentType: (index: Int) -> Any? = { null },
-    itemContent: @Composable (Any.(T, Int) -> Unit),
 ) {
     var refreshing by rememberSaveable { mutableStateOf(false) }
     var dismissedRefreshError by remember { mutableStateOf<LoadState.Error?>(null) }
@@ -352,237 +398,111 @@ private fun <T : Any> StateLazyLayoutImpl(
                 }
             }
 
-            if (columns == null) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = state as LazyListState,
-                    contentPadding = contentPadding,
-                    reverseLayout = reverseLayout,
-                    userScrollEnabled = userScrollEnabled,
-                    verticalArrangement = listVerticalArrangement,
-                    horizontalAlignment = listHorizontalAlignment,
-                ) {
-                    listHeader()
-
-                    if (visibleRefreshError != null) {
-                        item(
-                            key = REFRESH_ERROR_BANNER,
-                            contentType = REFRESH_ERROR_BANNER,
-                        ) {
-                            refreshErrorBanner(
-                                visibleRefreshError,
-                                triggerPullRefresh,
-                                { dismissedRefreshError = visibleRefreshError },
-                            )
-                        }
-                    }
-
-                    items(
-                        count = pagingItems.itemCount,
-                        key = resolvedKey,
-                        contentType = contentType
-                    ) { index ->
-                        pagingItems[index]?.let { item ->
-                            itemContent(item, index)
-                        }
-                    }
-
-                    listFooter()
-
-                    listStateLayout(
-                        pagingItems = pagingItems,
-                        refreshing = refreshing,
-                        showContentLoadingWhenRefresh = showContentLoadingWhenRefresh,
-                        emptyLayout = emptyLayout,
-                        loadLayout = loadLayout,
-                        errorLayout = errorLayout,
-                        loadingFooter = loadingFooter
-                    )
-                }
-            } else {
-                LazyVerticalStaggeredGrid(
-                    modifier = Modifier.fillMaxSize(),
-                    columns = columns,
-                    state = state as LazyStaggeredGridState,
-                    contentPadding = contentPadding,
-                    userScrollEnabled = userScrollEnabled,
-                    reverseLayout = reverseLayout,
-                    horizontalArrangement = gridHorizontalArrangement,
-                    verticalItemSpacing = gridVerticalItemSpacing,
-                ) {
-                    gridHeader()
-
-                    if (visibleRefreshError != null) {
-                        item(
-                            key = REFRESH_ERROR_BANNER,
-                            contentType = REFRESH_ERROR_BANNER,
-                            span = StaggeredGridItemSpan.FullLine,
-                        ) {
-                            refreshErrorBanner(
-                                visibleRefreshError,
-                                triggerPullRefresh,
-                                { dismissedRefreshError = visibleRefreshError },
-                            )
-                        }
-                    }
-
-                    items(
-                        count = pagingItems.itemCount,
-                        key = resolvedKey,
-                        contentType = contentType
-                    ) { index ->
-                        pagingItems[index]?.let { item ->
-                            itemContent(item, index)
-                        }
-                    }
-
-                    gridFooter()
-
-                    gridStateLayout(
-                        pagingItems = pagingItems,
-                        refreshing = refreshing,
-                        showContentLoadingWhenRefresh = showContentLoadingWhenRefresh,
-                        emptyLayout = emptyLayout,
-                        loadLayout = loadLayout,
-                        errorLayout = errorLayout,
-                        loadingFooter = loadingFooter
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun <T : Any> LazyStaggeredGridScope.gridStateLayout(
-    pagingItems: LazyPagingItems<T>,
-    refreshing: Boolean,
-    showContentLoadingWhenRefresh: Boolean,
-    emptyLayout: @Composable () -> Unit,
-    loadLayout: @Composable () -> Unit,
-    errorLayout: @Composable (LoadState.Error) -> Unit,
-    loadingFooter: @Composable () -> Unit = {},
-) {
-    val lazyRefreshState = pagingItems.loadState.refresh
-    val lazyAppendState = pagingItems.loadState.append
-
-    when {
-        // Show loading view only when refreshing and no cached data
-        lazyRefreshState is LoadState.Loading && !refreshing -> if (showContentLoadingWhenRefresh || pagingItems.itemCount == 0) {
-            item(
-                key = REFRESH_LOADING,
-                contentType = REFRESH_LOADING,
-                span = StaggeredGridItemSpan.FullLine,
-                content = { loadLayout() }
+            content(
+                refreshing,
+                visibleRefreshError,
+                triggerPullRefresh,
+                { error -> dismissedRefreshError = error },
+                loadingFooter,
+                resolvedKey,
             )
         }
-        // Refresh failed
-        lazyRefreshState is LoadState.Error && pagingItems.itemCount == 0 -> item(
-            key = REFRESH_ERROR,
-            contentType = REFRESH_ERROR,
-            span = StaggeredGridItemSpan.FullLine,
-            content = { errorLayout(lazyRefreshState) }
-        )
-        // Not loading and data count is 0
-        lazyRefreshState is LoadState.NotLoading && pagingItems.itemCount == 0 -> item(
-            key = REFRESH_EMPTY,
-            contentType = REFRESH_EMPTY,
-            span = StaggeredGridItemSpan.FullLine,
-            content = { emptyLayout() }
-        )
-    }
-
-    when (lazyAppendState) {
-        // Loading more
-        is LoadState.Loading -> item(
-            key = LOAD_MORE,
-            contentType = LOAD_MORE,
-            span = StaggeredGridItemSpan.FullLine,
-            content = { loadingFooter() }
-        )
-        // Load more failed
-        is LoadState.Error -> item(
-            key = LOAD_MORE,
-            contentType = LOAD_MORE,
-            span = StaggeredGridItemSpan.FullLine,
-            content = {
-                PagingAppendErrorLayout(
-                    throwable = lazyAppendState.error,
-                    onRetry = { pagingItems.retry() },
-                )
-            }
-        )
-
-        else -> Unit
     }
 }
 
+/**
+ * 当存在可展示的顶部刷新错误时，向懒加载容器发射全宽错误横幅条目。
+ *
+ * @param visibleRefreshError 当前需要展示的刷新错误状态，为 `null` 时不发射条目。
+ * @param onRetry 点击重试时触发的回调。
+ * @param onDismiss 点击关闭横幅时触发的回调，参数为当前展示的错误实例。
+ * @param refreshErrorBanner 刷新错误横幅的可组合内容构建器。
+ * @param addItem 向对应懒加载作用域添加全宽条目的回调。
+ */
+internal fun emitRefreshErrorBanner(
+    visibleRefreshError: LoadState.Error?,
+    onRetry: () -> Unit,
+    onDismiss: (LoadState.Error) -> Unit,
+    refreshErrorBanner: @Composable (
+        error: LoadState.Error,
+        onRetry: () -> Unit,
+        onDismiss: () -> Unit,
+    ) -> Unit,
+    addItem: (key: String, contentType: String, content: @Composable () -> Unit) -> Unit,
+) {
+    if (visibleRefreshError != null) {
+        addItem(REFRESH_ERROR_BANNER, REFRESH_ERROR_BANNER) {
+            refreshErrorBanner(
+                visibleRefreshError,
+                onRetry,
+                { onDismiss(visibleRefreshError) },
+            )
+        }
+    }
+}
 
-private fun <T : Any> LazyListScope.listStateLayout(
-    pagingItems: LazyPagingItems<T>,
+/**
+ * 根据分页的刷新和追加 [LoadState]，向懒加载容器发射全宽状态条目。
+ *
+ * @param refreshState 当前分页刷新状态。
+ * @param appendState 当前分页追加加载状态。
+ * @param itemCount 当前已加载的列表条目数量。
+ * @param refreshing 当前下拉刷新指示器是否处于刷新中。
+ * @param showContentLoadingWhenRefresh 刷新且已有数据时是否仍展示内容加载视图。
+ * @param showNoMoreFooter 到达分页末尾且有数据时是否展示“没有更多”底部提示。
+ * @param onRetryAppend 追加加载失败点击重试时的回调。
+ * @param emptyLayout 列表为空时的可组合布局。
+ * @param loadLayout 列表加载中时的可组合布局。
+ * @param errorLayout 刷新失败且无数据时的可组合布局。
+ * @param loadingFooter 追加加载中时的底部加载视图。
+ * @param addItem 向对应懒加载作用域添加全宽条目的回调。
+ */
+internal fun emitPagingLoadStateItems(
+    refreshState: LoadState,
+    appendState: LoadState,
+    itemCount: Int,
     refreshing: Boolean,
     showContentLoadingWhenRefresh: Boolean,
+    showNoMoreFooter: Boolean = false,
+    onRetryAppend: () -> Unit,
     emptyLayout: @Composable () -> Unit,
     loadLayout: @Composable () -> Unit,
     errorLayout: @Composable (LoadState.Error) -> Unit,
     loadingFooter: @Composable () -> Unit = {},
+    addItem: (key: String, contentType: String, content: @Composable () -> Unit) -> Unit,
 ) {
-    val lazyRefreshState = pagingItems.loadState.refresh
-    val lazyAppendState = pagingItems.loadState.append
-
-    // Show loading view only when refreshing and no cached data
-    when (lazyRefreshState) {
-        is LoadState.Loading if !refreshing -> {
-            if (showContentLoadingWhenRefresh || pagingItems.itemCount == 0) {
-                item(
-                    key = REFRESH_LOADING,
-                    contentType = REFRESH_LOADING,
-                    content = {
-                        loadLayout()
-                    }
-                )
+    when {
+        // Show loading view only when refreshing and no cached data
+        refreshState is LoadState.Loading && !refreshing -> if (showContentLoadingWhenRefresh || itemCount == 0) {
+            addItem(REFRESH_LOADING, REFRESH_LOADING) {
+                loadLayout()
             }
         }
         // Refresh failed
-        is LoadState.Error if pagingItems.itemCount == 0 -> item(
-            key = REFRESH_ERROR,
-            contentType = REFRESH_ERROR,
-            content = { errorLayout(lazyRefreshState) }
-        )
+        refreshState is LoadState.Error && itemCount == 0 -> addItem(REFRESH_ERROR, REFRESH_ERROR) {
+            errorLayout(refreshState)
+        }
         // Not loading and data count is 0
-        is LoadState.NotLoading if pagingItems.itemCount == 0 -> item(
-            key = REFRESH_EMPTY,
-            contentType = REFRESH_EMPTY,
-            content = { emptyLayout() }
-        )
-
-        else -> Unit
+        refreshState is LoadState.NotLoading && itemCount == 0 -> addItem(REFRESH_EMPTY, REFRESH_EMPTY) {
+            emptyLayout()
+        }
     }
 
-    when (lazyAppendState) {
+    when (appendState) {
         // Loading more
-        is LoadState.Loading -> item(
-            key = LOAD_MORE,
-            contentType = LOAD_MORE,
-            content = { loadingFooter() }
-        )
-
+        is LoadState.Loading -> addItem(LOAD_MORE, LOAD_MORE) {
+            loadingFooter()
+        }
         // Load more failed
-        is LoadState.Error -> item(
-            key = LOAD_MORE,
-            contentType = LOAD_MORE,
-            content = {
-                PagingAppendErrorLayout(
-                    throwable = lazyAppendState.error,
-                    onRetry = { pagingItems.retry() },
-                )
-            }
-        )
-
+        is LoadState.Error -> addItem(LOAD_MORE, LOAD_MORE) {
+            PagingAppendErrorLayout(
+                throwable = appendState.error,
+                onRetry = onRetryAppend,
+            )
+        }
         // No More
-        is LoadState.NotLoading if lazyAppendState.endOfPaginationReached && pagingItems.itemCount != 0 -> item(
-            key = LOAD_MORE,
-            contentType = LOAD_MORE,
-            content = {
+        is LoadState.NotLoading -> if (showNoMoreFooter && appendState.endOfPaginationReached && itemCount != 0) {
+            addItem(LOAD_MORE, LOAD_MORE) {
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -593,9 +513,7 @@ private fun <T : Any> LazyListScope.listStateLayout(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-        )
-
-        else -> Unit
+        }
     }
 }
 

@@ -4,7 +4,6 @@ import androidx.datastore.preferences.core.Preferences
 import io.ktor.http.Cookie
 import io.ktor.http.Url
 import io.ktor.util.date.GMTDate
-import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -55,6 +54,7 @@ import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingCon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 /**
  * [UserManager] HTTP 401 会话清理、Cookie 移除与过期事件发射单元测试。
@@ -82,7 +82,7 @@ class UserManagerTest {
                     value = "secret",
                     domain = "bgm.tv",
                     path = "/",
-                    expires = GMTDate(getTimeMillis() + 600_000L),
+                    expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
                 ),
             )
 
@@ -147,7 +147,7 @@ class UserManagerTest {
                     value = "secret",
                     domain = "bgm.tv",
                     path = "/",
-                    expires = GMTDate(getTimeMillis() + 600_000L),
+                    expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
                 ),
             )
 
@@ -188,7 +188,7 @@ class UserManagerTest {
                         value = "secret",
                         domain = "bgm.tv",
                         path = "/",
-                        expires = GMTDate(getTimeMillis() + 600_000L),
+                        expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
                     ),
                 )
 
