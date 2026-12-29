@@ -175,4 +175,38 @@ class CommunityReplyHelpersTest {
         assertEquals(0, afterUnselect[0].replies[0].replies[0].reactions.size)
         assertSame(untouchedSibling, afterUnselect[1])
     }
+
+    @Test
+    fun restoreCommentReactions_restoresOnlyTargetCommentWhilePreservingConcurrentSiblingUpdate() {
+        val commentAInitial = persistentListOf(
+            ComposeReaction(value = "100", users = persistentListOf(otherUser)),
+        )
+        val commentBUpdated = persistentListOf(
+            ComposeReaction(value = "140", users = persistentListOf(selfUser)),
+        )
+        val comments = persistentListOf(
+            ComposeReply(
+                id = 1L,
+                reactions = persistentListOf(
+                    ComposeReaction(value = "100", users = persistentListOf(otherUser, selfUser)),
+                ),
+                replies = persistentListOf(
+                    ComposeReply(id = 11L, reactions = commentBUpdated),
+                ),
+            ),
+            ComposeReply(id = 2L, reactions = commentBUpdated),
+        )
+
+        assertEquals(commentBUpdated, comments.findCommentReactions(11L))
+        assertNull(comments.findCommentReactions(999L))
+
+        val restored = comments.restoreCommentReactions(
+            commentId = 1L,
+            reactions = commentAInitial,
+        )
+
+        assertEquals(commentAInitial, restored[0].reactions)
+        assertEquals(commentBUpdated, restored[0].replies[0].reactions)
+        assertSame(comments[1], restored[1])
+    }
 }

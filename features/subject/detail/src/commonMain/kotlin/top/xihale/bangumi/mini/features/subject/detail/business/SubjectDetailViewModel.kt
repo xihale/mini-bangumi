@@ -353,8 +353,6 @@ class SubjectDetailViewModel(
 
         withActionLoading(enable = showLoadingDialog) { collectionRepository.submitUpdateSubjectCollection(args.subjectId, update) }
             .onFailure {
-                postToast { it.toUiError().resolve() }
-
                 reduceData { state.copy(loading = LoadingState.Error(it)) }
             }
             .onSuccess {
@@ -375,8 +373,7 @@ class SubjectDetailViewModel(
                             )
                         }
                         postToast { getString(Res.string.collect_success) }
-                    }.onFailure { progressError ->
-                        postToast { progressError.toUiError().resolve() }
+                    }.onFailure {
                         reduceData { state.copy(loading = LoadingState.NotLoading) }
                     }
                 } else {
@@ -418,8 +415,6 @@ class SubjectDetailViewModel(
                         onRefreshTrackingData().getOrThrow()
                     }
                 }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val updatedSubject = state.data.subject.copy(
                 episodes = it.data2.toPersistentList(),
@@ -455,8 +450,6 @@ class SubjectDetailViewModel(
         withActionLoading {
             collectionRepository.submitUpdateUserEpisode(args.subjectId, episodes, type)
                 .mapCatching { onRefreshTrackingData().getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             val updatedSubject = state.data.subject.copy(
                 episodes = it.data2.toPersistentList(),
@@ -484,7 +477,6 @@ class SubjectDetailViewModel(
      */
     private fun onDeleteCollection() = intent {
         withActionLoading { collectionRepository.submitRemoveSubjectCollection(args.subjectId) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 personalStateStore.emitSubjectUpdated(
                     id = args.subjectId,

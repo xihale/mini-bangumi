@@ -11,4 +11,9 @@ sealed class IndexDetailSideEffect {
      * 目录删除完成后返回上一页。
      */
     data object OnNavUp : IndexDetailSideEffect()
+
+    /**
+     * 目录信息更新成功后关闭编辑弹窗。
+     */
+    data object OnUpdateIndexSuccess : IndexDetailSideEffect()
 }

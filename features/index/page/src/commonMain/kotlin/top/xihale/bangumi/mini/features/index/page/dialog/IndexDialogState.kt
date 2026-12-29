@@ -14,4 +14,5 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 data class IndexDialogState(
     val indexList: SerializeList<ComposeIndex> = persistentListOf(),
+    val creatingIndex: Boolean = false,
 )

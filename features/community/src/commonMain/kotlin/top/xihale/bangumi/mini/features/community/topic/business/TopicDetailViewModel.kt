@@ -4,7 +4,10 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.features.community.applyReactionToggle
+import top.xihale.bangumi.mini.features.community.findCommentReactions
+import top.xihale.bangumi.mini.features.community.restoreCommentReactions
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.KeyedMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -14,6 +17,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
@@ -34,6 +38,8 @@ class TopicDetailViewModel(
     private val topicRepository: TopicRepository,
     private val userManager: UserManager,
 ) : BaseViewModel<TopicDetailState, TopicDetailSideEffect, TopicDetailEvent.Action>() {
+
+    private val reactionGuard = KeyedMutationGuard<Long>()
 
     override fun initBaseState(): UiState<TopicDetailState> = UiState(
         data = createInitialState(),
@@ -95,49 +101,67 @@ class TopicDetailViewModel(
             return@intent
         }
 
-        val selfUser = userManager.userInfo
-        val previousOriginalPost = state.data.originalPost
-        val previousComments = state.data.comments
+        reactionGuard.runIfIdle(commentId) {
+            val selfUser = userManager.userInfo
+            var isOriginalPostTarget = false
+            var apiValue: String? = null
+            var previousReactions: SerializeList<ComposeReaction>? = null
 
-        val apiValue: String?
-        if (previousOriginalPost != null && previousOriginalPost.id == commentId) {
-            val (nextReactions, nextValue) = previousOriginalPost.reactions.toggleReaction(reaction, selfUser)
-            apiValue = nextValue
             reduceData {
-                state.copy(originalPost = previousOriginalPost.copy(reactions = nextReactions))
+                val currentOriginalPost = state.originalPost
+                if (currentOriginalPost != null && currentOriginalPost.id == commentId) {
+                    isOriginalPostTarget = true
+                    previousReactions = currentOriginalPost.reactions
+                    val (nextReactions, nextValue) = currentOriginalPost.reactions.toggleReaction(reaction, selfUser)
+                    apiValue = nextValue
+                    state.copy(originalPost = currentOriginalPost.copy(reactions = nextReactions))
+                } else {
+                    val prev = state.comments.findCommentReactions(commentId) ?: return@reduceData state
+                    val toggled = state.comments.applyReactionToggle(
+                        commentId = commentId,
+                        reaction = reaction,
+                        selfUser = selfUser,
+                    ) ?: return@reduceData state
+                    previousReactions = prev
+                    apiValue = toggled.second
+                    state.copy(comments = toggled.first)
+                }
             }
-        } else {
-            val result = previousComments.applyReactionToggle(
-                commentId = commentId,
-                reaction = reaction,
-                selfUser = selfUser,
-            ) ?: return@intent
-            apiValue = result.second
-            reduceData { state.copy(comments = result.first) }
-        }
 
-        val submitResult = when (args.type) {
-            TopicType.TYPE_GROUP -> topicRepository.submitGroupReaction(commentId, apiValue)
-            TopicType.TYPE_SUBJECT -> topicRepository.submitSubjectReaction(commentId, apiValue)
-            else -> Result.failure(IllegalArgumentException("Unsupported topic type: ${args.type}"))
-        }
+            val rollbackReactions = previousReactions ?: return@runIfIdle
 
-        submitResult.onFailure { error ->
-            reduceData {
-                state.copy(
-                    originalPost = previousOriginalPost,
-                    comments = previousComments,
-                )
+            val submitResult = when (args.type) {
+                TopicType.TYPE_GROUP -> topicRepository.submitGroupReaction(commentId, apiValue)
+                TopicType.TYPE_SUBJECT -> topicRepository.submitSubjectReaction(commentId, apiValue)
+                else -> Result.failure(IllegalArgumentException("Unsupported topic type: ${args.type}"))
             }
-            postToast { error.toUiError().resolve() }
+
+            submitResult.onFailure { error ->
+                reduceData {
+                    if (isOriginalPostTarget) {
+                        val currentOriginalPost = state.originalPost
+                        if (currentOriginalPost != null && currentOriginalPost.id == commentId) {
+                            state.copy(originalPost = currentOriginalPost.copy(reactions = rollbackReactions))
+                        } else {
+                            state
+                        }
+                    } else {
+                        state.copy(
+                            comments = state.comments.restoreCommentReactions(
+                                commentId = commentId,
+                                reactions = rollbackReactions,
+                            ),
+                        )
+                    }
+                }
+                postToast { error.toUiError().resolve() }
+            }
         }
     }
 
     private fun onDeleteComment(commentId: Long) = intent {
         withActionLoading {
             topicRepository.deleteComment(args.type, commentId)
-        }.onFailure { error ->
-            postToast { error.toUiError().resolve() }
         }.onSuccess {
             reloadTopicDetail()
         }

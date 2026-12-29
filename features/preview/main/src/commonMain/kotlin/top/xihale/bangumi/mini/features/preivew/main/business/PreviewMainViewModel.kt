@@ -79,8 +79,6 @@ class PreviewMainViewModel(
         withActionLoading {
             choreRepository.fetchPictureFileByUrl(url)
                 .map { FileKit.saveImageToGallery(it) }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             postToast { getString(Res.string.global_save_gallery_success) }
         }
@@ -89,7 +87,6 @@ class PreviewMainViewModel(
     private fun onShareMedia() = intent {
         val url = currentImageUrl(state.data) ?: return@intent
         withActionLoading { choreRepository.fetchPictureFileByUrl(url) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { file ->
                 postEffect { PreviewMainSideEffect.OnShareMedia(file) }
             }
@@ -100,8 +97,6 @@ class PreviewMainViewModel(
         withActionLoading {
             choreRepository.fetchPictureFileByUrl(url)
                 .map { System.setWallpaper(it) }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             postToast { getString(Res.string.global_set_wallpaper_success) }
         }

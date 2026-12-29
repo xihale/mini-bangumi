@@ -145,7 +145,6 @@ class PublishMainViewModel(
 
     fun onImagePickResult(file: PlatformFile) = intent {
         withActionLoading { choreRepository.compressImageAndUpload(file) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 val imageUrl = it.thumbUrl.sanitizeImageUrl()
                 val code = BBCode(hint = imageUrl, code = "img")

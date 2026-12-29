@@ -63,4 +63,10 @@ class IndexEditDialogLogicTest {
             )
         )
     }
+
+    @Test
+    fun canDismissIndexEditDialog_blocksDismissalWhileSubmitting() {
+        assertTrue(canDismissIndexEditDialog(submitting = false))
+        assertFalse(canDismissIndexEditDialog(submitting = true))
+    }
 }

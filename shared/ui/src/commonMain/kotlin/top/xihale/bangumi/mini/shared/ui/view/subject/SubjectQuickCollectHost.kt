@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.collect_success
+import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
@@ -29,6 +30,7 @@ import top.xihale.bangumi.mini.shared.ui.component.popup.PopupTipState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.currentKoinScope
@@ -69,6 +71,7 @@ class SubjectQuickCollectController(
     private val subjectRepository: SubjectRepository get() = subjectRepositoryProvider()
     private val collectionRepository: CollectionRepository get() = collectionRepositoryProvider()
     private val personalStateStore: PersonalStateStore get() = personalStateStoreProvider()
+    private val submitGuard = SingleFlightMutationGuard()
     var editingSubject by mutableStateOf(ComposeSubject.Empty)
         private set
 
@@ -198,42 +201,51 @@ class SubjectQuickCollectController(
     ) {
         val subject = editingSubject
         if (subject == ComposeSubject.Empty || subject.id <= 0L) return
+        if (collectionLoading == LoadingState.Loading || !scope.isActive) return
+        if (!submitGuard.tryAcquire()) return
 
         collectionLoading = LoadingState.Loading
         scope.launch {
-            collectionRepository.submitUpdateSubjectCollection(subject.id, param)
-                .onFailure {
-                    tipState.showToast(it.toUiError().resolve())
-                    collectionLoading = LoadingState.Error(it)
-                }
-                .onSuccess {
-                    var updatedSubject = subject.copy(interest = subject.interest.updateFrom(param))
-                    editingSubject = updatedSubject
-
-                    if (progressParam != null) {
-                        collectionRepository.submitUpdateSubjectProgress(subject.id, progressParam)
-                            .onSuccess {
-                                updatedSubject = updatedSubject.copy(
-                                    interest = updatedSubject.interest.updateFrom(progressParam),
-                                )
-                                editingSubject = updatedSubject
-                                tipState.showToast(getString(Res.string.collect_success))
-                            }
-                            .onFailure { progressError ->
-                                tipState.showToast(progressError.toUiError().resolve())
-                            }
-                    } else {
-                        tipState.showToast(getString(Res.string.collect_success))
+            try {
+                collectionRepository.submitUpdateSubjectCollection(subject.id, param)
+                    .onFailure {
+                        tipState.showToast(it.toUiError().resolve())
+                        collectionLoading = LoadingState.Error(it)
                     }
+                    .onSuccess {
+                        var updatedSubject = subject.copy(interest = subject.interest.updateFrom(param))
+                        editingSubject = updatedSubject
 
+                        if (progressParam != null) {
+                            collectionRepository.submitUpdateSubjectProgress(subject.id, progressParam)
+                                .onSuccess {
+                                    updatedSubject = updatedSubject.copy(
+                                        interest = updatedSubject.interest.updateFrom(progressParam),
+                                    )
+                                    editingSubject = updatedSubject
+                                    tipState.showToast(getString(Res.string.collect_success))
+                                }
+                                .onFailure { progressError ->
+                                    tipState.showToast(progressError.toUiError().resolve())
+                                }
+                        } else {
+                            tipState.showToast(getString(Res.string.collect_success))
+                        }
+
+                        collectionLoading = LoadingState.NotLoading
+                        personalStateStore.emitSubjectUpdated(
+                            id = subject.id,
+                            data = updatedSubject,
+                            isMutation = true,
+                        )
+                        personalStateStore.emitUpdateTrackingSuccess(subject.id)
+                    }
+            } finally {
+                if (collectionLoading == LoadingState.Loading) {
                     collectionLoading = LoadingState.NotLoading
-                    personalStateStore.emitSubjectUpdated(
-                        id = subject.id,
-                        data = updatedSubject,
-                        isMutation = true,
-                    )
-                    personalStateStore.emitUpdateTrackingSuccess(subject.id)
                 }
+                submitGuard.release()
+            }
         }
     }
 }

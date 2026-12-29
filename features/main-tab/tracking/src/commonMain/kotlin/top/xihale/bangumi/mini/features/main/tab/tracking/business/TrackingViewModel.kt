@@ -496,7 +496,6 @@ class TrackingViewModel(
             collectionRepository.submitUpdateSubjectCollection(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
         }.onFailure {
-            postToast { it.toUiError().resolve() }
             if (fromDialog) {
                 reduceData { state.copy(collectionLoading = LoadingState.Error(it)) }
             }
@@ -517,8 +516,6 @@ class TrackingViewModel(
         withActionLoading {
             collectionRepository.submitUpdateSubjectProgress(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject)
@@ -534,8 +531,6 @@ class TrackingViewModel(
         withActionLoading {
             collectionRepository.submitUpdateUserEpisode(subject.id, episodes, type)
                 .mapCatching { queryTrackingData().getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject) ?: subject

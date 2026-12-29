@@ -13,6 +13,7 @@ kotlin {
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
         }
+
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(projects.shared.testFixtures)

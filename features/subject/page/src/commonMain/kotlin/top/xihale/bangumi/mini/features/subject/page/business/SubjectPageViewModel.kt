@@ -160,8 +160,6 @@ class SubjectPageViewModel(
                     val tagsDeferred = async { subjectRepository.fetchMySubjectTags(subject.id).recover { emptyList() } }
                     detailDeferred.await().map { it to tagsDeferred.await().getOrDefault(emptyList()) }
                 }
-            }.onFailure {
-                postToast { it.toUiError().resolve() }
             }.onSuccess { (detail, tags) ->
                 reduceData {
                     state.copy(

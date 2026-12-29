@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.features.message.chat.business
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.viewModelScope
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
@@ -12,7 +13,6 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.limit
-import top.xihale.bangumi.mini.shared.core.utils.onCompletion
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmThread
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -32,6 +32,8 @@ class MessageChatViewModel(
     private val args: Screen.MessageChat,
     private val userRepository: UserRepository,
 ) : BaseViewModel<MessageChatState, MessageChatSideEffect, MessageChatEvent.Action>() {
+
+    private val sendMessageGuard = SingleFlightMutationGuard()
 
     init {
         viewModelScope.launch {
@@ -83,26 +85,39 @@ class MessageChatViewModel(
     }
 
     private fun onSendMessage(text: String) = intent {
-        val message = state.data.message
-        val topic = if (state.data.topicEnable) state.data.topic.text else ""
+        sendMessageGuard.runIfIdle {
+            if (state.data.sending == LoadingState.Loading) return@runIfIdle
 
-        reduceData { state.copy(sending = LoadingState.Loading) }
+            val message = state.data.message
+            val topic = if (state.data.topicEnable) state.data.topic.text else ""
 
-        userRepository.submitSendMessage(text = text, topic = topic, inputs = message.inputs)
-            .mapCatching {
-                userRepository.fetchUserPmMessage(args.conversationId, state.data.thread.id).getOrThrow()
-            }.onCompletion {
+            reduceData { state.copy(sending = LoadingState.Loading) }
+
+            try {
+                userRepository.submitSendMessage(text = text, topic = topic, inputs = message.inputs)
+                    .onFailure { error ->
+                        postToast { error.toUiError().resolve() }
+                    }
+                    .onSuccess {
+                        reduceData {
+                            state.copy(
+                                input = TextFieldValue(),
+                                topic = TextFieldValue(),
+                            )
+                        }
+                        userRepository.fetchUserPmMessage(args.conversationId, state.data.thread.id)
+                            .onFailure { refreshError ->
+                                postToast { refreshError.toUiError().resolve() }
+                            }
+                            .onSuccess { latestMessage ->
+                                reduceData {
+                                    state.copy(message = latestMessage)
+                                }
+                            }
+                    }
+            } finally {
                 reduceData { state.copy(sending = LoadingState.NotLoading) }
-            }.onFailure {
-                postToast { it.toUiError().resolve() }
-            }.onSuccess {
-                reduceData {
-                    state.copy(
-                        message = it,
-                        input = TextFieldValue(),
-                        topic = TextFieldValue()
-                    )
-                }
             }
+        }
     }
 }

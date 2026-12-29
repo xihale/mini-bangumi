@@ -53,8 +53,6 @@ class IndexDetailPageViewModel(
     private fun onRemoveRelated(relatedId: Long, onRemoved: () -> Unit) = intent {
         withActionLoading {
             indexRepository.submitDeleteIndexRelated(indexId = param.indexId, relatedId = relatedId)
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             indexRelatedPager.removeById(relatedId)
             postToast { getString(Res.string.index_detail_remove_related_success) }

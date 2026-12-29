@@ -4,14 +4,12 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
-import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
@@ -61,8 +59,6 @@ class NotificationViewModel(
         withActionLoading {
             userRepository.submitMarkAllNotificationRead()
                 .mapCatching { userRepository.fetchUserNotify(null).getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             reduceData { state.copy(notifications = it.toPersistentList()) }
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }
@@ -76,8 +72,6 @@ class NotificationViewModel(
             userRepository.submitAddFriend(item.sender.username)
                 .mapCatching { userRepository.submitMarkNotificationRead(item.id).getOrThrow() }
                 .mapCatching { userRepository.fetchUserNotify(null).getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             reduceData { state.copy(notifications = it.toPersistentList()) }
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }
@@ -90,8 +84,6 @@ class NotificationViewModel(
         withActionLoading(enable = showLoading) {
             userRepository.submitMarkNotificationRead(item.id)
                 .mapCatching { userRepository.fetchUserNotify(null).getOrThrow() }
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             reduceData { state.copy(notifications = it.toPersistentList()) }
             postEffect { NotificationSideEffect.OnRefreshNotificationCount }

@@ -65,6 +65,14 @@ suspend fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<SIDE_EF
 
 /**
  * Runs an action with the app-wide loading side effect.
+ *
+ * When [showError] is `true` (default), this helper owns posting the error toast on failure.
+ * Callers must not chain another `.onFailure { postToast(...) }` unless [showError] is set to `false`.
+ *
+ * @param showError 是否在失败时由本方法统一弹出错误提示，默认为 `true`。
+ * @param enable 是否展示全局加载弹窗。
+ * @param autoDismiss 成功时是否自动关闭全局加载弹窗。
+ * @param block 实际执行的挂起业务操作。
  */
 @CheckResult
 suspend inline fun <T : Any, SIDE_EFFECT : Any, R> Syntax<UiState<T>, UiSideEffect<SIDE_EFFECT>>.withActionLoading(
