@@ -67,6 +67,7 @@ import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
+import top.xihale.bangumi.mini.shared.libnative.component.StatusBarIconAppearanceEffect
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
@@ -95,6 +96,7 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -147,6 +149,20 @@ private fun MonoDetailScreen(
                 }
             }
     }
+
+    val appDarkTheme = currentInDarkTheme()
+    val isHeaderCollapsed by remember(collapsingState) {
+        derivedStateOf { collapsingState.progress > 0.5f }
+    }
+    val useLightStatusBarIcons = if (isHeaderCollapsed) {
+        appDarkTheme
+    } else {
+        imageColorState.contentColor == Color.White
+    }
+    StatusBarIconAppearanceEffect(
+        useLightIcons = useLightStatusBarIcons,
+        restoreUseLightIcons = appDarkTheme,
+    )
 
     BgmCollapsingScaffold(
         modifier = Modifier

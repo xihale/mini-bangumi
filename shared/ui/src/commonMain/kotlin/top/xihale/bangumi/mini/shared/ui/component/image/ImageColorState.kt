@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.shared.ui.component.image
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -14,6 +13,7 @@ import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.computeAverageLuminance
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 
 /**
  * 用于背景区域根据模糊背景图的明暗自动决定文字颜色。
@@ -72,7 +72,7 @@ class ImageColorState(initialColor: Color = Color.White) {
  */
 @Composable
 fun rememberImageColorState(): ImageColorState {
-    val inDarkTheme = isSystemInDarkTheme()
+    val inDarkTheme = currentInDarkTheme()
     val state = remember(inDarkTheme) {
         ImageColorState(if (inDarkTheme) Color.White else Color.Black)
     }
