@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_casts_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_casts_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_person
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailEvent
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailState
 import top.xihale.bangumi.mini.shared.core.types.MonoType
@@ -42,6 +46,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -130,6 +135,12 @@ fun MonoDetailCastsScreen(
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             key = { item, index -> "${item.mono.id}_${item.subject.id}_$index" },
             contentType = { "PersonCast" },
+            emptySpec = ZenEmptySpec(
+                icon = Res.drawable.ic_person,
+                titleRes = Res.string.empty_casts_title,
+                subtitleRes = Res.string.empty_casts_subtitle,
+                primaryAction = null,
+            ),
             loadLayout = { MonoCastSkeletonList() },
         ) { item, _ ->
             MonoCastItem(item, state, onUiEvent)

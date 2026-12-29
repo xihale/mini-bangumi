@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Loading
+import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.RequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Toast
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect.Wrapped
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
@@ -55,6 +56,12 @@ suspend inline fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<
 suspend inline fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<SIDE_EFFECT>>.postEffect(
     crossinline block: suspend IntentContext<T>.() -> SIDE_EFFECT,
 ) = postSideEffect(Wrapped(block(IntentContext(state.data))))
+
+/**
+ * 发送需要登录的公共副作用，引导未登录用户前往登录页。
+ */
+suspend fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<SIDE_EFFECT>>.postRequireLogin() =
+    postSideEffect(RequireLogin())
 
 /**
  * Runs an action with the app-wide loading side effect.

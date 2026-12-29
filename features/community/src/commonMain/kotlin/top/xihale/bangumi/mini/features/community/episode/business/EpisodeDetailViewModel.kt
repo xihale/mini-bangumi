@@ -12,6 +12,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.KeyedMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.postRequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
@@ -98,6 +99,11 @@ class EpisodeDetailViewModel(
     }
 
     private fun onClickReaction(commentId: Long, reaction: ComposeReaction) = intent {
+        if (!userManager.isLogin) {
+            postRequireLogin()
+            return@intent
+        }
+
         reactionGuard.runIfIdle(commentId) {
             val selfUser = userManager.userInfo
             var apiValue: String? = null

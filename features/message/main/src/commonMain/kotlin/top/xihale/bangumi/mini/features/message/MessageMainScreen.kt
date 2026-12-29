@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.message
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +32,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_message_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_message_title
 import top.xihale.bangumi.mini.core_resource.resources.global_conversation
+import top.xihale.bangumi.mini.core_resource.resources.ic_section_mail
 import top.xihale.bangumi.mini.features.message.business.MessageMainEvent
 import top.xihale.bangumi.mini.features.message.business.MessageMainState
 import top.xihale.bangumi.mini.features.message.business.MessageMainViewModel
@@ -46,6 +50,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -120,33 +125,35 @@ private fun MessageMainScreen(
                 onNavigationClick = { onUiEvent(MessageMainEvent.UI.OnNavUp) },
             )
         }
-    ) {
-        BgmRequireLogin(
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(it),
+                .padding(innerPadding),
         ) {
-            StateLayout(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(it),
-                uiState = uiState,
-                loadingContent = {
-                    SkeletonList(
-                        count = 9,
-                        showDivider = false,
-                        mediaSize = 48.dp,
-                        lineCount = 2,
-                        showTrailing = true,
+            BgmRequireLogin(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                StateLayout(
+                    modifier = Modifier.fillMaxSize(),
+                    uiState = uiState,
+                    loadingContent = {
+                        SkeletonList(
+                            count = 9,
+                            showDivider = false,
+                            mediaSize = 48.dp,
+                            lineCount = 2,
+                            showTrailing = true,
+                        )
+                    },
+                ) { state ->
+                    MessageMainScreenContent(
+                        state = state,
+                        pagingItems = pagingItems,
+                        onUiEvent = onUiEvent,
+                        onActionEvent = onActionEvent
                     )
-                },
-            ) { state ->
-                MessageMainScreenContent(
-                    state = state,
-                    pagingItems = pagingItems,
-                    onUiEvent = onUiEvent,
-                    onActionEvent = onActionEvent
-                )
+                }
             }
         }
     }
@@ -173,6 +180,12 @@ private fun MessageMainScreenContent(
             bottom = zenContentBottomPadding(),
         ),
         contentType = { CONTENT_TYPE_CONVERSATION_ITEM },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_section_mail,
+            titleRes = Res.string.empty_message_title,
+            subtitleRes = Res.string.empty_message_subtitle,
+            primaryAction = null,
+        ),
         loadLayout = {
             SkeletonList(
                 count = 9,

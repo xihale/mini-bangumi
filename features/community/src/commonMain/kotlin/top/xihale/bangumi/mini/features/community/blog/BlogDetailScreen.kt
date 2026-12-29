@@ -16,18 +16,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -39,8 +36,8 @@ import top.xihale.bangumi.mini.features.community.CommunityEmptyCommentTip
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
 import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
-import top.xihale.bangumi.mini.features.community.common.CommunityFloorJumpDialog
 import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.common.rememberCommunityFloorJumpController
 import top.xihale.bangumi.mini.features.community.countAllReplies
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailEvent
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailSideEffect
@@ -61,6 +58,7 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -133,6 +131,7 @@ private fun BlogDetailScreen(
         },
         uiState = uiState,
         onNavUp = { onUiEvent(BlogDetailEvent.UI.OnNavUp) },
+        onNavScreen = { screen -> onUiEvent(BlogDetailEvent.UI.OnNavScreen(screen)) },
         onRefresh = { loading -> onActionEvent(BlogDetailEvent.Action.OnRefresh(loading)) },
         onAppendComment = { onActionEvent(BlogDetailEvent.Action.OnAppendComment) },
         onDeleteComment = { commentId ->
@@ -165,10 +164,7 @@ private fun BlogDetailContent(
     onDeleteClick: (Long) -> Unit,
 ) {
     var controlState by remember { mutableStateOf(CommunityCommentControlState()) }
-    var showFloorJumpDialog by remember { mutableStateOf(false) }
-    var pendingJumpFloor by remember { mutableStateOf<Int?>(null) }
     val listState = rememberScrollUpLazyListState()
-    val coroutineScope = rememberCoroutineScope()
 
     val headerItemCount = remember(state.relatedSubjects.size) {
         3 + if (state.relatedSubjects.isNotEmpty()) 1 + state.relatedSubjects.size else 0
@@ -193,31 +189,11 @@ private fun BlogDetailContent(
         )
     }
 
-    LaunchedEffect(pendingJumpFloor, projection) {
-        val targetFloor = pendingJumpFloor ?: return@LaunchedEffect
-        val targetIndex = projection.floorToItemIndex[targetFloor] ?: return@LaunchedEffect
-        pendingJumpFloor = null
-        listState.animateScrollToItem(targetIndex)
-    }
-
-    if (showFloorJumpDialog) {
-        CommunityFloorJumpDialog(
-            totalFloorCount = projection.totalFloorCount,
-            onDismiss = { showFloorJumpDialog = false },
-            onConfirmFloor = { floor ->
-                showFloorJumpDialog = false
-                val targetIndex = projection.floorToItemIndex[floor]
-                if (targetIndex != null) {
-                    coroutineScope.launch {
-                        listState.animateScrollToItem(targetIndex)
-                    }
-                } else if (floor in 1..projection.totalFloorCount) {
-                    controlState = controlState.resetFilter()
-                    pendingJumpFloor = floor
-                }
-            },
-        )
-    }
+    val floorJumpController = rememberCommunityFloorJumpController(
+        listState = listState,
+        projection = projection,
+        onResetFilter = { controlState = controlState.resetFilter() },
+    )
 
     CompositionLocalProvider(LocalCommentTargetAuthorUsername provides state.blog.user.username) {
         LazyColumn(
@@ -225,7 +201,7 @@ private fun BlogDetailContent(
             state = listState,
             contentPadding = PaddingValues(
                 top = ContentMarginHalf,
-                bottom = zenContentBottomPadding(),
+                bottom = zenFabContentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
@@ -265,12 +241,13 @@ private fun BlogDetailContent(
 
             stickyHeader(key = KEY_COMMENT_HEADER, contentType = CONTENT_TYPE_COMMENT_HEADER) {
                 CommunityCommentControlsBar(
+                    modifier = floorJumpController.stickyHeaderModifier(),
                     totalReplyCount = totalReplyCount,
                     controlState = controlState,
                     projection = projection,
                     onToggleSort = { controlState = controlState.toggleSortOrder() },
                     onSelectFilter = { filter -> controlState = controlState.selectFilter(filter) },
-                    onOpenFloorJump = { showFloorJumpDialog = true },
+                    onOpenFloorJump = floorJumpController::openDialog,
                 )
             }
 

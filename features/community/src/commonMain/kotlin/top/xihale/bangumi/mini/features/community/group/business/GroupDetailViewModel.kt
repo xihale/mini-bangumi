@@ -8,12 +8,14 @@ import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.postRequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
+import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
@@ -27,11 +29,13 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
  * @param args 小组详情页路由参数。
  * @param groupRepository 小组数据仓库。
  * @param topicRepository 话题数据仓库，用于分页加载小组话题。
+ * @param userManager 当前登录用户管理器。
  */
 class GroupDetailViewModel(
     private val args: Screen.GroupDetail,
     private val groupRepository: GroupRepository,
     private val topicRepository: TopicRepository,
+    private val userManager: UserManager,
 ) : BaseViewModel<GroupDetailState, GroupDetailSideEffect, GroupDetailEvent.Action>() {
 
     private val topicsController = topicRepository.fetchTopicPager(
@@ -70,6 +74,11 @@ class GroupDetailViewModel(
      * 提交加入或退出小组请求，并同步更新本地小组信息与简介 HTML。
      */
     private fun onToggleMembership() = intent {
+        if (!userManager.isLogin) {
+            postRequireLogin()
+            return@intent
+        }
+
         val currentGroup = state.data.group
         if (state.data.isMembershipUpdating || currentGroup.name.isBlank()) return@intent
 

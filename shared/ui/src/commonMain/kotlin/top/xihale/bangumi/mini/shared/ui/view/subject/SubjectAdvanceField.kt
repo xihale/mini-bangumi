@@ -13,8 +13,11 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -64,6 +67,22 @@ fun SubjectAdvanceFilterTextField(
         persistentListOf(highlightAnd, "YYYY-MM-DD", highlightExample)
     }
 
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val resolvedKeyboardActions = remember(keyboardActions, focusManager, keyboardController) {
+        if (keyboardActions == KeyboardActions.Default) {
+            KeyboardActions(
+                onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+            )
+        } else {
+            keyboardActions
+        }
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
@@ -78,7 +97,7 @@ fun SubjectAdvanceFilterTextField(
             shape = MaterialTheme.shapes.medium,
             singleLine = true,
             keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
+            keyboardActions = resolvedKeyboardActions,
             label = { Text(text = title) },
             placeholder = { Text(text = hint) }
         )

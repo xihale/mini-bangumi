@@ -12,25 +12,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.community_comment_empty
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
 import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
-import top.xihale.bangumi.mini.features.community.common.CommunityFloorJumpDialog
 import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.common.rememberCommunityFloorJumpController
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
@@ -39,7 +36,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonListItem
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
@@ -85,10 +82,7 @@ internal fun CommunityDiscussionCommentList(
 ) {
     val totalReplyCount = remember(comments) { comments.countAllReplies() }
     var controlState by remember { mutableStateOf(CommunityCommentControlState()) }
-    var showFloorJumpDialog by remember { mutableStateOf(false) }
-    var pendingJumpFloor by remember { mutableStateOf<Int?>(null) }
     val listState = rememberScrollUpLazyListState()
-    val coroutineScope = rememberCoroutineScope()
 
     val projection = remember(
         comments,
@@ -107,31 +101,11 @@ internal fun CommunityDiscussionCommentList(
         )
     }
 
-    LaunchedEffect(pendingJumpFloor, projection) {
-        val targetFloor = pendingJumpFloor ?: return@LaunchedEffect
-        val targetIndex = projection.floorToItemIndex[targetFloor] ?: return@LaunchedEffect
-        pendingJumpFloor = null
-        listState.animateScrollToItem(targetIndex)
-    }
-
-    if (showFloorJumpDialog) {
-        CommunityFloorJumpDialog(
-            totalFloorCount = projection.totalFloorCount,
-            onDismiss = { showFloorJumpDialog = false },
-            onConfirmFloor = { floor ->
-                showFloorJumpDialog = false
-                val targetIndex = projection.floorToItemIndex[floor]
-                if (targetIndex != null) {
-                    coroutineScope.launch {
-                        listState.animateScrollToItem(targetIndex)
-                    }
-                } else if (floor in 1..projection.totalFloorCount) {
-                    controlState = controlState.resetFilter()
-                    pendingJumpFloor = floor
-                }
-            },
-        )
-    }
+    val floorJumpController = rememberCommunityFloorJumpController(
+        listState = listState,
+        projection = projection,
+        onResetFilter = { controlState = controlState.resetFilter() },
+    )
 
     val listContent: @Composable () -> Unit = {
         LazyColumn(
@@ -139,7 +113,7 @@ internal fun CommunityDiscussionCommentList(
             state = listState,
             contentPadding = PaddingValues(
                 top = ContentMarginHalf,
-                bottom = zenContentBottomPadding(),
+                bottom = zenFabContentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
         ) {
@@ -149,12 +123,13 @@ internal fun CommunityDiscussionCommentList(
 
             stickyHeader(key = CONTENT_TYPE_COMMENT_HEADER, contentType = CONTENT_TYPE_COMMENT_HEADER) {
                 CommunityCommentControlsBar(
+                    modifier = floorJumpController.stickyHeaderModifier(),
                     totalReplyCount = totalReplyCount,
                     controlState = controlState,
                     projection = projection,
                     onToggleSort = { controlState = controlState.toggleSortOrder() },
                     onSelectFilter = { filter -> controlState = controlState.selectFilter(filter) },
-                    onOpenFloorJump = { showFloorJumpDialog = true },
+                    onOpenFloorJump = floorJumpController::openDialog,
                 )
             }
 

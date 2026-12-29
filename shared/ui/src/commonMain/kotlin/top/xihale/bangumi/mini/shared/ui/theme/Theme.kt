@@ -161,6 +161,7 @@ fun BgmAppTheme(
         typography = rememberAppTypography(),
         content = {
             val rippleIndication = LocalIndication.current
+            val fadeIndication = remember(darkTheme) { DefaultIndication(darkTheme = darkTheme) }
             val contentMargins = rememberContentMargins()
 
             CompositionLocalProvider(
@@ -170,7 +171,7 @@ fun BgmAppTheme(
                 LocalContentColor provides targetColorScheme.onSurface,
                 LocalIndication provides when (settings.ui.indication) {
                     SettingIndication.RIPPLE -> rippleIndication
-                    SettingIndication.FADE -> DefaultIndication
+                    SettingIndication.FADE -> fadeIndication
                     else -> NoIndication
                 }
             ) {

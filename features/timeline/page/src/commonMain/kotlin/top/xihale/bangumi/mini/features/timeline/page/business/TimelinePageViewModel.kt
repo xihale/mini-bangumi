@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.features.timeline.page.business
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewModelScope
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.postRequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
@@ -70,6 +71,11 @@ class TimelinePageViewModel(
     }
 
     private fun onClickRecation(timeline: ComposeTimeline, reaction: ComposeReaction) = intent {
+        if (!userManager.isLogin) {
+            postRequireLogin()
+            return@intent
+        }
+
         val isLiked = reaction.users.any { it.username == userManager.userInfo.username }
 
         withActionLoading {

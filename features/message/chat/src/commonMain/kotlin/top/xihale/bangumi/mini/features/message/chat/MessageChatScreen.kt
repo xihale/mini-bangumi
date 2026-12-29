@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -46,12 +48,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -546,6 +550,8 @@ private fun MessageChatBottomBar(
     onUiEvent: (MessageChatEvent.UI) -> Unit,
     onActionEvent: (MessageChatEvent.Action) -> Unit,
 ) {
+    val messageFocusRequester = remember { FocusRequester() }
+
     Column(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -561,7 +567,11 @@ private fun MessageChatBottomBar(
                     value = state.topic,
                     onValueChange = { onActionEvent(MessageChatEvent.Action.OnTopicInputChange(it)) },
                     shape = MaterialTheme.shapes.small,
-                    maxLines = 1,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(
+                        onNext = { messageFocusRequester.requestFocus() },
+                    ),
                     placeholder = { Text(text = stringResource(Res.string.message_topic_hint)) },
                     colors = textFieldTransparentColors(),
                     textStyle = MaterialTheme.typography.bodyLarge,
@@ -576,6 +586,7 @@ private fun MessageChatBottomBar(
                     contentPadding = PaddingValues(ContentMarginHalf),
                     value = state.input,
                     onValueChange = { onActionEvent(MessageChatEvent.Action.OnTextChange(it)) },
+                    focusRequester = messageFocusRequester,
                     shape = MaterialTheme.shapes.small,
                     maxLines = 5,
                     minLines = 2,

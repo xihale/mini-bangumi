@@ -24,6 +24,13 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.collections.immutable.persistentListOf
 import org.orbitmvi.orbit.compose.collectAsState
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_search_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_tag_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_tag_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_tag
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.features.tag.page.business.TagPageEvent
 import top.xihale.bangumi.mini.features.tag.page.business.TagPageState
 import top.xihale.bangumi.mini.features.tag.page.business.TagPageViewModel
@@ -38,6 +45,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -177,6 +186,25 @@ private fun TagPageScreenContent(
         }
     }
 
+    val hasKeyword = state.keyword.isNotBlank()
+    val emptySpec = remember(hasKeyword) {
+        if (hasKeyword) {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_action_search,
+                titleRes = Res.string.zen_empty_filtered_title,
+                subtitleRes = Res.string.empty_search_subtitle,
+                primaryAction = null,
+            )
+        } else {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_action_tag,
+                titleRes = Res.string.empty_tag_title,
+                subtitleRes = Res.string.empty_tag_subtitle,
+                primaryAction = ZenEmptyAction.refresh(),
+            )
+        }
+    }
+
     val skeletonColumns = if (isExtraSmall) 4 else 5
     StateLazyVerticalGrid(
         state = rememberScrollUpLazyGridState(),
@@ -188,6 +216,7 @@ private fun TagPageScreenContent(
         contentPadding = contentPadding,
         contentType = TagItemContentType,
         key = TagItemKey,
+        emptySpec = emptySpec,
         loadLayout = {
             TagGridSkeleton(
                 columns = skeletonColumns,

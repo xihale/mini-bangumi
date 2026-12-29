@@ -1,9 +1,7 @@
 package top.xihale.bangumi.mini.features.search.result.page
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,9 +18,14 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_reset_filters
+import top.xihale.bangumi.mini.core_resource.resources.empty_search_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_date
 import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_score
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_title
@@ -38,7 +41,8 @@ import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_title
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_title
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
@@ -47,31 +51,33 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_score
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_tags
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_type
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced_expr
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_button
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_reset_filters
 import top.xihale.bangumi.mini.core_resource.resources.zen_nsfw_filter
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultEvent
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultState
 import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
-import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
+import top.xihale.bangumi.mini.shared.core.types.SubjectSortSearchType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
-import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectAdvanceFilterTextField
 import top.xihale.bangumi.mini.shared.ui.view.subject.splitValue
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterChipGroup
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenDisplayOptionsSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
@@ -102,19 +108,51 @@ fun SearchResultSubject(
     val searchBody = param.search
     val filter = searchBody.filter
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showDisplaySheet by remember { mutableStateOf(false) }
 
     val selectedType = filter.type?.firstOrNull() ?: SubjectType.UNKNOWN
     val quickTypeOptions = TabTokens.subjectTypeAllTabs.map { tab ->
         val label = tab.label?.let { stringResource(it) } ?: tab.labelText
         ComposeZenOption(value = tab.type, label = label)
     }.toPersistentList()
+    val quickSortOptions = state.filterSubjectSort.map { tab ->
+        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
+        ComposeZenOption(value = tab.type, label = label)
+    }.toPersistentList()
 
-    val sortLabel = state.filterSubjectSort
-        .firstOrNull { it.type == searchBody.sort }
-        ?.label
-        ?.let { stringResource(it) }
-        .orEmpty()
     val activeFilters = rememberSearchActiveFilters(filter)
+    val onClearAllFilters = remember(searchBody, onActionEvent) {
+        {
+            onActionEvent(
+                SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                    body = searchBody.copy(
+                        filter = clearAllSearchFilters(),
+                    ),
+                )
+            )
+        }
+    }
+    val emptySpec = remember(activeFilters.isNotEmpty(), onClearAllFilters) {
+        if (activeFilters.isNotEmpty()) {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_filter,
+                titleRes = Res.string.empty_filter_title,
+                subtitleRes = Res.string.zen_empty_filtered_desc,
+                primaryAction = ZenEmptyAction(
+                    textRes = Res.string.empty_reset_filters,
+                    onClick = onClearAllFilters,
+                ),
+                secondaryAction = ZenEmptyAction.refresh(),
+            )
+        } else {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_action_search,
+                titleRes = Res.string.zen_empty_filtered_title,
+                subtitleRes = Res.string.empty_search_subtitle,
+                primaryAction = null,
+            )
+        }
+    }
     val displayOptions = remember(
         state.showSubjectRank,
         state.showSubjectScore,
@@ -141,11 +179,12 @@ fun SearchResultSubject(
             searchEnabled = false,
             activeFilterCount = activeFilters.size,
             onFilterClick = { showFilterSheet = true },
+            onDisplayOptionsClick = { showDisplaySheet = true },
             leadingContent = {
                 ZenQuickDropdownPill(
                     options = quickTypeOptions,
                     selected = selectedType,
-                    showChevron = false,
+                    showChevron = true,
                     onSelect = { newType ->
                         if (newType != selectedType) {
                             onActionEvent(
@@ -160,9 +199,24 @@ fun SearchResultSubject(
                         }
                     },
                 )
+                if (quickSortOptions.isNotEmpty()) {
+                    ZenQuickDropdownPill(
+                        options = quickSortOptions,
+                        selected = searchBody.sort,
+                        showChevron = true,
+                        onSelect = { nextSort ->
+                            if (nextSort != searchBody.sort) {
+                                onActionEvent(
+                                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                                        body = searchBody.copy(sort = nextSort),
+                                    )
+                                )
+                            }
+                        },
+                    )
+                }
             },
-            sortLabel = sortLabel,
-            onSortClick = { showFilterSheet = true },
+            sortLabel = "",
             activeFilters = activeFilters,
             onRemoveActiveFilter = { key ->
                 val updatedFilter = removeSearchFilterByKey(filter, key)
@@ -172,15 +226,7 @@ fun SearchResultSubject(
                     )
                 )
             },
-            onClearAllFilters = {
-                onActionEvent(
-                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                        body = searchBody.copy(
-                            filter = clearAllSearchFilters(),
-                        ),
-                    )
-                )
-            },
+            onClearAllFilters = onClearAllFilters,
         )
 
         Box(
@@ -192,6 +238,7 @@ fun SearchResultSubject(
                 param = param,
                 viewMode = state.subjectViewMode,
                 displayOptions = displayOptions,
+                emptySpec = emptySpec,
                 onNavScreen = { onUiEvent(SearchResultEvent.UI.OnNavScreen(it)) },
             )
         }
@@ -201,11 +248,31 @@ fun SearchResultSubject(
         SearchResultSubjectFilterSheet(
             state = state,
             onDismissRequest = { showFilterSheet = false },
-            onApply = { updatedBody, viewMode, showRank, showScore, showDate, showComment, showTags ->
+            onApply = { updatedBody ->
                 showFilterSheet = false
                 onActionEvent(
-                    SearchResultEvent.Action.OnApplySubjectPreferences(
+                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
                         body = updatedBody,
+                    )
+                )
+            },
+        )
+    }
+
+    if (showDisplaySheet) {
+        ZenDisplayOptionsSheet(
+            viewMode = state.subjectViewMode,
+            showRank = state.showSubjectRank,
+            showScore = state.showSubjectScore,
+            showDate = state.showSubjectDate,
+            showComment = state.showSubjectComment,
+            showTags = state.showSubjectTags,
+            onDismissRequest = { showDisplaySheet = false },
+            onApply = { viewMode, showRank, showScore, showDate, showComment, showTags ->
+                showDisplaySheet = false
+                onActionEvent(
+                    SearchResultEvent.Action.OnApplySubjectPreferences(
+                        body = searchBody,
                         viewMode = viewMode,
                         showRank = showRank,
                         showScore = showScore,
@@ -220,25 +287,17 @@ fun SearchResultSubject(
 }
 
 /**
- * 条目搜索结果 Zen 筛选与视图配置底部面板。
+ * 条目搜索结果 Zen 查询筛选底部面板，仅包含查询条件与重置筛选操作。
  *
- * @param state 当前搜索结果状态
- * @param onDismissRequest 关闭面板回调
- * @param onApply 应用筛选与视图配置回调
+ * @param state 当前搜索结果状态。
+ * @param onDismissRequest 关闭面板回调。
+ * @param onApply 应用筛选条件回调。
  */
 @Composable
 private fun SearchResultSubjectFilterSheet(
     state: SearchResultState,
     onDismissRequest: () -> Unit,
-    onApply: (
-        body: SubjectSearchBody,
-        viewMode: Int,
-        showRank: Boolean,
-        showScore: Boolean,
-        showDate: Boolean,
-        showComment: Boolean,
-        showTags: Boolean,
-    ) -> Unit,
+    onApply: (body: SubjectSearchBody) -> Unit,
 ) {
     val initialBody = state.subjectParam.search
     val initialFilter = initialBody.filter
@@ -246,12 +305,6 @@ private fun SearchResultSubjectFilterSheet(
     var draftSort by remember(state) { mutableStateOf(initialBody.sort) }
     var draftType by remember(state) { mutableStateOf(initialFilter.type?.firstOrNull() ?: SubjectType.UNKNOWN) }
     var draftNsfw by remember(state) { mutableStateOf(initialFilter.nsfw) }
-    var draftViewMode by remember(state) { mutableStateOf(state.subjectViewMode) }
-    var draftShowRank by remember(state) { mutableStateOf(state.showSubjectRank) }
-    var draftShowScore by remember(state) { mutableStateOf(state.showSubjectScore) }
-    var draftShowDate by remember(state) { mutableStateOf(state.showSubjectDate) }
-    var draftShowComment by remember(state) { mutableStateOf(state.showSubjectComment) }
-    var draftShowTags by remember(state) { mutableStateOf(state.showSubjectTags) }
 
     var dateText by remember(state) {
         mutableStateOf(initialFilter.date.orEmpty().joinToString(" ").asTextFieldValue())
@@ -289,69 +342,31 @@ private fun SearchResultSubjectFilterSheet(
         )
     }
 
-    val typeOptions = TabTokens.subjectTypeAllTabs.map { tab ->
-        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-        ComposeZenOption(value = tab.type, label = label)
-    }.toPersistentList()
-    val sortOptions = state.filterSubjectSort.map { tab ->
-        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-        ComposeZenOption(value = tab.type, label = label)
-    }.toPersistentList()
-
     ZenFilterSheet(
+        title = stringResource(Res.string.zen_filter_button),
         onDismissRequest = onDismissRequest,
         activeCount = draftFilter.activeFilterCount,
+        resetLabel = stringResource(Res.string.zen_filter_reset_filters),
         onReset = {
-            draftType = SubjectType.UNKNOWN
-            draftNsfw = true
+            val resetBody = resetSearchSubjectBody(initialBody)
+            draftSort = resetBody.sort
+            draftType = resetBody.filter.type?.firstOrNull() ?: SubjectType.UNKNOWN
+            draftNsfw = resetBody.filter.nsfw
             dateText = TextFieldValue()
             metaTagsText = TextFieldValue()
             tagsText = TextFieldValue()
             rankText = TextFieldValue()
             ratingText = TextFieldValue()
-            draftViewMode = CollectionViewMode.MINIMAL
-            draftShowRank = true
-            draftShowScore = true
-            draftShowDate = true
-            draftShowComment = true
-            draftShowTags = false
         },
         onApply = {
             onApply(
                 initialBody.copy(
                     sort = draftSort,
                     filter = draftFilter,
-                ),
-                draftViewMode,
-                draftShowRank,
-                draftShowScore,
-                draftShowDate,
-                draftShowComment,
-                draftShowTags,
+                )
             )
         },
     ) {
-        ZenFilterViewModeSection(
-            viewMode = draftViewMode,
-            onViewModeChange = { draftViewMode = it },
-        )
-
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_type)) {
-            ZenFilterChipGroup(
-                options = typeOptions,
-                selected = draftType,
-                onSelect = { draftType = it },
-            )
-        }
-
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_sort)) {
-            ZenFilterChipGroup(
-                options = sortOptions,
-                selected = draftSort,
-                onSelect = { draftSort = it },
-            )
-        }
-
         ZenFilterToggleRow(
             label = stringResource(Res.string.zen_nsfw_filter),
             checked = draftNsfw,
@@ -435,7 +450,7 @@ private fun SearchResultSubjectFilterSheet(
         )
 
         ZenFilterCollapsibleSection(
-            title = stringResource(Res.string.zen_filter_advanced),
+            title = stringResource(Res.string.zen_filter_advanced_expr),
             initiallyExpanded = false,
         ) {
             SubjectAdvanceFilterTextField(
@@ -446,7 +461,7 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_date_hint),
                 description = stringResource(Res.string.search_filter_date_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Next,
                 ),
             )
@@ -458,7 +473,7 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_rank_hint),
                 description = stringResource(Res.string.search_filter_rank_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Next,
                 ),
             )
@@ -470,43 +485,25 @@ private fun SearchResultSubjectFilterSheet(
                 hint = stringResource(Res.string.search_filter_score_hint),
                 description = stringResource(Res.string.search_filter_score_desc),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Done,
                 ),
             )
         }
-
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
-            Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_rank),
-                    checked = draftShowRank,
-                    onCheckedChange = { draftShowRank = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_score),
-                    checked = draftShowScore,
-                    onCheckedChange = { draftShowScore = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_comment),
-                    checked = draftShowComment,
-                    onCheckedChange = { draftShowComment = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.zen_filter_show_tags),
-                    checked = draftShowTags,
-                    onCheckedChange = { draftShowTags = it },
-                )
-                ZenFilterToggleRow(
-                    label = stringResource(Res.string.global_date),
-                    checked = draftShowDate,
-                    onCheckedChange = { draftShowDate = it },
-                )
-            }
-        }
     }
 }
+
+/**
+ * 重置条目搜索查询条件与排序方式为默认值，保留搜索关键词且不影响显示偏好。
+ *
+ * @param body 当前搜索请求体。
+ */
+internal fun resetSearchSubjectBody(
+    body: SubjectSearchBody,
+): SubjectSearchBody = body.copy(
+    sort = SubjectSortSearchType.MATCH,
+    filter = clearAllSearchFilters(),
+)
 
 /**
  * 将选中的 [SubjectType] 映射为搜索请求体中的类型筛选列表。

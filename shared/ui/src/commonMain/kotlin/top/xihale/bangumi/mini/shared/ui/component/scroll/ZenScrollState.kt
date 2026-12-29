@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -289,6 +291,26 @@ val ZenFloatingBottomBarHeight: Dp = 64.dp
 val ZenFloatingBottomBarMarginBottom: Dp = 14.dp
 
 /**
+ * 带悬浮操作按钮（56dp FAB）的可滚动列表底部额外避让间距，
+ * 使列表最后一项右下角交互区域完整越过 FAB。
+ */
+val ZenFabBottomClearance: Dp = 76.dp
+
+/**
+ * 返回排除底部系统导航栏后的 [ScaffoldDefaults.contentWindowInsets]。
+ *
+ * 在由 [zenContentBottomPadding] 统一承担底部导航栏内边距的页面中，将其传入 Material 3
+ * `Scaffold` 的 `contentWindowInsets`，可避免列表内容区与悬浮按钮重复叠加底部系统栏留白，
+ * 同时保留顶部状态栏与横屏水平方向系统边距。
+ */
+@Composable
+fun zenScaffoldContentWindowInsets(): WindowInsets {
+    return ScaffoldDefaults.contentWindowInsets.exclude(
+        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+    )
+}
+
+/**
  * 计算全屏沉浸式可滚动列表的底部留白，使最后一项与悬浮按钮都能越过悬浮胶囊底栏。
  *
  * @param extra 额外的视觉呼吸间距，默认 `12.dp`。
@@ -297,6 +319,17 @@ val ZenFloatingBottomBarMarginBottom: Dp = 14.dp
 fun zenContentBottomPadding(extra: Dp = 12.dp): Dp {
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     return LocalZenBottomBarPadding.current + navBarBottom + extra
+}
+
+/**
+ * 计算带悬浮操作按钮（FAB）的全屏沉浸式可滚动列表底部留白，
+ * 在系统导航栏与悬浮胶囊底栏的基础上叠加 [extra] 避让间距。
+ *
+ * @param extra 避让悬浮按钮所需的额外底部间距，默认 [ZenFabBottomClearance]（`76.dp`）。
+ */
+@Composable
+fun zenFabContentBottomPadding(extra: Dp = ZenFabBottomClearance): Dp {
+    return zenContentBottomPadding(extra = extra)
 }
 
 /**

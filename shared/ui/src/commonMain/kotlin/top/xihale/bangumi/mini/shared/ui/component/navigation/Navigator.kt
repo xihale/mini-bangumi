@@ -35,8 +35,19 @@ sealed interface StackAction {
 }
 
 @Stable
-class Navigator(startDestination: NavKey = Screen.Main) {
+class Navigator(
+    startDestination: NavKey = Screen.Main,
+    private val isLoginProvider: () -> Boolean = { KoinPlatform.getKoin().get<UserManager>().isLogin },
+    private val nowProvider: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) {
+    private data class PendingNavigation(
+        val route: NavKey,
+        val launchMode: LaunchMode,
+        val stackAction: StackAction,
+    )
+
     private val debounceMap = HashMap<NavKey, Long>()
+    private var pendingNavigation: PendingNavigation? = null
 
     val backStack = NavBackStack(startDestination)
 
@@ -56,11 +67,14 @@ class Navigator(startDestination: NavKey = Screen.Main) {
             is Screen.Notification,
             is Screen.PublishMain,
             is Screen.SettingsAccount,
-            is Screen.SettingsBlock -> requireLogin {
+            is Screen.SettingsBlock -> requireLogin(route, launchMode, stackAction)
+
+            else -> {
+                if (route == Screen.SignIn) {
+                    pendingNavigation = null
+                }
                 navigateInternal(route, launchMode, stackAction)
             }
-
-            else -> navigateInternal(route, launchMode, stackAction)
         }
     }
 
@@ -101,11 +115,47 @@ class Navigator(startDestination: NavKey = Screen.Main) {
         }
     }
 
-    fun goBack() = backStack.goBack()
+    /**
+     * 登录成功后完成路由衔接：若存在登录前保存的受保护目标，则在单次快照事务中
+     * 移除登录页并跳转至该目标；否则退回上一页面。
+     */
+    fun onSignInSuccess() {
+        val pending = pendingNavigation
+        pendingNavigation = null
+        if (pending == null) {
+            goBack()
+            return
+        }
 
-    private inline fun requireLogin(block: () -> Unit) {
-        val manager = KoinPlatform.getKoin().get<UserManager>()
-        if (manager.isLogin) block() else {
+        Snapshot.withMutableSnapshot {
+            if (backStack.lastOrNull() == Screen.SignIn) {
+                backStack.removeLastOrNull()
+            }
+            applyStackAction(pending.stackAction)
+            applyLaunchMode(pending.route, pending.launchMode)
+        }
+    }
+
+    fun goBack(): Boolean {
+        if (backStack.lastOrNull() == Screen.SignIn) {
+            pendingNavigation = null
+        }
+        return backStack.goBack()
+    }
+
+    private fun requireLogin(
+        route: NavKey,
+        launchMode: LaunchMode,
+        stackAction: StackAction,
+    ) {
+        if (isLoginProvider()) {
+            navigateInternal(route, launchMode, stackAction)
+        } else {
+            pendingNavigation = PendingNavigation(
+                route = route,
+                launchMode = launchMode,
+                stackAction = stackAction,
+            )
             navigateInternal(
                 Screen.SignIn,
                 LaunchMode.SINGLE_TOP,
@@ -119,7 +169,7 @@ class Navigator(startDestination: NavKey = Screen.Main) {
         duration: Int = AnimationConstants.DefaultDurationMillis,
         block: () -> Unit,
     ) {
-        val currentTime = Clock.System.now().toEpochMilliseconds()
+        val currentTime = nowProvider()
         val lastClickTime = debounceMap[key] ?: 0L
         val diff = currentTime - lastClickTime
         if (diff >= duration) {

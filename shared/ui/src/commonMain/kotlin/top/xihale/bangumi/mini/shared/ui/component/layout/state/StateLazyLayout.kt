@@ -46,6 +46,8 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyLi
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyStaggeredGridState
 import org.jetbrains.compose.resources.stringResource
 
+internal const val DEFAULT_PAGING_USER_SCROLL_ENABLED = true
+
 internal const val LOAD_MORE = "LOAD_MORE"
 internal const val REFRESH_LOADING = "REFRESH_LOADING"
 internal const val REFRESH_EMPTY = "REFRESH_EMPTY"
@@ -81,13 +83,19 @@ fun <T : Any> StateLazyColumn(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     showContentLoadingWhenRefresh: Boolean = false,
     reverseLayout: Boolean = false,
-    userScrollEnabled: Boolean = pagingItems.itemCount > 0,
+    userScrollEnabled: Boolean = DEFAULT_PAGING_USER_SCROLL_ENABLED,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     header: LazyListScope.() -> Unit = {},
     footer: LazyListScope.() -> Unit = {},
     onRefresh: (Boolean) -> Unit = { pagingItems.refresh() },
-    emptyLayout: @Composable () -> Unit = { StateEmptyLayout(onRefresh = { onRefresh(true) }) },
+    emptySpec: ZenEmptySpec? = null,
+    emptyLayout: @Composable () -> Unit = {
+        StateEmptyLayout(
+            onRefresh = { onRefresh(true) },
+            emptySpec = emptySpec,
+        )
+    },
     loadLayout: @Composable () -> Unit = { StateLoadingLayout() },
     errorLayout: @Composable (LoadState.Error) -> Unit = {
         StateErrorLayout(
@@ -204,13 +212,19 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     showContentLoadingWhenPullRefresh: Boolean = false,
     reverseLayout: Boolean = false,
-    userScrollEnabled: Boolean = pagingItems.itemCount > 0,
+    userScrollEnabled: Boolean = DEFAULT_PAGING_USER_SCROLL_ENABLED,
     verticalItemSpacing: Dp = 0.dp,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     header: LazyStaggeredGridScope.() -> Unit = {},
     footer: LazyStaggeredGridScope.() -> Unit = {},
     onRefresh: (Boolean) -> Unit = { pagingItems.refresh() },
-    emptyLayout: @Composable () -> Unit = { StateEmptyLayout(onRefresh = { onRefresh(true) }) },
+    emptySpec: ZenEmptySpec? = null,
+    emptyLayout: @Composable () -> Unit = {
+        StateEmptyLayout(
+            onRefresh = { onRefresh(true) },
+            emptySpec = emptySpec,
+        )
+    },
     loadLayout: @Composable () -> Unit = { StateLoadingLayout() },
     errorLayout: @Composable (LoadState.Error) -> Unit = {
         StateErrorLayout(
