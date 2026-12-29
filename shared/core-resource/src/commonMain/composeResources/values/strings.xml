@@ -547,6 +547,7 @@
     <string name="profile_network_service">社交网络</string>
 
     <string name="notification_no_data">暂时没有通知哦~</string>
+    <string name="notification_mark_all_read">全部已读</string>
 
     <!-- 全局搜索相关 -->
     <string name="search_sort_relation">相关度排序</string>

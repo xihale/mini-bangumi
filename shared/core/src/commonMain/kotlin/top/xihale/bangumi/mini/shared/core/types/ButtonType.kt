@@ -21,6 +21,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_asc
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_desc
 import top.xihale.bangumi.mini.core_resource.resources.global_translate
 import top.xihale.bangumi.mini.core_resource.resources.global_translate_off
+import top.xihale.bangumi.mini.core_resource.resources.notification_mark_all_read
 import top.xihale.bangumi.mini.core_resource.resources.user_action_add_friend
 import top.xihale.bangumi.mini.core_resource.resources.user_action_block
 import top.xihale.bangumi.mini.core_resource.resources.user_action_remove_friend
@@ -49,7 +50,8 @@ enum class ButtonType(val label: StringResource) {
     RemoveFriend(Res.string.user_action_remove_friend),
     SendPm(Res.string.user_action_send_pm),
     BlockUser(Res.string.user_action_block),
-    UnblockUser(Res.string.user_action_unblock);
+    UnblockUser(Res.string.user_action_unblock),
+    MarkAllRead(Res.string.notification_mark_all_read);
 
     fun contentColor(colorScheme: ColorScheme): Color {
         return when (this) {

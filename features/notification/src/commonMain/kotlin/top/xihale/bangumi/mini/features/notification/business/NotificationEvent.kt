@@ -19,6 +19,7 @@ sealed class NotificationEvent {
         data class OnClickItem(val item: ComposeNotice) : Action()
         data class OnRefresh(val loading: Boolean) : Action()
         data class OnMarkRead(val item: ComposeNotice, val showLoading: Boolean = true) : Action()
+        data object OnMarkAllRead : Action()
         data class OnAgreeFriendRequest(val item: ComposeNotice) : Action()
     }
 }

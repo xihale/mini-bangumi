@@ -110,11 +110,18 @@ private fun NotificationScreen(
                 actions = {
                     uiState.data.run {
                         val actionHandler = LocalActionHandler.current
+                        val hasUnread = notifications.any { it.unread }
 
                         DropMenuActionButton(
-                            options = rememberButtonTypeMenu { add(ButtonType.OpenInBrowser) },
+                            options = rememberButtonTypeMenu(key = hasUnread) {
+                                if (hasUnread) {
+                                    add(ButtonType.MarkAllRead)
+                                }
+                                add(ButtonType.OpenInBrowser)
+                            },
                             onOptionClick = {
                                 when (it.type) {
+                                    ButtonType.MarkAllRead -> onActionEvent(NotificationEvent.Action.OnMarkAllRead)
                                     ButtonType.OpenInBrowser -> actionHandler.openInBrowser(uiState.data.pageUrl)
                                     else -> Unit
                                 }
@@ -196,7 +203,9 @@ private fun NotificationScreenContent(
                 },
                 onClick = {
                     onActionEvent(NotificationEvent.Action.OnClickItem(item))
-                    onActionEvent(NotificationEvent.Action.OnMarkRead(item, showLoading = false))
+                    if (item.unread) {
+                        onActionEvent(NotificationEvent.Action.OnMarkRead(item, showLoading = false))
+                    }
                 },
             ) {
                 ListItem(
@@ -207,7 +216,11 @@ private fun NotificationScreenContent(
                         StateImage(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clickWithoutRipped { onUiEvent(NotificationEvent.UI.OnNavScreen(Screen.UserDetail(item.sender.username))) },
+                                .clickWithoutRipped {
+                                    if (item.sender.username.isNotBlank()) {
+                                        onUiEvent(NotificationEvent.UI.OnNavScreen(Screen.UserDetail(item.sender.username)))
+                                    }
+                                },
                             model = item.sender.avatar.displayMediumImage,
                             shape = MaterialTheme.shapes.small
                         )
