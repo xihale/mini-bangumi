@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.shared.data.cache
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +19,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
 import okio.IOException
+import kotlin.time.Clock
 
 /**
  * 磁盘缓存索引存储接口。
@@ -374,7 +374,7 @@ interface DiskCacheStore {
  * @param maxEntries 最大条目数，默认取 [CacheDefaults.DEFAULT_L2_MAX_ENTRIES]。
  * @param maxEntryBytes 单条最大字节数，默认取 [CacheDefaults.DEFAULT_MAX_ENTRY_BYTES]。
  * @param ioDispatcher 磁盘 I/O 调度器，默认取 [Dispatchers.IO]。
- * @param nowMillis 可注入的时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param nowMillis 可注入的时间戳提供函数，默认取 [Clock.System]。
  * @param touchScope 用于托管异步批量 `touch` 刷新协程的作用域，默认使用独立 [SupervisorJob] + [ioDispatcher]。
  */
 class OkioDiskCacheStore(
@@ -385,7 +385,7 @@ class OkioDiskCacheStore(
     override val maxEntries: Int = CacheDefaults.DEFAULT_L2_MAX_ENTRIES,
     override val maxEntryBytes: Long = CacheDefaults.DEFAULT_MAX_ENTRY_BYTES,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val touchScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) : DiskCacheStore {
     private val stripeMutexes = Array(STRIPE_COUNT) { Mutex() }

@@ -3,9 +3,9 @@ package top.xihale.bangumi.mini.shared.data.cache
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheDefaults
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlin.time.Clock
 
 /**
  * L1 内存 LRU 缓存内部存储条目。
@@ -28,12 +28,12 @@ data class MemoryCacheEntry(
  *
  * @param maxEntries 最大缓存条目数，默认取 [CacheDefaults.DEFAULT_L1_MAX_ENTRIES]。
  * @param maxBytes 最大缓存占用字节数，默认取 [CacheDefaults.DEFAULT_L1_MAX_BYTES]。
- * @param nowMillis 可注入的时间戳提供函数，默认取 [System.currentTimeMillis]。
+ * @param nowMillis 可注入的时间戳提供函数，默认取 [Clock.System]。
  */
 class MemoryLruCache(
     private val maxEntries: Int = CacheDefaults.DEFAULT_L1_MAX_ENTRIES,
     private val maxBytes: Long = CacheDefaults.DEFAULT_L1_MAX_BYTES,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val lock = SynchronizedObject()
     private val entries = linkedMapOf<String, MemoryCacheEntry>()

@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.shared.core.utils
 
 
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -75,7 +74,7 @@ fun Long.formatHMS(): String {
 /**
  * xx 秒前，xx 分钟
  */
-fun Long.formatAgo(now: Long = System.currentTimeMillis()): String {
+fun Long.formatAgo(now: Long = Clock.System.now().toEpochMilliseconds()): String {
     if (this <= 0) return ""
     val diff = (now - this).coerceAtLeast(0L)
 
@@ -145,21 +144,13 @@ fun currentTime(): LocalDateTime {
     return Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
 }
 
-inline fun <T> measureBlockTimeMillis(block: () -> T): T {
-    val start = System.currentTimeMillis()
-    val result = block()
-    val end = System.currentTimeMillis()
-    debugLog { "Block executed in ${end - start} ms" }
-    return result
-}
-
 /**
  * 解析 "60s ago" / "5m ago" / "1h 2m ago" / "1d ago" / "3M ago" / "2y ago"
  * 返回 Unix 时间戳（毫秒）
  *
  * 注意：M 按 30 天计算，y 按 365 天计算
  */
-fun String.parseAgoToTimestamp(now: Long = System.currentTimeMillis()): Long {
+fun String.parseAgoToTimestamp(now: Long = Clock.System.now().toEpochMilliseconds()): Long {
     var totalMillis = 0L
     val parts = split(" ")
     for (part in parts) {

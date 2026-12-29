@@ -10,6 +10,7 @@ import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.serialization.Serializable
 import org.koin.mp.KoinPlatform
+import kotlin.time.Clock
 
 @Serializable
 enum class LaunchMode {
@@ -118,7 +119,7 @@ class Navigator(startDestination: NavKey = Screen.Main) {
         duration: Int = AnimationConstants.DefaultDurationMillis,
         block: () -> Unit,
     ) {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = Clock.System.now().toEpochMilliseconds()
         val lastClickTime = debounceMap[key] ?: 0L
         val diff = currentTime - lastClickTime
         if (diff >= duration) {

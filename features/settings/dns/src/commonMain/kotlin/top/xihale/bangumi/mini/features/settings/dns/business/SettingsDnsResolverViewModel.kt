@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.repository.ChoreRepository
 import top.xihale.bangumi.mini.shared.data.usecase.CloudflareOptimizeUseCase
 import top.xihale.bangumi.mini.shared.libnative.System
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -230,7 +231,7 @@ class SettingsDnsResolverViewModel(
         }
 
         val finalUpdatedAt = if (refreshedNonCfHosts.isNotEmpty()) {
-            val now = maxOf(System.currentTimeMillis(), cfUpdatedAt)
+            val now = maxOf(Clock.System.now().toEpochMilliseconds(), cfUpdatedAt)
             userManager.updateSettings { settings ->
                 val mergedHosts = ComposeSetting.NetworkConfig.DefaultSniHosts.builder()
                     .apply {
@@ -342,7 +343,7 @@ class SettingsDnsResolverViewModel(
             resultChannel.close()
         }
 
-        val updatedAt = System.currentTimeMillis()
+        val updatedAt = Clock.System.now().toEpochMilliseconds()
         userManager.updateSettings { settings ->
             settings.copy(
                 network = settings.network.copy(

@@ -11,6 +11,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 /**
  * [DatabaseRepositoryImpl]
@@ -208,7 +209,7 @@ class DatabaseRepositoryImpl(
         database.appSerializableQueries.insertOrReplace(
             key = key,
             value_ = value,
-            createdAt = System.currentTimeMillis()
+            createdAt = Clock.System.now().toEpochMilliseconds()
         )
     }
 }
