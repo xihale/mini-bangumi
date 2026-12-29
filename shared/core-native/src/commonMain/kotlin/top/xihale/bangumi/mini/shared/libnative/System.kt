@@ -55,7 +55,6 @@ object AppForegroundState {
     }
 }
 
-val systemDevice by lazy { SystemDevice() }
 expect val platformContext: coil3.PlatformContext
 
 expect object System {

@@ -213,27 +213,6 @@ suspend inline fun <reified T : Any> MultiLevelCache.putProto(
 )
 
 /**
- * 使用 [defaultProtoBuf] 按策略从多级缓存读取或回源获取对象。
- *
- * @param T 可序列化数据类型。
- * @param key 缓存键。
- * @param options 缓存选项。
- * @param fetcher 回源加载函数。
- * @return 包含数据与命中层级的 [CacheResult]。
- */
-suspend inline fun <reified T : Any> MultiLevelCache.getOrFetchProto(
-    key: String,
-    options: CacheOptions = CacheOptions(),
-    noinline fetcher: suspend () -> T,
-): CacheResult<T> = getOrFetch(
-    key = key,
-    options = options,
-    serializer = { item -> defaultProtoBuf.encodeToByteArray(item) },
-    deserializer = { bytes -> defaultProtoBuf.decodeFromByteArray<T>(bytes) },
-    fetcher = fetcher,
-)
-
-/**
  * 使用 [defaultJson] 从多级缓存读取 JSON 序列化对象。
  *
  * @param T 可序列化数据类型。

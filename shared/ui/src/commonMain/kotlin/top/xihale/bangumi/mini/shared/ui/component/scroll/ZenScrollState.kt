@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -32,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -45,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import kotlin.math.roundToInt
 
 /**
@@ -76,6 +81,16 @@ private const val ZEN_CONTENT_ALPHA_MULTIPLIER = 1.15f
  * 标题栏折叠后保留在状态栏下方的底色遮罩最大不透明度。
  */
 private const val ZEN_STATUS_BAR_SCRIM_ALPHA = 0.92f
+
+/**
+ * 独立状态栏保护遮罩在完全折叠时的纯色底罩不透明度。
+ */
+private const val ZEN_STATUS_BAR_OVERLAY_SOLID_ALPHA = 0.96f
+
+/**
+ * 独立状态栏保护遮罩下方渐变过渡区域在完全折叠时的起始不透明度。
+ */
+private const val ZEN_STATUS_BAR_OVERLAY_FADE_ALPHA = 0.85f
 
 /**
  * 判定为完全隐藏的状态阈值，用于控制折叠态状态栏点击恢复手势。
@@ -432,5 +447,123 @@ fun ZenCollapsibleHeader(
                     ),
             )
         }
+    }
+}
+
+/**
+ * 计算独立状态栏保护遮罩纯色区域的不透明度。
+ *
+ * @param collapseFraction 当前沉浸式折叠进度，函数内部会钳制到 `0f..1f`。
+ */
+internal fun zenStatusBarSolidScrimAlpha(collapseFraction: Float): Float {
+    return ZEN_STATUS_BAR_OVERLAY_SOLID_ALPHA * collapseFraction.coerceIn(0f, 1f)
+}
+
+/**
+ * 计算独立状态栏保护遮罩下方渐变过渡区域的起始不透明度。
+ *
+ * @param collapseFraction 当前沉浸式折叠进度，函数内部会钳制到 `0f..1f`。
+ */
+internal fun zenStatusBarFadeScrimAlpha(collapseFraction: Float): Float {
+    return ZEN_STATUS_BAR_OVERLAY_FADE_ALPHA * collapseFraction.coerceIn(0f, 1f)
+}
+
+/**
+ * 计算悬浮按钮随沉浸式折叠进度向下隐藏的垂直位移像素。
+ *
+ * @param collapseFraction 当前沉浸式折叠进度，函数内部会钳制到 `0f..1f`。
+ * @param hideTravelPx 完全折叠时向下位移的最大像素距离。
+ */
+internal fun zenCollapsibleFabTranslationY(
+    collapseFraction: Float,
+    hideTravelPx: Float,
+): Float {
+    return collapseFraction.coerceIn(0f, 1f) * hideTravelPx
+}
+
+/**
+ * 计算悬浮按钮随沉浸式折叠进度淡出的不透明度。
+ *
+ * @param collapseFraction 当前沉浸式折叠进度，函数内部会钳制到 `0f..1f`。
+ */
+internal fun zenCollapsibleFabAlpha(collapseFraction: Float): Float {
+    val progress = collapseFraction.coerceIn(0f, 1f)
+    return (1f - progress * ZEN_CONTENT_ALPHA_MULTIPLIER).coerceIn(0f, 1f)
+}
+
+/**
+ * 沉浸式折叠态下的顶部双层状态栏保护遮罩（状态栏纯色遮罩 + 下方垂直渐变缓冲）。
+ *
+ * 动画进度仅在 `drawBehind` 阶段读取以保持零重组；当 [chromeState] 为 `null` 时不输出任何覆盖层。
+ *
+ * @param chromeState 沉浸式滚动控制器，默认读取 [LocalZenChromeState]。
+ * @param modifier 外部修饰符（例如 `Modifier.align(Alignment.TopStart)`）。
+ * @param surfaceColor 遮罩底色，默认取 [MaterialTheme.colorScheme.surface]。
+ * @param fadeHeight 状态栏下方垂直渐变缓冲高度，默认取 [ContentMarginHalf]。
+ */
+@Composable
+fun ZenStatusBarScrim(
+    chromeState: ZenChromeState? = LocalZenChromeState.current,
+    modifier: Modifier = Modifier,
+    surfaceColor: Color = MaterialTheme.colorScheme.surface,
+    fadeHeight: Dp = ContentMarginHalf,
+) {
+    if (chromeState == null) return
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .drawBehind {
+                    val alpha = zenStatusBarSolidScrimAlpha(chromeState.collapseFraction)
+                    if (alpha > 0f) {
+                        drawRect(color = surfaceColor, alpha = alpha)
+                    }
+                },
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(fadeHeight)
+                .drawBehind {
+                    val alpha = zenStatusBarFadeScrimAlpha(chromeState.collapseFraction)
+                    if (alpha > 0f) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    surfaceColor.copy(alpha = alpha),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        )
+                    }
+                },
+        )
+    }
+}
+
+/**
+ * 使悬浮按钮随 [ZenChromeState] 的折叠进度平滑下移并淡出。
+ *
+ * 动画进度仅在 `graphicsLayer` 阶段读取以保持零重组；当 [chromeState] 为 `null` 时原样返回。
+ *
+ * @param chromeState 沉浸式滚动控制器；为空时不做位移和透明度变换。
+ * @param hideTravel 完全折叠时向下移动的距离，默认 `48.dp`。
+ */
+fun Modifier.zenCollapsibleFab(
+    chromeState: ZenChromeState?,
+    hideTravel: Dp = 48.dp,
+): Modifier {
+    if (chromeState == null) return this
+    return this.graphicsLayer {
+        val progress = chromeState.collapseFraction
+        translationY = zenCollapsibleFabTranslationY(
+            collapseFraction = progress,
+            hideTravelPx = hideTravel.toPx(),
+        )
+        alpha = zenCollapsibleFabAlpha(collapseFraction = progress)
     }
 }

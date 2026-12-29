@@ -39,10 +39,6 @@ fun String?.toLongValue(default: Long = 0): Long {
     return orEmpty().toLongOrNull() ?: default
 }
 
-fun String?.toDoubleValue(default: Double = .0): Double {
-    return orEmpty().toDoubleOrNull() ?: default
-}
-
 fun Int.formatShort(decimals: Int): String {
     return toLong().formatShort(decimals)
 }

@@ -5,16 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -27,9 +24,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
@@ -66,6 +60,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.mainHomeTabs
@@ -116,8 +111,6 @@ private fun HomeScreen(
 ) {
     val sharedState = LocalSharedState.current
     val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
-
-    val surfaceColor = MaterialTheme.colorScheme.surface
 
     CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -171,45 +164,10 @@ private fun HomeScreen(
                 }
             }
 
-            // 折叠态状态栏保护遮罩与柔化过渡，防止快捷入口卡片紧贴状态栏图标生硬裁切
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                        .drawBehind {
-                            val fraction = zenScope.state.collapseFraction.coerceIn(0f, 1f)
-                            if (fraction > 0f) {
-                                drawRect(
-                                    color = surfaceColor,
-                                    alpha = 0.96f * fraction,
-                                )
-                            }
-                        },
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(ContentMarginHalf)
-                        .drawBehind {
-                            val fraction = zenScope.state.collapseFraction.coerceIn(0f, 1f)
-                            if (fraction > 0f) {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            surfaceColor.copy(alpha = 0.85f * fraction),
-                                            Color.Transparent,
-                                        ),
-                                    ),
-                                )
-                            }
-                        },
-                )
-            }
+            ZenStatusBarScrim(
+                chromeState = zenScope.state,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
         }
     }
 }
