@@ -94,6 +94,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectButton
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
 import kotlinx.coroutines.launch
@@ -279,27 +280,38 @@ fun HomeMainBanner(
                 { quickCollect(subject) }
             },
         ) {
-            Text(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         val maxSize = carouselItemDrawInfo.maxSize
                         val ratio = if (maxSize > 0f) carouselItemDrawInfo.size / maxSize else 1f
-                        // 卡片被压缩至 72% 宽度以下时平滑淡出标题，避免侧边窄卡片出现裁切文字
+                        // 卡片被压缩至 72% 宽度以下时平滑淡出标题与快捷收藏图标，避免侧边窄卡片出现裁切
                         alpha = ((ratio - 0.56f) / 0.16f).coerceIn(0f, 1f)
                     }
                     .background(BrushVerticalTransparentToHalfBlack)
                     .padding(horizontal = ContentMarginHalf)
                     .padding(bottom = ContentMarginHalf, top = ContentMarginHalf * 3)
                     .align(Alignment.BottomCenter),
-                text = subject.displayName,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = subject.displayName,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SubjectQuickCollectButton(
+                    subject = subject,
+                    iconSize = 16.dp,
+                    tint = Color.White.copy(alpha = 0.88f),
+                )
+            }
         }
     }
 }
