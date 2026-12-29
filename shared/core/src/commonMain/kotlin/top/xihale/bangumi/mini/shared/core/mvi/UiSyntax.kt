@@ -39,7 +39,8 @@ suspend inline fun <T : Any, SIDE_EFFECT : Any> Syntax<UiState<T>, UiSideEffect<
         status = PageStatus.Error(
             uiError = throwable.toUiError(),
             throwable = throwable,
-        )
+        ),
+        revision = state.revision + 1,
     )
 }
 
