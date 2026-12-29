@@ -6,6 +6,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.subject.page"
+        withHostTest {}
     }
 
     sourceSets {
@@ -13,6 +14,11 @@ kotlin {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(projects.shared.testFixtures)
         }
     }
 }

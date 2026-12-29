@@ -10,9 +10,11 @@ import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.manager.app.UserCollectionStatusStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
@@ -21,10 +23,16 @@ import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.bindSubjectDisplayPersonalState
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -44,6 +52,7 @@ fun koinSubjectPageViewModel(param: ListSubjectParam): SubjectPageViewModel {
  * @param collectionRepository 收藏数据仓储
  * @param personalStateStore 全局个人状态存储
  * @param userManager 用户会话管理器
+ * @param userCollectionStatusStore 全局响应式个人收藏状态索引
  * @param param 分页查询参数
  */
 class SubjectPageViewModel(
@@ -51,12 +60,24 @@ class SubjectPageViewModel(
     private val collectionRepository: CollectionRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
+    private val userCollectionStatusStore: UserCollectionStatusStore,
     private val param: ListSubjectParam,
 ) : BaseViewModel<SubjectPageState, SubjectPageSideEffect, SubjectPageEvent.Action>() {
 
     private val isMyCollection = param.type == ListSubjectType.USER_COLLECTION &&
         userManager.isLogin &&
         userManager.userInfo.username == param.collection.username
+
+    private val discoverySubjectType: Int? = resolveDiscoveryCollectionSubjectType(param)
+
+    internal val isDiscoveryCollectionOverlayEnabled: Boolean = discoverySubjectType != null
+
+    internal val collectionStatusMap: StateFlow<PersistentMap<Long, Int>> =
+        if (discoverySubjectType != null) {
+            userCollectionStatusStore.statusMap
+        } else {
+            EmptyCollectionStatusMap
+        }
 
     private val subjectPager = subjectRepository.fetchSubjectPager(param)
     internal val subjects = subjectPager.cachedIn(viewModelScope)
@@ -67,6 +88,16 @@ class SubjectPageViewModel(
             personalStateStore = personalStateStore,
             collectionTypeFilter = if (isMyCollection) param.collection.collectionType else null,
         )
+        if (discoverySubjectType != null) {
+            userCollectionStatusStore.ensureHydrated(discoverySubjectType)
+            viewModelScope.launch {
+                userManager.notification.collect {
+                    if (userManager.isLogin) {
+                        userCollectionStatusStore.ensureHydrated(discoverySubjectType)
+                    }
+                }
+            }
+        }
     }
 
     override fun createInitialState() = SubjectPageState(
@@ -171,5 +202,33 @@ class SubjectPageViewModel(
                 )
                 personalStateStore.emitUpdateTrackingSuccess(subject.id)
             }
+    }
+
+    private companion object {
+        val EmptyCollectionStatusMap: StateFlow<PersistentMap<Long, Int>> =
+            MutableStateFlow<PersistentMap<Long, Int>>(persistentMapOf()).asStateFlow()
+    }
+}
+
+/**
+ * 解析发现页列表参数对应的收藏快照 [SubjectType]；非发现页列表返回 `null`。
+ *
+ * 优先按单一明确类型懒加载收藏快照，避免跨类型合集触发全量快照上限；
+ * 当搜索未限定类型或同时包含多个类型时回退至 [SubjectType.UNKNOWN]。
+ *
+ * @param param 条目分页查询参数
+ */
+internal fun resolveDiscoveryCollectionSubjectType(param: ListSubjectParam): Int? {
+    return when (param.type) {
+        ListSubjectType.BROWSER -> param.browser.subjectType
+        ListSubjectType.SEARCH -> {
+            val types = param.search.filter.type
+            if (types != null && types.size == 1) {
+                types.first()
+            } else {
+                SubjectType.UNKNOWN
+            }
+        }
+        else -> null
     }
 }

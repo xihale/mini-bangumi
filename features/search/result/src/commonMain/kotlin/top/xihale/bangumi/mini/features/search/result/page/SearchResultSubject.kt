@@ -128,6 +128,7 @@ fun SearchResultSubject(
             showDate = state.showSubjectDate,
             showComment = state.showSubjectComment,
             showTags = state.showSubjectTags,
+            showStatusBadge = true,
         )
     }
 

@@ -273,7 +273,13 @@ fun ZenSubjectGridCard(
     val progressInfo = resolveProgressInfo(subject)
     val yearText = resolveYearText(subject)
     val collectedAtShort = resolveCollectedAtText(subject, displayOptions, shortYear = true)
+    val statusText = if (displayOptions.showStatusBadge && subject.interest.type != CollectionType.UNKNOWN) {
+        CollectionType.string(subject.type, subject.interest.type)
+    } else {
+        ""
+    }
     val trailingMeta = when {
+        statusText.isNotEmpty() -> statusText
         displayOptions.showProgress && progressInfo != null && progressInfo.total > 0 -> {
             "${progressInfo.current}/${progressInfo.total}"
         }
@@ -341,7 +347,12 @@ fun ZenSubjectGridCard(
                             modifier = Modifier.weight(1f, fill = false),
                             text = trailingMeta,
                             style = MaterialTheme.typography.labelSmall.tabularNums(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (statusText.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
+                            color = if (statusText.isNotEmpty()) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

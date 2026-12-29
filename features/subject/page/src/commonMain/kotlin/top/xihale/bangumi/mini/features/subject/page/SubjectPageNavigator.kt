@@ -12,6 +12,7 @@ val subjectPageModule = module {
             collectionRepository = get(),
             personalStateStore = get(),
             userManager = get(),
+            userCollectionStatusStore = get(),
             param = param,
         )
     }

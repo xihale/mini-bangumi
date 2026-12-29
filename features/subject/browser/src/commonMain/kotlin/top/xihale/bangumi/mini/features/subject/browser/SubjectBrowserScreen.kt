@@ -280,6 +280,7 @@ private fun SubjectBrowserScreenContent(
             showDate = state.showDate,
             showComment = state.showComment,
             showTags = state.showTags,
+            showStatusBadge = true,
         )
     }
 
