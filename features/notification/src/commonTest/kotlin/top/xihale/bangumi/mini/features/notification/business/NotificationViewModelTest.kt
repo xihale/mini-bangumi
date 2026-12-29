@@ -9,10 +9,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
+import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
@@ -22,6 +24,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -309,8 +312,128 @@ class NotificationViewModelTest {
         assertTrue(viewModel.container.stateFlow.value.data.notifications.single().unread)
     }
 
+    @Test
+    fun shouldAutoMarkReadOnCardClickSkipsFriendRequestsAndReadItems() {
+        val unreadFriendRequest = ComposeNotice(
+            id = 1L,
+            type = NoticeType.REQUEST_FRIEND,
+            unread = true,
+            sender = ComposeUser(username = "alice"),
+        )
+        val readFriendRequest = unreadFriendRequest.copy(unread = false)
+        val unreadReply = ComposeNotice(
+            id = 2L,
+            type = NoticeType.GROUP_TOPIC_REPLY,
+            mainID = 100L,
+            unread = true,
+            sender = ComposeUser(username = "bob"),
+        )
+        val unreadAcceptedFriend = ComposeNotice(
+            id = 3L,
+            type = NoticeType.ACCEPT_FRIEND,
+            unread = true,
+            sender = ComposeUser(username = "carol"),
+        )
+        val readReply = unreadReply.copy(unread = false)
+
+        assertFalse(shouldAutoMarkReadOnCardClick(unreadFriendRequest))
+        assertFalse(shouldAutoMarkReadOnCardClick(readFriendRequest))
+        assertFalse(shouldAutoMarkReadOnCardClick(readReply))
+        assertTrue(shouldAutoMarkReadOnCardClick(unreadReply))
+        assertTrue(shouldAutoMarkReadOnCardClick(unreadAcceptedFriend))
+    }
+
+    @Test
+    fun tappingFriendRequestCardNavigatesToUserDetailWithoutMarkingRead() = runBlocking {
+        val friendRequest = ComposeNotice(
+            id = 60L,
+            type = NoticeType.REQUEST_FRIEND,
+            unread = true,
+            sender = ComposeUser(username = "requester"),
+        )
+        val repo = FakeNotificationUserRepository(initialNotices = listOf(friendRequest))
+        val viewModel = NotificationViewModel(repo)
+
+        viewModel.container.stateFlow.first { it.isIdle && it.data.notifications.isNotEmpty() }
+
+        val effectDeferred = async { viewModel.container.sideEffectFlow.take(1).toList() }
+        viewModel.onEvent(NotificationEvent.Action.OnClickItem(friendRequest))
+        if (shouldAutoMarkReadOnCardClick(friendRequest)) {
+            viewModel.onEvent(NotificationEvent.Action.OnMarkRead(friendRequest, showLoading = false))
+        }
+
+        val effects = effectDeferred.await()
+        assertEquals(
+            listOf(UiSideEffect.Wrapped<NotificationSideEffect>(NotificationSideEffect.OnNavScreen(Screen.UserDetail("requester")))),
+            effects,
+        )
+        assertTrue(repo.markedReadIds.isEmpty())
+        assertTrue(viewModel.container.stateFlow.value.data.notifications.single().unread)
+
+        val ignoreEffectsDeferred = async { viewModel.container.sideEffectFlow.take(3).toList() }
+        viewModel.onEvent(NotificationEvent.Action.OnMarkRead(friendRequest))
+
+        val ignoreEffects = ignoreEffectsDeferred.await()
+        assertEquals(listOf(60L), repo.markedReadIds)
+        assertFalse(viewModel.container.stateFlow.value.data.notifications.single().unread)
+        assertTrue(ignoreEffects.contains(UiSideEffect.Wrapped(NotificationSideEffect.OnRefreshNotificationCount)))
+    }
+
+    @Test
+    fun tappingUnreadNonFriendRequestCardNavigatesAndMarksReadInBackground() = runBlocking {
+        val replyNotice = ComposeNotice(
+            id = 61L,
+            type = NoticeType.GROUP_TOPIC_REPLY,
+            mainID = 321L,
+            unread = true,
+            sender = ComposeUser(username = "alice"),
+        )
+        val repo = FakeNotificationUserRepository(initialNotices = listOf(replyNotice))
+        val viewModel = NotificationViewModel(repo)
+
+        viewModel.container.stateFlow.first { it.isIdle && it.data.notifications.isNotEmpty() }
+
+        val effectsDeferred = async { viewModel.container.sideEffectFlow.take(2).toList() }
+        viewModel.onEvent(NotificationEvent.Action.OnClickItem(replyNotice))
+        if (shouldAutoMarkReadOnCardClick(replyNotice)) {
+            viewModel.onEvent(NotificationEvent.Action.OnMarkRead(replyNotice, showLoading = false))
+        }
+
+        val effects = effectsDeferred.await()
+        assertTrue(effects.contains(UiSideEffect.Wrapped(NotificationSideEffect.OnNavScreen(Screen.TopicDetail(321L, TopicType.TYPE_GROUP)))))
+        assertTrue(effects.contains(UiSideEffect.Wrapped(NotificationSideEffect.OnRefreshNotificationCount)))
+        assertEquals(listOf(61L), repo.markedReadIds)
+        assertFalse(viewModel.container.stateFlow.value.data.notifications.single().unread)
+    }
+
+    @Test
+    fun refreshWithEmptyNotificationsEmitsIdleEmptyDataState() = runBlocking {
+        val repo = FakeNotificationUserRepository(initialNotices = emptyList())
+        val viewModel = NotificationViewModel(repo)
+
+        val state = viewModel.container.stateFlow.first { !it.isLoading }
+        assertEquals(PageStatus.Idle, state.status)
+        assertFalse(state.isError)
+        assertTrue(state.data.notifications.isEmpty())
+        assertEquals(listOf("fetchNotify"), repo.callLog)
+    }
+
+    @Test
+    fun refreshFailureEntersErrorState() = runBlocking {
+        val repo = FakeNotificationUserRepository(
+            initialNotices = emptyList(),
+            fetchNotifyResult = Result.failure(ApiException(message = "Network error")),
+        )
+        val viewModel = NotificationViewModel(repo)
+
+        val state = viewModel.container.stateFlow.first { !it.isLoading }
+        assertTrue(state.isError)
+        assertEquals(UiError.Text("Network error"), state.uiError)
+    }
+
     private class FakeNotificationUserRepository(
         initialNotices: List<ComposeNotice>,
+        private val fetchNotifyResult: Result<List<ComposeNotice>>? = null,
         private val addFriendResult: Result<Unit> = Result.success(Unit),
         private val markAllReadResult: Result<Unit> = Result.success(Unit),
     ) : StubUserRepository() {
@@ -322,7 +445,7 @@ class NotificationViewModelTest {
 
         override suspend fun fetchUserNotify(unread: Boolean?): Result<List<ComposeNotice>> {
             callLog += "fetchNotify"
-            return Result.success(notices)
+            return fetchNotifyResult ?: Result.success(notices)
         }
 
         override suspend fun submitMarkNotificationRead(notificationId: Long): Result<Unit> {
