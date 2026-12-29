@@ -17,5 +17,10 @@ sealed class UserEvent {
         data class OnRefresh(val loading: Boolean) : Action()
         data class OnChangeSubjectTypeFilter(@field:SubjectType val type: Int) : Action()
         data class OnCollectionAction(val action: ZenCollectionAction) : Action()
+        data object OnAddFriend : Action()
+        data object OnRemoveFriend : Action()
+        data object OnBlockUser : Action()
+        data object OnUnblockUser : Action()
+        data class OnSendPrivateMessage(val title: String, val body: String) : Action()
     }
 }

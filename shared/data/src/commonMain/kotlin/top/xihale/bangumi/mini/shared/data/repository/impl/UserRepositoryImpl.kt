@@ -2,10 +2,17 @@ package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
 import com.fleeksoft.ksoup.Ksoup
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.error_invalid_parameter
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_body_empty_error
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_form_hash_missing_error
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_empty_error
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.types.EditInfoType
 import top.xihale.bangumi.mini.shared.core.types.list.ListUserType
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.awaitAll
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.fromJson
@@ -23,9 +30,11 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
@@ -184,6 +193,30 @@ class UserRepositoryImpl(
 
     override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = client.requestWebApi {
         fetchMyFriends()
+    }
+
+    override suspend fun fetchFriendIds(): Result<Set<Long>> = client.requestNextRelationshipApi {
+        getFriendlist().friendlist.toSet()
+    }
+
+    override suspend fun fetchBlocklistIds(): Result<Set<Long>> = client.requestNextRelationshipApi {
+        getBlocklist().blocklist.toSet()
+    }
+
+    override suspend fun addFriend(username: String): Result<ComposeStatus> = client.requestNextRelationshipApi {
+        addFriend(username)
+    }
+
+    override suspend fun removeFriend(username: String): Result<ComposeStatus> = client.requestNextRelationshipApi {
+        removeFriend(username)
+    }
+
+    override suspend fun addUserToBlocklist(username: String): Result<ComposeBlocklist> = client.requestNextRelationshipApi {
+        addUserToBlocklist(username)
+    }
+
+    override suspend fun removeUserFromBlocklist(username: String): Result<ComposeBlocklist> = client.requestNextRelationshipApi {
+        removeUserFromBlocklist(username)
     }
 
     override suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>> = runResult {
@@ -347,9 +380,64 @@ class UserRepositoryImpl(
         submitCreateChii(params)
     }
 
+    override suspend fun submitNewPrivateMessage(
+        receiverUsername: String,
+        title: String,
+        body: String,
+    ): Result<Unit> = submitNewPrivateMessageInternal(
+        formHash = preferenceStore.userInfo.formHash,
+        receiverUsername = receiverUsername,
+        title = title,
+        body = body,
+        sendMessage = { text, topic, inputs ->
+            submitSendMessage(text = text, topic = topic, inputs = inputs)
+        },
+    )
+
     override suspend fun submitRequestToken(formHash: String): Result<ComposeAuthToken> = client.createBgmToken(formHash)
 
     companion object {
+        /**
+         * 校验并构造新建站内私信的表单参数后委派发送。
+         *
+         * @param formHash 当前登录用户的表单校验值。
+         * @param receiverUsername 收件人用户名。
+         * @param title 私信标题。
+         * @param body 私信正文内容。
+         * @param sendMessage 实际提交私信的发送函数。
+         */
+        internal suspend fun submitNewPrivateMessageInternal(
+            formHash: String,
+            receiverUsername: String,
+            title: String,
+            body: String,
+            sendMessage: suspend (text: String, topic: String, inputs: Map<String, String>) -> Result<Unit>,
+        ): Result<Unit> {
+            val trimmedFormHash = formHash.trim()
+            if (trimmedFormHash.isBlank()) {
+                return Result.failure(UiMessageException(UiError.Resource(Res.string.user_pm_form_hash_missing_error)))
+            }
+            val trimmedReceiver = receiverUsername.trim()
+            if (trimmedReceiver.isBlank()) {
+                return Result.failure(UiMessageException(UiError.Resource(Res.string.error_invalid_parameter)))
+            }
+            val trimmedTitle = title.trim()
+            if (trimmedTitle.isBlank()) {
+                return Result.failure(UiMessageException(UiError.Resource(Res.string.user_pm_subject_empty_error)))
+            }
+            val trimmedBody = body.trim()
+            if (trimmedBody.isBlank()) {
+                return Result.failure(UiMessageException(UiError.Resource(Res.string.user_pm_body_empty_error)))
+            }
+
+            val inputs = mapOf(
+                "formhash" to trimmedFormHash,
+                "msg_receivers" to trimmedReceiver,
+                "submit" to "发送",
+            )
+            return sendMessage(trimmedBody, trimmedTitle, inputs)
+        }
+
         suspend fun ApiClient.createBgmToken(formHash: String) = runResult {
             require(WebConstant.APP_ID.isNotBlank() && WebConstant.APP_SECRET.isNotBlank()) {
                 "未配置 Bangumi OAuth 凭据，请在 .env 或构建环境变量中设置 BGM_APP_ID 与 BGM_APP_SECRET"

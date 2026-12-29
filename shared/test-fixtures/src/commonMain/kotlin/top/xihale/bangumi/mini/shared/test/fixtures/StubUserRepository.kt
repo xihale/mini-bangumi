@@ -11,9 +11,11 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
@@ -41,6 +43,18 @@ open class StubUserRepository : UserRepository {
     override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
 
     override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = error("Unused")
+
+    override suspend fun fetchFriendIds(): Result<Set<Long>> = error("Unused")
+
+    override suspend fun fetchBlocklistIds(): Result<Set<Long>> = error("Unused")
+
+    override suspend fun addFriend(username: String): Result<ComposeStatus> = error("Unused")
+
+    override suspend fun removeFriend(username: String): Result<ComposeStatus> = error("Unused")
+
+    override suspend fun addUserToBlocklist(username: String): Result<ComposeBlocklist> = error("Unused")
+
+    override suspend fun removeUserFromBlocklist(username: String): Result<ComposeBlocklist> = error("Unused")
 
     override suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>> = error("Unused")
 
@@ -92,6 +106,12 @@ open class StubUserRepository : UserRepository {
         text: String,
         topic: String?,
         inputs: Map<String, String>,
+    ): Result<Unit> = error("Unused")
+
+    override suspend fun submitNewPrivateMessage(
+        receiverUsername: String,
+        title: String,
+        body: String,
     ): Result<Unit> = error("Unused")
 
     override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> = error("Unused")

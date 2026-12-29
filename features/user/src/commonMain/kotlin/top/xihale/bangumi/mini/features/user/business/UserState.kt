@@ -33,6 +33,11 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
  * @param selectedCollectType 持久化的默认收藏状态维度，取值见 [CollectionType]。
  * @param selectedSubjectType 持久化的默认条目类型维度，取值见 [SubjectType]。
  * @param collection 瞬态 Zen 收藏视图状态（快照与展示偏好由各自独立缓存管理，避免重复落盘）。
+ * @param canShowSocialActions 当前会话是否允许展示他人主页社交操作（好友、私信、绝交）。
+ * @param isFriend 目标用户是否在当前登录用户的好友列表中。
+ * @param isBlocked 目标用户是否在当前登录用户的绝交名单中。
+ * @param isRelationshipBusy 是否正在执行好友或绝交关系变更请求。
+ * @param isSendingPm 是否正在发送站内私信。
  */
 @Immutable
 @Serializable
@@ -48,6 +53,11 @@ data class UserState(
         subjectType = selectedSubjectType,
         collectionType = selectedCollectType,
     ),
+    @Transient val canShowSocialActions: Boolean = false,
+    @Transient val isFriend: Boolean = false,
+    @Transient val isBlocked: Boolean = false,
+    @Transient val isRelationshipBusy: Boolean = false,
+    @Transient val isSendingPm: Boolean = false,
 ) {
     /**
      * 构造用户主页固定标签页集合。

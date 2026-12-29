@@ -1063,4 +1063,28 @@
     <string name="tracking_slide_hint_ep">提示：长按 + 上下滑动可批量跳转话数</string>
     <string name="tracking_slide_hint_book">提示：长按 + 上下滑动可批量跳转章节或卷数</string>
     <string name="tracking_slide_hint_dismiss_cd">关闭提示</string>
+    <!-- 用户主页社交操作与私信 -->
+    <string name="user_action_add_friend">添加好友</string>
+    <string name="user_action_remove_friend">解除好友</string>
+    <string name="user_action_send_pm">发私信</string>
+    <string name="user_action_block">绝交</string>
+    <string name="user_action_unblock">取消绝交</string>
+    <string name="user_remove_friend_title">解除好友</string>
+    <string name="user_remove_friend_confirm">确定解除与「%1$s」的好友关系吗？</string>
+    <string name="user_block_title">加入绝交名单</string>
+    <string name="user_block_confirm">确定与「%1$s」绝交吗？绝交后将隐藏对方的动态与回复。</string>
+    <string name="user_friend_added_toast">已添加好友</string>
+    <string name="user_friend_removed_toast">已解除好友关系</string>
+    <string name="user_blocked_toast">已加入绝交名单</string>
+    <string name="user_unblocked_toast">已取消绝交</string>
+    <string name="user_pm_sheet_title">发送私信给 %1$s</string>
+    <string name="user_pm_subject_label">标题</string>
+    <string name="user_pm_subject_hint">请输入私信标题</string>
+    <string name="user_pm_body_label">内容</string>
+    <string name="user_pm_body_hint">请输入私信内容</string>
+    <string name="user_pm_send_action">发送</string>
+    <string name="user_pm_sent_toast">私信已发送</string>
+    <string name="user_pm_subject_empty_error">请输入私信标题</string>
+    <string name="user_pm_body_empty_error">请输入私信内容</string>
+    <string name="user_pm_form_hash_missing_error">登录凭证已失效，请重新登录后再发送私信</string>
 </resources>

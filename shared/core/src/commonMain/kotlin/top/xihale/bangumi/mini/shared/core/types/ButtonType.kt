@@ -21,6 +21,11 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_asc
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_desc
 import top.xihale.bangumi.mini.core_resource.resources.global_translate
 import top.xihale.bangumi.mini.core_resource.resources.global_translate_off
+import top.xihale.bangumi.mini.core_resource.resources.user_action_add_friend
+import top.xihale.bangumi.mini.core_resource.resources.user_action_block
+import top.xihale.bangumi.mini.core_resource.resources.user_action_remove_friend
+import top.xihale.bangumi.mini.core_resource.resources.user_action_send_pm
+import top.xihale.bangumi.mini.core_resource.resources.user_action_unblock
 import org.jetbrains.compose.resources.StringResource
 
 enum class ButtonType(val label: StringResource) {
@@ -39,12 +44,18 @@ enum class ButtonType(val label: StringResource) {
     SortDesc(Res.string.global_sort_desc),
     SortAsc(Res.string.global_sort_asc),
     Edit(Res.string.global_edit),
-    Delete(Res.string.global_delete);
+    Delete(Res.string.global_delete),
+    AddFriend(Res.string.user_action_add_friend),
+    RemoveFriend(Res.string.user_action_remove_friend),
+    SendPm(Res.string.user_action_send_pm),
+    BlockUser(Res.string.user_action_block),
+    UnblockUser(Res.string.user_action_unblock);
 
     fun contentColor(colorScheme: ColorScheme): Color {
         return when (this) {
             Report -> colorScheme.error
             Delete -> colorScheme.error
+            BlockUser -> colorScheme.error
             else -> colorScheme.onSurface
         }
     }
