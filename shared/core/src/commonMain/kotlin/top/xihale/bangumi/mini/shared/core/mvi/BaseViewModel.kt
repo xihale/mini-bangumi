@@ -58,13 +58,32 @@ abstract class BaseViewModelWithUiState<INTERNAL_STATE : Any, UI_STATE : Any, SI
 
     open fun refresh(contentLoading: Boolean) = intent {
         if (contentLoading) reduceStatus { PageStatus.Loading }
-        runRefresh()
+        runRefresh(bumpRevision = !contentLoading)
     }
 
-    private suspend fun Syntax<UiState<INTERNAL_STATE>, UiSideEffect<SIDE_EFFECT>>.runRefresh() {
+    private suspend fun Syntax<UiState<INTERNAL_STATE>, UiSideEffect<SIDE_EFFECT>>.runRefresh(
+        bumpRevision: Boolean = false,
+    ) {
+        val statusBeforeRefresh = state.status
+        val revisionBeforeRefresh = state.revision
         try {
             refreshSync()
-            if (state.status == PageStatus.Loading) reduceStatus { PageStatus.Idle }
+            val shouldClearStaleError =
+                statusBeforeRefresh is PageStatus.Error && state.status === statusBeforeRefresh
+            val nextStatus = when {
+                state.status == PageStatus.Loading -> PageStatus.Idle
+                shouldClearStaleError -> PageStatus.Idle
+                else -> state.status
+            }
+            val needsRevisionBump = bumpRevision && state.revision == revisionBeforeRefresh
+            if (nextStatus != state.status || needsRevisionBump) {
+                reduce {
+                    state.copy(
+                        status = nextStatus,
+                        revision = if (needsRevisionBump) state.revision + 1 else state.revision,
+                    )
+                }
+            }
         } catch (throwable: CancellationException) {
             throw throwable
         } catch (throwable: Throwable) {
