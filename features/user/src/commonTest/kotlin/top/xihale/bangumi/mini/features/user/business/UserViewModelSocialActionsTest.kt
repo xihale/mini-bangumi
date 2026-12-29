@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.features.user.business
 
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -313,12 +314,159 @@ class UserViewModelSocialActionsTest {
     }
 
     @Test
+    fun friendProfileEmitsLoadingBeforeFetchAndLoadsFriendWithoutNonFriendFlash() = runBlocking {
+        val selfUser = ComposeUser(id = 42L, username = "myself", formHash = "hash1234")
+        val targetUser = ComposeUser(
+            id = 88L,
+            username = "alice",
+            stats = ComposeUserStats(subject = ComposeUserStats.Subject.Empty),
+        )
+        val friendGate = CompletableDeferred<Result<Set<Long>>>()
+        val blockGate = CompletableDeferred<Result<Set<Long>>>()
+        val repository = FakeSocialUserRepository(
+            userInfoResult = Result.success(targetUser),
+            friendIdsHandler = { friendGate.await() },
+            blocklistIdsHandler = { blockGate.await() },
+        )
+        val userManager = createUserManager(loggedInUser = selfUser)
+        try {
+            val viewModel = createViewModel(
+                targetUsername = "alice",
+                userRepository = repository,
+                userManager = userManager,
+            )
+            val observedStatuses = mutableListOf<RelationshipStatus>()
+            val collectorJob = launch {
+                viewModel.container.stateFlow.collect { state ->
+                    if (observedStatuses.lastOrNull() != state.data.relationshipStatus) {
+                        observedStatuses += state.data.relationshipStatus
+                    }
+                }
+            }
+
+            awaitUntil {
+                viewModel.container.stateFlow.value.data.user.id == 88L &&
+                    repository.fetchFriendIdsCalls == 1 &&
+                    repository.fetchBlocklistIdsCalls == 1
+            }
+
+            // 加载完成前必须保持 Loading，避免闪烁显示“添加好友”
+            assertEquals(RelationshipStatus.Loading, viewModel.container.stateFlow.value.data.relationshipStatus)
+
+            friendGate.complete(Result.success(setOf(88L)))
+            blockGate.complete(Result.success(emptySet()))
+            viewModel.relationshipJob?.join()
+
+            assertEquals(
+                RelationshipStatus.Loaded(isFriend = true, isBlocked = false),
+                viewModel.container.stateFlow.value.data.relationshipStatus,
+            )
+            assertTrue(observedStatuses.none { it == RelationshipStatus.Loaded(isFriend = false, isBlocked = false) })
+            collectorJob.cancel()
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun bothRelationshipRequestsFailTransitionsToFailedAndRetryRecovers() = runBlocking {
+        val selfUser = ComposeUser(id = 42L, username = "myself", formHash = "hash1234")
+        val targetUser = ComposeUser(
+            id = 88L,
+            username = "alice",
+            stats = ComposeUserStats(subject = ComposeUserStats.Subject.Empty),
+        )
+        val repository = FakeSocialUserRepository(
+            userInfoResult = Result.success(targetUser),
+            friendIdsResult = Result.failure(ApiException("好友列表加载失败")),
+            blocklistIdsResult = Result.failure(ApiException("绝交列表加载失败")),
+        )
+        val userManager = createUserManager(loggedInUser = selfUser)
+        try {
+            val viewModel = createViewModel(
+                targetUsername = "alice",
+                userRepository = repository,
+                userManager = userManager,
+            )
+
+            awaitUntil {
+                viewModel.container.stateFlow.value.data.user.id == 88L &&
+                    repository.fetchFriendIdsCalls == 1 &&
+                    repository.fetchBlocklistIdsCalls == 1
+            }
+            viewModel.relationshipJob?.join()
+
+            assertEquals(RelationshipStatus.Failed, viewModel.container.stateFlow.value.data.relationshipStatus)
+
+            // 重试后恢复为已加载态
+            repository.friendIdsHandler = { Result.success(setOf(88L)) }
+            repository.blocklistIdsHandler = { Result.success(emptySet()) }
+            viewModel.onEvent(UserEvent.Action.OnRetryRelationship)
+            awaitUntil {
+                repository.fetchFriendIdsCalls == 2 &&
+                    repository.fetchBlocklistIdsCalls == 2 &&
+                    viewModel.container.stateFlow.value.data.relationshipStatus is RelationshipStatus.Loaded
+            }
+            viewModel.relationshipJob?.join()
+
+            assertEquals(
+                RelationshipStatus.Loaded(isFriend = true, isBlocked = false),
+                viewModel.container.stateFlow.value.data.relationshipStatus,
+            )
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun blockingExistingFriendClearsFriendStateImmediately() = runBlocking {
+        val selfUser = ComposeUser(id = 42L, username = "myself", formHash = "hash1234")
+        val targetUser = ComposeUser(
+            id = 88L,
+            username = "alice",
+            stats = ComposeUserStats(subject = ComposeUserStats.Subject.Empty),
+        )
+        val repository = FakeSocialUserRepository(
+            userInfoResult = Result.success(targetUser),
+            friendIdsResult = Result.success(setOf(88L)),
+            blocklistIdsResult = Result.success(emptySet()),
+            addBlockResult = Result.success(ComposeBlocklist(persistentListOf(88L))),
+        )
+        val userManager = createUserManager(loggedInUser = selfUser)
+        try {
+            val viewModel = createViewModel(
+                targetUsername = "alice",
+                userRepository = repository,
+                userManager = userManager,
+            )
+
+            awaitUntil {
+                viewModel.container.stateFlow.value.data.relationshipStatus ==
+                    RelationshipStatus.Loaded(isFriend = true, isBlocked = false)
+            }
+            viewModel.relationshipJob?.join()
+
+            viewModel.onEvent(UserEvent.Action.OnBlockUser)
+            awaitUntil {
+                viewModel.container.stateFlow.value.data.isBlocked &&
+                    !viewModel.container.stateFlow.value.data.isRelationshipBusy
+            }
+
+            val updated = viewModel.container.stateFlow.value.data
+            assertEquals(RelationshipStatus.Loaded(isFriend = false, isBlocked = true), updated.relationshipStatus)
+            assertTrue(updated.isBlocked)
+            assertFalse(updated.isFriend)
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
     fun transientSocialFieldsAreNotPersistedInUserStateSerialization() {
         val original = UserState(
             username = "alice",
             canShowSocialActions = true,
-            isFriend = true,
-            isBlocked = true,
+            relationshipStatus = RelationshipStatus.Loaded(isFriend = true, isBlocked = true),
             isRelationshipBusy = true,
             isSendingPm = true,
         )
@@ -328,6 +476,7 @@ class UserViewModelSocialActionsTest {
 
         assertEquals("alice", decoded.username)
         assertFalse(decoded.canShowSocialActions)
+        assertEquals(RelationshipStatus.Loading, decoded.relationshipStatus)
         assertFalse(decoded.isFriend)
         assertFalse(decoded.isBlocked)
         assertFalse(decoded.isRelationshipBusy)
@@ -393,6 +542,8 @@ class UserViewModelSocialActionsTest {
         private val userInfoResult: Result<ComposeUser> = Result.success(ComposeUser.Empty),
         private val friendIdsResult: Result<Set<Long>> = Result.success(emptySet()),
         private val blocklistIdsResult: Result<Set<Long>> = Result.success(emptySet()),
+        var friendIdsHandler: suspend () -> Result<Set<Long>> = { friendIdsResult },
+        var blocklistIdsHandler: suspend () -> Result<Set<Long>> = { blocklistIdsResult },
         private val addFriendResult: Result<ComposeStatus> = Result.success(ComposeStatus(status = "ok")),
         private val removeFriendResult: Result<ComposeStatus> = Result.success(ComposeStatus(status = "ok")),
         private val addBlockResult: Result<ComposeBlocklist> = Result.success(ComposeBlocklist.Empty),
@@ -413,12 +564,12 @@ class UserViewModelSocialActionsTest {
 
         override suspend fun fetchFriendIds(): Result<Set<Long>> {
             fetchFriendIdsCalls++
-            return friendIdsResult
+            return friendIdsHandler()
         }
 
         override suspend fun fetchBlocklistIds(): Result<Set<Long>> {
             fetchBlocklistIdsCalls++
-            return blocklistIdsResult
+            return blocklistIdsHandler()
         }
 
         override suspend fun addFriend(username: String): Result<ComposeStatus> {

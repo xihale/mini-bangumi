@@ -61,6 +61,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
  * @param onDeleteComment 确认删除回复后的回调，参数为目标评论 ID。
  * @param loadingContent 加载态骨架屏内容插槽。
  * @param modifier 外部修饰符。
+ * @param enablePullRefresh 是否启用下拉刷新，默认关闭。
  * @param content 成功态页面主体内容插槽，接收业务状态、回复点击回调与删除点击回调。
  */
 @Composable
@@ -75,6 +76,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
     onDeleteComment: (Long) -> Unit,
     loadingContent: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
+    enablePullRefresh: Boolean = false,
     content: @Composable (
         state: T,
         onReplyClick: (ComposeReply) -> Unit,
@@ -178,6 +180,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                     .fillMaxSize()
                     .padding(innerPadding),
                 uiState = uiState,
+                enablePullRefresh = enablePullRefresh,
                 onRefresh = onRefresh,
                 loadingContent = loadingContent,
             ) { state ->

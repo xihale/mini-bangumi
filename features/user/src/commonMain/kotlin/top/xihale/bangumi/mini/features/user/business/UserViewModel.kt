@@ -177,6 +177,7 @@ class UserViewModel(
             is UserEvent.Action.OnRemoveFriend -> onRemoveFriend()
             is UserEvent.Action.OnBlockUser -> onBlockUser()
             is UserEvent.Action.OnUnblockUser -> onUnblockUser()
+            is UserEvent.Action.OnRetryRelationship -> refreshRelationshipStatus(container.stateFlow.value.data.user)
             is UserEvent.Action.OnSendPrivateMessage -> onSendPrivateMessage(
                 title = event.title,
                 body = event.body,
@@ -197,8 +198,11 @@ class UserViewModel(
                     state.copy(
                         user = user,
                         canShowSocialActions = canShowSocial,
-                        isFriend = if (canShowSocial) state.isFriend else false,
-                        isBlocked = if (canShowSocial) state.isBlocked else false,
+                        relationshipStatus = if (canShowSocial) {
+                            state.relationshipStatus
+                        } else {
+                            RelationshipStatus.Loading
+                        },
                     )
                 }
                 refreshTimeMachine(user)
@@ -289,8 +293,14 @@ class UserViewModel(
             relationshipJob?.cancel()
             return
         }
+        val previousLoaded = container.stateFlow.value.data.relationshipStatus as? RelationshipStatus.Loaded
         relationshipJob?.cancel()
         relationshipJob = viewModelScope.launch(Dispatchers.IO) {
+            intent {
+                reduceData {
+                    state.copy(relationshipStatus = RelationshipStatus.Loading)
+                }
+            }.join()
             val (friendIdsResult, blocklistIdsResult) = coroutineScope {
                 val friendsDeferred = async { userRepository.fetchFriendIds() }
                 val blocklistDeferred = async { userRepository.fetchBlocklistIds() }
@@ -298,15 +308,30 @@ class UserViewModel(
             }
             val friendIds = friendIdsResult.getOrNull()
             val blocklistIds = blocklistIdsResult.getOrNull()
-            if (friendIds == null && blocklistIds == null) return@launch
+            if (friendIds == null && blocklistIds == null) {
+                intent {
+                    reduceData {
+                        state.copy(relationshipStatus = RelationshipStatus.Failed)
+                    }
+                }.join()
+                return@launch
+            }
+            val isFriend = friendIds?.let { user.id > 0L && user.id in it }
+                ?: previousLoaded?.isFriend
+                ?: false
+            val isBlocked = blocklistIds?.let { user.id > 0L && user.id in it }
+                ?: previousLoaded?.isBlocked
+                ?: false
             intent {
                 reduceData {
                     state.copy(
-                        isFriend = friendIds?.let { user.id > 0L && user.id in it } ?: state.isFriend,
-                        isBlocked = blocklistIds?.let { user.id > 0L && user.id in it } ?: state.isBlocked,
+                        relationshipStatus = RelationshipStatus.Loaded(
+                            isFriend = isFriend,
+                            isBlocked = isBlocked,
+                        ),
                     )
                 }
-            }
+            }.join()
         }
     }
 
@@ -319,7 +344,16 @@ class UserViewModel(
         reduceData { state.copy(isRelationshipBusy = true) }
         userRepository.addFriend(targetUsername)
             .onSuccess {
-                reduceData { state.copy(isFriend = true, isRelationshipBusy = false) }
+                reduceData {
+                    val current = state.relationshipStatus as? RelationshipStatus.Loaded
+                    state.copy(
+                        relationshipStatus = RelationshipStatus.Loaded(
+                            isFriend = true,
+                            isBlocked = current?.isBlocked ?: false,
+                        ),
+                        isRelationshipBusy = false,
+                    )
+                }
                 postToast { socialStringResolver.friendAddedToast() }
             }
             .onFailure { error ->
@@ -337,7 +371,16 @@ class UserViewModel(
         reduceData { state.copy(isRelationshipBusy = true) }
         userRepository.removeFriend(targetUsername)
             .onSuccess {
-                reduceData { state.copy(isFriend = false, isRelationshipBusy = false) }
+                reduceData {
+                    val current = state.relationshipStatus as? RelationshipStatus.Loaded
+                    state.copy(
+                        relationshipStatus = RelationshipStatus.Loaded(
+                            isFriend = false,
+                            isBlocked = current?.isBlocked ?: false,
+                        ),
+                        isRelationshipBusy = false,
+                    )
+                }
                 postToast { socialStringResolver.friendRemovedToast() }
             }
             .onFailure { error ->
@@ -356,7 +399,16 @@ class UserViewModel(
         userRepository.addUserToBlocklist(targetUsername)
             .onSuccess { blocklist ->
                 val isBlocked = if (targetUserId > 0L) targetUserId in blocklist.blocklist else true
-                reduceData { state.copy(isBlocked = isBlocked, isRelationshipBusy = false) }
+                reduceData {
+                    val current = state.relationshipStatus as? RelationshipStatus.Loaded
+                    state.copy(
+                        relationshipStatus = RelationshipStatus.Loaded(
+                            isFriend = if (isBlocked) false else current?.isFriend ?: false,
+                            isBlocked = isBlocked,
+                        ),
+                        isRelationshipBusy = false,
+                    )
+                }
                 postToast { socialStringResolver.userBlockedToast() }
             }
             .onFailure { error ->
@@ -375,7 +427,16 @@ class UserViewModel(
         userRepository.removeUserFromBlocklist(targetUsername)
             .onSuccess { blocklist ->
                 val isBlocked = if (targetUserId > 0L) targetUserId in blocklist.blocklist else false
-                reduceData { state.copy(isBlocked = isBlocked, isRelationshipBusy = false) }
+                reduceData {
+                    val current = state.relationshipStatus as? RelationshipStatus.Loaded
+                    state.copy(
+                        relationshipStatus = RelationshipStatus.Loaded(
+                            isFriend = current?.isFriend ?: false,
+                            isBlocked = isBlocked,
+                        ),
+                        isRelationshipBusy = false,
+                    )
+                }
                 postToast { socialStringResolver.userUnblockedToast() }
             }
             .onFailure { error ->

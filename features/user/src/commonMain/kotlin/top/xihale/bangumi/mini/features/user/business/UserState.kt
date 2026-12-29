@@ -25,6 +25,36 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 
 /**
+ * 目标用户社交关系加载状态机。
+ */
+@Immutable
+sealed interface RelationshipStatus {
+    /**
+     * 正在加载好友与绝交关系状态。
+     */
+    @Immutable
+    data object Loading : RelationshipStatus
+
+    /**
+     * 社交关系加载完成。
+     *
+     * @param isFriend 目标用户是否在当前登录用户的好友列表中。
+     * @param isBlocked 目标用户是否在当前登录用户的绝交名单中。
+     */
+    @Immutable
+    data class Loaded(
+        val isFriend: Boolean,
+        val isBlocked: Boolean,
+    ) : RelationshipStatus
+
+    /**
+     * 好友与绝交列表请求均失败。
+     */
+    @Immutable
+    data object Failed : RelationshipStatus
+}
+
+/**
  * 用户主页不可变状态模型。
  *
  * @param username 目标用户名。
@@ -34,8 +64,7 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
  * @param selectedSubjectType 持久化的默认条目类型维度，取值见 [SubjectType]。
  * @param collection 瞬态 Zen 收藏视图状态（快照与展示偏好由各自独立缓存管理，避免重复落盘）。
  * @param canShowSocialActions 当前会话是否允许展示他人主页社交操作（好友、私信、绝交）。
- * @param isFriend 目标用户是否在当前登录用户的好友列表中。
- * @param isBlocked 目标用户是否在当前登录用户的绝交名单中。
+ * @param relationshipStatus 目标用户的社交关系加载状态机（加载中、已加载、失败）。
  * @param isRelationshipBusy 是否正在执行好友或绝交关系变更请求。
  * @param isSendingPm 是否正在发送站内私信。
  */
@@ -54,11 +83,22 @@ data class UserState(
         collectionType = selectedCollectType,
     ),
     @Transient val canShowSocialActions: Boolean = false,
-    @Transient val isFriend: Boolean = false,
-    @Transient val isBlocked: Boolean = false,
+    @Transient val relationshipStatus: RelationshipStatus = RelationshipStatus.Loading,
     @Transient val isRelationshipBusy: Boolean = false,
     @Transient val isSendingPm: Boolean = false,
 ) {
+    /**
+     * 目标用户是否在当前登录用户的好友列表中（仅在 [RelationshipStatus.Loaded] 态为真）。
+     */
+    val isFriend: Boolean
+        get() = (relationshipStatus as? RelationshipStatus.Loaded)?.isFriend == true
+
+    /**
+     * 目标用户是否在当前登录用户的绝交名单中（仅在 [RelationshipStatus.Loaded] 态为真）。
+     */
+    val isBlocked: Boolean
+        get() = (relationshipStatus as? RelationshipStatus.Loaded)?.isBlocked == true
+
     /**
      * 构造用户主页固定标签页集合。
      */
