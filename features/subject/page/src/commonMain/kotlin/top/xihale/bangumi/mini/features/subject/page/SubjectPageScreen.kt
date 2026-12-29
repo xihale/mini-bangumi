@@ -17,17 +17,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.collections.immutable.ImmutableMap
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageEvent
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageState
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageViewModel
 import top.xihale.bangumi.mini.features.subject.page.business.koinSubjectPageViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
 import top.xihale.bangumi.mini.shared.core.utils.ignoreLazyGridContentPadding
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.LocalListSubjectParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
@@ -85,6 +89,7 @@ fun SubjectPageRoute(
     val viewModel: SubjectPageViewModel = koinSubjectPageViewModel(param)
     val baseState by viewModel.collectAsState()
     val pagingItems = viewModel.subjects.collectAsLazyPagingItems()
+    val collectionStatusMap by viewModel.collectionStatusMap.collectAsStateWithLifecycle()
 
     viewModel.collectBaseSideEffect { }
 
@@ -100,6 +105,8 @@ fun SubjectPageRoute(
         SubjectPageScreen(
             uiState = baseState,
             pagingItems = pagingItems,
+            collectionStatusMap = collectionStatusMap,
+            applyCollectionStatusOverlay = viewModel.isDiscoveryCollectionOverlayEnabled,
             header = header,
             headerSticky = headerSticky,
             viewMode = viewMode,
@@ -114,6 +121,8 @@ fun SubjectPageRoute(
 private fun SubjectPageScreen(
     uiState: UiState<SubjectPageState>,
     pagingItems: LazyPagingItems<ComposeSubjectRelation>,
+    collectionStatusMap: ImmutableMap<Long, Int>,
+    applyCollectionStatusOverlay: Boolean,
     header: (@Composable () -> Unit)? = null,
     headerSticky: Boolean = false,
     @CollectionViewMode viewMode: Int,
@@ -135,6 +144,8 @@ private fun SubjectPageScreen(
     ) { _ ->
         SubjectPageScreenContent(
             pagingItems = pagingItems,
+            collectionStatusMap = collectionStatusMap,
+            applyCollectionStatusOverlay = applyCollectionStatusOverlay,
             header = header,
             headerSticky = headerSticky,
             viewMode = viewMode,
@@ -147,6 +158,8 @@ private fun SubjectPageScreen(
 @Composable
 private fun SubjectPageScreenContent(
     pagingItems: LazyPagingItems<ComposeSubjectRelation>,
+    collectionStatusMap: ImmutableMap<Long, Int>,
+    applyCollectionStatusOverlay: Boolean,
     header: (@Composable () -> Unit)? = null,
     headerSticky: Boolean = false,
     @CollectionViewMode viewMode: Int,
@@ -203,13 +216,17 @@ private fun SubjectPageScreenContent(
                 },
             ) { item, _ ->
                 val subjectId = item.subject.id
+                val resolvedSubject = item.subject.withResolvedCollectionStatus(
+                    collectionStatusMap = collectionStatusMap,
+                    applyOverlay = applyCollectionStatusOverlay,
+                )
                 ZenSubjectGridCard(
                     modifier = rememberSubjectContainerModifier(
                         subjectId = subjectId,
                         shape = MaterialTheme.shapes.small,
                     ),
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
-                    subject = item.subject,
+                    subject = resolvedSubject,
                     displayOptions = displayOptions,
                     onClick = remember(item.subject, onUiEvent) {
                         {
@@ -259,13 +276,17 @@ private fun SubjectPageScreenContent(
                 },
             ) { item, _ ->
                 val subjectId = item.subject.id
+                val resolvedSubject = item.subject.withResolvedCollectionStatus(
+                    collectionStatusMap = collectionStatusMap,
+                    applyOverlay = applyCollectionStatusOverlay,
+                )
                 ZenSubjectDetailedItem(
                     modifier = rememberSubjectContainerModifier(
                         subjectId = subjectId,
                         shape = MaterialTheme.shapes.medium,
                     ),
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
-                    subject = item.subject,
+                    subject = resolvedSubject,
                     displayOptions = displayOptions,
                     onClick = remember(item.subject, onUiEvent) {
                         {
@@ -307,13 +328,17 @@ private fun SubjectPageScreenContent(
                 loadLayout = { SubjectMinimalSkeletonList() },
             ) { item, _ ->
                 val subjectId = item.subject.id
+                val resolvedSubject = item.subject.withResolvedCollectionStatus(
+                    collectionStatusMap = collectionStatusMap,
+                    applyOverlay = applyCollectionStatusOverlay,
+                )
                 ZenSubjectMinimalItem(
                     modifier = rememberSubjectContainerModifier(
                         subjectId = subjectId,
                         shape = MaterialTheme.shapes.small,
                     ),
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
-                    subject = item.subject,
+                    subject = resolvedSubject,
                     displayOptions = displayOptions,
                     onClick = remember(item.subject, onUiEvent) {
                         {
@@ -333,6 +358,25 @@ private fun SubjectPageScreenContent(
                 )
             }
         }
+    }
+}
+
+/**
+ * 将共享收藏状态索引中的实时收藏状态覆盖到发现页条目对象上。
+ *
+ * @param collectionStatusMap 实时收藏状态映射表（`subjectId -> @CollectionType`）
+ * @param applyOverlay 是否启用发现页状态覆盖；关闭时保持条目原始收藏状态不变
+ */
+internal fun ComposeSubject.withResolvedCollectionStatus(
+    collectionStatusMap: Map<Long, Int>,
+    applyOverlay: Boolean,
+): ComposeSubject {
+    if (!applyOverlay || id <= 0L) return this
+    val resolvedType = collectionStatusMap[id] ?: CollectionType.UNKNOWN
+    return if (interest.type == resolvedType) {
+        this
+    } else {
+        copy(interest = interest.copy(type = resolvedType))
     }
 }
 

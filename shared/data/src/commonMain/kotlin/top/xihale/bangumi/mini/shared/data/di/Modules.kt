@@ -14,6 +14,7 @@ import top.xihale.bangumi.mini.shared.data.cache.OkioDiskCacheStore
 import top.xihale.bangumi.mini.shared.data.cache.SqlDelightCacheIndexStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
+import top.xihale.bangumi.mini.shared.data.manager.app.UserCollectionStatusStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.libnative.cache.CacheStoragePaths
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +70,13 @@ private val dataModule = module {
     singleOf(::ApiCookiesStorage) { bind<BaseCookiesStorage>() }
     singleOf(::UserManager)
     singleOf(::PersonalStateStore)
+    single {
+        UserCollectionStatusStore(
+            subjectRepository = get(),
+            personalStateStore = get(),
+            userManager = get(),
+        )
+    }
     single { createPagingConfig(20) }
 }
 
