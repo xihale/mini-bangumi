@@ -21,6 +21,7 @@ sealed class UserEvent {
         data object OnRemoveFriend : Action()
         data object OnBlockUser : Action()
         data object OnUnblockUser : Action()
+        data object OnRetryRelationship : Action()
         data class OnSendPrivateMessage(val title: String, val body: String) : Action()
     }
 }

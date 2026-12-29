@@ -61,7 +61,8 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_browser_year_unit
 import top.xihale.bangumi.mini.core_resource.resources.type_path_browser
 import top.xihale.bangumi.mini.core_resource.resources.zen_date_sort_note
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced_expr
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_button
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_artbook
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_boardgame
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_drama_cn
@@ -80,18 +81,11 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_category
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rank
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_expr_rating
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_custom_meta_tags
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_reset_filters
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_series
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_score
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_tags
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_add
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_add_hint
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tag_presets
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_type
 import top.xihale.bangumi.mini.core_resource.resources.zen_nsfw_filter
 import top.xihale.bangumi.mini.features.subject.browser.business.SubjectBrowserEvent
 import top.xihale.bangumi.mini.features.subject.browser.business.SubjectBrowserState
@@ -130,6 +124,7 @@ import top.xihale.bangumi.mini.shared.ui.view.subject.splitValue
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenActiveFilter
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenOption
 import top.xihale.bangumi.mini.shared.ui.view.zen.ComposeZenSubjectDisplayOptions
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenDisplayOptionsSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterCollapsibleSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterScrollChipRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSection
@@ -138,7 +133,6 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterSheet
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterTextPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToggleRow
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterToolbar
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenFilterViewModeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenQuickDropdownPill
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenRankRangeSection
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreRangeSection
@@ -272,6 +266,7 @@ private fun SubjectBrowserScreenContent(
     val param = state.param
     val body = param.browser
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showDisplaySheet by remember { mutableStateOf(false) }
 
     val sortCapability = remember(body) { body.resolveSortCapability() }
     val showSortFallbackNote = sortCapability.usesSearchApi && !sortCapability.exactSortSupported
@@ -353,11 +348,12 @@ private fun SubjectBrowserScreenContent(
                     searchEnabled = false,
                     activeFilterCount = activeFilters.size,
                     onFilterClick = { showFilterSheet = true },
+                    onDisplayOptionsClick = { showDisplaySheet = true },
                     leadingContent = {
                         ZenQuickDropdownPill(
                             options = quickTypeOptions,
                             selected = body.subjectType,
-                            showChevron = false,
+                            showChevron = true,
                             onSelect = { newType ->
                                 onActionEvent(
                                     SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
@@ -374,7 +370,7 @@ private fun SubjectBrowserScreenContent(
                             ZenQuickDropdownPill(
                                 options = quickSortOptions,
                                 selected = body.sort,
-                                showChevron = false,
+                                showChevron = true,
                                 onSelect = { nextSort ->
                                     if (nextSort != body.sort) {
                                         onActionEvent(
@@ -424,11 +420,31 @@ private fun SubjectBrowserScreenContent(
         SubjectBrowserFilterSheet(
             state = state,
             onDismissRequest = { showFilterSheet = false },
-            onApply = { updatedBody, viewMode, showRank, showScore, showDate, showComment, showTags ->
+            onApply = { updatedBody ->
                 showFilterSheet = false
                 onActionEvent(
-                    SubjectBrowserEvent.Action.OnApplyPreferences(
+                    SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(
                         body = updatedBody,
+                    )
+                )
+            },
+        )
+    }
+
+    if (showDisplaySheet) {
+        ZenDisplayOptionsSheet(
+            viewMode = state.viewMode,
+            showRank = state.showRank,
+            showScore = state.showScore,
+            showDate = state.showDate,
+            showComment = state.showComment,
+            showTags = state.showTags,
+            onDismissRequest = { showDisplaySheet = false },
+            onApply = { viewMode, showRank, showScore, showDate, showComment, showTags ->
+                showDisplaySheet = false
+                onActionEvent(
+                    SubjectBrowserEvent.Action.OnApplyPreferences(
+                        body = body,
                         viewMode = viewMode,
                         showRank = showRank,
                         showScore = showScore,
@@ -461,34 +477,20 @@ private fun SortFallbackNoticeBar(modifier: Modifier = Modifier) {
 }
 
 /**
- * 条目浏览器 Zen 筛选与显示偏好底部面板。
+ * 条目浏览器 Zen 查询筛选底部面板，仅承载查询筛选条件与重置筛选操作。
  *
- * @param state 当前浏览状态
- * @param onDismissRequest 关闭面板回调
- * @param onApply 应用筛选及显示偏好回调
+ * @param state 当前浏览状态。
+ * @param onDismissRequest 关闭面板回调。
+ * @param onApply 应用查询筛选条件回调。
  */
 @Composable
 private fun SubjectBrowserFilterSheet(
     state: SubjectBrowserState,
     onDismissRequest: () -> Unit,
-    onApply: (
-        body: SubjectBrowserBody,
-        viewMode: Int,
-        showRank: Boolean,
-        showScore: Boolean,
-        showDate: Boolean,
-        showComment: Boolean,
-        showTags: Boolean,
-    ) -> Unit,
+    onApply: (body: SubjectBrowserBody) -> Unit,
 ) {
     val initialBody = state.param.browser
     var draftBody by remember(state) { mutableStateOf(initialBody) }
-    var draftViewMode by remember(state) { mutableStateOf(state.viewMode) }
-    var draftShowRank by remember(state) { mutableStateOf(state.showRank) }
-    var draftShowScore by remember(state) { mutableStateOf(state.showScore) }
-    var draftShowDate by remember(state) { mutableStateOf(state.showDate) }
-    var draftShowComment by remember(state) { mutableStateOf(state.showComment) }
-    var draftShowTags by remember(state) { mutableStateOf(state.showTags) }
 
     var tagDraft by remember(state) { mutableStateOf("") }
     var metaTagsText by remember(state) {
@@ -511,14 +513,6 @@ private fun SubjectBrowserFilterSheet(
     val draftCapability = remember(draftWithTexts) { draftWithTexts.resolveSortCapability() }
     val draftActiveCount = rememberBrowserActiveFilters(draftWithTexts).size
 
-    val typeOptions = TabTokens.subjectTypeTabs.map { tab ->
-        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-        ComposeZenOption(value = tab.type, label = label)
-    }.toPersistentList()
-    val sortOptions = subjectBrowserSortTabs.map { tab ->
-        val label = tab.label?.let { stringResource(it) } ?: tab.labelText
-        ComposeZenOption(value = tab.type, label = label)
-    }.toPersistentList()
     val tagsCatOptions = persistentListOf(
         ComposeZenOption<String?>(value = null, label = stringResource(Res.string.global_all)),
         ComposeZenOption<String?>(
@@ -553,36 +547,19 @@ private fun SubjectBrowserFilterSheet(
     val hasAdvancedActive = rankText.isNotBlank() ||
         ratingText.isNotBlank() ||
         metaTagsText.isNotBlank() ||
-        draftBody.series ||
-        !draftBody.includeNsfw
+        draftBody.series
 
     ZenFilterSheet(
+        title = stringResource(Res.string.zen_filter_button),
         onDismissRequest = onDismissRequest,
         activeCount = draftActiveCount,
+        resetLabel = stringResource(Res.string.zen_filter_reset_filters),
         onReset = {
-            draftBody = draftBody.copy(
-                cat = 0,
-                series = false,
-                year = 0,
-                yearEnd = 0,
-                month = 0,
-                tags = persistentListOf(),
-                metaTags = persistentListOf(),
-                rankFilter = persistentListOf(),
-                ratingFilter = persistentListOf(),
-                includeNsfw = true,
-                tagsCat = null,
-            )
+            draftBody = resetBrowserSubjectBody(draftBody)
             tagDraft = ""
             metaTagsText = ""
             rankText = ""
             ratingText = ""
-            draftViewMode = CollectionViewMode.MINIMAL
-            draftShowRank = true
-            draftShowScore = true
-            draftShowDate = true
-            draftShowComment = true
-            draftShowTags = false
         },
         onApply = {
             val pendingTokens = tagDraft.splitValue()
@@ -591,35 +568,14 @@ private fun SubjectBrowserFilterSheet(
             } else {
                 draftWithTexts
             }
-            onApply(
-                finalBody,
-                draftViewMode,
-                draftShowRank,
-                draftShowScore,
-                draftShowDate,
-                draftShowComment,
-                draftShowTags,
-            )
+            onApply(finalBody)
         },
     ) {
-        ZenFilterViewModeSection(
-            viewMode = draftViewMode,
-            onViewModeChange = { draftViewMode = it },
+        ZenFilterToggleRow(
+            label = stringResource(Res.string.zen_nsfw_filter),
+            checked = draftBody.includeNsfw,
+            onCheckedChange = { draftBody = draftBody.copy(includeNsfw = it) },
         )
-
-        ZenFilterSection(title = stringResource(Res.string.zen_filter_type)) {
-            ZenFilterScrollChipRow(
-                options = typeOptions,
-                selected = draftBody.subjectType,
-                onSelect = { newType ->
-                    draftBody = draftBody.copy(
-                        subjectType = newType,
-                        cat = 0,
-                        series = if (newType == SubjectType.BOOK) draftBody.series else false,
-                    )
-                },
-            )
-        }
 
         if (categoryOptions.size > 1) {
             ZenFilterSection(title = stringResource(Res.string.zen_filter_category)) {
@@ -631,17 +587,8 @@ private fun SubjectBrowserFilterSheet(
             }
         }
 
-        if (!draftBody.hideSortFilter) {
-            ZenFilterSection(title = stringResource(Res.string.zen_filter_sort)) {
-                ZenFilterScrollChipRow(
-                    options = sortOptions,
-                    selected = draftBody.sort,
-                    onSelect = { draftBody = draftBody.copy(sort = it) },
-                )
-                if (draftCapability.usesSearchApi && !draftCapability.exactSortSupported) {
-                    SortFallbackNoticeBar(modifier = Modifier.fillMaxWidth())
-                }
-            }
+        if (!draftBody.hideSortFilter && draftCapability.usesSearchApi && !draftCapability.exactSortSupported) {
+            SortFallbackNoticeBar(modifier = Modifier.fillMaxWidth())
         }
 
         if (!draftBody.hideDateFilter) {
@@ -825,7 +772,7 @@ private fun SubjectBrowserFilterSheet(
         }
 
         ZenFilterCollapsibleSection(
-            title = stringResource(Res.string.zen_filter_advanced),
+            title = stringResource(Res.string.zen_filter_advanced_expr),
             initiallyExpanded = hasAdvancedActive,
         ) {
             ZenFilterTextPill(
@@ -850,43 +797,31 @@ private fun SubjectBrowserFilterSheet(
                     onCheckedChange = { draftBody = draftBody.copy(series = it) },
                 )
             }
-            ZenFilterToggleRow(
-                label = stringResource(Res.string.zen_nsfw_filter),
-                checked = draftBody.includeNsfw,
-                onCheckedChange = { draftBody = draftBody.copy(includeNsfw = it) },
-            )
-            ZenFilterSection(title = stringResource(Res.string.zen_filter_display)) {
-                Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
-                    ZenFilterToggleRow(
-                        label = stringResource(Res.string.zen_filter_show_rank),
-                        checked = draftShowRank,
-                        onCheckedChange = { draftShowRank = it },
-                    )
-                    ZenFilterToggleRow(
-                        label = stringResource(Res.string.zen_filter_show_score),
-                        checked = draftShowScore,
-                        onCheckedChange = { draftShowScore = it },
-                    )
-                    ZenFilterToggleRow(
-                        label = stringResource(Res.string.zen_filter_show_comment),
-                        checked = draftShowComment,
-                        onCheckedChange = { draftShowComment = it },
-                    )
-                    ZenFilterToggleRow(
-                        label = stringResource(Res.string.zen_filter_show_tags),
-                        checked = draftShowTags,
-                        onCheckedChange = { draftShowTags = it },
-                    )
-                    ZenFilterToggleRow(
-                        label = stringResource(Res.string.global_date),
-                        checked = draftShowDate,
-                        onCheckedChange = { draftShowDate = it },
-                    )
-                }
-            }
         }
     }
 }
+
+/**
+ * 重置条目浏览查询条件与默认排序，保留当前条目类型且不影响显示偏好。
+ *
+ * @param body 当前条目浏览请求体。
+ */
+internal fun resetBrowserSubjectBody(
+    body: SubjectBrowserBody,
+): SubjectBrowserBody = body.copy(
+    sort = if (body.hideSortFilter) body.sort else SubjectSortBrowserType.COLLECTS,
+    cat = 0,
+    series = false,
+    year = 0,
+    yearEnd = 0,
+    month = 0,
+    tags = persistentListOf(),
+    metaTags = persistentListOf(),
+    rankFilter = persistentListOf(),
+    ratingFilter = persistentListOf(),
+    includeNsfw = true,
+    tagsCat = null,
+)
 
 /**
  * 按条目类型生成可视化子分类选项（直接映射 [SubjectCategory]），告别手填数字 ID。

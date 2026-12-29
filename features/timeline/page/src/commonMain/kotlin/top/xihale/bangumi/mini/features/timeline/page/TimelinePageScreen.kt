@@ -26,7 +26,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -70,7 +70,7 @@ private fun TimelinePageScreen(
             start = ContentMargin,
             end = ContentMargin,
             top = ContentMarginHalf,
-            bottom = zenContentBottomPadding(),
+            bottom = zenFabContentBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 2.dp),
         key = { item, _ -> item.id },
