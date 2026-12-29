@@ -179,7 +179,7 @@ class TrackingFilterSortTest {
             nowMillis = nowMillis,
             todayPrefix = todayPrefix,
         )
-        assertEquals(listOf(3L, 2L, 4L, 1L), sortedDesc.map { it.subject.id })
+        assertEquals(listOf(3L, 4L, 1L, 2L), sortedDesc.map { it.subject.id })
     }
 
     @Test
@@ -249,8 +249,8 @@ class TrackingFilterSortTest {
             todayPrefix = todayPrefix,
             todayWeekday = 7,
         )
-        // 同 weekday (3 和 6 同为周一) 在 trackingDesc=true 时反转基准顺序 (6 在 3 前)
-        assertEquals(listOf(1L, 5L, 6L, 3L, 4L, 2L), desc.map { it.subject.id })
+        // trackingDesc=true 时保持置顶 1 在最前，其余未置顶条目完全倒序（含今日放送优先级、星期距离与同星期基准顺序）
+        assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), desc.map { it.subject.id })
     }
 
     @Test
@@ -417,6 +417,60 @@ class TrackingFilterSortTest {
         )
         assertEquals(listOf(1L, 2L, 3L), sorted.map { it.subject.id })
         assertEquals(listOf(1L, 2L, 3L), order)
+    }
+
+    @Test
+    fun `resortTrackingItemsForPinChange preserves descending ON_AIR order for unpinned items and ties`() {
+        val raw = listOf(
+            progress(id = 1, weekday = 0),
+            progress(id = 2, weekday = 6),
+            progress(id = 3, weekday = 1),
+            progress(id = 4, weekday = 3),
+            progress(
+                id = 5,
+                weekday = 7,
+                todayOnAir = true,
+                eps = listOf(episode(id = 50, airdate = todayPrefix, status = CollectionEpisodeType.UNKNOWN)),
+            ),
+            progress(id = 6, weekday = 1),
+        )
+        val rawOrderIds = raw.map { it.subject.id }
+        val initialDesc = sortTrackingProgress(
+            rawProgresses = raw,
+            pinnedIds = emptyList(),
+            trackingDesc = true,
+            sortMode = SettingTrackingSortMode.ON_AIR,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+        assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), initialDesc.map { it.subject.id })
+
+        val (afterPin, afterPinOrder) = resortTrackingItemsForPinChange(
+            items = initialDesc,
+            pinnedIds = listOf(4L),
+            baseOrderIds = rawOrderIds,
+            sortMode = SettingTrackingSortMode.ON_AIR,
+            trackingDesc = true,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+        assertEquals(listOf(4L, 1L, 2L, 6L, 3L, 5L), afterPin.map { it.subject.id })
+        assertEquals(listOf(4L, 1L, 2L, 6L, 3L, 5L), afterPinOrder)
+
+        val (afterUnpin, afterUnpinOrder) = resortTrackingItemsForPinChange(
+            items = afterPin,
+            pinnedIds = emptyList(),
+            baseOrderIds = rawOrderIds,
+            sortMode = SettingTrackingSortMode.ON_AIR,
+            trackingDesc = true,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+        assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), afterUnpin.map { it.subject.id })
+        assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), afterUnpinOrder)
     }
 
     private fun episode(

@@ -76,6 +76,7 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexRelatedParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
+import top.xihale.bangumi.mini.shared.libnative.component.StatusBarIconAppearanceEffect
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
@@ -111,6 +112,7 @@ import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
@@ -189,6 +191,20 @@ private fun IndexDetailScreen(
                 }
             }
     }
+
+    val appDarkTheme = currentInDarkTheme()
+    val isHeaderCollapsed by remember(collapsingState) {
+        derivedStateOf { collapsingState.progress > 0.5f }
+    }
+    val useLightStatusBarIcons = if (isHeaderCollapsed) {
+        appDarkTheme
+    } else {
+        imageColorState.contentColor == Color.White
+    }
+    StatusBarIconAppearanceEffect(
+        useLightIcons = useLightStatusBarIcons,
+        restoreUseLightIcons = appDarkTheme,
+    )
 
     CommentDialog(
         dialogState = commentDialogState,

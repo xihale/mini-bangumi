@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.user
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -25,6 +30,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -41,10 +47,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,6 +68,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
 import top.xihale.bangumi.mini.core_resource.resources.global_group
+import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_mail
 import top.xihale.bangumi.mini.core_resource.resources.profile_joined_at
 import top.xihale.bangumi.mini.core_resource.resources.profile_no_sign
@@ -66,6 +76,7 @@ import top.xihale.bangumi.mini.core_resource.resources.user_action_add_friend
 import top.xihale.bangumi.mini.core_resource.resources.user_action_block
 import top.xihale.bangumi.mini.core_resource.resources.user_action_remove_friend
 import top.xihale.bangumi.mini.core_resource.resources.user_action_send_pm
+import top.xihale.bangumi.mini.core_resource.resources.user_action_unblock
 import top.xihale.bangumi.mini.core_resource.resources.user_block_confirm
 import top.xihale.bangumi.mini.core_resource.resources.user_block_title
 import top.xihale.bangumi.mini.core_resource.resources.user_pm_body_hint
@@ -74,8 +85,11 @@ import top.xihale.bangumi.mini.core_resource.resources.user_pm_send_action
 import top.xihale.bangumi.mini.core_resource.resources.user_pm_sheet_title
 import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_hint
 import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_label
+import top.xihale.bangumi.mini.core_resource.resources.user_relationship_retry
 import top.xihale.bangumi.mini.core_resource.resources.user_remove_friend_confirm
 import top.xihale.bangumi.mini.core_resource.resources.user_remove_friend_title
+import top.xihale.bangumi.mini.core_resource.resources.user_status_blocked
+import top.xihale.bangumi.mini.features.user.business.RelationshipStatus
 import top.xihale.bangumi.mini.features.user.business.UserEvent
 import top.xihale.bangumi.mini.features.user.business.UserSideEffect
 import top.xihale.bangumi.mini.features.user.business.UserState
@@ -101,6 +115,7 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialo
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonCircle
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
@@ -237,17 +252,18 @@ private fun UserScreen(
 
                         DropMenuActionButton(
                             options = rememberButtonTypeMenu(
-                                key = Triple(canShowSocialActions, isFriend, isBlocked),
+                                key = Pair(canShowSocialActions, relationshipStatus),
                             ) {
-                                if (canShowSocialActions) {
-                                    add(if (isFriend) ButtonType.RemoveFriend else ButtonType.AddFriend)
+                                val loadedStatus = relationshipStatus as? RelationshipStatus.Loaded
+                                if (canShowSocialActions && loadedStatus != null && !loadedStatus.isBlocked) {
+                                    add(if (loadedStatus.isFriend) ButtonType.RemoveFriend else ButtonType.AddFriend)
                                     add(ButtonType.SendPm)
                                 }
                                 add(ButtonType.Share)
                                 add(ButtonType.CopyLink)
                                 add(ButtonType.OpenInBrowser)
-                                if (canShowSocialActions) {
-                                    add(if (isBlocked) ButtonType.UnblockUser else ButtonType.BlockUser)
+                                if (canShowSocialActions && loadedStatus != null) {
+                                    add(if (loadedStatus.isBlocked) ButtonType.UnblockUser else ButtonType.BlockUser)
                                 }
                             },
                         ) { item ->
@@ -292,6 +308,8 @@ private fun UserScreen(
                         }
                     },
                     onSendPmClick = { pmSheetState.show() },
+                    onUnblockClick = { onActionEvent(UserEvent.Action.OnUnblockUser) },
+                    onRetryRelationshipClick = { onActionEvent(UserEvent.Action.OnRetryRelationship) },
                 )
             }
         }
@@ -339,6 +357,8 @@ private fun UserScreen(
  * @param isLoading 是否处于首次加载无缓存态。
  * @param onFriendClick 点击添加或解除好友按钮回调。
  * @param onSendPmClick 点击发送私信按钮回调。
+ * @param onUnblockClick 点击内联取消绝交按钮回调。
+ * @param onRetryRelationshipClick 点击社交关系加载失败重试按钮回调。
  */
 @Composable
 private fun UserScreenHeader(
@@ -347,6 +367,8 @@ private fun UserScreenHeader(
     isLoading: Boolean = false,
     onFriendClick: () -> Unit = {},
     onSendPmClick: () -> Unit = {},
+    onUnblockClick: () -> Unit = {},
+    onRetryRelationshipClick: () -> Unit = {},
 ) {
     if (isLoading) {
         Box(
@@ -397,11 +419,13 @@ private fun UserScreenHeader(
         actionSlot = if (state.canShowSocialActions) {
             {
                 UserScreenHeaderActions(
-                    isFriend = state.isFriend,
+                    relationshipStatus = state.relationshipStatus,
                     isRelationshipBusy = state.isRelationshipBusy,
                     isSendingPm = state.isSendingPm,
                     onFriendClick = onFriendClick,
                     onSendPmClick = onSendPmClick,
+                    onUnblockClick = onUnblockClick,
+                    onRetryRelationshipClick = onRetryRelationshipClick,
                 )
             }
         } else {
@@ -471,63 +495,144 @@ private fun UserScreenHeaderMetric(
 }
 
 /**
- * 他人主页头部社交快捷按钮组，提供好友状态切换与发起私信入口。
+ * 他人主页头部社交快捷按钮组，按 [RelationshipStatus] 明确展示加载占位、重试芯片、已绝交状态与常规社交入口。
  *
- * @param isFriend 目标用户是否已为好友。
+ * @param relationshipStatus 目标用户的社交关系加载状态机。
  * @param isRelationshipBusy 是否正在执行关系变更请求。
  * @param isSendingPm 是否正在发送私信。
  * @param onFriendClick 点击好友切换按钮回调。
  * @param onSendPmClick 点击发私信图标按钮回调。
+ * @param onUnblockClick 点击内联取消绝交按钮回调。
+ * @param onRetryRelationshipClick 点击加载失败重试按钮回调。
  */
 @Composable
 private fun UserScreenHeaderActions(
-    isFriend: Boolean,
+    relationshipStatus: RelationshipStatus,
     isRelationshipBusy: Boolean,
     isSendingPm: Boolean,
     onFriendClick: () -> Unit,
     onSendPmClick: () -> Unit,
+    onUnblockClick: () -> Unit,
+    onRetryRelationshipClick: () -> Unit,
 ) {
-    val buttonModifier = Modifier.heightIn(min = 34.dp)
-    val buttonPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf / 2)
-    if (isFriend) {
-        OutlinedButton(
-            modifier = buttonModifier,
-            enabled = !isRelationshipBusy,
-            shape = MaterialTheme.shapes.small,
-            contentPadding = buttonPadding,
-            onClick = onFriendClick,
-        ) {
-            Text(
-                text = stringResource(Res.string.user_action_remove_friend),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+    when (relationshipStatus) {
+        RelationshipStatus.Loading -> {
+            val placeholderColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+            SkeletonBox(
+                modifier = Modifier
+                    .width(76.dp)
+                    .height(34.dp),
+                shape = MaterialTheme.shapes.small,
+                color = placeholderColor,
+            )
+            SkeletonCircle(
+                size = 36.dp,
+                color = placeholderColor,
             )
         }
-    } else {
-        FilledTonalButton(
-            modifier = buttonModifier,
-            enabled = !isRelationshipBusy,
-            shape = MaterialTheme.shapes.small,
-            contentPadding = buttonPadding,
-            onClick = onFriendClick,
-        ) {
-            Text(
-                text = stringResource(Res.string.user_action_add_friend),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
+
+        RelationshipStatus.Failed -> {
+            OutlinedButton(
+                modifier = Modifier.heightIn(min = 34.dp),
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                contentPadding = PaddingValues(horizontal = ContentMarginHalf + 4.dp, vertical = ContentMarginHalf / 2),
+                onClick = onRetryRelationshipClick,
+            ) {
+                Icon(
+                    modifier = Modifier.size(15.dp),
+                    imageVector = vectorResource(Res.drawable.ic_refresh),
+                    contentDescription = null,
+                )
+                Spacer(modifier = Modifier.width(ContentMarginHalf / 2))
+                Text(
+                    text = stringResource(Res.string.user_relationship_retry),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
         }
-    }
-    FilledTonalIconButton(
-        modifier = Modifier.size(36.dp),
-        enabled = !isSendingPm,
-        onClick = onSendPmClick,
-    ) {
-        Icon(
-            modifier = Modifier.size(18.dp),
-            imageVector = vectorResource(Res.drawable.ic_section_mail),
-            contentDescription = stringResource(Res.string.user_action_send_pm),
-        )
+
+        is RelationshipStatus.Loaded -> {
+            if (relationshipStatus.isBlocked) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Text(
+                        modifier = Modifier.padding(
+                            horizontal = ContentMarginHalf + 2.dp,
+                            vertical = ContentMarginHalf / 2,
+                        ),
+                        text = stringResource(Res.string.user_status_blocked),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
+                OutlinedButton(
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    enabled = !isRelationshipBusy,
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    contentPadding = PaddingValues(
+                        horizontal = ContentMarginHalf + 4.dp,
+                        vertical = ContentMarginHalf / 2,
+                    ),
+                    onClick = onUnblockClick,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.user_action_unblock),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                val buttonModifier = Modifier.heightIn(min = 34.dp)
+                val buttonPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf / 2)
+                if (relationshipStatus.isFriend) {
+                    OutlinedButton(
+                        modifier = buttonModifier,
+                        enabled = !isRelationshipBusy,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = buttonPadding,
+                        onClick = onFriendClick,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.user_action_remove_friend),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    FilledTonalButton(
+                        modifier = buttonModifier,
+                        enabled = !isRelationshipBusy,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = buttonPadding,
+                        onClick = onFriendClick,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.user_action_add_friend),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                FilledTonalIconButton(
+                    modifier = Modifier.size(36.dp),
+                    enabled = !isSendingPm,
+                    onClick = onSendPmClick,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(18.dp),
+                        imageVector = vectorResource(Res.drawable.ic_section_mail),
+                        contentDescription = stringResource(Res.string.user_action_send_pm),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -548,11 +653,14 @@ private fun UserPmComposeSheet(
 ) {
     var subject by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
+    val formScrollState = rememberScrollState()
+    val bodyFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(state.showing) {
         if (!state.showing) {
             subject = ""
             body = ""
+            formScrollState.scrollTo(0)
         }
     }
 
@@ -586,30 +694,44 @@ private fun UserPmComposeSheet(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            TextField(
-                modifier = Modifier.fillMaxWidth(),
-                value = subject,
-                onValueChange = { subject = it.take(80) },
-                enabled = !isSending,
-                singleLine = true,
-                label = { Text(stringResource(Res.string.user_pm_subject_label)) },
-                placeholder = { Text(stringResource(Res.string.user_pm_subject_hint)) },
-                shape = MaterialTheme.shapes.medium,
-                colors = textFieldColors,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(formScrollState),
+                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            ) {
+                TextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = subject,
+                    onValueChange = { subject = it.take(80) },
+                    enabled = !isSending,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(
+                        onNext = { bodyFocusRequester.requestFocus() },
+                    ),
+                    label = { Text(stringResource(Res.string.user_pm_subject_label)) },
+                    placeholder = { Text(stringResource(Res.string.user_pm_subject_hint)) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = textFieldColors,
+                )
 
-            TextField(
-                modifier = Modifier.fillMaxWidth(),
-                value = body,
-                onValueChange = { body = it.take(1000) },
-                enabled = !isSending,
-                minLines = 4,
-                maxLines = 8,
-                label = { Text(stringResource(Res.string.user_pm_body_label)) },
-                placeholder = { Text(stringResource(Res.string.user_pm_body_hint)) },
-                shape = MaterialTheme.shapes.medium,
-                colors = textFieldColors,
-            )
+                TextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(bodyFocusRequester),
+                    value = body,
+                    onValueChange = { body = it.take(1000) },
+                    enabled = !isSending,
+                    minLines = 4,
+                    maxLines = 8,
+                    label = { Text(stringResource(Res.string.user_pm_body_label)) },
+                    placeholder = { Text(stringResource(Res.string.user_pm_body_hint)) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = textFieldColors,
+                )
+            }
 
             Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
 

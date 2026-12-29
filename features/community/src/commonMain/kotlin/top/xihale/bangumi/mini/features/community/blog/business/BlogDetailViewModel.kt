@@ -40,6 +40,7 @@ class BlogDetailViewModel(
     )
 
     override fun createInitialState(): BlogDetailState = BlogDetailState(
+        blogId = args.blogId,
         currentUsername = userManager.userInfo.username,
     )
 
