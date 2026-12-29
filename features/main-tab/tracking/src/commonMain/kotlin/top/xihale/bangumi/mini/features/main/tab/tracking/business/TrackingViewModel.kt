@@ -111,10 +111,16 @@ class TrackingViewModel(
                 val loginStateChanged = isLoggedIn != wasLoggedIn
                 wasLoggedIn = isLoggedIn
                 val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
+                val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
                 intent {
-                    if (state.data.pinnedSubjectIds != persistedPins) {
+                    if (state.data.pinnedSubjectIds != persistedPins ||
+                        state.data.trackingSlideHintDismissed != persistedHintDismissed
+                    ) {
                         reduceData {
-                            state.copy(pinnedSubjectIds = persistedPins)
+                            state.copy(
+                                pinnedSubjectIds = persistedPins,
+                                trackingSlideHintDismissed = persistedHintDismissed,
+                            )
                         }
                     }
                 }
@@ -138,6 +144,7 @@ class TrackingViewModel(
             ComposeTextTab(SubjectType.REAL, Res.string.global_real),
         ),
         pinnedSubjectIds = userManager.settings.ui.pinnedTrackingSubjectIds,
+        trackingSlideHintDismissed = userManager.settings.ui.trackingSlideHintDismissed,
     )
 
     override fun onEvent(event: TrackingEvent.Action) {
@@ -168,6 +175,25 @@ class TrackingViewModel(
             is TrackingEvent.Action.OnToggleFilterHasUnwatchedAired -> onToggleFilterHasUnwatchedAired()
             is TrackingEvent.Action.OnClearFilters -> onClearFilters()
             is TrackingEvent.Action.OnTogglePinSubject -> onTogglePinSubject(event.subjectId)
+            is TrackingEvent.Action.OnDismissTrackingSlideHint -> onDismissTrackingSlideHint()
+        }
+    }
+
+    /**
+     * 关闭追番进度 `+` 按钮长按滑动提示，并持久化至本地配置以防重复展示。
+     */
+    private fun onDismissTrackingSlideHint() = intent {
+        if (!userManager.settings.ui.trackingSlideHintDismissed) {
+            userManager.updateSettings { current ->
+                current.copy(
+                    ui = current.ui.copy(
+                        trackingSlideHintDismissed = true,
+                    ),
+                )
+            }
+        }
+        if (!state.data.trackingSlideHintDismissed) {
+            reduceData { state.copy(trackingSlideHintDismissed = true) }
         }
     }
 
