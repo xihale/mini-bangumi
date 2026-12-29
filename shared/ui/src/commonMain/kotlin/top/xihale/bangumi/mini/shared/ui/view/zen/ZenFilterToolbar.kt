@@ -79,6 +79,7 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_view_mode_minimal
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 
 /**
@@ -765,6 +766,13 @@ private fun ZenActiveFiltersStrip(
     onRemove: ((String) -> Unit)?,
     onClearAll: (() -> Unit)?,
 ) {
+    val inDarkTheme = currentInDarkTheme()
+    val chipBackground = if (inDarkTheme) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -784,7 +792,7 @@ private fun ZenActiveFiltersStrip(
             Row(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f))
+                    .background(chipBackground)
                     .border(
                         width = ToolbarHairlineBorderWidth,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),

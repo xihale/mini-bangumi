@@ -55,7 +55,7 @@ val surfaceContainerHighestLight = Color(0xFFE3D9DB)
 // ===================
 val primaryDark = Color(0xFFF09199)
 val onPrimaryDark = Color(0xFF1D0B0E)
-val primaryContainerDark = Color(0xFFF09199).copy(alpha = 0.16f)
+val primaryContainerDark = Color(0xFF522530)
 val onPrimaryContainerDark = Color(0xFFFFD9DE)
 
 val secondaryDark = Color(0xFFDEC0C6)
@@ -163,7 +163,7 @@ val DarkBgmSemanticColors = BgmSemanticColors(
     starGold = Color(0xFFEAB308),
     starGoldContainer = Color(0xFF352809),
     statusWish = Color(0xFFF09199),
-    statusWishContainer = Color(0xFFF09199).copy(alpha = 0.16f),
+    statusWishContainer = Color(0xFF522530),
     statusDoing = Color(0xFF66CF8E),
     statusDoingContainer = Color(0xFF163825),
     statusDone = Color(0xFF7DB2FF),
