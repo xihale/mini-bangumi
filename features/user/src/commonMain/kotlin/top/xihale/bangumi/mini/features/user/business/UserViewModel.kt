@@ -2,14 +2,24 @@ package top.xihale.bangumi.mini.features.user.business
 
 import androidx.lifecycle.viewModelScope
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.user_blocked_toast
+import top.xihale.bangumi.mini.core_resource.resources.user_friend_added_toast
+import top.xihale.bangumi.mini.core_resource.resources.user_friend_removed_toast
 import top.xihale.bangumi.mini.core_resource.resources.user_no_collection_type
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_body_empty_error
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_sent_toast
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_empty_error
 import top.xihale.bangumi.mini.core_resource.resources.user_subject_title
+import top.xihale.bangumi.mini.core_resource.resources.user_unblocked_toast
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.postEffect
+import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -87,7 +97,9 @@ class UserViewModel(
             attachSubjectUpdatesObserver()
         }
     internal var timeMachineJob: Job? = null
+    internal var relationshipJob: Job? = null
     internal var timeMachineStringResolver: TimeMachineStringResolver = ComposeTimeMachineStringResolver
+    internal var socialStringResolver: UserSocialStringResolver = ComposeUserSocialStringResolver
     internal val collectionJob: Job?
         get() = collectionController.collectionJob
     internal val collectionQueryJob: Job?
@@ -117,6 +129,10 @@ class UserViewModel(
                         subjectType = it.selectedSubjectType,
                         collectionType = it.selectedCollectType,
                     ),
+                    canShowSocialActions = canUseSocialActions(
+                        username = it.user.username.ifBlank { args.username },
+                        userId = it.user.id,
+                    ),
                 )
             },
         )
@@ -139,7 +155,8 @@ class UserViewModel(
     )
 
     override fun createInitialState() = UserState(
-        username = args.username
+        username = args.username,
+        canShowSocialActions = canUseSocialActions(args.username),
     )
 
     private fun saveCache() = writeMultiLevelCache(
@@ -156,6 +173,14 @@ class UserViewModel(
                 ZenCollectionAction.OnChangeSubjectType(event.type)
             )
             is UserEvent.Action.OnCollectionAction -> onCollectionAction(event.action)
+            is UserEvent.Action.OnAddFriend -> onAddFriend()
+            is UserEvent.Action.OnRemoveFriend -> onRemoveFriend()
+            is UserEvent.Action.OnBlockUser -> onBlockUser()
+            is UserEvent.Action.OnUnblockUser -> onUnblockUser()
+            is UserEvent.Action.OnSendPrivateMessage -> onSendPrivateMessage(
+                title = event.title,
+                body = event.body,
+            )
         }
     }
 
@@ -166,8 +191,22 @@ class UserViewModel(
         userResult
             .onFailure { reduceError { it } }
             .onSuccess { user ->
-                reduceData { state.copy(user = user) }
+                val targetUsername = user.username.ifBlank { args.username }
+                val canShowSocial = canUseSocialActions(username = targetUsername, userId = user.id)
+                reduceData {
+                    state.copy(
+                        user = user,
+                        canShowSocialActions = canShowSocial,
+                        isFriend = if (canShowSocial) state.isFriend else false,
+                        isBlocked = if (canShowSocial) state.isBlocked else false,
+                    )
+                }
                 refreshTimeMachine(user)
+                if (canShowSocial) {
+                    refreshRelationshipStatus(user)
+                } else {
+                    relationshipJob?.cancel()
+                }
             }
     }
 
@@ -226,8 +265,157 @@ class UserViewModel(
         )
     }
 
-    private fun isViewingSelf(username: String = args.username): Boolean =
-        userManager.isLogin && username.isNotBlank() && userManager.userInfo.username == username
+    private fun isViewingSelf(
+        username: String = args.username,
+        userId: Long = 0L,
+    ): Boolean = userManager.isLogin && (
+        (username.isNotBlank() && userManager.userInfo.username == username) ||
+            (userId > 0L && userManager.userInfo.id == userId)
+        )
+
+    private fun canUseSocialActions(
+        username: String = args.username,
+        userId: Long = 0L,
+    ): Boolean = userManager.isLogin && username.isNotBlank() && !isViewingSelf(username = username, userId = userId)
+
+    /**
+     * 在后台 IO 调度器并行拉取当前登录用户的好友与绝交 ID 列表，同步目标用户的社交状态。
+     *
+     * @param user 已加载的目标用户信息。
+     */
+    internal fun refreshRelationshipStatus(user: ComposeUser) {
+        val targetUsername = user.username.ifBlank { args.username }
+        if (!canUseSocialActions(username = targetUsername, userId = user.id)) {
+            relationshipJob?.cancel()
+            return
+        }
+        relationshipJob?.cancel()
+        relationshipJob = viewModelScope.launch(Dispatchers.IO) {
+            val (friendIdsResult, blocklistIdsResult) = coroutineScope {
+                val friendsDeferred = async { userRepository.fetchFriendIds() }
+                val blocklistDeferred = async { userRepository.fetchBlocklistIds() }
+                friendsDeferred.await() to blocklistDeferred.await()
+            }
+            val friendIds = friendIdsResult.getOrNull()
+            val blocklistIds = blocklistIdsResult.getOrNull()
+            if (friendIds == null && blocklistIds == null) return@launch
+            intent {
+                reduceData {
+                    state.copy(
+                        isFriend = friendIds?.let { user.id > 0L && user.id in it } ?: state.isFriend,
+                        isBlocked = blocklistIds?.let { user.id > 0L && user.id in it } ?: state.isBlocked,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun onAddFriend() = intent {
+        val targetUsername = state.data.user.username.ifBlank { args.username }
+        val targetUserId = state.data.user.id
+        if (!canUseSocialActions(username = targetUsername, userId = targetUserId) || state.data.isRelationshipBusy) {
+            return@intent
+        }
+        reduceData { state.copy(isRelationshipBusy = true) }
+        userRepository.addFriend(targetUsername)
+            .onSuccess {
+                reduceData { state.copy(isFriend = true, isRelationshipBusy = false) }
+                postToast { socialStringResolver.friendAddedToast() }
+            }
+            .onFailure { error ->
+                reduceData { state.copy(isRelationshipBusy = false) }
+                postToast { socialStringResolver.resolveError(error) }
+            }
+    }
+
+    private fun onRemoveFriend() = intent {
+        val targetUsername = state.data.user.username.ifBlank { args.username }
+        val targetUserId = state.data.user.id
+        if (!canUseSocialActions(username = targetUsername, userId = targetUserId) || state.data.isRelationshipBusy) {
+            return@intent
+        }
+        reduceData { state.copy(isRelationshipBusy = true) }
+        userRepository.removeFriend(targetUsername)
+            .onSuccess {
+                reduceData { state.copy(isFriend = false, isRelationshipBusy = false) }
+                postToast { socialStringResolver.friendRemovedToast() }
+            }
+            .onFailure { error ->
+                reduceData { state.copy(isRelationshipBusy = false) }
+                postToast { socialStringResolver.resolveError(error) }
+            }
+    }
+
+    private fun onBlockUser() = intent {
+        val targetUsername = state.data.user.username.ifBlank { args.username }
+        val targetUserId = state.data.user.id
+        if (!canUseSocialActions(username = targetUsername, userId = targetUserId) || state.data.isRelationshipBusy) {
+            return@intent
+        }
+        reduceData { state.copy(isRelationshipBusy = true) }
+        userRepository.addUserToBlocklist(targetUsername)
+            .onSuccess { blocklist ->
+                val isBlocked = if (targetUserId > 0L) targetUserId in blocklist.blocklist else true
+                reduceData { state.copy(isBlocked = isBlocked, isRelationshipBusy = false) }
+                postToast { socialStringResolver.userBlockedToast() }
+            }
+            .onFailure { error ->
+                reduceData { state.copy(isRelationshipBusy = false) }
+                postToast { socialStringResolver.resolveError(error) }
+            }
+    }
+
+    private fun onUnblockUser() = intent {
+        val targetUsername = state.data.user.username.ifBlank { args.username }
+        val targetUserId = state.data.user.id
+        if (!canUseSocialActions(username = targetUsername, userId = targetUserId) || state.data.isRelationshipBusy) {
+            return@intent
+        }
+        reduceData { state.copy(isRelationshipBusy = true) }
+        userRepository.removeUserFromBlocklist(targetUsername)
+            .onSuccess { blocklist ->
+                val isBlocked = if (targetUserId > 0L) targetUserId in blocklist.blocklist else false
+                reduceData { state.copy(isBlocked = isBlocked, isRelationshipBusy = false) }
+                postToast { socialStringResolver.userUnblockedToast() }
+            }
+            .onFailure { error ->
+                reduceData { state.copy(isRelationshipBusy = false) }
+                postToast { socialStringResolver.resolveError(error) }
+            }
+    }
+
+    private fun onSendPrivateMessage(title: String, body: String) = intent {
+        val targetUsername = state.data.user.username.ifBlank { args.username }
+        val targetUserId = state.data.user.id
+        if (!canUseSocialActions(username = targetUsername, userId = targetUserId) || state.data.isSendingPm) {
+            return@intent
+        }
+        val trimmedTitle = title.trim()
+        if (trimmedTitle.isBlank()) {
+            postToast { socialStringResolver.pmSubjectEmptyError() }
+            return@intent
+        }
+        val trimmedBody = body.trim()
+        if (trimmedBody.isBlank()) {
+            postToast { socialStringResolver.pmBodyEmptyError() }
+            return@intent
+        }
+        reduceData { state.copy(isSendingPm = true) }
+        userRepository.submitNewPrivateMessage(
+            receiverUsername = targetUsername,
+            title = trimmedTitle,
+            body = trimmedBody,
+        )
+            .onSuccess {
+                reduceData { state.copy(isSendingPm = false) }
+                postEffect { UserSideEffect.OnPmSent }
+                postToast { socialStringResolver.pmSentToast() }
+            }
+            .onFailure { error ->
+                reduceData { state.copy(isSendingPm = false) }
+                postToast { socialStringResolver.resolveError(error) }
+            }
+    }
 
     /**
      * 在后台 IO 调度器并行刷新用户时光机各分类收藏，并允许单分类失败独立降级。
@@ -447,4 +635,29 @@ private object ComposeTimeMachineStringResolver : TimeMachineStringResolver {
 
     override suspend fun sectionTitle(@SubjectType subjectType: Int): String =
         getString(Res.string.user_subject_title, getString(SubjectType.string(subjectType)))
+}
+
+/**
+ * 用户主页社交操作与私信反馈文案解析器，便于在单测中脱离 Compose 资源上下文验证。
+ */
+internal interface UserSocialStringResolver {
+    suspend fun friendAddedToast(): String
+    suspend fun friendRemovedToast(): String
+    suspend fun userBlockedToast(): String
+    suspend fun userUnblockedToast(): String
+    suspend fun pmSentToast(): String
+    suspend fun pmSubjectEmptyError(): String
+    suspend fun pmBodyEmptyError(): String
+    suspend fun resolveError(error: Throwable): String
+}
+
+private object ComposeUserSocialStringResolver : UserSocialStringResolver {
+    override suspend fun friendAddedToast(): String = getString(Res.string.user_friend_added_toast)
+    override suspend fun friendRemovedToast(): String = getString(Res.string.user_friend_removed_toast)
+    override suspend fun userBlockedToast(): String = getString(Res.string.user_blocked_toast)
+    override suspend fun userUnblockedToast(): String = getString(Res.string.user_unblocked_toast)
+    override suspend fun pmSentToast(): String = getString(Res.string.user_pm_sent_toast)
+    override suspend fun pmSubjectEmptyError(): String = getString(Res.string.user_pm_subject_empty_error)
+    override suspend fun pmBodyEmptyError(): String = getString(Res.string.user_pm_body_empty_error)
+    override suspend fun resolveError(error: Throwable): String = error.toUiError().resolve()
 }

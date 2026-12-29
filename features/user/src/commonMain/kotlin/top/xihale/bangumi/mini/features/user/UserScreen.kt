@@ -6,22 +6,37 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,15 +51,33 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_blog
+import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
 import top.xihale.bangumi.mini.core_resource.resources.global_group
+import top.xihale.bangumi.mini.core_resource.resources.ic_section_mail
 import top.xihale.bangumi.mini.core_resource.resources.profile_joined_at
 import top.xihale.bangumi.mini.core_resource.resources.profile_no_sign
+import top.xihale.bangumi.mini.core_resource.resources.user_action_add_friend
+import top.xihale.bangumi.mini.core_resource.resources.user_action_block
+import top.xihale.bangumi.mini.core_resource.resources.user_action_remove_friend
+import top.xihale.bangumi.mini.core_resource.resources.user_action_send_pm
+import top.xihale.bangumi.mini.core_resource.resources.user_block_confirm
+import top.xihale.bangumi.mini.core_resource.resources.user_block_title
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_body_hint
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_body_label
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_send_action
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_sheet_title
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_hint
+import top.xihale.bangumi.mini.core_resource.resources.user_pm_subject_label
+import top.xihale.bangumi.mini.core_resource.resources.user_remove_friend_confirm
+import top.xihale.bangumi.mini.core_resource.resources.user_remove_friend_title
 import top.xihale.bangumi.mini.features.user.business.UserEvent
+import top.xihale.bangumi.mini.features.user.business.UserSideEffect
 import top.xihale.bangumi.mini.features.user.business.UserState
 import top.xihale.bangumi.mini.features.user.business.UserViewModel
 import top.xihale.bangumi.mini.features.user.page.UserBioScreen
@@ -61,6 +94,11 @@ import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
+import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
+import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
@@ -96,14 +134,18 @@ fun UserRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val pmSheetState = rememberSheetDialogState()
 
-    viewModel.collectBaseSideEffect {
-
+    viewModel.collectBaseSideEffect { sideEffect ->
+        when (sideEffect) {
+            UserSideEffect.OnPmSent -> pmSheetState.dismiss()
+        }
     }
 
     UserScreen(
         uiState = baseState,
         initialTab = args.tab,
+        pmSheetState = pmSheetState,
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
@@ -127,11 +169,17 @@ fun UserRoute(
 private fun UserScreen(
     uiState: UiState<UserState>,
     @ProfileMenu initialTab: Int,
+    pmSheetState: BottomSheetDialogState = rememberSheetDialogState(),
     onUiEvent: (UserEvent.UI) -> Unit,
     onActionEvent: (UserEvent.Action) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val collapsingState = rememberCollapsingScaffoldState()
+    val removeFriendDialogState = rememberAlertDialogState()
+    val blockUserDialogState = rememberAlertDialogState()
+    val displayName = uiState.data.user.nickname.ifBlank {
+        uiState.data.user.username.ifBlank { uiState.data.username }
+    }
     val tabs = uiState.data.rememberTabs()
     val initialPage = remember(initialTab, tabs) {
         val idx = tabs.indexOfFirst { it.type == initialTab }
@@ -188,13 +236,37 @@ private fun UserScreen(
                         val actionHandler = LocalActionHandler.current
 
                         DropMenuActionButton(
-                            options = rememberButtonTypeMenu {
+                            options = rememberButtonTypeMenu(
+                                key = Triple(canShowSocialActions, isFriend, isBlocked),
+                            ) {
+                                if (canShowSocialActions) {
+                                    add(if (isFriend) ButtonType.RemoveFriend else ButtonType.AddFriend)
+                                    add(ButtonType.SendPm)
+                                }
                                 add(ButtonType.Share)
                                 add(ButtonType.CopyLink)
                                 add(ButtonType.OpenInBrowser)
-                            }
+                                if (canShowSocialActions) {
+                                    add(if (isBlocked) ButtonType.UnblockUser else ButtonType.BlockUser)
+                                }
+                            },
                         ) { item ->
                             when (item.type) {
+                                ButtonType.AddFriend -> if (!isRelationshipBusy) {
+                                    onActionEvent(UserEvent.Action.OnAddFriend)
+                                }
+                                ButtonType.RemoveFriend -> if (!isRelationshipBusy) {
+                                    removeFriendDialogState.show()
+                                }
+                                ButtonType.SendPm -> if (!isSendingPm) {
+                                    pmSheetState.show()
+                                }
+                                ButtonType.BlockUser -> if (!isRelationshipBusy) {
+                                    blockUserDialogState.show()
+                                }
+                                ButtonType.UnblockUser -> if (!isRelationshipBusy) {
+                                    onActionEvent(UserEvent.Action.OnUnblockUser)
+                                }
                                 ButtonType.Share -> actionHandler.shareContent(user.shareUrl)
                                 ButtonType.OpenInBrowser -> actionHandler.openInBrowser(user.shareUrl)
                                 ButtonType.CopyLink -> actionHandler.copyContent(user.shareUrl)
@@ -212,6 +284,14 @@ private fun UserScreen(
                     state = this,
                     padding = padding,
                     isLoading = uiState.status == PageStatus.Loading && user.nickname.isBlank() && user.sign.isBlank(),
+                    onFriendClick = {
+                        if (isFriend) {
+                            removeFriendDialogState.show()
+                        } else {
+                            onActionEvent(UserEvent.Action.OnAddFriend)
+                        }
+                    },
+                    onSendPmClick = { pmSheetState.show() },
                 )
             }
         }
@@ -224,6 +304,31 @@ private fun UserScreen(
             UserScreenContent(state, initialTab, pagerState, onUiEvent, onActionEvent)
         }
     }
+
+    BgmAlertDialog(
+        state = removeFriendDialogState,
+        title = stringResource(Res.string.user_remove_friend_title),
+        text = stringResource(Res.string.user_remove_friend_confirm, displayName),
+        confirm = stringResource(Res.string.user_action_remove_friend),
+        onConfirm = { onActionEvent(UserEvent.Action.OnRemoveFriend) },
+    )
+
+    BgmAlertDialog(
+        state = blockUserDialogState,
+        title = stringResource(Res.string.user_block_title),
+        text = stringResource(Res.string.user_block_confirm, displayName),
+        confirm = stringResource(Res.string.user_action_block),
+        onConfirm = { onActionEvent(UserEvent.Action.OnBlockUser) },
+    )
+
+    UserPmComposeSheet(
+        state = pmSheetState,
+        recipientName = displayName,
+        isSending = uiState.data.isSendingPm,
+        onSend = { title, body ->
+            onActionEvent(UserEvent.Action.OnSendPrivateMessage(title = title, body = body))
+        },
+    )
 }
 
 /**
@@ -232,12 +337,16 @@ private fun UserScreen(
  * @param state 当前用户主页状态。
  * @param padding 折叠脚手架提供的安全区内边距。
  * @param isLoading 是否处于首次加载无缓存态。
+ * @param onFriendClick 点击添加或解除好友按钮回调。
+ * @param onSendPmClick 点击发送私信按钮回调。
  */
 @Composable
 private fun UserScreenHeader(
     state: UserState,
     padding: PaddingValues,
     isLoading: Boolean = false,
+    onFriendClick: () -> Unit = {},
+    onSendPmClick: () -> Unit = {},
 ) {
     if (isLoading) {
         Box(
@@ -285,6 +394,19 @@ private fun UserScreenHeader(
         contentPadding = padding,
         minHeight = 240.dp,
         avatarSize = 68.dp,
+        actionSlot = if (state.canShowSocialActions) {
+            {
+                UserScreenHeaderActions(
+                    isFriend = state.isFriend,
+                    isRelationshipBusy = state.isRelationshipBusy,
+                    isSendingPm = state.isSendingPm,
+                    onFriendClick = onFriendClick,
+                    onSendPmClick = onSendPmClick,
+                )
+            }
+        } else {
+            null
+        },
         metricsSlot = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -345,6 +467,181 @@ private fun UserScreenHeaderMetric(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * 他人主页头部社交快捷按钮组，提供好友状态切换与发起私信入口。
+ *
+ * @param isFriend 目标用户是否已为好友。
+ * @param isRelationshipBusy 是否正在执行关系变更请求。
+ * @param isSendingPm 是否正在发送私信。
+ * @param onFriendClick 点击好友切换按钮回调。
+ * @param onSendPmClick 点击发私信图标按钮回调。
+ */
+@Composable
+private fun UserScreenHeaderActions(
+    isFriend: Boolean,
+    isRelationshipBusy: Boolean,
+    isSendingPm: Boolean,
+    onFriendClick: () -> Unit,
+    onSendPmClick: () -> Unit,
+) {
+    val buttonModifier = Modifier.heightIn(min = 34.dp)
+    val buttonPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf / 2)
+    if (isFriend) {
+        OutlinedButton(
+            modifier = buttonModifier,
+            enabled = !isRelationshipBusy,
+            shape = MaterialTheme.shapes.small,
+            contentPadding = buttonPadding,
+            onClick = onFriendClick,
+        ) {
+            Text(
+                text = stringResource(Res.string.user_action_remove_friend),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    } else {
+        FilledTonalButton(
+            modifier = buttonModifier,
+            enabled = !isRelationshipBusy,
+            shape = MaterialTheme.shapes.small,
+            contentPadding = buttonPadding,
+            onClick = onFriendClick,
+        ) {
+            Text(
+                text = stringResource(Res.string.user_action_add_friend),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    }
+    FilledTonalIconButton(
+        modifier = Modifier.size(36.dp),
+        enabled = !isSendingPm,
+        onClick = onSendPmClick,
+    ) {
+        Icon(
+            modifier = Modifier.size(18.dp),
+            imageVector = vectorResource(Res.drawable.ic_section_mail),
+            contentDescription = stringResource(Res.string.user_action_send_pm),
+        )
+    }
+}
+
+/**
+ * 他人主页新私信撰写底部弹窗，包含标题、正文输入校验与提交状态保护。
+ *
+ * @param state 底部弹窗显示状态。
+ * @param recipientName 收件人展示名称。
+ * @param isSending 是否正在提交私信请求。
+ * @param onSend 提交标题与正文回调。
+ */
+@Composable
+private fun UserPmComposeSheet(
+    state: BottomSheetDialogState,
+    recipientName: String,
+    isSending: Boolean,
+    onSend: (title: String, body: String) -> Unit,
+) {
+    var subject by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+
+    LaunchedEffect(state.showing) {
+        if (!state.showing) {
+            subject = ""
+            body = ""
+        }
+    }
+
+    BottomSheetDialog(
+        state = state,
+        sheetGesturesEnabled = !isSending,
+        onDismissRequest = { if (!isSending) state.dismiss() },
+    ) {
+        val textFieldColors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = ContentMargin)
+                .padding(bottom = ContentMargin),
+            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        ) {
+            Text(
+                text = stringResource(Res.string.user_pm_sheet_title, recipientName),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            TextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = subject,
+                onValueChange = { subject = it.take(80) },
+                enabled = !isSending,
+                singleLine = true,
+                label = { Text(stringResource(Res.string.user_pm_subject_label)) },
+                placeholder = { Text(stringResource(Res.string.user_pm_subject_hint)) },
+                shape = MaterialTheme.shapes.medium,
+                colors = textFieldColors,
+            )
+
+            TextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = body,
+                onValueChange = { body = it.take(1000) },
+                enabled = !isSending,
+                minLines = 4,
+                maxLines = 8,
+                label = { Text(stringResource(Res.string.user_pm_body_label)) },
+                placeholder = { Text(stringResource(Res.string.user_pm_body_hint)) },
+                shape = MaterialTheme.shapes.medium,
+                colors = textFieldColors,
+            )
+
+            Spacer(modifier = Modifier.height(ContentMarginHalf / 2))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    enabled = !isSending,
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { state.dismiss() },
+                ) {
+                    Text(stringResource(Res.string.global_cancel))
+                }
+                Button(
+                    enabled = !isSending && subject.isNotBlank() && body.isNotBlank(),
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { onSend(subject, body) },
+                ) {
+                    if (isSending) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text(stringResource(Res.string.user_pm_send_action))
+                    }
+                }
+            }
+        }
     }
 }
 
