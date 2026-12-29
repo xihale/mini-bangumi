@@ -72,12 +72,14 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScroll
  * 域名解析路由入口
  *
  * @param viewModel 域名解析 ViewModel
+ * @param fromSplash 是否由启动页连通性恢复流程进入
  * @param onNavUp 返回上一页回调
  * @param onNavScreen 页面跳转回调
  */
 @Composable
 fun SettingsDnsResolverRoute(
     viewModel: SettingsDnsResolverViewModel,
+    fromSplash: Boolean = false,
     onNavUp: () -> Unit = {},
     onNavScreen: (Screen) -> Unit,
 ) {
@@ -90,6 +92,7 @@ fun SettingsDnsResolverRoute(
 
     SettingsDnsResolverScreen(
         state = baseState.data,
+        fromSplash = fromSplash,
         onNavUp = onNavUp,
         onLaunch = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnLaunch) },
         onRefresh = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnRefresh) },
@@ -101,6 +104,7 @@ fun SettingsDnsResolverRoute(
  * 域名解析设置页（复用项目原生 SettingContainer / SegmentedListItem 风格）
  *
  * @param state 当前解析状态
+ * @param fromSplash 是否由启动页连通性恢复流程进入；仅在启动恢复场景下展示进入主页按钮
  * @param onNavUp 返回上一页
  * @param onLaunch 完成进入主页
  * @param onRefresh 重新解析非 CF 域名并实测优选 Cloudflare 节点
@@ -109,6 +113,7 @@ fun SettingsDnsResolverRoute(
 @Composable
 fun SettingsDnsResolverScreen(
     state: DnsResolverState,
+    fromSplash: Boolean = false,
     onNavUp: () -> Unit = {},
     onLaunch: () -> Unit,
     onRefresh: () -> Unit,
@@ -128,7 +133,7 @@ fun SettingsDnsResolverScreen(
                 scrollBehavior = scrollBehavior,
                 onNavigationClick = onNavUp,
                 actions = {
-                    if (state.isComplete && !state.isResolving) {
+                    if (fromSplash && state.isComplete && !state.isResolving) {
                         TextButton(onClick = onLaunch) {
                             Text(text = stringResource(Res.string.splash_enter_home))
                         }
