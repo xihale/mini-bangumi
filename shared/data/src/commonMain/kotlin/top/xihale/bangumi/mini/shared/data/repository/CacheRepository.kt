@@ -73,18 +73,7 @@ fun CacheRepository.long(key: String, default: Long = 0): ReadWriteProperty<Any,
     return PreferenceDelegate(this, key, default)
 }
 
-fun CacheRepository.float(key: String, default: Float = 0f): ReadWriteProperty<Any, Float> {
-    return PreferenceDelegate(this, key, default)
-}
-
 fun CacheRepository.boolean(key: String, default: Boolean = false): ReadWriteProperty<Any, Boolean> {
-    return PreferenceDelegate(this, key, default)
-}
-
-fun CacheRepository.stringSet(
-    key: String,
-    default: Set<String> = emptySet(),
-): ReadWriteProperty<Any, Set<String>> {
     return PreferenceDelegate(this, key, default)
 }
 
