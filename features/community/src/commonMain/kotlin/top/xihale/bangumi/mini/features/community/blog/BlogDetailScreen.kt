@@ -41,7 +41,6 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.blog_title
 import top.xihale.bangumi.mini.core_resource.resources.community_blog_related_subjects
 import top.xihale.bangumi.mini.core_resource.resources.community_comment_count
-import top.xihale.bangumi.mini.core_resource.resources.community_comment_empty
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_message
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_title
 import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
@@ -50,6 +49,8 @@ import top.xihale.bangumi.mini.core_resource.resources.global_confirm
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
 import top.xihale.bangumi.mini.core_resource.resources.reply_comment
+import top.xihale.bangumi.mini.features.community.CommunityDetailSkeleton
+import top.xihale.bangumi.mini.features.community.CommunityEmptyCommentTip
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailEvent
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailSideEffect
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailState
@@ -72,9 +73,6 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogA
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonListItem
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
@@ -256,7 +254,14 @@ private fun BlogDetailScreen(
             enablePullRefresh = true,
             onRefresh = { loading -> onActionEvent(BlogDetailEvent.Action.OnRefresh(loading)) },
             uiState = uiState,
-            loadingContent = { BlogDetailSkeleton() },
+            loadingContent = {
+                CommunityDetailSkeleton(
+                    headerMediaSize = 40.dp,
+                    headerLineCount = 5,
+                    sectionTitleWidth = 88.dp,
+                    commentCount = 5,
+                )
+            },
         ) { state ->
             BlogDetailContent(
                 state = state,
@@ -366,7 +371,7 @@ private fun BlogDetailContent(
 
             if (state.replies.isEmpty()) {
                 item(key = KEY_COMMENT_EMPTY, contentType = CONTENT_TYPE_COMMENT_EMPTY) {
-                    BlogEmptyCommentsTip()
+                    CommunityEmptyCommentTip()
                 }
             }
         }
@@ -508,50 +513,4 @@ private fun BlogRelatedSubjectRow(
         display = remember(subject) { ComposeSubjectRelation(subject = subject) },
         onClick = onClick,
     )
-}
-
-/**
- * 日志暂无评论时的占位提示。
- */
-@Composable
-private fun BlogEmptyCommentsTip() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ContentMargin, vertical = ContentMargin * 2),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(Res.string.community_comment_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * 日志详情页静态骨架屏，包含正文占位、评论标题栏与回复列表占位。
- */
-@Composable
-private fun BlogDetailSkeleton() {
-    Column(modifier = Modifier.fillMaxSize()) {
-        SkeletonListItem(
-            mediaSize = 40.dp,
-            lineCount = 5,
-            showTrailing = false,
-            contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMargin),
-        )
-        SkeletonSectionHeader(
-            titleWidth = 88.dp,
-            titleHeight = 20.dp,
-            showTrailing = false,
-        )
-        SkeletonList(
-            count = 5,
-            showDivider = false,
-            mediaSize = 36.dp,
-            lineCount = 2,
-            showTrailing = true,
-        )
-    }
 }

@@ -1,61 +1,33 @@
 package top.xihale.bangumi.mini.features.community.topic
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.community_comment_count
-import top.xihale.bangumi.mini.core_resource.resources.community_comment_empty
-import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_message
-import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_title
-import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
 import top.xihale.bangumi.mini.core_resource.resources.community_topic_group_title
 import top.xihale.bangumi.mini.core_resource.resources.community_topic_subject_title
-import top.xihale.bangumi.mini.core_resource.resources.global_share
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_share
-import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.core_resource.resources.topic_title
+import top.xihale.bangumi.mini.features.community.CommunityDetailSkeleton
+import top.xihale.bangumi.mini.features.community.CommunityDiscussionCommentList
+import top.xihale.bangumi.mini.features.community.CommunityDiscussionDetailScaffold
 import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailEvent
 import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailSideEffect
 import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailState
@@ -64,41 +36,21 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.formatAgo
-import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
-import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
-import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
-import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
-import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialog
-import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogAnchor
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.emoji.ReactionGroup
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonListItem
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSectionHeader
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
-import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.ThinBorderStrokeVariant
-import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
-import top.xihale.bangumi.mini.shared.ui.view.comment.LocalCommentTargetAuthorUsername
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
 
 private const val CONTENT_TYPE_TOPIC_HEADER = "topic_header"
-private const val CONTENT_TYPE_COMMENT_HEADER = "comment_header"
-private const val CONTENT_TYPE_COMMENT_ITEM = "comment_item"
-private const val CONTENT_TYPE_COMMENT_EMPTY = "comment_empty"
 
 /**
  * 小组或条目话题详情页路由入口，绑定 [TopicDetailViewModel] 并处理返回与跳转事件。
@@ -146,172 +98,41 @@ private fun TopicDetailScreen(
     onUiEvent: (TopicDetailEvent.UI) -> Unit,
     onActionEvent: (TopicDetailEvent.Action) -> Unit,
 ) {
-    val actionHandler = LocalActionHandler.current
-    var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
-    var pendingDeleteCommentId by remember { mutableStateOf(0L) }
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    val commentDialogState = rememberAlertDialogState()
-    val deleteDialogState = rememberAlertDialogState()
-
-    CommentDialog(
-        dialogState = commentDialogState,
-        anchor = remember(uiState.data.topicType, uiState.data.topicId, replyTarget) {
-            CommentDialogAnchor(
-                target = CommentTarget.Topic(uiState.data.topicType, uiState.data.topicId),
-                reply = replyTarget,
-            )
-        },
-        onSendCommentSuccess = {
-            replyTarget = ComposeReply.Empty
-            onActionEvent(TopicDetailEvent.Action.OnAppendComment)
-        },
-    )
-
-    BgmAlertDialog(
-        state = deleteDialogState,
-        title = stringResource(Res.string.community_delete_comment_title),
-        text = stringResource(Res.string.community_delete_comment_message),
-        onConfirm = {
-            if (pendingDeleteCommentId > 0L) {
-                onActionEvent(TopicDetailEvent.Action.OnDeleteComment(pendingDeleteCommentId))
-            }
-            pendingDeleteCommentId = 0L
-        },
-        onCancel = { pendingDeleteCommentId = 0L },
-    )
-
     val titleRes = when (uiState.data.topicType) {
         TopicType.TYPE_GROUP -> Res.string.community_topic_group_title
         TopicType.TYPE_SUBJECT -> Res.string.community_topic_subject_title
         else -> Res.string.topic_title
     }
-    val surfaceColor = MaterialTheme.colorScheme.surface
 
-    ZenHeaderScaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
-                title = stringResource(titleRes),
-                onNavigationClick = { onUiEvent(TopicDetailEvent.UI.OnNavUp) },
-                actions = {
-                    IconButton(onClick = { actionHandler.shareContent(uiState.data.shareUrl) }) {
-                        Icon(
-                            imageVector = vectorResource(Res.drawable.ic_action_share),
-                            contentDescription = stringResource(Res.string.global_share),
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = vectorResource(Res.drawable.ic_action_more_vert),
-                                contentDescription = null,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.community_open_in_browser)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    actionHandler.openInBrowser(uiState.data.shareUrl)
-                                },
-                            )
-                        }
-                    }
-                },
+    CommunityDiscussionDetailScaffold(
+        title = stringResource(titleRes),
+        shareUrl = uiState.data.shareUrl,
+        commentTarget = remember(uiState.data.topicType, uiState.data.topicId) {
+            CommentTarget.Topic(uiState.data.topicType, uiState.data.topicId)
+        },
+        uiState = uiState,
+        onNavUp = { onUiEvent(TopicDetailEvent.UI.OnNavUp) },
+        onRefresh = { loading -> onActionEvent(TopicDetailEvent.Action.OnRefresh(loading)) },
+        onAppendComment = { onActionEvent(TopicDetailEvent.Action.OnAppendComment) },
+        onDeleteComment = { commentId ->
+            onActionEvent(TopicDetailEvent.Action.OnDeleteComment(commentId))
+        },
+        loadingContent = {
+            CommunityDetailSkeleton(
+                headerMediaSize = 44.dp,
+                headerLineCount = 5,
+                sectionTitleWidth = 96.dp,
+                commentCount = 6,
             )
         },
-        floatingActionButton = {
-            val zenChromeState = LocalZenChromeState.current
-            FloatingActionButton(
-                modifier = Modifier
-                    .padding(bottom = zenContentBottomPadding(extra = ContentMarginHalf))
-                    .graphicsLayer {
-                        val progress = zenChromeState?.collapseFraction?.coerceIn(0f, 1f) ?: 0f
-                        translationY = progress * 48.dp.toPx()
-                        alpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
-                    },
-                shape = MaterialTheme.shapes.small,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                onClick = {
-                    replyTarget = ComposeReply.Empty
-                    commentDialogState.show()
-                },
-            ) {
-                Icon(
-                    imageVector = vectorResource(Res.drawable.ic_action_post_add),
-                    contentDescription = stringResource(Res.string.reply_comment),
-                )
-            }
-        },
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            StateLayout(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                uiState = uiState,
-                onRefresh = { loading -> onActionEvent(TopicDetailEvent.Action.OnRefresh(loading)) },
-                loadingContent = { TopicDetailSkeleton() },
-            ) { state ->
-                TopicDetailContent(
-                    state = state,
-                    onUiEvent = onUiEvent,
-                    onActionEvent = onActionEvent,
-                    onReplyClick = { reply ->
-                        replyTarget = reply
-                        commentDialogState.show()
-                    },
-                    onDeleteClick = { commentId ->
-                        pendingDeleteCommentId = commentId
-                        deleteDialogState.show()
-                    },
-                )
-            }
-
-            val zenChromeState = LocalZenChromeState.current
-            if (zenChromeState != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsTopHeight(WindowInsets.statusBars)
-                            .drawBehind {
-                                val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                                if (fraction > 0f) {
-                                    drawRect(color = surfaceColor, alpha = 0.96f * fraction)
-                                }
-                            },
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(ContentMarginHalf)
-                            .drawBehind {
-                                val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                                if (fraction > 0f) {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                surfaceColor.copy(alpha = 0.85f * fraction),
-                                                Color.Transparent,
-                                            ),
-                                        ),
-                                    )
-                                }
-                            },
-                    )
-                }
-            }
-        }
+    ) { state, onReplyClick, onDeleteClick ->
+        TopicDetailContent(
+            state = state,
+            onUiEvent = onUiEvent,
+            onActionEvent = onActionEvent,
+            onReplyClick = onReplyClick,
+            onDeleteClick = onDeleteClick,
+        )
     }
 }
 
@@ -332,99 +153,41 @@ private fun TopicDetailContent(
     onReplyClick: (ComposeReply) -> Unit,
     onDeleteClick: (Long) -> Unit,
 ) {
-    val totalReplyCount = remember(state.comments) { state.comments.countAllReplies() }
-
-    CompositionLocalProvider(
-        LocalCommentTargetAuthorUsername provides state.topic.creator.username,
+    CommunityDiscussionCommentList(
+        comments = state.comments,
+        currentUsername = state.currentUsername,
+        authorUsername = state.topic.creator.username,
+        headerKey = CONTENT_TYPE_TOPIC_HEADER,
+        onClickReaction = { commentId, reaction ->
+            onActionEvent(TopicDetailEvent.Action.OnClickReaction(commentId, reaction))
+        },
+        onClickUser = remember(onUiEvent) {
+            { username: String ->
+                onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+            }
+        },
+        onReplyClick = onReplyClick,
+        onDeleteClick = onDeleteClick,
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = rememberScrollUpLazyListState(),
-            contentPadding = PaddingValues(
-                top = ContentMarginHalf,
-                bottom = zenContentBottomPadding(),
-            ),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
-        ) {
-            item(key = CONTENT_TYPE_TOPIC_HEADER, contentType = CONTENT_TYPE_TOPIC_HEADER) {
-                TopicHeaderCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-                    topic = state.topic,
-                    originalPost = state.originalPost,
-                    onClickGroup = { groupName ->
-                        onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.GroupDetail(groupName)))
-                    },
-                    onClickSubject = { subjectId ->
-                        onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
-                    },
-                    onClickUser = { username ->
-                        onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
-                    },
-                    onClickReaction = { commentId, reaction ->
-                        onActionEvent(TopicDetailEvent.Action.OnClickReaction(commentId, reaction))
-                    },
-                )
-            }
-
-            stickyHeader(key = CONTENT_TYPE_COMMENT_HEADER, contentType = CONTENT_TYPE_COMMENT_HEADER) {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-                    text = stringResource(Res.string.community_comment_count, totalReplyCount),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            nodesIndexed(
-                nodes = state.comments,
-                key = { it.id },
-                contentType = { CONTENT_TYPE_COMMENT_ITEM },
-            ) { reply, level, _ ->
-                val isDeletable = state.currentUsername.isNotBlank() &&
-                    reply.user.username == state.currentUsername
-                CommentReplyItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    item = reply,
-                    level = level,
-                    isLikeable = true,
-                    isDeletable = isDeletable,
-                    onClickReaction = { reaction ->
-                        onActionEvent(TopicDetailEvent.Action.OnClickReaction(reply.id, reaction))
-                    },
-                    onClickUser = remember(onUiEvent) {
-                        { username: String ->
-                            onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
-                        }
-                    },
-                    onClickDelete = { onDeleteClick(reply.id) },
-                    onClick = remember(reply, onReplyClick) {
-                        { onReplyClick(reply) }
-                    },
-                )
-            }
-
-            if (state.comments.isEmpty()) {
-                item(key = CONTENT_TYPE_COMMENT_EMPTY, contentType = CONTENT_TYPE_COMMENT_EMPTY) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = ContentMargin * 2, horizontal = ContentMargin),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.community_comment_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+        TopicHeaderCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
+            topic = state.topic,
+            originalPost = state.originalPost,
+            onClickGroup = { groupName ->
+                onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.GroupDetail(groupName)))
+            },
+            onClickSubject = { subjectId ->
+                onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
+            },
+            onClickUser = { username ->
+                onUiEvent(TopicDetailEvent.UI.OnNavScreen(Screen.UserDetail(username)))
+            },
+            onClickReaction = { commentId, reaction ->
+                onActionEvent(TopicDetailEvent.Action.OnClickReaction(commentId, reaction))
+            },
+        )
     }
 }
 
@@ -600,41 +363,6 @@ private fun TopicContextRow(
             }
         }
     }
-}
-
-/**
- * 话题详情页静态骨架屏占位。
- */
-@Composable
-private fun TopicDetailSkeleton() {
-    Column(modifier = Modifier.fillMaxSize()) {
-        SkeletonListItem(
-            mediaSize = 44.dp,
-            lineCount = 5,
-            showTrailing = false,
-            contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMargin),
-        )
-        SkeletonSectionHeader(
-            titleWidth = 96.dp,
-            titleHeight = 20.dp,
-            showTrailing = false,
-        )
-        SkeletonList(
-            count = 6,
-            showDivider = false,
-            mediaSize = 36.dp,
-            lineCount = 2,
-            showTrailing = true,
-        )
-    }
-}
-
-private fun List<ComposeReply>.countAllReplies(): Int {
-    var count = 0
-    for (reply in this) {
-        count += 1 + reply.replies.countAllReplies()
-    }
-    return count
 }
 
 @Preview
