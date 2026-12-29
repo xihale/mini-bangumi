@@ -58,7 +58,6 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.ExperimentalTime
 
 @Volatile
 lateinit var application: AppApplication
@@ -86,9 +85,6 @@ actual object System {
             }
         )
     }
-
-    @OptIn(ExperimentalTime::class)
-    actual fun currentTimeMillis() = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
     actual fun log(tag: String, message: String) {
         Log.d(tag, message)

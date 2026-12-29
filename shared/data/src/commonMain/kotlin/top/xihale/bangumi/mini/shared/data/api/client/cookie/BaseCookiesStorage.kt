@@ -7,12 +7,12 @@ import io.ktor.client.plugins.cookies.fillDefaults
 import io.ktor.client.plugins.cookies.matches
 import io.ktor.http.Cookie
 import io.ktor.http.Url
-import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /**
  * 基于持久化表的 CookieStorage 公共实现。
@@ -27,7 +27,7 @@ abstract class BaseCookiesStorage : CookiesStorage {
     private var lastPruneMillis: Long = 0L
 
     override suspend fun get(requestUrl: Url): List<Cookie> {
-        val now = getTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         return mutex.withLock {
             val snapshot = ensureLoadedLocked(now)
             val active = if (now - lastPruneMillis >= EXPIRED_PRUNE_INTERVAL_MS) {
@@ -44,7 +44,7 @@ abstract class BaseCookiesStorage : CookiesStorage {
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) {
         if (cookie.name.isBlank()) return
         val normalizedCookie = normalizeCookie(requestUrl, cookie)
-        val now = getTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val targetDomain = normalizedCookie.domain.orEmpty()
 
         mutex.withLock {
@@ -89,7 +89,7 @@ abstract class BaseCookiesStorage : CookiesStorage {
      * 清理指定站点及其父域名匹配的 Cookie。
      */
     suspend fun removeCookies(requestUrl: Url) {
-        val now = getTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         mutex.withLock {
             val snapshot = ensureLoadedLocked(now)
             val toRemove = snapshot.filter { it.matches(requestUrl) }

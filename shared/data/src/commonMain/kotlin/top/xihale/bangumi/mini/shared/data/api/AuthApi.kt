@@ -6,7 +6,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import de.jensklingenberg.ktorfit.http.Field
 import de.jensklingenberg.ktorfit.http.FormUrlEncoded
 import de.jensklingenberg.ktorfit.http.POST
-import io.ktor.util.date.getTimeMillis
+import kotlin.time.Clock
 
 /**
  * 在 Auth 插件中刷新 Token 用的
@@ -27,7 +27,7 @@ interface AuthApi {
         @Field("grant_type") grantType: String,
         @Field("refresh_token") refreshToken: String? = null,
         @Field("redirect_uri") redirectUri: String = WebConstant.APP_CALLBACK,
-        @Field("state") state: String = getTimeMillis().toString(),
+        @Field("state") state: String = Clock.System.now().toEpochMilliseconds().toString(),
         @Field("client_id") clientId: String = WebConstant.APP_ID,
         @Field("client_secret") clientSecret: String = WebConstant.APP_SECRET,
     ): ComposeAuthToken

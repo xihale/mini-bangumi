@@ -11,7 +11,7 @@ import top.xihale.bangumi.mini.shared.core.utils.isToday
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
-import top.xihale.bangumi.mini.shared.libnative.System
+import kotlin.time.Clock
 
 /**
  * 判断单集是否已放送（含今日放送）。
@@ -22,7 +22,7 @@ import top.xihale.bangumi.mini.shared.libnative.System
  */
 internal fun isEpisodeAired(
     episode: ComposeEpisode,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Boolean {
     val airdate = episode.airdate.trim()
@@ -55,7 +55,7 @@ internal fun selectMainEpisodes(episodes: List<ComposeEpisode>): List<ComposeEpi
  */
 internal fun countAiredMainEpisodes(
     episodes: List<ComposeEpisode>,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Int {
     if (episodes.isEmpty()) return 0
@@ -71,7 +71,7 @@ internal fun countAiredMainEpisodes(
  */
 internal fun hasUnwatchedAiredEpisode(
     item: ComposeHomeProgress,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Boolean {
     if (item.eps.isEmpty()) return false
@@ -97,7 +97,7 @@ internal fun matchesTrackingFilter(
     query: String,
     airingTodayOnly: Boolean,
     hasUnwatchedAiredOnly: Boolean,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Boolean {
     val trimmedQuery = query.trim()
@@ -130,7 +130,7 @@ internal fun filterTrackingItems(
     query: String,
     airingTodayOnly: Boolean,
     hasUnwatchedAiredOnly: Boolean,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): SerializeList<ComposeHomeProgress> {
     val applyAirFilters = subjectType == SubjectType.ANIME || subjectType == SubjectType.REAL
@@ -212,7 +212,7 @@ internal fun sortTrackingProgress(
     rawProgresses: List<ComposeHomeProgress>,
     pinnedIds: List<Long>,
     trackingDesc: Boolean,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): ImmutableList<ComposeHomeProgress> {
     val orderedBase = if (trackingDesc) rawProgresses.reversed() else rawProgresses
@@ -239,7 +239,7 @@ internal fun resortTrackingItemsForPinChange(
     items: List<ComposeHomeProgress>,
     pinnedIds: List<Long>,
     baseOrderIds: List<Long> = emptyList(),
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Pair<SerializeList<ComposeHomeProgress>, SerializeList<Long>> {
     val pinIndexMap = pinnedIds.withIndex().associate { it.value to it.index }

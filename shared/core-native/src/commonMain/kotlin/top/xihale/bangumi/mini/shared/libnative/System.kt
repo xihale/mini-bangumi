@@ -79,8 +79,6 @@ expect object System {
 
     fun userAgent(): String
 
-    fun currentTimeMillis(): Long
-
     fun launchDeeplinkSettings()
 
     fun log(tag: String, message: String)

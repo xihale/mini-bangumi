@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.shared.data.repository.impl
 import androidx.paging.PagingConfig
 import io.ktor.http.HttpStatusCode
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebPath
@@ -77,6 +76,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
+import kotlin.time.Clock
 
 /**
  * [SubjectRepositoryImpl]
@@ -91,7 +91,7 @@ class SubjectRepositoryImpl(
     private val databaseRepository: DatabaseRepository,
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val collectionPageFetcher: (suspend (
         isMyCollection: Boolean,
         username: String,
@@ -506,7 +506,7 @@ class SubjectRepositoryImpl(
         }
 
     override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val cacheKey = "$PARADE_MISSING_CACHE_KEY_PREFIX$subjectId"
         val isMemoryNegativeCached = paradeMissingMutex.withLock {
             val memExpireAt = paradeMissingUntil[subjectId]
@@ -532,7 +532,7 @@ class SubjectRepositoryImpl(
                     fetchSubjectParade(subjectId)
                 } catch (e: ApiHttpException) {
                     if (e.code == HttpStatusCode.NotFound.value) {
-                        val expireAt = System.currentTimeMillis() + PARADE_MISSING_CACHE_TTL_MS
+                        val expireAt = Clock.System.now().toEpochMilliseconds() + PARADE_MISSING_CACHE_TTL_MS
                         paradeMissingMutex.withLock {
                             putParadeMissingMemoryLocked(subjectId, expireAt)
                         }

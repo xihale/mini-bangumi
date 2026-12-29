@@ -4,7 +4,6 @@ import androidx.paging.PagingSource
 import top.xihale.bangumi.mini.shared.core.network.ResourcePriorityCoordinator
 import top.xihale.bangumi.mini.shared.data.cache.ListRefreshDebouncer
 import top.xihale.bangumi.mini.shared.data.cache.PagingCacheSnapshot
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -14,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.Clock
 
 /**
  * 管理分页快照、游标和本地 tombstone 的内存数据层。
@@ -28,7 +28,7 @@ internal class MemoryPagingStore<T : Any, Id : Any>(
     private val onLoadData: suspend (PageCursor) -> PageResult<T>,
     private val cacheAdapter: PagingCacheAdapter<T>? = null,
     private val debouncer: ListRefreshDebouncer = ListRefreshDebouncer.shared,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val stateMutex = Mutex()
     private val loadMutex = Mutex()

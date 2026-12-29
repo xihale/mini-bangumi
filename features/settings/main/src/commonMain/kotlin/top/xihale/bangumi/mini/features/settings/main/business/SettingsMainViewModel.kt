@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 /**
  * [SettingsMainViewModel]
@@ -177,7 +178,7 @@ class SettingsMainViewModel(
                     multiLevelCache.clearAll()
                     System.clearHttpCache()
                     databaseRepository.clearSubjectPreviewMappings()
-                    databaseRepository.deleteExpiredSerializable(System.currentTimeMillis())
+                    databaseRepository.deleteExpiredSerializable(Clock.System.now().toEpochMilliseconds())
                 }
             }
         }.onSuccess {
@@ -218,7 +219,7 @@ class SettingsMainViewModel(
             runResult {
                 withContext(Dispatchers.IO) {
                     databaseRepository.clearSubjectPreviewMappings()
-                    databaseRepository.deleteExpiredSerializable(System.currentTimeMillis())
+                    databaseRepository.deleteExpiredSerializable(Clock.System.now().toEpochMilliseconds())
                 }
             }
         }.onSuccess {
