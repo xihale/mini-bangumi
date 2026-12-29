@@ -8,8 +8,6 @@ import top.xihale.bangumi.mini.shared.data.api.BgmWebApi
 import top.xihale.bangumi.mini.shared.data.api.ChoreApi
 import top.xihale.bangumi.mini.shared.data.api.DouBanApi
 import top.xihale.bangumi.mini.shared.data.api.TraceApi
-import top.xihale.bangumi.mini.shared.data.api.anilist.AniListApi
-import top.xihale.bangumi.mini.shared.data.api.anilist.createAniListApi
 import top.xihale.bangumi.mini.shared.data.api.app.AppApi
 import top.xihale.bangumi.mini.shared.data.api.app.createAppApi
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
@@ -31,7 +29,6 @@ import top.xihale.bangumi.mini.shared.data.api.next.PersonApi
 import top.xihale.bangumi.mini.shared.data.api.next.RelationshipApi
 import top.xihale.bangumi.mini.shared.data.api.next.SearchApi
 import top.xihale.bangumi.mini.shared.data.api.next.SubjectApi
-import top.xihale.bangumi.mini.shared.data.api.next.TerminalApi
 import top.xihale.bangumi.mini.shared.data.api.next.TimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.TopicApi
 import top.xihale.bangumi.mini.shared.data.api.next.UserApi
@@ -47,7 +44,6 @@ import top.xihale.bangumi.mini.shared.data.api.next.createPersonApi
 import top.xihale.bangumi.mini.shared.data.api.next.createRelationshipApi
 import top.xihale.bangumi.mini.shared.data.api.next.createSearchApi
 import top.xihale.bangumi.mini.shared.data.api.next.createSubjectApi
-import top.xihale.bangumi.mini.shared.data.api.next.createTerminalApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTopicApi
 import top.xihale.bangumi.mini.shared.data.api.next.createUserApi
@@ -235,7 +231,6 @@ class ApiClient(
     val nextIndexApi by lazy { nextApiKtorfit.createIndexApi() }
     val nextTopicApi by lazy { nextApiKtorfit.createTopicApi() }
     val nextBlogApi by lazy { nextApiKtorfit.createBlogApi() }
-    val nextTerminalApi by lazy { nextApiKtorfit.createTerminalApi() }
 
     /**
      * 第三方 API
@@ -244,12 +239,10 @@ class ApiClient(
     val traceApi: TraceApi by lazy { appApiKtorfit.createTraceApi() }
     val dbApi: DouBanApi by lazy { dbApiKtorfit.createDouBanApi() }
     val choreApi: ChoreApi by lazy { appApiKtorfit.createChoreApi() }
-    val aniListApi: AniListApi by lazy { appApiKtorfit.createAniListApi() }
 
     suspend fun <R> requestAuthApi(block: suspend AuthApi.() -> R) = requestApi(authApi, block = block)
 
     suspend fun <R> requestChoreApi(block: suspend ChoreApi.() -> R) = requestApi(choreApi, block = block)
-    suspend fun <R> requestAniListApi(block: suspend AniListApi.() -> R) = requestApi(aniListApi, block = block)
     suspend fun <R> requestTraceApi(block: suspend TraceApi.() -> R) = requestApi(traceApi, block = block)
     suspend fun <R> requestDouBanApi(block: suspend DouBanApi.() -> R) = requestApi(dbApi, block = block)
 
@@ -271,7 +264,6 @@ class ApiClient(
     suspend fun <R> requestNextIndexApi(block: suspend IndexApi.() -> R) = requestApi(nextIndexApi, block = block)
     suspend fun <R> requestNextTopicApi(block: suspend TopicApi.() -> R) = requestApi(nextTopicApi, block = block)
     suspend fun <R> requestNextBlogApi(block: suspend BlogApi.() -> R) = requestApi(nextBlogApi, block = block)
-    suspend fun <R> requestNextTerminalApi(block: suspend TerminalApi.() -> R) = requestApi(nextTerminalApi, block = block)
 
 
     /**
