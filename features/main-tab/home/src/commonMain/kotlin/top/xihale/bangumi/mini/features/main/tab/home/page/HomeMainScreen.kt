@@ -72,9 +72,12 @@ import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRefresh
 import top.xihale.bangumi.mini.shared.ui.component.layout.adaptive.AdaptiveGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.RefreshErrorBanner
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectCardRow
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.resolveDismissedStateRefreshError
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.resolveVisibleStateRefreshError
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -99,6 +102,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+private const val CONTENT_TYPE_REFRESH_ERROR = "CONTENT_TYPE_REFRESH_ERROR"
 private const val CONTENT_TYPE_BANNER = "CONTENT_TYPE_BANNER"
 private const val CONTENT_TYPE_ACTION = "CONTENT_TYPE_ACTION"
 private const val CONTENT_TYPE_CALENDAR_TODAY = "CONTENT_TYPE_CALENDAR_TODAY"
@@ -116,21 +120,34 @@ fun HomeMainScreen(
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
+    var dismissedRefreshError by remember { mutableStateOf<PageStatus.Error?>(null) }
     val pullRefreshState = rememberPullToRefreshState()
 
-    LaunchedEffect(uiState.status) {
+    LaunchedEffect(uiState.status, uiState.revision) {
         if (uiState.status !is PageStatus.Loading) isRefreshing = false
+        dismissedRefreshError = resolveDismissedStateRefreshError(
+            status = uiState.status,
+            dismissedError = dismissedRefreshError,
+        )
     }
 
     val state = uiState.data
+    val visibleRefreshError = resolveVisibleStateRefreshError(
+        status = uiState.status,
+        hasContent = state.hasLocalContent,
+        dismissedError = dismissedRefreshError,
+    )
+    val triggerPullRefresh = {
+        dismissedRefreshError = null
+        isRefreshing = true
+        onActionEvent(HomeEvent.Action.OnRefresh(false))
+    }
+
     PullToRefreshBox(
         modifier = Modifier.fillMaxSize(),
         state = pullRefreshState,
         isRefreshing = isRefreshing,
-        onRefresh = {
-            isRefreshing = true
-            onActionEvent(HomeEvent.Action.OnRefresh(false))
-        },
+        onRefresh = triggerPullRefresh,
         enabled = LocalCollapsingPullRefresh.current,
         indicator = {
             Indicator(
@@ -149,6 +166,15 @@ fun HomeMainScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
+            if (visibleRefreshError != null) {
+                item(key = CONTENT_TYPE_REFRESH_ERROR, contentType = CONTENT_TYPE_REFRESH_ERROR) {
+                    RefreshErrorBanner(
+                        uiError = visibleRefreshError.uiError,
+                        onRetry = triggerPullRefresh,
+                        onDismiss = { dismissedRefreshError = visibleRefreshError },
+                    )
+                }
+            }
             item(key = CONTENT_TYPE_BANNER, contentType = CONTENT_TYPE_BANNER) {
                 HomeMainBanner(
                     hotSubjects = state.hotSubjects,
