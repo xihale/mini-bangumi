@@ -1,8 +1,5 @@
 package top.xihale.bangumi.mini.shared.core.utils
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawStyle
@@ -12,7 +9,6 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.PlatformSpanStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
@@ -51,74 +47,10 @@ fun String.substringBeforeAnyPunctuation(): String {
 }
 
 fun String?.toUrl() = if (isNullOrBlank()) URLBuilder().build() else Url(this)
-fun String?.trimStr() = orEmpty().trim()
 
 fun String.uppercaseFirstChar(): String {
     if (this.isEmpty()) return this
     return this[0].uppercaseChar() + substring(1)
-}
-
-/**
- * 把 (start, end) 打包为 Long key
- */
-private const val LOW_32_MASK: Long = 0xFFFF_FFFFL
-fun packTextRangeKey(start: Int, end: Int): Long {
-    return (start.toLong() shl 32) or (end.toLong() and LOW_32_MASK)
-}
-
-/**
- * 适配 Html 主题
- */
-@Composable
-fun AnnotatedString.applyTheme(
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    linkColor: Color = MaterialTheme.colorScheme.primary,
-    maskAlphaByRange: Map<Long, Float> = emptyMap(),
-): AnnotatedString {
-    val string = this@applyTheme
-
-    return remember(string, maskAlphaByRange) {
-        buildAnnotatedString {
-            append(string.text)
-
-            // SpanStyles
-            string.spanStyles.forEach { span ->
-                // 替换默认颜色
-                val style = when (span.item.color) {
-                    Color.Blue -> span.item.copy(color = linkColor)
-                    Color.Unspecified -> span.item.copy(color = contentColor)
-                    else -> span.item
-                }
-
-                // 判断是否为 mask 样式
-                val isMask = style.color != Color.Unspecified &&
-                        style.background != Color.Unspecified &&
-                        style.color == style.background
-
-                val rangeKey = packTextRangeKey(span.start, span.end)
-                val maskAlpha = maskAlphaByRange[rangeKey] ?: 0f
-                if (isMask && maskAlpha > 0f) {
-                    addStyle(
-                        style.copy(color = Color.White.copy(alpha = maskAlpha)),
-                        span.start,
-                        span.end
-                    )
-                } else {
-                    addStyle(style, span.start, span.end)
-                }
-            }
-
-            // ParagraphStyles 原样保留
-            string.paragraphStyles.forEach { p ->
-                addStyle(p.item, p.start, p.end)
-            }
-
-            // Annotations
-            string.getStringAnnotations(0, string.length).forEach { ann ->
-                addStringAnnotation(ann.tag, ann.item, ann.start, ann.end)
-            }
-        }
-    }
 }
 
 /**

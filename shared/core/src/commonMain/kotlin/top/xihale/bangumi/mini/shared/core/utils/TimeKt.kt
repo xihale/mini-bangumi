@@ -144,14 +144,6 @@ fun currentTime(): LocalDateTime {
     return Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
 }
 
-inline fun <T> measureBlockTimeMillis(block: () -> T): T {
-    val start = Clock.System.now().toEpochMilliseconds()
-    val result = block()
-    val end = Clock.System.now().toEpochMilliseconds()
-    debugLog { "Block executed in ${end - start} ms" }
-    return result
-}
-
 /**
  * 解析 "60s ago" / "5m ago" / "1h 2m ago" / "1d ago" / "3M ago" / "2y ago"
  * 返回 Unix 时间戳（毫秒）
