@@ -88,8 +88,15 @@ sealed class Screen(
     @Serializable
     data object Splash : Screen(SCREEN_ROUTE_SPLASH)
 
+    /**
+     * 域名解析设置页路由键。
+     *
+     * @param fromSplash 是否由启动页连通性恢复流程进入。
+     */
     @Serializable
-    data object DnsResolver : Screen(SCREEN_ROUTE_DNS)
+    data class DnsResolver(
+        val fromSplash: Boolean = false,
+    ) : Screen(SCREEN_ROUTE_DNS)
 
     @Serializable
     data object Main : Screen(SCREEN_ROUTE_MAIN, LaunchMode.SINGLE_TASK, StackAction.ClearAll)

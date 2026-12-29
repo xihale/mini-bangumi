@@ -16,13 +16,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.settings_appearance
+import top.xihale.bangumi.mini.core_resource.resources.settings_behavior
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_state
 import top.xihale.bangumi.mini.core_resource.resources.settings_cache_state_desc
-import top.xihale.bangumi.mini.core_resource.resources.settings_content
 import top.xihale.bangumi.mini.core_resource.resources.settings_deeplink
 import top.xihale.bangumi.mini.core_resource.resources.settings_indication
 import top.xihale.bangumi.mini.core_resource.resources.settings_navigation_animation
-import top.xihale.bangumi.mini.core_resource.resources.settings_performance
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme
 import top.xihale.bangumi.mini.core_resource.resources.settings_time_machine_grid_limit
 import top.xihale.bangumi.mini.core_resource.resources.settings_top_app_bar_scroll_up
@@ -135,7 +134,7 @@ private fun SettingsUiScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_appearance)) }) {
             SettingOptionItem(
                 title = stringResource(Res.string.settings_theme),
-                shape = ListItemDefaults.segmentedShapes(0, 5),
+                shape = ListItemDefaults.segmentedShapes(0, 6),
                 value = stringResource(SettingTheme.string(settings.ui.theme)),
                 items = TabTokens.settingThemeItems,
                 onClick = {
@@ -145,7 +144,7 @@ private fun SettingsUiScreenContent(
 
             SettingOptionItem(
                 title = stringResource(Res.string.settings_indication),
-                shape = ListItemDefaults.segmentedShapes(1, 5),
+                shape = ListItemDefaults.segmentedShapes(1, 6),
                 items = settingIndicationItems,
                 value = stringResource(SettingIndication.string(settings.ui.indication)),
                 onClick = {
@@ -153,19 +152,19 @@ private fun SettingsUiScreenContent(
                 }
             )
 
-            SettingSwitchItem(
-                title = stringResource(Res.string.settings_top_app_bar_scroll_up),
-                shape = ListItemDefaults.segmentedShapes(2, 5),
-                description = stringResource(Res.string.settings_top_app_bar_scroll_up_desc),
-                value = settings.ui.topAppBarScrollUp,
-                onValueChange = {
-                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(topAppBarScrollUp = it)))
-                },
+            SettingOptionItem(
+                title = stringResource(Res.string.settings_navigation_animation),
+                shape = ListItemDefaults.segmentedShapes(2, 6),
+                value = stringResource(SettingNavigationAnimation.string(settings.ui.navigationAnimation)),
+                items = settingNavigationAnimationItems,
+                onClick = {
+                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(navigationAnimation = it)))
+                }
             )
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_zen_mode),
-                shape = ListItemDefaults.segmentedShapes(3, 5),
+                shape = ListItemDefaults.segmentedShapes(3, 6),
                 description = stringResource(Res.string.settings_zen_mode_desc),
                 value = settings.ui.zenMode,
                 onValueChange = {
@@ -175,62 +174,59 @@ private fun SettingsUiScreenContent(
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_hide_status_bar),
-                shape = ListItemDefaults.segmentedShapes(4, 5),
+                shape = ListItemDefaults.segmentedShapes(4, 6),
                 description = stringResource(Res.string.settings_hide_status_bar_desc),
                 value = settings.ui.hideStatusBar,
                 onValueChange = {
                     onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(hideStatusBar = it)))
                 },
             )
-        }
 
-        SettingContainer(label = { Text(text = stringResource(Res.string.settings_performance)) }) {
             SettingOptionItem(
                 title = stringResource(Res.string.settings_time_machine_grid_limit),
-                shape = ListItemDefaults.segmentedShapes(0, 3),
+                shape = ListItemDefaults.segmentedShapes(5, 6),
                 value = settings.ui.timeMachineGridLimit.toString(),
                 items = TabTokens.settingTimeMachineGridLimitItems,
                 onClick = {
                     onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(timeMachineGridLimit = it)))
                 }
             )
-
-            SettingOptionItem(
-                title = stringResource(Res.string.settings_navigation_animation),
-                shape = ListItemDefaults.segmentedShapes(1, 3),
-                value = stringResource(SettingNavigationAnimation.string(settings.ui.navigationAnimation)),
-                items = settingNavigationAnimationItems,
-                onClick = {
-                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(navigationAnimation = it)))
-                }
-            )
-
-            SettingSwitchItem(
-                title = stringResource(Res.string.settings_cache_state),
-                shape = ListItemDefaults.segmentedShapes(2, 3),
-                description = stringResource(Res.string.settings_cache_state_desc),
-                value = settings.ui.cacheState,
-                onValueChange = {
-                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(cacheState = it)))
-                },
-            )
         }
 
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_behavior)) }) {
+            SettingSwitchItem(
+                title = stringResource(Res.string.settings_top_app_bar_scroll_up),
+                shape = ListItemDefaults.segmentedShapes(0, 4),
+                description = stringResource(Res.string.settings_top_app_bar_scroll_up_desc),
+                value = settings.ui.topAppBarScrollUp,
+                onValueChange = {
+                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(topAppBarScrollUp = it)))
+                },
+            )
 
-        SettingContainer(label = { Text(text = stringResource(Res.string.settings_content)) }) {
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_tracking_desc),
                 description = stringResource(Res.string.settings_tracking_desc_desc),
-                shape = ListItemDefaults.segmentedShapes(0, 2),
+                shape = ListItemDefaults.segmentedShapes(1, 4),
                 value = settings.ui.trackingDesc,
                 onValueChange = {
                     onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(trackingDesc = it)))
                 },
             )
 
+            SettingSwitchItem(
+                title = stringResource(Res.string.settings_cache_state),
+                shape = ListItemDefaults.segmentedShapes(2, 4),
+                description = stringResource(Res.string.settings_cache_state_desc),
+                value = settings.ui.cacheState,
+                onValueChange = {
+                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(cacheState = it)))
+                },
+            )
+
             SettingItem(
                 title = stringResource(Res.string.settings_deeplink),
-                shape = ListItemDefaults.segmentedShapes(1, 2),
+                shape = ListItemDefaults.segmentedShapes(3, 4),
                 onClick = {
                     System.launchDeeplinkSettings()
                 }

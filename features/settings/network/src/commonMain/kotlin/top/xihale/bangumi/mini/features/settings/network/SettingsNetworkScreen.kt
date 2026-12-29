@@ -1,12 +1,14 @@
 package top.xihale.bangumi.mini.features.settings.network
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -16,37 +18,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_domain
 import top.xihale.bangumi.mini.core_resource.resources.global_proxy
 import top.xihale.bangumi.mini.core_resource.resources.global_req_timeout
-import top.xihale.bangumi.mini.core_resource.resources.global_update
+import top.xihale.bangumi.mini.core_resource.resources.ic_arrow_down
+import top.xihale.bangumi.mini.core_resource.resources.settings_advanced_integrations
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_bgm
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_bgm_change_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_bgm_change_title
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_resolver
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_resolver_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_secret
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_secret_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_ua
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_ua_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_network
 import top.xihale.bangumi.mini.core_resource.resources.settings_proxy_bypass_tip
 import top.xihale.bangumi.mini.core_resource.resources.settings_timeout_request
 import top.xihale.bangumi.mini.core_resource.resources.settings_timeout_socket
 import top.xihale.bangumi.mini.core_resource.resources.settings_tls_fragment
-import top.xihale.bangumi.mini.core_resource.resources.settings_update_channel
-import top.xihale.bangumi.mini.core_resource.resources.settings_update_check
-import top.xihale.bangumi.mini.core_resource.resources.settings_update_check_desc
-import top.xihale.bangumi.mini.core_resource.resources.settings_update_checking
-import top.xihale.bangumi.mini.core_resource.resources.settings_update_notify
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkEvent
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkState
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
@@ -56,7 +57,6 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingInputItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
-import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingOptionItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingSwitchItem
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
@@ -64,6 +64,7 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScrollState as rememberScrollState
@@ -75,16 +76,12 @@ fun SettingsNetworkRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
-    val sharedViewModel = LocalSharedViewModel.current
 
     viewModel.collectBaseSideEffect { }
 
     SettingsNetworkScreen(
         uiState = baseState,
         onActionEvent = viewModel::onEvent,
-        onCheckUpdate = { channel ->
-            sharedViewModel.onCheckAppRelease(channel = channel)
-        },
         onUiEvent = {
             when (it) {
                 is SettingsNetworkEvent.UI.OnNavUp -> onNavUp()
@@ -99,7 +96,6 @@ private fun SettingsNetworkScreen(
     uiState: UiState<SettingsNetworkState>,
     onUiEvent: (SettingsNetworkEvent.UI) -> Unit,
     onActionEvent: (SettingsNetworkEvent.Action) -> Unit,
-    onCheckUpdate: (Int?) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -122,7 +118,7 @@ private fun SettingsNetworkScreen(
                 .padding(it),
             uiState = uiState,
         ) { state ->
-            SettingsNetworkScreenContent(state, onUiEvent, onActionEvent, onCheckUpdate)
+            SettingsNetworkScreenContent(state, onUiEvent, onActionEvent)
         }
     }
 }
@@ -133,10 +129,9 @@ private fun SettingsNetworkScreenContent(
     state: SettingsNetworkState,
     onUiEvent: (SettingsNetworkEvent.UI) -> Unit,
     onActionEvent: (SettingsNetworkEvent.Action) -> Unit,
-    onCheckUpdate: (Int?) -> Unit,
 ) {
     val settings = currentSettings()
-    val isCheckingAppRelease = LocalSharedState.current.isCheckingAppRelease
+    var showAdvancedIntegrations by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.padding(
@@ -193,7 +188,7 @@ private fun SettingsNetworkScreenContent(
                 enabled = settings.network.customResolve,
                 shape = ListItemDefaults.segmentedShapes(1, 2),
                 onClick = {
-                    onUiEvent(SettingsNetworkEvent.UI.OnNavScreen(Screen.DnsResolver))
+                    onUiEvent(SettingsNetworkEvent.UI.OnNavScreen(Screen.DnsResolver(fromSplash = false)))
                 }
             )
         }
@@ -219,76 +214,54 @@ private fun SettingsNetworkScreenContent(
             )
         }
 
-        SettingContainer(label = { Text(text = stringResource(Res.string.settings_dou_ban)) }) {
-            SettingInputItem(
-                title = "Secret",
-                shape = ListItemDefaults.segmentedShapes(0, 2),
-                value = settings.network.douBanKey,
-                displayValue = maskSecretValue(settings.network.douBanKey),
-                onClick = {
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(douBanKey = it)))
-                }
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_advanced_integrations)) }) {
+            val expandIconRotation by animateFloatAsState(
+                targetValue = if (showAdvancedIntegrations) 180f else 0f,
+                label = "advanced_integrations_expand_rotation",
             )
-
-            SettingInputItem(
-                title = "UA",
-                shape = ListItemDefaults.segmentedShapes(1, 2),
-                value = settings.network.douBanUA,
-                onClick = {
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(douBanUA = it)))
-                }
-            )
-        }
-
-        SettingContainer(label = { Text(text = stringResource(Res.string.global_update)) }) {
-            SettingSwitchItem(
-                title = stringResource(Res.string.settings_update_notify),
-                shape = ListItemDefaults.segmentedShapes(0, 3),
-                value = settings.network.updateNotify,
-                onValueChange = {
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdateNotify(it))
-                },
-            )
-
-            SettingOptionItem(
-                title = stringResource(Res.string.settings_update_channel),
-                shape = ListItemDefaults.segmentedShapes(1, 3),
-                value = SettingUpdateChannel.string(settings.network.updateChannel),
-                items = TabTokens.settingUpdateChannels,
-                enabled = !isCheckingAppRelease,
-                onClick = { channel ->
-                    onActionEvent(SettingsNetworkEvent.Action.OnUpdateChannel(channel))
-                    onCheckUpdate(channel)
-                }
-            )
-
             SettingItem(
-                title = stringResource(Res.string.settings_update_check),
+                title = stringResource(Res.string.settings_dou_ban),
                 supportingContent = {
-                    Text(
-                        text = if (isCheckingAppRelease) {
-                            stringResource(Res.string.settings_update_checking)
-                        } else {
-                            stringResource(Res.string.settings_update_check_desc)
-                        }
+                    Text(text = stringResource(Res.string.settings_dou_ban_desc))
+                },
+                shape = ListItemDefaults.segmentedShapes(0, if (showAdvancedIntegrations) 3 else 1),
+                trailingContent = {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_arrow_down),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(expandIconRotation),
                     )
                 },
-                shape = ListItemDefaults.segmentedShapes(2, 3),
-                enabled = !isCheckingAppRelease,
-                trailingContent = {
-                    if (isCheckingAppRelease) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        SettingItemTrailing()
-                    }
-                },
                 onClick = {
-                    onCheckUpdate(null)
-                }
+                    showAdvancedIntegrations = !showAdvancedIntegrations
+                },
             )
+
+            AnimatedVisibility(visible = showAdvancedIntegrations) {
+                Column {
+                    SettingInputItem(
+                        title = stringResource(Res.string.settings_dou_ban_secret),
+                        description = stringResource(Res.string.settings_dou_ban_secret_desc),
+                        shape = ListItemDefaults.segmentedShapes(1, 3),
+                        value = settings.network.douBanKey,
+                        displayValue = maskSecretValue(settings.network.douBanKey),
+                        onClick = {
+                            onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(douBanKey = it)))
+                        },
+                    )
+
+                    SettingInputItem(
+                        title = stringResource(Res.string.settings_dou_ban_ua),
+                        description = stringResource(Res.string.settings_dou_ban_ua_desc),
+                        shape = ListItemDefaults.segmentedShapes(2, 3),
+                        value = settings.network.douBanUA,
+                        onClick = {
+                            onActionEvent(SettingsNetworkEvent.Action.OnUpdate(settings.network.copy(douBanUA = it)))
+                        },
+                    )
+                }
+            }
         }
     }
 }

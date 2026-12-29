@@ -249,6 +249,7 @@ fun SettingSwitchItem(
  *
  * @param title 设置项标题。
  * @param shape 分段圆角形状配置。
+ * @param description 可选副标题说明文案。
  * @param value 当前实际文本值（用于编辑弹窗初始值）。
  * @param displayValue 列表中右侧展示的文本，默认与 [value] 一致；敏感信息可传入脱敏文本。
  * @param onClick 确认输入回调。
@@ -257,6 +258,7 @@ fun SettingSwitchItem(
 fun SettingInputItem(
     title: String,
     shape: ListItemShapes,
+    description: String? = null,
     value: String,
     displayValue: String = value,
     onClick: (String) -> Unit,
@@ -273,6 +275,9 @@ fun SettingInputItem(
     SettingItem(
         title = title,
         shape = shape,
+        supportingContent = if (description == null) null else {
+            { Text(text = description) }
+        },
         trailingContent = { SettingItemTrailing(text = displayValue) },
         onClick = { dialogState.show { it.copy(value = value, title = title) } }
     )

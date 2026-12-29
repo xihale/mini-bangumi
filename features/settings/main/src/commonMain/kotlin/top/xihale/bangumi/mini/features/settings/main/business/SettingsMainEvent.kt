@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.settings.main.business
 
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 
 /**
@@ -24,5 +25,7 @@ sealed class SettingsMainEvent {
         data object OnCleanDatabaseCache : Action()
         data class OnCleanNamespace(val namespace: String) : Action()
         data object OnFetchBangumiStatus : Action()
+        data class OnUpdateNotify(val enabled: Boolean) : Action()
+        data class OnUpdateChannel(@field:SettingUpdateChannel val channel: Int) : Action()
     }
 }

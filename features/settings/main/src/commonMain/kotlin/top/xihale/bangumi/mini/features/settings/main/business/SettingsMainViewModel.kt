@@ -6,6 +6,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_clean_cache_succ
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -61,6 +62,8 @@ class SettingsMainViewModel(
             SettingsMainEvent.Action.OnCleanDatabaseCache -> onCleanDatabaseCache()
             is SettingsMainEvent.Action.OnCleanNamespace -> onCleanNamespace(event.namespace)
             SettingsMainEvent.Action.OnFetchBangumiStatus -> fetchBangumiStatus()
+            is SettingsMainEvent.Action.OnUpdateNotify -> onUpdateNotify(event.enabled)
+            is SettingsMainEvent.Action.OnUpdateChannel -> onUpdateChannel(event.channel)
         }
     }
 
@@ -169,6 +172,28 @@ class SettingsMainViewModel(
 
     private fun onLogout() = intent {
         withActionLoading { userManager.logout() }
+    }
+
+    /**
+     * 更新自动检查更新提醒开关，实时生效且无需冷重启。
+     *
+     * @param enabled 是否开启更新自动提醒。
+     */
+    private fun onUpdateNotify(enabled: Boolean) = intent {
+        userManager.updateSettings {
+            it.copy(network = it.network.copy(updateNotify = enabled))
+        }
+    }
+
+    /**
+     * 更新应用发布检测通道，实时生效且无需冷重启。
+     *
+     * @param channel 新的更新检测通道。
+     */
+    private fun onUpdateChannel(@SettingUpdateChannel channel: Int) = intent {
+        userManager.updateSettings {
+            it.copy(network = it.network.copy(updateChannel = channel))
+        }
     }
 
     private fun onCleanCache() = intent {

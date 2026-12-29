@@ -62,7 +62,7 @@ class SplashViewModelTest {
 
             val target = viewModel.checkTargetScreen()
 
-            assertEquals(Screen.DnsResolver, target)
+            assertEquals(Screen.DnsResolver(fromSplash = true), target)
             assertEquals(listOf("https://bgm.tv/"), choreRepository.probedHosts)
         } finally {
             userManager.cancel()

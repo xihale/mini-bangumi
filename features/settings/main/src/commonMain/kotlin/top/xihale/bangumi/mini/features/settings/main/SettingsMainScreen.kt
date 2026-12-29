@@ -59,7 +59,6 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_section_nav_bar
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_network
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_privacy
 import top.xihale.bangumi.mini.core_resource.resources.ic_section_source
-import top.xihale.bangumi.mini.core_resource.resources.settings_about
 import top.xihale.bangumi.mini.core_resource.resources.settings_about_app
 import top.xihale.bangumi.mini.core_resource.resources.settings_about_app_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_about_author
@@ -115,15 +114,21 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_feedback_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_logout
 import top.xihale.bangumi.mini.core_resource.resources.settings_logout_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_network
+import top.xihale.bangumi.mini.core_resource.resources.settings_network_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_privacy
 import top.xihale.bangumi.mini.core_resource.resources.settings_relate
+import top.xihale.bangumi.mini.core_resource.resources.settings_sign_in_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_sign_in_title
 import top.xihale.bangumi.mini.core_resource.resources.settings_source
 import top.xihale.bangumi.mini.core_resource.resources.settings_source_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_title
 import top.xihale.bangumi.mini.core_resource.resources.settings_ui
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_channel
 import top.xihale.bangumi.mini.core_resource.resources.settings_update_check
 import top.xihale.bangumi.mini.core_resource.resources.settings_update_check_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_update_checking
+import top.xihale.bangumi.mini.core_resource.resources.settings_update_notify
+import top.xihale.bangumi.mini.core_resource.resources.settings_updates_and_about
 import top.xihale.bangumi.mini.core_resource.resources.settings_version
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheBreakdown
 import top.xihale.bangumi.mini.features.settings.main.business.ComposeCacheNamespaceItem
@@ -133,9 +138,11 @@ import top.xihale.bangumi.mini.features.settings.main.business.SettingsMainViewM
 import top.xihale.bangumi.mini.features.settings.main.component.BangumiStatusTopBarAction
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.libnative.AppVersion
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
@@ -146,6 +153,9 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
+import top.xihale.bangumi.mini.shared.ui.component.settings.SettingOptionItem
+import top.xihale.bangumi.mini.shared.ui.component.settings.SettingSwitchItem
+import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -177,8 +187,8 @@ fun SettingsMainRoute(
     SettingsMainScreen(
         uiState = baseState,
         onActionEvent = viewModel::onEvent,
-        onCheckUpdate = {
-            sharedViewModel.onCheckAppRelease()
+        onCheckUpdate = { channel ->
+            sharedViewModel.onCheckAppRelease(channel = channel)
         },
         onUiEvent = {
             when (it) {
@@ -194,7 +204,7 @@ private fun SettingsMainScreen(
     uiState: UiState<SettingsMainState>,
     onUiEvent: (SettingsMainEvent.UI) -> Unit,
     onActionEvent: (SettingsMainEvent.Action) -> Unit,
-    onCheckUpdate: () -> Unit = {},
+    onCheckUpdate: (Int?) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         snapAnimationSpec = spring(stiffness = Spring.StiffnessHigh)
@@ -237,11 +247,13 @@ private fun SettingsMainScreenContent(
     state: SettingsMainState,
     onUiEvent: (SettingsMainEvent.UI) -> Unit,
     onActionEvent: (SettingsMainEvent.Action) -> Unit,
-    onCheckUpdate: () -> Unit,
+    onCheckUpdate: (Int?) -> Unit,
 ) {
     val actionHandler = LocalActionHandler.current
     val platformContext = LocalPlatformContext.current
-    val isCheckingAppRelease = LocalSharedState.current.isCheckingAppRelease
+    val sharedState = LocalSharedState.current
+    val isCheckingAppRelease = sharedState.isCheckingAppRelease
+    val settings = currentSettings()
     val coroutineScope = rememberCoroutineScope()
     var showCacheSheet by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
@@ -254,8 +266,6 @@ private fun SettingsMainScreenContent(
 
     if (showAboutSheet) {
         AboutAppBottomSheet(
-            isCheckingUpdate = isCheckingAppRelease,
-            onCheckUpdate = onCheckUpdate,
             onDismiss = { showAboutSheet = false },
             onOpenForkRepo = {
                 showAboutSheet = false
@@ -303,25 +313,36 @@ private fun SettingsMainScreenContent(
     }
 
     Column(modifier = Modifier.padding(vertical = 16.dp)) {
-        SettingContainer(label = { Text(text = stringResource(Res.string.settings_account)) }) {
-            SettingItem(
-                title = stringResource(Res.string.settings_account_info),
-                shape = ListItemDefaults.segmentedShapes(0, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_account) },
-                onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsAccount)) }
-            )
-            SettingItem(
-                title = stringResource(Res.string.settings_privacy),
-                shape = ListItemDefaults.segmentedShapes(1, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_privacy) },
-                onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsPrivacy)) }
-            )
-            SettingItem(
-                title = stringResource(Res.string.settings_block_user),
-                shape = ListItemDefaults.segmentedShapes(2, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_block) },
-                onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsBlock)) }
-            )
+        if (sharedState.isLogin) {
+            SettingContainer(label = { Text(text = stringResource(Res.string.settings_account)) }) {
+                SettingItem(
+                    title = stringResource(Res.string.settings_account_info),
+                    shape = ListItemDefaults.segmentedShapes(0, 3),
+                    leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_account) },
+                    onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsAccount)) }
+                )
+                SettingItem(
+                    title = stringResource(Res.string.settings_privacy),
+                    shape = ListItemDefaults.segmentedShapes(1, 3),
+                    leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_privacy) },
+                    onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsPrivacy)) }
+                )
+                SettingItem(
+                    title = stringResource(Res.string.settings_block_user),
+                    shape = ListItemDefaults.segmentedShapes(2, 3),
+                    leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_block) },
+                    onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsBlock)) }
+                )
+            }
+        } else {
+            SettingContainer {
+                SettingItem(
+                    title = stringResource(Res.string.settings_sign_in_title),
+                    supportingContent = { Text(text = stringResource(Res.string.settings_sign_in_desc)) },
+                    shape = ListItemDefaults.segmentedShapes(0, 1),
+                    onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SignIn)) }
+                )
+            }
         }
 
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_common)) }) {
@@ -341,6 +362,7 @@ private fun SettingsMainScreenContent(
                 title = stringResource(Res.string.settings_network),
                 shape = ListItemDefaults.segmentedShapes(2, 4),
                 leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_network) },
+                supportingContent = { Text(text = stringResource(Res.string.settings_network_desc)) },
                 onClick = { onUiEvent(SettingsMainEvent.UI.OnNavScreen(Screen.SettingsNetwork)) }
             )
             val cacheSummaryText = when {
@@ -375,6 +397,85 @@ private fun SettingsMainScreenContent(
             )
         }
 
+        SettingContainer(label = { Text(text = stringResource(Res.string.settings_updates_and_about)) }) {
+            SettingSwitchItem(
+                title = stringResource(Res.string.settings_update_notify),
+                shape = ListItemDefaults.segmentedShapes(0, 6),
+                value = settings.network.updateNotify,
+                onValueChange = {
+                    onActionEvent(SettingsMainEvent.Action.OnUpdateNotify(it))
+                },
+            )
+            SettingOptionItem(
+                title = stringResource(Res.string.settings_update_channel),
+                shape = ListItemDefaults.segmentedShapes(1, 6),
+                value = SettingUpdateChannel.string(settings.network.updateChannel),
+                items = TabTokens.settingUpdateChannels,
+                enabled = !isCheckingAppRelease,
+                onClick = { channel ->
+                    onActionEvent(SettingsMainEvent.Action.OnUpdateChannel(channel))
+                    onCheckUpdate(channel)
+                },
+            )
+            SettingItem(
+                title = stringResource(Res.string.settings_update_check),
+                supportingContent = {
+                    Text(
+                        text = if (isCheckingAppRelease) {
+                            stringResource(Res.string.settings_update_checking)
+                        } else {
+                            stringResource(Res.string.settings_update_check_desc)
+                        }
+                    )
+                },
+                shape = ListItemDefaults.segmentedShapes(2, 6),
+                enabled = !isCheckingAppRelease,
+                trailingContent = {
+                    if (isCheckingAppRelease) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        SettingItemTrailing()
+                    }
+                },
+                onClick = { onCheckUpdate(null) },
+            )
+            SettingItem(
+                title = stringResource(Res.string.settings_about_app),
+                shape = ListItemDefaults.segmentedShapes(3, 6),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_app) },
+                supportingContent = { Text(text = stringResource(Res.string.settings_about_app_desc)) },
+                trailingContent = AppVersion.versionName.takeIf { it.isNotBlank() }?.let { version ->
+                    {
+                        Text(
+                            text = version,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                onClick = { showAboutSheet = true }
+            )
+            SettingItem(
+                title = stringResource(Res.string.settings_about_upstream),
+                shape = ListItemDefaults.segmentedShapes(4, 6),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_source) },
+                supportingContent = { Text(text = stringResource(Res.string.settings_about_upstream_desc)) },
+                trailingContent = null,
+                onClick = { actionHandler.openInBrowser(WebConstant.URL_UPSTREAM_REPO) }
+            )
+            SettingItem(
+                title = stringResource(Res.string.settings_about_author),
+                shape = ListItemDefaults.segmentedShapes(5, 6),
+                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_author) },
+                supportingContent = { Text(text = stringResource(Res.string.settings_about_author_desc)) },
+                trailingContent = null,
+                onClick = { actionHandler.openInBrowser(WebConstant.URL_UPSTREAM_AUTHOR) }
+            )
+        }
+
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_relate)) }) {
             SettingItem(
                 title = stringResource(Res.string.settings_feedback),
@@ -394,43 +495,7 @@ private fun SettingsMainScreenContent(
             )
         }
 
-        SettingContainer(label = { Text(text = stringResource(Res.string.settings_about)) }) {
-            SettingItem(
-                title = stringResource(Res.string.settings_about_app),
-                shape = ListItemDefaults.segmentedShapes(0, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_app) },
-                supportingContent = { Text(text = stringResource(Res.string.settings_about_app_desc)) },
-                trailingContent = AppVersion.versionName.takeIf { it.isNotBlank() }?.let { version ->
-                    {
-                        Text(
-                            text = version,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                onClick = { showAboutSheet = true }
-            )
-            SettingItem(
-                title = stringResource(Res.string.settings_about_upstream),
-                shape = ListItemDefaults.segmentedShapes(1, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_source) },
-                supportingContent = { Text(text = stringResource(Res.string.settings_about_upstream_desc)) },
-                trailingContent = null,
-                onClick = { actionHandler.openInBrowser(WebConstant.URL_UPSTREAM_REPO) }
-            )
-            SettingItem(
-                title = stringResource(Res.string.settings_about_author),
-                shape = ListItemDefaults.segmentedShapes(2, 3),
-                leadingContent = { SettingsMenuIcon(Res.drawable.ic_section_author) },
-                supportingContent = { Text(text = stringResource(Res.string.settings_about_author_desc)) },
-                trailingContent = null,
-                onClick = { actionHandler.openInBrowser(WebConstant.URL_UPSTREAM_AUTHOR) }
-            )
-        }
-
-
-        if (LocalSharedState.current.isLogin) {
+        if (sharedState.isLogin) {
             val confirmLogoutDialog = rememberAlertDialogState()
             BgmAlertDialog(
                 state = confirmLogoutDialog,
@@ -456,8 +521,8 @@ private fun SettingsMainScreenContent(
                     onClick = { confirmLogoutDialog.show() }
                 )
             }
-            Spacer(Modifier.height(zenContentBottomPadding()))
         }
+        Spacer(Modifier.height(zenContentBottomPadding()))
     }
 }
 
@@ -473,11 +538,9 @@ private fun SettingsMenuIcon(icon: DrawableResource) {
 /**
  * 关于应用底部弹窗。
  *
- * 展示 Fork 分支说明、对原作者与上游贡献者的致谢、GPL-3.0 协议声明与手动检查更新入口，
+ * 展示 Fork 分支说明、对原作者与上游贡献者的致谢、GPL-3.0 协议声明，
  * 并提供访问 Fork 仓库与上游仓库的入口。
  *
- * @param isCheckingUpdate 当前是否正在检查更新
- * @param onCheckUpdate 手动检查更新回调
  * @param onDismiss 关闭弹窗回调
  * @param onOpenForkRepo 打开 Fork 仓库回调
  * @param onOpenUpstreamRepo 打开上游原项目仓库回调
@@ -485,8 +548,6 @@ private fun SettingsMenuIcon(icon: DrawableResource) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AboutAppBottomSheet(
-    isCheckingUpdate: Boolean,
-    onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit,
     onOpenForkRepo: () -> Unit,
     onOpenUpstreamRepo: () -> Unit,
@@ -556,32 +617,6 @@ private fun AboutAppBottomSheet(
                     )
                 }
             }
-
-            SettingItem(
-                title = stringResource(Res.string.settings_update_check),
-                supportingContent = {
-                    Text(
-                        text = if (isCheckingUpdate) {
-                            stringResource(Res.string.settings_update_checking)
-                        } else {
-                            stringResource(Res.string.settings_update_check_desc)
-                        }
-                    )
-                },
-                shape = ListItemDefaults.segmentedShapes(0, 1),
-                enabled = !isCheckingUpdate,
-                trailingContent = {
-                    if (isCheckingUpdate) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        SettingItemTrailing()
-                    }
-                },
-                onClick = onCheckUpdate,
-            )
 
             Spacer(modifier = Modifier.height(ContentMarginHalf))
             Button(

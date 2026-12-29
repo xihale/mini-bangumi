@@ -39,7 +39,7 @@ class SplashViewModel(
             timeoutMillis = BGM_HOST_PROBE_TIMEOUT_MILLIS,
         )
 
-        return if (isBgmHostReachable) Screen.Main else Screen.DnsResolver
+        return if (isBgmHostReachable) Screen.Main else Screen.DnsResolver(fromSplash = true)
     }
 
     private companion object {
