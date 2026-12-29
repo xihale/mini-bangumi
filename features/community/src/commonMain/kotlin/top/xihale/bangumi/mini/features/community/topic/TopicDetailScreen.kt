@@ -1,13 +1,17 @@
 package top.xihale.bangumi.mini.features.community.topic
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,10 +24,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.community_topic_add_reaction
+import top.xihale.bangumi.mini.core_resource.resources.community_topic_add_reaction_cd
 import top.xihale.bangumi.mini.core_resource.resources.community_topic_group_title
 import top.xihale.bangumi.mini.core_resource.resources.community_topic_subject_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_emoji_emotions
 import top.xihale.bangumi.mini.core_resource.resources.topic_title
 import top.xihale.bangumi.mini.features.community.CommunityDetailSkeleton
 import top.xihale.bangumi.mini.features.community.CommunityDiscussionCommentList
@@ -40,7 +48,9 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
+import top.xihale.bangumi.mini.shared.ui.component.emoji.PopupReaction
 import top.xihale.bangumi.mini.shared.ui.component.emoji.ReactionGroup
+import top.xihale.bangumi.mini.shared.ui.component.emoji.rememberPopupReactionState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
@@ -153,10 +163,13 @@ private fun TopicDetailContent(
     onReplyClick: (ComposeReply) -> Unit,
     onDeleteClick: (Long) -> Unit,
 ) {
+    val authorUsername = state.topic.creator.username.ifBlank {
+        state.originalPost?.user?.username.orEmpty()
+    }
     CommunityDiscussionCommentList(
         comments = state.comments,
         currentUsername = state.currentUsername,
-        authorUsername = state.topic.creator.username,
+        authorUsername = authorUsername,
         headerKey = CONTENT_TYPE_TOPIC_HEADER,
         onClickReaction = { commentId, reaction ->
             onActionEvent(TopicDetailEvent.Action.OnClickReaction(commentId, reaction))
@@ -284,15 +297,83 @@ private fun TopicHeaderCard(
                 )
             }
 
-            if (originalPost != null && originalPost.reactions.isNotEmpty()) {
-                ReactionGroup(
+            if (originalPost != null) {
+                TopicOriginalPostReactionBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = ContentMarginHalf),
-                    reactions = originalPost.reactions,
-                    onClick = { reaction -> onClickReaction(originalPost.id, reaction) },
+                    originalPost = originalPost,
+                    onClickReaction = onClickReaction,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 话题主楼贴贴区域，展示已有贴贴列表并提供添加贴贴触发按钮与表情弹窗。
+ *
+ * @param originalPost 主楼回复节点。
+ * @param onClickReaction 点击或新增主楼贴贴回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TopicOriginalPostReactionBar(
+    originalPost: ComposeReply,
+    onClickReaction: (Long, ComposeReaction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reactionState = rememberPopupReactionState()
+    val hasReactions = originalPost.reactions.isNotEmpty()
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (hasReactions) {
+            ReactionGroup(
+                modifier = Modifier.weight(1f),
+                reactions = originalPost.reactions,
+                onClick = { reaction -> onClickReaction(originalPost.id, reaction) },
+            )
+        }
+
+        Box {
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                onClick = { reactionState.show() },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        modifier = Modifier.size(16.dp),
+                        imageVector = vectorResource(Res.drawable.ic_action_emoji_emotions),
+                        contentDescription = stringResource(Res.string.community_topic_add_reaction_cd),
+                    )
+                    if (!hasReactions) {
+                        Text(
+                            text = stringResource(Res.string.community_topic_add_reaction),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+
+            PopupReaction(
+                state = reactionState,
+                onClick = { value ->
+                    onClickReaction(originalPost.id, ComposeReaction(value = value))
+                },
+            )
         }
     }
 }
