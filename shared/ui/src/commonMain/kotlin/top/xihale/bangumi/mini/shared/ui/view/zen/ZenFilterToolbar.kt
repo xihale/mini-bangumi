@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -46,8 +47,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -461,23 +462,21 @@ private fun ZenInlineSearchField(
         animationSpec = effectsSpec,
         label = "zenSearchBorder",
     )
-    val clearAlpha by animateFloatAsState(
-        targetValue = if (query.isNotEmpty()) 1f else 0f,
-        label = "zenSearchClearAlpha",
-    )
     val controlShape = ZenControlDefaults.shape()
 
     Row(
         modifier = modifier
             .height(ToolbarPillHeight)
-            .clip(controlShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, controlShape)
             .border(
                 width = ZenControlDefaults.BorderWidth,
                 color = borderColor,
                 shape = controlShape,
             )
-            .padding(start = ContentMarginHalf + 2.dp, end = ContentMarginHalf / 2),
+            .padding(
+                start = ContentMarginHalf + 2.dp,
+                end = if (query.isNotEmpty()) 0.dp else ContentMarginHalf,
+            ),
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -517,20 +516,22 @@ private fun ZenInlineSearchField(
                 ),
             )
         }
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .graphicsLayer { alpha = clearAlpha }
-                .clickable(enabled = query.isNotEmpty(), onClick = onClear),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                modifier = Modifier.size(14.dp),
-                imageVector = vectorResource(Res.drawable.ic_action_close),
-                contentDescription = stringResource(Res.string.zen_filter_clear_all),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .width(48.dp)
+                    .requiredHeight(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    modifier = Modifier.size(14.dp),
+                    imageVector = vectorResource(Res.drawable.ic_action_close),
+                    contentDescription = stringResource(Res.string.zen_filter_clear_all),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

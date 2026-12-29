@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
@@ -52,8 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -455,10 +455,6 @@ private fun TrackingInlineFilterBar(
         animationSpec = effectsSpec,
         label = "TrackingFilterBorder",
     )
-    val clearAlpha by animateFloatAsState(
-        targetValue = if (query.isNotEmpty()) 1f else 0f,
-        label = "TrackingFilterClearAlpha",
-    )
     val controlShape = ZenControlDefaults.shape()
 
     Column(
@@ -476,14 +472,16 @@ private fun TrackingInlineFilterBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ZenControlDefaults.Height)
-                .clip(controlShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, controlShape)
                 .border(
                     width = ZenControlDefaults.BorderWidth,
                     color = borderColor,
                     shape = controlShape,
                 )
-                .padding(start = ContentMarginHalf + 2.dp, end = ContentMarginHalf / 2),
+                .padding(
+                    start = ContentMarginHalf + 2.dp,
+                    end = if (query.isNotEmpty()) 0.dp else ContentMarginHalf,
+                ),
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -523,20 +521,22 @@ private fun TrackingInlineFilterBar(
                     ),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .graphicsLayer { alpha = clearAlpha }
-                    .clickable(enabled = query.isNotEmpty(), onClick = { onQueryChange("") }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    modifier = Modifier.size(14.dp),
-                    imageVector = vectorResource(Res.drawable.ic_action_close),
-                    contentDescription = stringResource(Res.string.tracking_filter_clear_cd),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (query.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .requiredHeight(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = { onQueryChange("") }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(14.dp),
+                        imageVector = vectorResource(Res.drawable.ic_action_close),
+                        contentDescription = stringResource(Res.string.tracking_filter_clear_cd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
