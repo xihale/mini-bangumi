@@ -104,6 +104,8 @@ open class StubUserRepository : UserRepository {
 
     override suspend fun submitMarkAllNotificationRead(): Result<Unit> = error("Unused")
 
+    override suspend fun submitAddFriend(username: String): Result<Unit> = error("Unused")
+
     override suspend fun submitSendMessage(
         text: String,
         topic: String?,

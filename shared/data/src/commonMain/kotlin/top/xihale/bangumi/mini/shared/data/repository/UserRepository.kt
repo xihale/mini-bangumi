@@ -134,6 +134,13 @@ interface UserRepository {
 
     suspend fun submitMarkAllNotificationRead(): Result<Unit>
 
+    /**
+     * 同意并添加指定用户为好友。
+     *
+     * @param username 目标用户名。
+     */
+    suspend fun submitAddFriend(username: String): Result<Unit>
+
     suspend fun submitSendMessage(
         text: String,
         topic: String? = null,

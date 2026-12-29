@@ -363,6 +363,10 @@ class UserRepositoryImpl(
         clearNotice(ClearNoticeRequest())
     }
 
+    override suspend fun submitAddFriend(username: String): Result<Unit> = client.requestNextRelationshipApi {
+        addFriend(username)
+    }.map { }
+
     override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> =
         client.requestWebApi(disableRedirect = true) {
             submitDeleteChii(
