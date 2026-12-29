@@ -41,6 +41,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +91,9 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectPa
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.ui.component.bar.RatingSeekBar
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesDismissGuard
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
@@ -104,6 +107,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedDivider
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSegmentedItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
@@ -286,6 +290,68 @@ internal fun buildCollectionBookProgressParam(
 }
 
 /**
+ * 判断条目收藏弹窗中的编辑字段相对初始收藏状态是否存在未保存修改。
+ *
+ * @param subjectType 条目类型，仅书籍条目在非「想读」且非未收藏状态时比较章节与卷数进度。
+ * @param initialInterest 弹窗打开时的初始收藏状态。
+ * @param totalEps 条目总章节数，`0` 表示未知。
+ * @param totalVolumes 条目总卷数，`0` 表示未知。
+ * @param type 当前选中的收藏状态。
+ * @param rate 当前选中的评分。
+ * @param commentInput 当前吐槽输入文本。
+ * @param tagInput 当前标签输入文本。
+ * @param isPrivate 当前是否仅自己可见。
+ * @param epInput 当前章节进度输入文本。
+ * @param volInput 当前卷数进度输入文本。
+ * @return 若任一字段相对初始值发生变化则返回 `true`，否则返回 `false`。
+ */
+internal fun hasUnsavedCollectionChanges(
+    @SubjectType subjectType: Int,
+    initialInterest: ComposeSubjectInterest,
+    totalEps: Int,
+    totalVolumes: Int,
+    @CollectionType type: Int,
+    @ScoreStarType rate: Int,
+    commentInput: String,
+    tagInput: String,
+    isPrivate: Boolean,
+    epInput: String,
+    volInput: String,
+): Boolean {
+    val initialType = initialInterest.type
+    if (type != initialType) return true
+
+    val initialRate = if (initialType == CollectionType.WISH || initialType == CollectionType.UNKNOWN) {
+        ScoreStarType.TYPE_0
+    } else {
+        initialInterest.rate
+    }
+    val currentRate = if (type == CollectionType.WISH || type == CollectionType.UNKNOWN) {
+        ScoreStarType.TYPE_0
+    } else {
+        rate
+    }
+    if (currentRate != initialRate) return true
+
+    if (commentInput != initialInterest.comment) return true
+    if (isPrivate != initialInterest.isPrivate) return true
+
+    val initialTags = parseCollectionTags(initialInterest.tags.joinToString(" "))
+    val currentTags = parseCollectionTags(tagInput)
+    if (currentTags != initialTags) return true
+
+    if (subjectType == SubjectType.BOOK && type != CollectionType.WISH && type != CollectionType.UNKNOWN) {
+        val initialEp = clampBookProgress(target = initialInterest.epStatus.coerceAtLeast(0), total = totalEps)
+        val initialVol = clampBookProgress(target = initialInterest.volStatus.coerceAtLeast(0), total = totalVolumes)
+        val currentEp = parseBookProgressInput(raw = epInput, total = totalEps)
+        val currentVol = parseBookProgressInput(raw = volInput, total = totalVolumes)
+        if (currentEp != initialEp || currentVol != initialVol) return true
+    }
+
+    return false
+}
+
+/**
  * 更新条目收藏弹窗。
  *
  * @param state 底部弹窗状态
@@ -313,11 +379,26 @@ fun SubjectCollectionDialog(
     val scrollState = rememberScrollState()
     val atTop by remember { derivedStateOf { scrollState.value == 0 } }
     var previousLoadState by remember(state.showing) { mutableStateOf(loadState) }
+    var hasUnsavedChanges by remember(state.showing, subject.id, subject.interest) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val requestDismiss = rememberUnsavedChangesDismissGuard(
+        hasUnsavedChanges = hasUnsavedChanges,
+        onDiscard = {
+            hasUnsavedChanges = false
+            scope.launch { state.dismissNow() }
+        },
+    )
 
     BottomSheetDialog(
         modifier = Modifier.fillMaxWidth(),
         state = state,
-        sheetGesturesEnabled = atTop,
+        sheetGesturesEnabled = atTop && !hasUnsavedChanges,
+        onDismissRequest = {
+            if (hasUnsavedChanges) {
+                scope.launch { state.sheetState.show() }
+            }
+            requestDismiss()
+        },
     ) {
 
         SubjectCollectionDialogContent(
@@ -329,12 +410,14 @@ fun SubjectCollectionDialog(
             myTagsLoading = myTagsLoading,
             onRequestCommonTags = onRequestCommonTags,
             onRequestMyTags = onRequestMyTags,
+            onUnsavedChangesChanged = { hasUnsavedChanges = it },
             onCollectionUpdate = onCollectionUpdate
         )
     }
 
     LaunchedEffect(loadState, state.showing) {
         if (state.showing && previousLoadState == LoadingState.Loading && loadState == LoadingState.NotLoading) {
+            hasUnsavedChanges = false
             state.dismissNow()
         }
         previousLoadState = loadState
@@ -352,6 +435,7 @@ fun SubjectCollectionDialogContent(
     myTagsLoading: Boolean = false,
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
+    onUnsavedChangesChanged: (Boolean) -> Unit = {},
     onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     Column(
@@ -394,6 +478,23 @@ fun SubjectCollectionDialogContent(
         }
         var volInput by remember(subject.id, subject.interest) {
             mutableStateOf(subject.interest.volStatus.coerceAtLeast(0).toString())
+        }
+
+        val hasUnsavedChanges = hasUnsavedCollectionChanges(
+            subjectType = subject.type,
+            initialInterest = subject.interest,
+            totalEps = subject.eps,
+            totalVolumes = subject.volumes,
+            type = type,
+            rate = rate,
+            commentInput = commentInput.text,
+            tagInput = tagInput.text,
+            isPrivate = private,
+            epInput = epInput,
+            volInput = volInput,
+        )
+        LaunchedEffect(hasUnsavedChanges) {
+            onUnsavedChangesChanged(hasUnsavedChanges)
         }
 
         val selectedTags by remember { derivedStateOf { parseCollectionTags(tagInput.text) } }
