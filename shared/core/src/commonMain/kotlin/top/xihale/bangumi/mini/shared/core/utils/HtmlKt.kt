@@ -1,12 +1,10 @@
 package top.xihale.bangumi.mini.shared.core.utils
 
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,30 +39,6 @@ const val TagLink = "link"
 const val TagMask = "mask"
 const val TagImage = "image"
 const val TagCode = "code"
-
-private fun TextLayoutResult.findStringAnnotation(
-    text: AnnotatedString,
-    tag: String,
-    position: Offset,
-): AnnotatedString.Range<String>? {
-    if (text.isEmpty()) return null
-    val offset = getOffsetForPosition(position)
-
-    if (tag != TagImage) {
-        return text.getStringAnnotations(tag, offset, offset).firstOrNull()
-    }
-
-    val hitByBox = text.getStringAnnotations(tag, 0, text.length)
-        .firstOrNull { range ->
-            val start = range.start
-            if (start < 0 || start >= text.length) return@firstOrNull false
-            getBoundingBox(start).contains(position)
-        }
-    if (hitByBox != null) return hitByBox
-
-    return text.getStringAnnotations(tag, offset, offset).firstOrNull()
-}
-
 
 fun String.parseAsHtml(linkColor: Color = Color.Blue): AnnotatedString {
     if (isBlank()) return AnnotatedString("")
