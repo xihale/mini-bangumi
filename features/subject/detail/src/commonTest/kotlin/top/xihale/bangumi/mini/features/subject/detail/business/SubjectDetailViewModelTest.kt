@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.subject.detail.business
 
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -8,15 +9,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import top.xihale.bangumi.mini.features.subject.detail.page.subjectDetailTagDestination
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
+import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
+import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
@@ -235,6 +239,57 @@ class SubjectDetailViewModelTest {
         assertEquals(8, finalInterest.rate)
         assertEquals(0, finalInterest.epStatus)
         collectJob.cancel()
+    }
+
+    @Test
+    fun subjectDetailTagDestinationPreservesConcreteSubjectTypes() {
+        val cases = listOf(
+            SubjectType.BOOK to "轻小说",
+            SubjectType.ANIME to "奇幻",
+            SubjectType.MUSIC to "OST",
+            SubjectType.GAME to "RPG",
+            SubjectType.REAL to "日剧",
+        )
+
+        cases.forEach { (subjectType, tagName) ->
+            val destination = subjectDetailTagDestination(
+                subjectType = subjectType,
+                tagName = tagName,
+            )
+
+            assertEquals(
+                Screen.SubjectBrowser(
+                    body = SubjectBrowserBody(
+                        subjectType = subjectType,
+                        sort = SubjectSortBrowserType.TRENDS,
+                        tags = persistentListOf(tagName),
+                    ),
+                ),
+                destination,
+            )
+            val searchBody = destination.body.toSearchBody()
+            assertEquals(persistentListOf(subjectType), searchBody.filter.type)
+            assertEquals(persistentListOf(tagName), searchBody.filter.tags)
+        }
+    }
+
+    @Test
+    fun subjectDetailTagDestinationFallsBackToAnimeForUnknownOrInvalidType() {
+        val invalidTypes = listOf(SubjectType.UNKNOWN, 99, -1)
+
+        invalidTypes.forEach { invalidType ->
+            val destination = subjectDetailTagDestination(
+                subjectType = invalidType,
+                tagName = "科幻",
+            )
+
+            assertEquals(SubjectType.ANIME, destination.body.subjectType)
+            assertEquals(SubjectSortBrowserType.TRENDS, destination.body.sort)
+            assertEquals(persistentListOf("科幻"), destination.body.tags)
+            val searchBody = destination.body.toSearchBody()
+            assertEquals(persistentListOf(SubjectType.ANIME), searchBody.filter.type)
+            assertEquals(persistentListOf("科幻"), searchBody.filter.tags)
+        }
     }
 
     private suspend fun awaitCondition(

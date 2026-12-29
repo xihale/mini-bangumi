@@ -577,6 +577,36 @@ private fun SubjectDetailSummary(
     }
 }
 
+/**
+ * 根据条目分类与标签名称构建条目浏览页路由；未知或非法分类回退为动画。
+ *
+ * @param subjectType 条目分类，取值见 [SubjectType]。
+ * @param tagName 被点击的标签名称。
+ * @return 目标 [Screen.SubjectBrowser] 路由。
+ */
+internal fun subjectDetailTagDestination(
+    @SubjectType subjectType: Int,
+    tagName: String,
+): Screen.SubjectBrowser {
+    val resolvedType = when (subjectType) {
+        SubjectType.BOOK,
+        SubjectType.ANIME,
+        SubjectType.MUSIC,
+        SubjectType.GAME,
+        SubjectType.REAL,
+        -> subjectType
+
+        else -> SubjectType.ANIME
+    }
+    return Screen.SubjectBrowser(
+        body = SubjectBrowserBody(
+            subjectType = resolvedType,
+            sort = SubjectSortBrowserType.TRENDS,
+            tags = persistentListOf(tagName),
+        ),
+    )
+}
+
 @Composable
 private fun SubjectDetailTag(
     subject: ComposeSubject,
@@ -597,13 +627,7 @@ private fun SubjectDetailTag(
             onClick = {
                 onUiEvent(
                     SubjectDetailEvent.UI.OnNavScreen(
-                        Screen.SubjectBrowser(
-                            body = SubjectBrowserBody(
-                                subjectType = SubjectType.ANIME,
-                                sort = SubjectSortBrowserType.TRENDS,
-                                tags = persistentListOf(it.name)
-                            )
-                        )
+                        subjectDetailTagDestination(subject.type, it.name)
                     )
                 )
             }
