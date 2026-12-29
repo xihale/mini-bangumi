@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -247,6 +248,146 @@ class SubjectCollectionDialogLogicTest {
                 volStatus = 18,
                 totalEps = 0,
                 totalVolumes = 0,
+            )
+        )
+    }
+
+    @Test
+    fun hasUnsavedCollectionChanges_returnsFalseWhenMatchingInitialInterest() {
+        val initial = ComposeSubjectInterest(
+            type = CollectionType.DOING,
+            rate = ScoreStarType.TYPE_8,
+            comment = "制作精良",
+            tags = persistentListOf("科幻", "原创"),
+            isPrivate = true,
+            epStatus = 12,
+            volStatus = 3,
+        )
+
+        assertFalse(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.BOOK,
+                initialInterest = initial,
+                totalEps = 120,
+                totalVolumes = 12,
+                type = CollectionType.DOING,
+                rate = ScoreStarType.TYPE_8,
+                commentInput = "制作精良",
+                tagInput = "科幻 原创",
+                isPrivate = true,
+                epInput = "12",
+                volInput = "3",
+            )
+        )
+
+        // 标签末尾多余空白不应误判为已修改
+        assertFalse(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.BOOK,
+                initialInterest = initial,
+                totalEps = 120,
+                totalVolumes = 12,
+                type = CollectionType.DOING,
+                rate = ScoreStarType.TYPE_8,
+                commentInput = "制作精良",
+                tagInput = "  科幻   原创  ",
+                isPrivate = true,
+                epInput = "12",
+                volInput = "3",
+            )
+        )
+    }
+
+    @Test
+    fun hasUnsavedCollectionChanges_detectsChangesAcrossAllEditableFields() {
+        val initial = ComposeSubjectInterest(
+            type = CollectionType.DOING,
+            rate = ScoreStarType.TYPE_7,
+            comment = "不错",
+            tags = persistentListOf("动画"),
+            isPrivate = false,
+            epStatus = 10,
+            volStatus = 2,
+        )
+
+        fun check(
+            subjectType: Int = SubjectType.BOOK,
+            type: Int = initial.type,
+            rate: Int = initial.rate,
+            commentInput: String = initial.comment,
+            tagInput: String = "动画",
+            isPrivate: Boolean = initial.isPrivate,
+            epInput: String = "10",
+            volInput: String = "2",
+        ): Boolean = hasUnsavedCollectionChanges(
+            subjectType = subjectType,
+            initialInterest = initial,
+            totalEps = 120,
+            totalVolumes = 12,
+            type = type,
+            rate = rate,
+            commentInput = commentInput,
+            tagInput = tagInput,
+            isPrivate = isPrivate,
+            epInput = epInput,
+            volInput = volInput,
+        )
+
+        assertTrue(check(type = CollectionType.DONE))
+        assertTrue(check(rate = ScoreStarType.TYPE_9))
+        assertTrue(check(commentInput = "神作"))
+        assertTrue(check(tagInput = "动画 科幻"))
+        assertTrue(check(isPrivate = true))
+        assertTrue(check(epInput = "11"))
+        assertTrue(check(volInput = "3"))
+
+        // 非书籍条目忽略书籍进度字段
+        assertFalse(check(subjectType = SubjectType.ANIME, epInput = "99", volInput = "9"))
+    }
+
+    @Test
+    fun hasUnsavedCollectionChanges_handlesWishRateAndClampedBookProgress() {
+        val wishInterest = ComposeSubjectInterest(
+            type = CollectionType.WISH,
+            rate = ScoreStarType.TYPE_6,
+            epStatus = 5,
+            volStatus = 1,
+        )
+        assertFalse(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.BOOK,
+                initialInterest = wishInterest,
+                totalEps = 100,
+                totalVolumes = 10,
+                type = CollectionType.WISH,
+                rate = ScoreStarType.TYPE_0,
+                commentInput = "",
+                tagInput = "",
+                isPrivate = false,
+                epInput = "99",
+                volInput = "9",
+            )
+        )
+
+        // 服务端初始进度超出总章数时，未编辑不应误判为脏状态
+        val overflowBookInterest = ComposeSubjectInterest(
+            type = CollectionType.DOING,
+            epStatus = 150,
+            volStatus = 20,
+        )
+        assertFalse(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.BOOK,
+                initialInterest = overflowBookInterest,
+                totalEps = 120,
+                totalVolumes = 12,
+                type = CollectionType.DOING,
+                rate = ScoreStarType.TYPE_0,
+                commentInput = "",
+                tagInput = "",
+                isPrivate = false,
+                epInput = "150",
+                volInput = "20",
             )
         )
     }

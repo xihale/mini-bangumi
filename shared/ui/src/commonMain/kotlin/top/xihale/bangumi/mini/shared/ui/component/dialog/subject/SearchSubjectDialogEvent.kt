@@ -12,4 +12,19 @@ sealed class SearchSubjectDialogEvent {
      * @param query 新的关键词
      */
     data class OnQueryChange(val query: TextFieldValue) : SearchSubjectDialogEvent()
+
+    /**
+     * 立即执行当前关键词搜索（例如点击键盘搜索键）。
+     */
+    data object OnSearch : SearchSubjectDialogEvent()
+
+    /**
+     * 清空当前搜索输入并重置状态。
+     */
+    data object OnClear : SearchSubjectDialogEvent()
+
+    /**
+     * 重试当前关键词搜索。
+     */
+    data object OnRetry : SearchSubjectDialogEvent()
 }

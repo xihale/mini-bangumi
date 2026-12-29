@@ -41,6 +41,15 @@ data class HomeState(
     @SerialName("tomorrowCalendar") val tomorrowCalendar: SerializeList<ComposeHomeSection> = persistentListOf(),
 ) {
 
+    /**
+     * 当前首页是否已持有可用于展示的本地或已加载内容。
+     */
+    val hasLocalContent: Boolean
+        get() = hotSubjects.isNotEmpty() ||
+            todayCalendar.isNotEmpty() ||
+            tomorrowCalendar.isNotEmpty() ||
+            sections.isNotEmpty()
+
     @Composable
     fun rememberListIndexParam(order: String): ListIndexParam {
         return remember(order) {

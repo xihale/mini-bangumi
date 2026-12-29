@@ -182,6 +182,7 @@ fun SubjectDetailMainScreen(
             item(key = "episode", contentType = "episode") {
                 SubjectDetailEpisode(
                     episodes = state.subject.episodes,
+                    onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                 )
             }
@@ -519,6 +520,7 @@ private fun SubjectDetailBookProgress(
 @Composable
 private fun SubjectDetailEpisode(
     episodes: ImmutableList<ComposeEpisode>,
+    onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
@@ -532,7 +534,11 @@ private fun SubjectDetailEpisode(
             onEpisodeChange = { eps, type ->
                 onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
             },
-            onClickEpisode = { }
+            onClickEpisode = { episode ->
+                subjectDetailEpisodeDestination(episode)?.let { destination ->
+                    onUiEvent(SubjectDetailEvent.UI.OnNavScreen(destination))
+                }
+            },
         )
     }
 }

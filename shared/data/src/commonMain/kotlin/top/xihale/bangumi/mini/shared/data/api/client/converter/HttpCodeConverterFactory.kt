@@ -100,7 +100,7 @@ internal class HttpCodeConverterFactory : Converter.Factory {
                 val doc = Ksoup.parse(html)
                 doc.text()
             } catch (_: Throwable) {
-                "Error"
+                ""
             }
         }
     }

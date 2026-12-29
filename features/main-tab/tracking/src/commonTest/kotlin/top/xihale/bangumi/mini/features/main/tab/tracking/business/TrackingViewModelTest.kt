@@ -37,6 +37,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -135,6 +136,52 @@ class TrackingViewModelTest {
             ),
             trackingEmptyStateDestination(SubjectType.REAL),
         )
+    }
+
+    @Test
+    fun dismissTrackingSlideHintPersistsAcrossViewModelInstances() = runBlocking {
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(ComposeHome()),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = createUserManager(
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+            initialUser = ComposeUser.Empty,
+        )
+        val subjectRepository = object : StubSubjectRepository() {
+            override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> =
+                flowOf(Result.success(ComposeDoubanSuggest.Empty))
+        }
+        val firstViewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = StubCollectionRepository(),
+            subjectRepository = subjectRepository,
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition { firstViewModel.container.stateFlow.value.status == PageStatus.Idle }
+            assertFalse(firstViewModel.container.stateFlow.value.data.trackingSlideHintDismissed)
+            assertFalse(userManager.settings.ui.trackingSlideHintDismissed)
+
+            firstViewModel.onEvent(TrackingEvent.Action.OnDismissTrackingSlideHint)
+            awaitCondition { firstViewModel.container.stateFlow.value.data.trackingSlideHintDismissed }
+            assertTrue(userManager.settings.ui.trackingSlideHintDismissed)
+
+            val relaunchedViewModel = TrackingViewModel(
+                userRepository = userRepository,
+                collectionRepository = StubCollectionRepository(),
+                subjectRepository = subjectRepository,
+                personalStateStore = personalStateStore,
+                userManager = userManager,
+            )
+            awaitCondition { relaunchedViewModel.container.stateFlow.value.status == PageStatus.Idle }
+            assertTrue(relaunchedViewModel.container.stateFlow.value.data.trackingSlideHintDismissed)
+        } finally {
+            userManager.cancel()
+        }
     }
 
     private suspend fun awaitCondition(

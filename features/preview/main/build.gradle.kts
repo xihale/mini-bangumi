@@ -5,6 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.preivew.main"
+        withHostTest {}
     }
 
     sourceSets {
@@ -14,6 +15,10 @@ kotlin {
             implementation(projects.shared.ui)
             implementation(libs.bundles.zoomimage)
             implementation(libs.bundles.file.kit)
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
