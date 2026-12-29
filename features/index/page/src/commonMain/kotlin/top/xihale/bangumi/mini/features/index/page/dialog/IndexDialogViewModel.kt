@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.index_add_related_success
 import top.xihale.bangumi.mini.core_resource.resources.index_create_success
 import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -13,6 +14,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateIndexParam
@@ -61,8 +63,7 @@ class IndexDialogViewModel(
     override suspend fun Syntax<UiState<IndexDialogState>, UiSideEffect<IndexDialogSideEffect>>.refreshSync() {
         val username = userManager.userInfo.username
         if (username.isBlank()) {
-            val message = getString(Res.string.index_dialog_login_required)
-            reduceError { IllegalStateException(message) }
+            reduceError { UiMessageException(UiError.Resource(Res.string.index_dialog_login_required)) }
             return
         }
         indexRepository.fetchUserCreatedIndex(username)
@@ -75,8 +76,7 @@ class IndexDialogViewModel(
     private fun onRefreshCollection() = intent {
         val username = userManager.userInfo.username
         if (username.isBlank()) {
-            val message = getString(Res.string.index_dialog_login_required)
-            reduceError { IllegalStateException(message) }
+            reduceError { UiMessageException(UiError.Resource(Res.string.index_dialog_login_required)) }
             return@intent
         }
         indexRepository.fetchUserCreatedIndex(username)

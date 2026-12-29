@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.core.utils
 
+import com.fleeksoft.ksoup.Ksoup
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -23,11 +24,16 @@ import top.xihale.bangumi.mini.core_resource.resources.error_request_failed
 import top.xihale.bangumi.mini.core_resource.resources.error_request_redirect
 import top.xihale.bangumi.mini.core_resource.resources.error_server
 import top.xihale.bangumi.mini.core_resource.resources.error_unknown
+import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
+import top.xihale.bangumi.mini.core_resource.resources.notification_no_data
+import top.xihale.bangumi.mini.core_resource.resources.publish_not_supported
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.exception.DnsTimeoutException
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /**
  * [Throwable.toUiError] 异常映射规则单元测试。
@@ -153,6 +159,88 @@ class ThrowableToUiErrorTest {
         assertEquals(
             customFallback,
             IllegalStateException("Failed to fetch Cloudflare candidate IPs").toUiError(fallback = customFallback),
+        )
+    }
+
+    @Test
+    fun mapsUiMessageExceptionDirectlyToItsTypedUiError() {
+        assertEquals(
+            UiError.Resource(Res.string.notification_no_data),
+            UiMessageException(UiError.Resource(Res.string.notification_no_data)).toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.index_dialog_login_required),
+            UiMessageException(UiError.Resource(Res.string.index_dialog_login_required)).toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.publish_not_supported),
+            UiMessageException(UiError.Resource(Res.string.publish_not_supported)).toUiError(),
+        )
+        assertEquals(
+            UiError.Text("自定义业务提示"),
+            UiMessageException(UiError.Text("自定义业务提示")).toUiError(
+                fallback = UiError.Resource(Res.string.error_cloudflare_optimize_failed),
+            ),
+        )
+    }
+
+    @Test
+    fun rejectsEnglishHttpReasonPhrasesAndLiteralError() {
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiHttpException(code = 404, errorMsg = "Not Found").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiHttpException(code = 403, errorMsg = "Forbidden").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiHttpException(code = 400, errorMsg = "bad request").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiHttpException(code = 401, errorMsg = "UNAUTHORIZED").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_server),
+            ApiHttpException(code = 500, errorMsg = "Internal Server Error").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_server),
+            ApiHttpException(code = 502, errorMsg = "Bad Gateway").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_server),
+            ApiHttpException(code = 503, errorMsg = "Service Unavailable").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiHttpException(code = 404, errorMsg = "Error").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_server),
+            ApiHttpException(code = 500, errorMsg = "  error  ").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiException("Not Found").toUiError(),
+        )
+        assertEquals(
+            UiError.Resource(Res.string.error_request_failed),
+            ApiException("Error").toUiError(),
+        )
+    }
+
+    @Test
+    fun elementRequireNoErrorThrowsApiExceptionWithServerNotice() = runBlocking {
+        val doc = Ksoup.parse("""<div id="colunmNotice"><div class="text">你已经加入该小组</div></div>""")
+        val exception = assertFailsWith<ApiException> {
+            doc.requireNoError()
+        }
+        assertEquals(
+            UiError.Text("你已经加入该小组"),
+            exception.toUiError(),
         )
     }
 

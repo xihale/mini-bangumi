@@ -14,7 +14,13 @@ data class CommentState(
     val turnstile: String = "",
     val turnstileRefreshKey: Long = 0L,
     val errorMessage: String? = null,
-)
+) {
+    /**
+     * 当前评论输入框是否存在尚未发送的非空草稿。
+     */
+    val hasUnsavedDraft: Boolean
+        get() = comment.text.isNotBlank()
+}
 
 /**
  * 评论弹窗的目标对象。

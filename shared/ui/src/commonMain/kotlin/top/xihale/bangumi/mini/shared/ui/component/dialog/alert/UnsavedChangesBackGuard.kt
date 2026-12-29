@@ -57,6 +57,53 @@ internal class UnsavedChangesBackGuardController(
 }
 
 /**
+ * 共享的未保存修改关闭拦截组件（不注册系统返回拦截，适用于自带 `onDismissRequest` 的弹窗与底部面板）。
+ *
+ * 结合 [BgmAlertDialog] 与 [UnsavedChangesBackGuardController]，在存在未保存修改时拦截关闭请求并弹出放弃确认弹窗；
+ * 当表单或输入框干净时直接执行 [onDiscard]。
+ *
+ * @param hasUnsavedChanges 当前是否存在尚未保存的修改。
+ * @param onDiscard 用户确认放弃修改或内容无修改时执行的关闭回调。
+ * @param title 确认弹窗标题文案。
+ * @param text 确认弹窗正文文案。
+ * @param confirm 确认放弃按钮文案。
+ * @param cancel 取消按钮文案，为空时不展示取消按钮。
+ * @return 供弹窗 `onDismissRequest`、遮罩点击或取消按钮调用的关闭请求回调。
+ */
+@Composable
+fun rememberUnsavedChangesDismissGuard(
+    hasUnsavedChanges: Boolean,
+    onDiscard: () -> Unit,
+    title: String = stringResource(Res.string.global_unsaved_changes_title),
+    text: String = stringResource(Res.string.global_unsaved_changes_desc),
+    confirm: String = stringResource(Res.string.global_unsaved_changes_discard),
+    cancel: String? = stringResource(Res.string.global_cancel),
+): () -> Unit {
+    val dialogState = rememberAlertDialogState()
+    val latestHasUnsavedChanges by rememberUpdatedState(hasUnsavedChanges)
+    val latestOnDiscard by rememberUpdatedState(onDiscard)
+
+    val controller = remember(dialogState) {
+        UnsavedChangesBackGuardController(
+            hasUnsavedChanges = { latestHasUnsavedChanges },
+            onShowDialog = { dialogState.show() },
+            onDiscard = { latestOnDiscard() },
+        )
+    }
+
+    BgmAlertDialog(
+        state = dialogState,
+        title = title,
+        text = text,
+        confirm = confirm,
+        cancel = cancel,
+        onConfirm = controller::confirmDiscard,
+    )
+
+    return controller::requestExit
+}
+
+/**
  * 共享的未保存修改返回拦截组件。
  *
  * 结合 [PlatformBackHandler] 与 [BgmAlertDialog]，在存在未保存修改时拦截系统返回与顶部返回按钮，
@@ -79,30 +126,18 @@ fun rememberUnsavedChangesBackGuard(
     confirm: String = stringResource(Res.string.global_unsaved_changes_discard),
     cancel: String? = stringResource(Res.string.global_cancel),
 ): () -> Unit {
-    val dialogState = rememberAlertDialogState()
-    val latestHasUnsavedChanges by rememberUpdatedState(hasUnsavedChanges)
-    val latestOnDiscard by rememberUpdatedState(onDiscard)
-
-    val controller = remember(dialogState) {
-        UnsavedChangesBackGuardController(
-            hasUnsavedChanges = { latestHasUnsavedChanges },
-            onShowDialog = { dialogState.show() },
-            onDiscard = { latestOnDiscard() },
-        )
-    }
-
-    PlatformBackHandler(enabled = hasUnsavedChanges) {
-        controller.onSystemBack()
-    }
-
-    BgmAlertDialog(
-        state = dialogState,
+    val requestExit = rememberUnsavedChangesDismissGuard(
+        hasUnsavedChanges = hasUnsavedChanges,
+        onDiscard = onDiscard,
         title = title,
         text = text,
         confirm = confirm,
         cancel = cancel,
-        onConfirm = controller::confirmDiscard,
     )
 
-    return controller::requestExit
+    PlatformBackHandler(enabled = hasUnsavedChanges) {
+        requestExit()
+    }
+
+    return requestExit
 }

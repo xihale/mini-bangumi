@@ -479,6 +479,11 @@
     <string name="publish_title_comment">发表我的评论</string>
     <string name="publish_add_subject">添加条目</string>
     <string name="publish_add_subject_hint">输入条目名称自动搜索</string>
+    <string name="publish_search_subject_idle_title">搜索关联条目</string>
+    <string name="publish_search_subject_idle_desc">输入动画、书籍、音乐或游戏名称即可搜索</string>
+    <string name="publish_search_subject_empty_title">未找到「%1$s」相关条目</string>
+    <string name="publish_search_subject_empty_desc">请尝试更换关键词或检查拼写</string>
+    <string name="publish_search_subject_retry">重试</string>
     <string name="publish_add_tag">添加标签</string>
     <string name="publish_attach_subject_cannot_remove">当前条目不可移除哦~</string>
     <string name="publish_tag_tip">在 Bangumi 发表日志只需要在 Tag 中添加『动画 / 书籍 / 音乐 / 游戏 / 三次元』 你的日志就会出现在频道的日志汇总页面中</string>
@@ -1008,4 +1013,10 @@
     <string name="preview_image_load_failed">图片加载失败</string>
     <string name="preview_image_full_load_failed">原图加载失败</string>
     <string name="preview_image_retry">重试</string>
+    <!-- 卡片快捷收藏与追番长按滑动提示 -->
+    <string name="subject_quick_collect_cd">快捷收藏</string>
+    <string name="subject_quick_collect_edit_cd">修改收藏</string>
+    <string name="tracking_slide_hint_ep">提示：长按 + 上下滑动可批量跳转话数</string>
+    <string name="tracking_slide_hint_book">提示：长按 + 上下滑动可批量跳转章节或卷数</string>
+    <string name="tracking_slide_hint_dismiss_cd">关闭提示</string>
 </resources>
