@@ -24,7 +24,7 @@ import de.jensklingenberg.ktorfit.http.Query
 import de.jensklingenberg.ktorfit.http.QueryMap
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.statement.HttpResponse
-import io.ktor.util.date.getTimeMillis
+import kotlin.time.Clock
 
 /**
  * [BgmWebApi]
@@ -140,7 +140,7 @@ interface BgmWebApi {
     @GET("dollars")
     suspend fun fetchDollarChat(
         @Query("since_id") sinceId: Long = 0,
-        @Query("_") timestamp: Long = getTimeMillis(),
+        @Query("_") timestamp: Long = Clock.System.now().toEpochMilliseconds(),
     ): List<ComposeDollarItem>
 
 

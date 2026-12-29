@@ -17,8 +17,8 @@ import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.repository.TimelineRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import io.github.vinceglb.filekit.PlatformFile
+import kotlin.time.Clock
 
 
 class CommentViewModel(
@@ -177,7 +177,7 @@ class CommentViewModel(
  */
 internal fun nextTurnstileRefreshKey(
     currentKey: Long,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
 ): Long = maxOf(nowMillis, currentKey + 1L)
 
 private data class CommentSubmitPayload(

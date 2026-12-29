@@ -17,13 +17,13 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /**
  * [ComposeEpisode]
@@ -68,7 +68,7 @@ data class ComposeEpisode(
 
     val isAired: Boolean
         @Composable
-        get() = remember(airdate) { if (airdate.isBlank()) false else System.currentTimeMillis() > airdate.formatMills() }
+        get() = remember(airdate) { if (airdate.isBlank()) false else Clock.System.now().toEpochMilliseconds() > airdate.formatMills() }
 
     val isAiring: Boolean
         @Composable

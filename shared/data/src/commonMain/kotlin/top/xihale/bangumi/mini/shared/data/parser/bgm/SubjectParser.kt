@@ -32,11 +32,11 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.image.ComposeGallery
 import top.xihale.bangumi.mini.shared.data.parser.BaseParser
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 @AppParserDsl
 class SubjectParser : BaseParser() {
@@ -251,7 +251,7 @@ class SubjectParser : BaseParser() {
         val mapItem = { item: Element ->
             val colorText = item.className().replace("item", "").trim().ifBlank { "default" }
             ComposeSubjectStats.GridState(
-                id = System.currentTimeMillis().toString(),
+                id = Clock.System.now().toEpochMilliseconds().toString(),
                 title = item.select(".num").text(),
                 desc = item.select(".desc").text(),
                 color = cardColors.getOrElse(colorText) { "#999999" }

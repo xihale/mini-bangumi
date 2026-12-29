@@ -39,6 +39,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 
 /**
  * [SearchInputViewModel] 搜索历史仓储委托与空白输入防抖查库单元测试。
@@ -109,9 +110,9 @@ class SearchInputViewModelTest {
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val start = io.ktor.util.date.getTimeMillis()
+        val start = Clock.System.now().toEpochMilliseconds()
         while (!predicate()) {
-            if (io.ktor.util.date.getTimeMillis() - start > timeoutMs) {
+            if (Clock.System.now().toEpochMilliseconds() - start > timeoutMs) {
                 error("Condition not met within ${timeoutMs}ms")
             }
             delay(10)

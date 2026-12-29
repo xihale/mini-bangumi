@@ -8,9 +8,9 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeDateLong
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.native.SqlUser
 import kotlin.jvm.JvmStatic
+import kotlin.time.Clock
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -40,7 +40,7 @@ data class ComposeUser(
      */
     @SerialName("roomPic") val roomPic: String = "",
     @SerialName("formHash") val formHash: String = "",
-    @SerialName("updateAt") val updateAt: SerializeDateLong = System.currentTimeMillis(),
+    @SerialName("updateAt") val updateAt: SerializeDateLong = Clock.System.now().toEpochMilliseconds(),
     @SerialName("online") val online: String = "",
     @SerialName("permissions") val permissions: ComposeUserPermissions = ComposeUserPermissions.Empty,
 ) {

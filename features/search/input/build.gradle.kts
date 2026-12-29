@@ -13,7 +13,6 @@ kotlin {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
-            implementation(libs.ktor.client.core)
         }
         commonTest.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
