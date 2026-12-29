@@ -112,6 +112,7 @@ fun SignInRoute(
     viewModel: SignInViewModel,
     onNavUp: () -> Unit,
     onNavScreen: (Screen) -> Unit,
+    onLoginSuccess: () -> Unit = onNavUp,
 ) {
     val baseState by viewModel.collectAsState()
     val loginErrorDialogState = rememberAlertDialogState(
@@ -125,7 +126,7 @@ fun SignInRoute(
         when (it) {
             is SignInSideEffect.OnLoginResult -> {
                 if (it.loginInfo.success) {
-                    onNavUp()
+                    onLoginSuccess()
                 } else {
                     loginErrorDialogState.show()
                 }

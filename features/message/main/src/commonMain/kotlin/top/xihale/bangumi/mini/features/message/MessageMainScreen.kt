@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.message
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -120,33 +121,35 @@ private fun MessageMainScreen(
                 onNavigationClick = { onUiEvent(MessageMainEvent.UI.OnNavUp) },
             )
         }
-    ) {
-        BgmRequireLogin(
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(it),
+                .padding(innerPadding),
         ) {
-            StateLayout(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(it),
-                uiState = uiState,
-                loadingContent = {
-                    SkeletonList(
-                        count = 9,
-                        showDivider = false,
-                        mediaSize = 48.dp,
-                        lineCount = 2,
-                        showTrailing = true,
+            BgmRequireLogin(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                StateLayout(
+                    modifier = Modifier.fillMaxSize(),
+                    uiState = uiState,
+                    loadingContent = {
+                        SkeletonList(
+                            count = 9,
+                            showDivider = false,
+                            mediaSize = 48.dp,
+                            lineCount = 2,
+                            showTrailing = true,
+                        )
+                    },
+                ) { state ->
+                    MessageMainScreenContent(
+                        state = state,
+                        pagingItems = pagingItems,
+                        onUiEvent = onUiEvent,
+                        onActionEvent = onActionEvent
                     )
-                },
-            ) { state ->
-                MessageMainScreenContent(
-                    state = state,
-                    pagingItems = pagingItems,
-                    onUiEvent = onUiEvent,
-                    onActionEvent = onActionEvent
-                )
+                }
             }
         }
     }

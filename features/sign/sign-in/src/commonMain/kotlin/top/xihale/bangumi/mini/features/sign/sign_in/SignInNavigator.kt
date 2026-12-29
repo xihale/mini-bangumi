@@ -19,7 +19,8 @@ val signInModule = module {
             SignInRoute(
                 viewModel = koinViewModel { parametersOf(key) },
                 onNavScreen = { navigator.navigate(it) },
-                onNavUp = { navigator.goBack() }
+                onNavUp = { navigator.goBack() },
+                onLoginSuccess = { navigator.onSignInSuccess() },
             )
         }
     }

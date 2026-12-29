@@ -68,6 +68,7 @@ import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
@@ -156,6 +157,7 @@ private fun BlogDetailScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     val commentDialogState = rememberAlertDialogState()
     val actionHandler = LocalActionHandler.current
+    val sharedState = LocalSharedState.current
 
     CommentDialog(
         dialogState = commentDialogState,
@@ -239,8 +241,12 @@ private fun BlogDetailScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = {
-                        replyTarget = ComposeReply.Empty
-                        commentDialogState.show()
+                        if (sharedState.isLogin) {
+                            replyTarget = ComposeReply.Empty
+                            commentDialogState.show()
+                        } else {
+                            onUiEvent(BlogDetailEvent.UI.OnNavScreen(Screen.SignIn))
+                        }
                     },
                 ) {
                     Icon(
@@ -271,8 +277,12 @@ private fun BlogDetailScreen(
                 state = state,
                 onUiEvent = onUiEvent,
                 onReplyClick = { reply ->
-                    replyTarget = reply
-                    commentDialogState.show()
+                    if (sharedState.isLogin) {
+                        replyTarget = reply
+                        commentDialogState.show()
+                    } else {
+                        onUiEvent(BlogDetailEvent.UI.OnNavScreen(Screen.SignIn))
+                    }
                 },
                 onDeleteClick = { commentId ->
                     pendingDeleteCommentId = commentId
