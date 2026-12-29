@@ -1008,6 +1008,11 @@
     <string name="subject_book_progress_increase_ep_cd">增加一话</string>
     <string name="subject_book_progress_decrease_vol_cd">减少一卷</string>
     <string name="subject_book_progress_increase_vol_cd">增加一卷</string>
+
+    <!-- 图片预览错误恢复 -->
+    <string name="preview_image_load_failed">图片加载失败</string>
+    <string name="preview_image_full_load_failed">原图加载失败</string>
+    <string name="preview_image_retry">重试</string>
     <!-- 卡片快捷收藏与追番长按滑动提示 -->
     <string name="subject_quick_collect_cd">快捷收藏</string>
     <string name="subject_quick_collect_edit_cd">修改收藏</string>

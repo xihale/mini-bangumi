@@ -4,29 +4,41 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +71,9 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -70,7 +86,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
 import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.CoilZoomState
 import com.github.panpf.zoomimage.rememberCoilZoomState
@@ -83,12 +98,20 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.error_network_timeout
 import top.xihale.bangumi.mini.core_resource.resources.global_image
+import top.xihale.bangumi.mini.core_resource.resources.global_open_browser
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_content_copy
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_image
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_share
+import top.xihale.bangumi.mini.core_resource.resources.ic_broken_image
 import top.xihale.bangumi.mini.core_resource.resources.ic_format_link
+import top.xihale.bangumi.mini.core_resource.resources.ic_open_in_browser
+import top.xihale.bangumi.mini.core_resource.resources.ic_refresh
 import top.xihale.bangumi.mini.core_resource.resources.ic_save
+import top.xihale.bangumi.mini.core_resource.resources.preview_image_full_load_failed
+import top.xihale.bangumi.mini.core_resource.resources.preview_image_load_failed
+import top.xihale.bangumi.mini.core_resource.resources.preview_image_retry
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainEvent
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainMenu
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainSideEffect
@@ -96,6 +119,7 @@ import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainState
 import top.xihale.bangumi.mini.features.preivew.main.business.PreviewMainViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
@@ -103,7 +127,6 @@ import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
-import top.xihale.bangumi.mini.shared.ui.component.image.bypassImagePriorityGate
 import top.xihale.bangumi.mini.shared.ui.component.image.resolveImageMemoryCacheKey
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
@@ -120,6 +143,13 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.theme.onPrimaryDark
+import top.xihale.bangumi.mini.shared.ui.theme.onSurfaceDark
+import top.xihale.bangumi.mini.shared.ui.theme.onSurfaceVariantDark
+import top.xihale.bangumi.mini.shared.ui.theme.outlineVariantDark
+import top.xihale.bangumi.mini.shared.ui.theme.primaryDark
+import top.xihale.bangumi.mini.shared.ui.theme.surfaceContainerHighDark
+import top.xihale.bangumi.mini.shared.ui.theme.surfaceContainerLowDark
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -559,6 +589,7 @@ private fun PreviewMainScreenContent(
                 zoomState = zoomState,
                 onTap = onTapDismiss,
                 onLongPress = onLongPress,
+                onOpenInBrowser = { onActionEvent(PreviewMainEvent.Action.OnOpenInBrowser) },
             )
         }
         return
@@ -598,6 +629,7 @@ private fun PreviewMainScreenContent(
                 zoomState = zoomState,
                 onTap = onTapDismiss,
                 onLongPress = onLongPress,
+                onOpenInBrowser = { onActionEvent(PreviewMainEvent.Action.OnOpenInBrowser) },
             )
         }
     }
@@ -889,10 +921,14 @@ private fun PreviewLoadingSkeleton() {
 /**
  * 单张可缩放图片页。
  *
+ * 显式跟踪每页的加载、成功与失败状态，支持单页一键重试与外部浏览器兜底；
+ * 当已缓存缩略图可见但原图加载失败时，保留缩略图画面并展示紧凑底部错误提示。
+ *
  * @param model 图片 URL 或加载模型。
  * @param zoomState 缩放状态控制器。
  * @param onTap 单击回调。
  * @param onLongPress 长按回调。
+ * @param onOpenInBrowser 点击“在浏览器中打开”回调。
  */
 @Composable
 private fun PreviewImagePage(
@@ -900,6 +936,7 @@ private fun PreviewImagePage(
     zoomState: CoilZoomState,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
+    onOpenInBrowser: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         val context = LocalPlatformContext.current
@@ -910,32 +947,60 @@ private fun PreviewImagePage(
         val placeholderKey = remember(trackedCacheKey, model) {
             trackedCacheKey ?: resolveImageMemoryCacheKey(model)
         }
-        val request = remember(context, model, placeholderKey) {
-            ImageRequest.Builder(context)
-                .data(model)
-                .apply {
-                    if (!placeholderKey.isNullOrBlank()) {
-                        placeholderMemoryCacheKey(placeholderKey)
-                    }
-                }
-                .bypassImagePriorityGate()
-                .build()
+        var retryAttempt by remember(model) { mutableIntStateOf(0) }
+        var loadState by remember(model) {
+            mutableStateOf<PreviewImageLoadState>(PreviewImageLoadState.Loading)
         }
-        var isLoading by remember { mutableStateOf(true) }
+        var cachedThumbnailPainter by remember(model) { mutableStateOf<Painter?>(null) }
+
+        val request = remember(context, model, placeholderKey, retryAttempt) {
+            buildPreviewImageRequest(
+                context = context,
+                model = model,
+                placeholderKey = placeholderKey,
+                retryAttempt = retryAttempt,
+            )
+        }
+
+        val handleRetry = {
+            loadState = PreviewImageLoadState.Loading
+            retryAttempt += 1
+        }
 
         CoilZoomAsyncImage(
             modifier = Modifier.fillMaxSize(),
             model = request,
             zoomState = zoomState,
             contentDescription = stringResource(Res.string.global_image),
+            transform = { painterState ->
+                when (painterState) {
+                    is AsyncImagePainter.State.Loading -> {
+                        if (painterState.painter != null) {
+                            cachedThumbnailPainter = painterState.painter
+                        }
+                        painterState
+                    }
+
+                    is AsyncImagePainter.State.Error -> {
+                        val fallbackPainter = painterState.painter ?: cachedThumbnailPainter
+                        if (fallbackPainter != null && painterState.painter == null) {
+                            painterState.copy(painter = fallbackPainter)
+                        } else {
+                            painterState
+                        }
+                    }
+
+                    else -> painterState
+                }
+            },
             onState = { painterState ->
-                isLoading = painterState is AsyncImagePainter.State.Loading
+                loadState = resolvePreviewImageLoadState(painterState)
             },
             onTap = { onTap() },
             onLongPress = { onLongPress() },
         )
 
-        if (isLoading && trackedCacheKey.isNullOrBlank()) {
+        if (shouldShowPreviewLoadingIndicator(loadState, trackedCacheKey, retryAttempt)) {
             BgmProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -945,6 +1010,280 @@ private fun PreviewImagePage(
                     .padding(3.dp),
                 strokeWidth = 2.dp,
             )
+        }
+
+        val errorState = loadState as? PreviewImageLoadState.Error
+        if (errorState != null) {
+            if (cachedThumbnailPainter != null) {
+                PreviewImageCompactErrorBanner(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = ContentMargin, vertical = ContentMargin),
+                    uiError = errorState.uiError,
+                    onRetry = handleRetry,
+                    onOpenInBrowser = onOpenInBrowser,
+                )
+            } else {
+                PreviewImageErrorCard(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
+                    uiError = errorState.uiError,
+                    onRetry = handleRetry,
+                    onOpenInBrowser = onOpenInBrowser,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 无缩略图缓存时的居中暗色错误卡片。
+ *
+ * 卡片自身吸收单击事件以避免误触底层单击关闭，同时不拦截拖拽与横向翻页手势。
+ *
+ * @param modifier 修饰符。
+ * @param uiError 本地化错误信息。
+ * @param onRetry 点击重试按钮回调。
+ * @param onOpenInBrowser 点击在浏览器中打开按钮回调。
+ */
+@Composable
+private fun PreviewImageErrorCard(
+    modifier: Modifier = Modifier,
+    uiError: UiError,
+    onRetry: () -> Unit,
+    onOpenInBrowser: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 360.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+        shape = RoundedCornerShape(32.dp),
+        color = surfaceContainerLowDark.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, outlineVariantDark.copy(alpha = 0.35f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(surfaceContainerHighDark),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_broken_image),
+                    contentDescription = null,
+                    tint = onSurfaceVariantDark,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = stringResource(Res.string.preview_image_load_failed),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = onSurfaceDark,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(ContentMarginHalf))
+
+            Text(
+                text = uiError.asString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = onSurfaceVariantDark,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Button(
+                onClick = onRetry,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primaryDark,
+                    contentColor = onPrimaryDark,
+                ),
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_refresh),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(ContentMarginHalf))
+                Text(
+                    text = stringResource(Res.string.preview_image_retry),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(ContentMarginHalf))
+
+            TextButton(
+                onClick = onOpenInBrowser,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = primaryDark,
+                ),
+            ) {
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_open_in_browser),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(ContentMarginHalf))
+                Text(
+                    text = stringResource(Res.string.global_open_browser),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 缩略图可见但原图加载失败时的底部紧凑错误提示条。
+ *
+ * 保持主体缩略图可见，并在底部提供明确的失败原因、重试与浏览器兜底操作。
+ *
+ * @param modifier 修饰符。
+ * @param uiError 本地化错误信息。
+ * @param onRetry 点击重试按钮回调。
+ * @param onOpenInBrowser 点击在浏览器中打开按钮回调。
+ */
+@Composable
+private fun PreviewImageCompactErrorBanner(
+    modifier: Modifier = Modifier,
+    uiError: UiError,
+    onRetry: () -> Unit,
+    onOpenInBrowser: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+        shape = RoundedCornerShape(24.dp),
+        color = surfaceContainerLowDark.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, outlineVariantDark.copy(alpha = 0.35f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(ContentMargin),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(surfaceContainerHighDark),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_broken_image),
+                        contentDescription = null,
+                        tint = onSurfaceVariantDark,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.preview_image_full_load_failed),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onSurfaceDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = uiError.asString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSurfaceVariantDark,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onOpenInBrowser,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = primaryDark,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_open_in_browser),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(Res.string.global_open_browser),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                Button(
+                    onClick = onRetry,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primaryDark,
+                        contentColor = onPrimaryDark,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_refresh),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(Res.string.preview_image_retry),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
     }
 }
@@ -1059,5 +1398,48 @@ private fun PreviewMainScreen() {
             onUiEvent = {},
             onActionEvent = {},
         )
+    }
+}
+
+@Composable
+@Preview
+private fun PreviewImageErrorCardPreview() {
+    PreviewColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            PreviewImageErrorCard(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                uiError = UiError.Resource(Res.string.error_network_timeout),
+                onRetry = {},
+                onOpenInBrowser = {},
+            )
+        }
+    }
+}
+
+@Composable
+@Preview
+private fun PreviewImageCompactErrorBannerPreview() {
+    PreviewColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            PreviewImageCompactErrorBanner(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(ContentMargin),
+                uiError = UiError.Resource(Res.string.error_network_timeout),
+                onRetry = {},
+                onOpenInBrowser = {},
+            )
+        }
     }
 }
