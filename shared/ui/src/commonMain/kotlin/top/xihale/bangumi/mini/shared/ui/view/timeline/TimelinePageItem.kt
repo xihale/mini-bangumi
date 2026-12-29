@@ -31,7 +31,7 @@ import top.xihale.bangumi.mini.shared.core.types.TimelineCat
 import top.xihale.bangumi.mini.shared.core.types.TimelineStatusAction
 import top.xihale.bangumi.mini.shared.core.types.TimelineSubjectAction
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
@@ -135,9 +135,10 @@ fun TimelinePageItem(
                         "mobile" -> stringResource(Res.string.timeline_source_mobile)
                         else -> item.source.name
                     }
-                    val subtitleText = remember(item.createdAt, sourceLabel) {
+                    val createdAgo = item.createdAt.rememberRelativeTimeText()
+                    val subtitleText = remember(createdAgo, sourceLabel) {
                         buildString {
-                            append(item.createdAt.formatAgo())
+                            append(createdAgo)
                             if (sourceLabel.isNotBlank()) append(" · ").append(sourceLabel)
                         }
                     }

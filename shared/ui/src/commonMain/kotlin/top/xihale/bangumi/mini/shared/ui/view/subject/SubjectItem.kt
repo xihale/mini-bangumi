@@ -199,29 +199,40 @@ fun SubjectCardItem(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (scoreLabel != null) {
-                ZenScoreBadge(scoreText = scoreLabel)
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (scoreLabel != null) {
+                    ZenScoreBadge(scoreText = scoreLabel)
+                }
+                if (hasCollectionBadge) {
+                    val buttonColors = collectionButtonColors(collectionType)
+                    ZenStatusPill(
+                        text = CollectionType.string(subject.type, collectionType),
+                        containerColor = buttonColors.containerColor,
+                        contentColor = buttonColors.contentColor,
+                    )
+                }
+                if (!hasCollectionBadge || hasRelationMeta) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        text = subtitleText,
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            if (hasCollectionBadge) {
-                val buttonColors = collectionButtonColors(collectionType)
-                ZenStatusPill(
-                    text = CollectionType.string(subject.type, collectionType),
-                    containerColor = buttonColors.containerColor,
-                    contentColor = buttonColors.contentColor,
-                )
-            }
-            if (!hasCollectionBadge || hasRelationMeta) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = subtitleText,
-                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            SubjectQuickCollectButton(
+                subject = subject,
+                isCollected = hasCollectionBadge || subject.interest.type != CollectionType.UNKNOWN,
+                iconSize = 16.dp,
+            )
         }
     }
 }
@@ -361,14 +372,22 @@ fun SubjectLineItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2)
             ) {
-                Text(
-                    text = display.subject.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        text = display.subject.displayName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    SubjectQuickCollectButton(subject = display.subject)
+                }
 
                 val metaText = if (!isUserCollection) {
                     val epsText = if (display.subject.eps > 0) {
@@ -600,14 +619,22 @@ fun SubjectWorkItem(
             )
 
             Column(Modifier.weight(1f), Arrangement.spacedBy(ContentMarginHalf)) {
-                Text(
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    text = display.subject.displayName,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.SemiBold
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        text = display.subject.displayName,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
                     )
-                )
+                    SubjectQuickCollectButton(subject = display.subject)
+                }
 
                 Text(
                     maxLines = 2,

@@ -6,6 +6,7 @@ import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.RedirectResponseException
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.ServerResponseException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.error_dns_timeout
@@ -19,9 +20,19 @@ import top.xihale.bangumi.mini.core_resource.resources.error_unknown
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.exception.DnsTimeoutException
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 
 private const val DEFAULT_API_ERROR_MESSAGE = "Api Error"
+private const val GENERIC_ERROR_MESSAGE = "Error"
 private val RAW_HTTP_STATUS_REGEX = Regex("^HTTP\\s+\\d{3}$", RegexOption.IGNORE_CASE)
+private val STANDARD_HTTP_REASON_PHRASES: Set<String> = buildSet {
+    HttpStatusCode.allStatusCodes.forEach { status ->
+        add(status.description.lowercase())
+    }
+    add("unknown error")
+    add("unknown status code")
+    add("client closed request")
+}
 
 /**
  * 将任意异常映射为面向用户展示的 [UiError]，并在调试模式下通过 [debugLog] 记录完整异常堆栈。
@@ -38,6 +49,7 @@ fun Throwable?.toUiError(
 private fun Throwable?.mapToUiError(
     fallback: UiError,
 ): UiError = when (this) {
+    is UiMessageException -> uiError
     is DnsTimeoutException -> UiError.Resource(Res.string.error_dns_timeout)
     is RedirectResponseException -> UiError.Resource(Res.string.error_request_redirect)
     is ClientRequestException -> UiError.Resource(Res.string.error_request_failed)
@@ -85,7 +97,9 @@ private fun String?.toReadableServerMessage(): String? {
     val trimmed = this?.trim().orEmpty()
     if (trimmed.isEmpty()) return null
     if (trimmed.equals(DEFAULT_API_ERROR_MESSAGE, ignoreCase = true)) return null
+    if (trimmed.equals(GENERIC_ERROR_MESSAGE, ignoreCase = true)) return null
     if (RAW_HTTP_STATUS_REGEX.matches(trimmed)) return null
+    if (trimmed.lowercase() in STANDARD_HTTP_REASON_PHRASES) return null
     return trimmed
 }
 

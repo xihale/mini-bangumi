@@ -22,4 +22,10 @@ data class MessageChatState(
     val input: TextFieldValue = TextFieldValue(),
     val sending: LoadingState = LoadingState.NotLoading,
     val message: ComposePmMessageDetail = ComposePmMessageDetail.Empty,
-)
+) {
+    /**
+     * 当前是否存在尚未发送的私信草稿（正文非空，或开启主题输入且主题非空）。
+     */
+    val hasUnsavedDraft: Boolean
+        get() = input.text.isNotBlank() || (topicEnable && topic.text.isNotBlank())
+}

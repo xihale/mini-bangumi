@@ -53,6 +53,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectButton
 
 private const val ZenPosterAspectRatio = 0.72f
 private const val ZenMaxInlineTags = 4
@@ -178,14 +179,22 @@ fun ZenSubjectMinimalItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = subject.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = subject.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SubjectQuickCollectButton(subject = subject)
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -305,33 +314,43 @@ fun ZenSubjectGridCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if ((displayOptions.showScore && scoreText != null) || trailingMeta.isNotEmpty()) {
+        if ((displayOptions.showScore && scoreText != null) || trailingMeta.isNotEmpty() || subject.id > 0L) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (displayOptions.showScore && scoreText != null) {
-                    ZenInlineScore(scoreText = scoreText)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (displayOptions.showScore && scoreText != null) {
+                        ZenInlineScore(scoreText = scoreText)
+                    }
+                    if (displayOptions.showScore && scoreText != null && trailingMeta.isNotEmpty()) {
+                        Text(
+                            text = ZenMetaSeparator.trim(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    if (trailingMeta.isNotEmpty()) {
+                        Text(
+                            modifier = Modifier.weight(1f, fill = false),
+                            text = trailingMeta,
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                if (displayOptions.showScore && scoreText != null && trailingMeta.isNotEmpty()) {
-                    Text(
-                        text = ZenMetaSeparator.trim(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-                if (trailingMeta.isNotEmpty()) {
-                    Text(
-                        modifier = Modifier.weight(1f, fill = false),
-                        text = trailingMeta,
-                        style = MaterialTheme.typography.labelSmall.tabularNums(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                SubjectQuickCollectButton(
+                    subject = subject,
+                    iconSize = 16.dp,
+                )
             }
         }
     }
@@ -440,14 +459,22 @@ fun ZenSubjectDetailedItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(
-                text = subject.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = subject.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SubjectQuickCollectButton(subject = subject)
+            }
 
             if (metaLine.isNotEmpty()) {
                 Text(

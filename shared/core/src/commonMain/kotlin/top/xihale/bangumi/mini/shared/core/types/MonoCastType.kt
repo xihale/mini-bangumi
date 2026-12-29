@@ -27,16 +27,5 @@ annotation class MonoCastType {
         const val GUEST = 3
         const val BLANK = 4
         const val OTHER = 5
-
-        fun string(@MonoCastType type: Int): String {
-            return when (type) {
-                MAIN -> "主角"
-                CO_STAR -> "配角"
-                GUEST -> "客串"
-                BLANK -> "旁白"
-                OTHER -> "闲角"
-                else -> "未知"
-            }
-        }
     }
 }

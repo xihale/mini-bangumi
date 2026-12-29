@@ -29,7 +29,7 @@ import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
@@ -160,7 +160,7 @@ fun CommentReplyItem(
             }
         },
         supportingContent = {
-            val createdAgo = remember(item.createdAt) { item.createdAt.formatAgo() }
+            val createdAgo = item.createdAt.rememberRelativeTimeText()
             Text(
                 text = createdAgo,
                 style = MaterialTheme.typography.bodySmall,

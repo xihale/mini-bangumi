@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.timeline_index_content_update
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
@@ -64,9 +64,7 @@ internal fun TimelinePageItemIndex(
                     fontWeight = FontWeight.SemiBold
                 )
             )
-            val updatedAgo = remember(item.memo.index.updatedAt) {
-                item.memo.index.updatedAt.formatAgo()
-            }
+            val updatedAgo = item.memo.index.updatedAt.rememberRelativeTimeText()
             Text(
                 text = stringResource(
                     Res.string.timeline_index_content_update,

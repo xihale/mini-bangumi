@@ -35,7 +35,7 @@ import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.RakuenFlagType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.withSpanStyle
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.LocalListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
@@ -86,7 +86,7 @@ fun TopicPageItem(
             TopicPageItemHeadline(item = item)
         },
         supportingContent = {
-            val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
+            val updatedAgo = item.updatedAt.rememberRelativeTimeText()
             Text(
                 text = updatedAgo,
                 style = MaterialTheme.typography.bodySmall.tabularNums().copy(

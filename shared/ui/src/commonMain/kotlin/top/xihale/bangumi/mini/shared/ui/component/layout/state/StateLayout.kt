@@ -97,20 +97,37 @@ fun <T> StateLayout(
 ) {
     if (enablePullRefresh) {
         var isRefreshing by rememberSaveable { mutableStateOf(false) }
+        var hasShownContent by rememberSaveable { mutableStateOf(uiState.status is PageStatus.Idle) }
+        var dismissedRefreshError by remember { mutableStateOf<PageStatus.Error?>(null) }
         val pullRefreshState = rememberPullToRefreshState()
+        val effectiveHasShownContent = hasShownContent || uiState.status is PageStatus.Idle
 
-        LaunchedEffect(uiState) {
+        LaunchedEffect(uiState.status, uiState.revision) {
+            if (uiState.status is PageStatus.Idle) hasShownContent = true
             if (uiState.status !is PageStatus.Loading) isRefreshing = false
+            dismissedRefreshError = resolveDismissedStateRefreshError(
+                status = uiState.status,
+                dismissedError = dismissedRefreshError,
+            )
+        }
+
+        val visibleRefreshError = resolveVisibleStateRefreshError(
+            status = uiState.status,
+            hasContent = effectiveHasShownContent,
+            dismissedError = dismissedRefreshError,
+        )
+
+        val triggerPullRefresh = {
+            dismissedRefreshError = null
+            isRefreshing = true
+            onRefresh(false)
         }
 
         PullToRefreshBox(
             modifier = modifier,
             state = pullRefreshState,
             isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                onRefresh(false)
-            },
+            onRefresh = triggerPullRefresh,
             enabled = LocalCollapsingPullRefresh.current,
             indicator = {
                 Indicator(
@@ -126,6 +143,11 @@ fun <T> StateLayout(
                 modifier = Modifier.fillMaxSize(),
                 uiState = uiState,
                 isPullRefreshing = isRefreshing,
+                enablePullRefresh = true,
+                hasShownContent = effectiveHasShownContent,
+                visibleRefreshError = visibleRefreshError,
+                onRetryRefresh = triggerPullRefresh,
+                onDismissRefreshError = { error -> dismissedRefreshError = error },
                 containerColor = containerColor,
                 contentAlignment = contentAlignment,
                 propagateMinConstraints = propagateMinConstraints,
@@ -148,7 +170,7 @@ fun <T> StateLayout(
     }
 }
 
-private enum class StateLayoutBucket {
+internal enum class StateLayoutBucket {
     LOADING,
     ERROR,
     CONTENT,
@@ -160,6 +182,11 @@ private fun <T> StateLayoutImpl(
     modifier: Modifier = Modifier,
     uiState: UiState<T>,
     isPullRefreshing: Boolean = false,
+    enablePullRefresh: Boolean = false,
+    hasShownContent: Boolean = false,
+    visibleRefreshError: PageStatus.Error? = null,
+    onRetryRefresh: () -> Unit = {},
+    onDismissRefreshError: (PageStatus.Error) -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentAlignment: Alignment = Alignment.TopStart,
     propagateMinConstraints: Boolean = false,
@@ -168,11 +195,12 @@ private fun <T> StateLayoutImpl(
     content: @Composable BoxScope.(T) -> Unit,
 ) {
     val status = uiState.status
-    val bucket = when (status) {
-        PageStatus.Loading if !isPullRefreshing -> StateLayoutBucket.LOADING
-        is PageStatus.Error -> StateLayoutBucket.ERROR
-        else -> StateLayoutBucket.CONTENT
-    }
+    val bucket = resolveStateLayoutBucket(
+        status = status,
+        isPullRefreshing = isPullRefreshing,
+        enablePullRefresh = enablePullRefresh,
+        hasShownContent = hasShownContent,
+    )
     Crossfade(
         targetState = bucket,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -204,14 +232,39 @@ private fun <T> StateLayoutImpl(
                 )
             }
 
-            StateLayoutBucket.CONTENT -> Box(
-                modifier = Modifier
-                    .background(containerColor)
-                    .then(modifier),
-                contentAlignment = contentAlignment,
-                propagateMinConstraints = propagateMinConstraints
-            ) {
-                content(uiState.data)
+            StateLayoutBucket.CONTENT -> if (enablePullRefresh) {
+                Column(
+                    modifier = Modifier
+                        .background(containerColor)
+                        .then(modifier),
+                ) {
+                    if (visibleRefreshError != null) {
+                        RefreshErrorBanner(
+                            uiError = visibleRefreshError.uiError,
+                            onRetry = onRetryRefresh,
+                            onDismiss = { onDismissRefreshError(visibleRefreshError) },
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = contentAlignment,
+                        propagateMinConstraints = propagateMinConstraints,
+                    ) {
+                        content(uiState.data)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .background(containerColor)
+                        .then(modifier),
+                    contentAlignment = contentAlignment,
+                    propagateMinConstraints = propagateMinConstraints
+                ) {
+                    content(uiState.data)
+                }
             }
         }
     }
@@ -493,21 +546,20 @@ fun PagingAppendErrorLayout(
 }
 
 /**
- * 分页列表已有缓存内容时，刷新失败展示的顶部内联错误提示条，支持一键重试或关闭当前提示。
+ * 已有缓存或已加载内容时，刷新失败展示的顶部内联错误提示条，支持一键重试或关闭当前提示。
  *
- * @param throwable 刷新失败抛出的异常对象。
+ * @param uiError 结构化错误描述对象。
  * @param onRetry 点击重试按钮触发的回调。
  * @param onDismiss 点击关闭按钮隐藏当前错误提示的回调。
  * @param modifier 外部修饰符。
  */
 @Composable
-fun PagingRefreshErrorBanner(
-    throwable: Throwable,
+fun RefreshErrorBanner(
+    uiError: UiError,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiError = remember(throwable) { throwable.toUiError() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -564,6 +616,77 @@ fun PagingRefreshErrorBanner(
             }
         }
     }
+}
+
+/**
+ * 分页列表已有缓存内容时，刷新失败展示的顶部内联错误提示条，支持一键重试或关闭当前提示。
+ *
+ * @param throwable 刷新失败抛出的异常对象。
+ * @param onRetry 点击重试按钮触发的回调。
+ * @param onDismiss 点击关闭按钮隐藏当前错误提示的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+fun PagingRefreshErrorBanner(
+    throwable: Throwable,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiError = remember(throwable) { throwable.toUiError() }
+    RefreshErrorBanner(
+        uiError = uiError,
+        onRetry = onRetry,
+        onDismiss = onDismiss,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 计算 [StateLayout] 当前应渲染的视图桶，在开启下拉刷新且已展示过内容时保留内容视图而不回退至全屏错误页。
+ *
+ * @param status 当前页面级 [PageStatus]。
+ * @param isPullRefreshing 当前是否处于下拉刷新进行中。
+ * @param enablePullRefresh 是否启用了下拉刷新能力。
+ * @param hasShownContent 页面是否已经成功展示过内容。
+ */
+internal fun resolveStateLayoutBucket(
+    status: PageStatus,
+    isPullRefreshing: Boolean,
+    enablePullRefresh: Boolean,
+    hasShownContent: Boolean,
+): StateLayoutBucket = when (status) {
+    PageStatus.Loading if !isPullRefreshing -> StateLayoutBucket.LOADING
+    is PageStatus.Error if !(enablePullRefresh && hasShownContent) -> StateLayoutBucket.ERROR
+    else -> StateLayoutBucket.CONTENT
+}
+
+/**
+ * 在页面状态离开 [PageStatus.Error] 时自动重置已关闭的刷新错误实例记录。
+ *
+ * @param status 当前页面级 [PageStatus]。
+ * @param dismissedError 用户此前手动关闭的刷新错误实例。
+ */
+fun resolveDismissedStateRefreshError(
+    status: PageStatus,
+    dismissedError: PageStatus.Error?,
+): PageStatus.Error? = if (status is PageStatus.Error) dismissedError else null
+
+/**
+ * 计算非分页页面当前应展示在顶部的内联刷新错误实例；无已展示内容或该错误实例已被关闭时返回空。
+ *
+ * @param status 当前页面级 [PageStatus]。
+ * @param hasContent 当前是否已有可保留展示的内容。
+ * @param dismissedError 用户此前手动关闭的刷新错误实例。
+ */
+fun resolveVisibleStateRefreshError(
+    status: PageStatus,
+    hasContent: Boolean,
+    dismissedError: PageStatus.Error?,
+): PageStatus.Error? {
+    if (!hasContent) return null
+    val errorStatus = status as? PageStatus.Error ?: return null
+    return if (dismissedError === errorStatus) null else errorStatus
 }
 
 /**

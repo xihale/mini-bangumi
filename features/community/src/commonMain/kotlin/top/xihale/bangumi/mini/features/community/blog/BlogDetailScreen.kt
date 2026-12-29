@@ -58,7 +58,7 @@ import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailViewMo
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
@@ -385,7 +385,7 @@ private fun BlogHeaderSection(
     blog: ComposeBlogEntry,
     onClickUser: (String) -> Unit,
 ) {
-    val createdAgo = remember(blog.createdAt) { blog.createdAt.formatAgo() }
+    val createdAgo = blog.createdAt.rememberRelativeTimeText()
 
     Column(
         modifier = Modifier

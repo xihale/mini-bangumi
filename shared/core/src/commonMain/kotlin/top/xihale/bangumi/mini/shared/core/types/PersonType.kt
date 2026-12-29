@@ -21,14 +21,5 @@ annotation class PersonType {
         const val MAIN = 1
         const val COMPANY = 2
         const val BAND = 3
-
-        fun string(type: Int): String {
-            return when (type) {
-                MAIN -> "个人"
-                COMPANY -> "公司"
-                BAND -> "组合"
-                else -> "未知"
-            }
-        }
     }
 }

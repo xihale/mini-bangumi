@@ -65,6 +65,8 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_action_more
 import top.xihale.bangumi.mini.core_resource.resources.subject_action_score
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_hint
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_ep
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_vol
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation_tip
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
@@ -180,6 +182,7 @@ fun SubjectDetailMainScreen(
             item(key = "episode", contentType = "episode") {
                 SubjectDetailEpisode(
                     episodes = state.subject.episodes,
+                    onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                 )
             }
@@ -437,7 +440,7 @@ private fun SubjectDetailBookProgress(
                 total = subject.eps,
                 slideOptions = epSlideOptions,
                 canIncrease = canIncreaseEp,
-                prefixLabel = "Chp.",
+                prefixLabel = stringResource(Res.string.subject_book_progress_unit_ep),
                 increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
                 onClickIncrease = {
                     if (canIncreaseEp) {
@@ -474,7 +477,7 @@ private fun SubjectDetailBookProgress(
                 total = subject.volumes,
                 slideOptions = volSlideOptions,
                 canIncrease = canIncreaseVol,
-                prefixLabel = "Vol.",
+                prefixLabel = stringResource(Res.string.subject_book_progress_unit_vol),
                 increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
                 onClickIncrease = {
                     if (canIncreaseVol) {
@@ -517,6 +520,7 @@ private fun SubjectDetailBookProgress(
 @Composable
 private fun SubjectDetailEpisode(
     episodes: ImmutableList<ComposeEpisode>,
+    onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     Column(
@@ -530,7 +534,11 @@ private fun SubjectDetailEpisode(
             onEpisodeChange = { eps, type ->
                 onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
             },
-            onClickEpisode = { }
+            onClickEpisode = { episode ->
+                subjectDetailEpisodeDestination(episode)?.let { destination ->
+                    onUiEvent(SubjectDetailEvent.UI.OnNavScreen(destination))
+                }
+            },
         )
     }
 }
