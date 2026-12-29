@@ -13,13 +13,13 @@ import top.xihale.bangumi.mini.shared.core.utils.mutableStateFlowOf
 import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
-import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.time.Clock
 
 /**
  * [SearchInputViewModel]
@@ -105,7 +105,7 @@ class SearchInputViewModel(
             searchSubmitted = true
             databaseRepository.saveSearchHistory(
                 keyword = text,
-                timestamp = getTimeMillis(),
+                timestamp = Clock.System.now().toEpochMilliseconds(),
             )
 
             postEffect { SearchInputSideEffect.OnSearchResult(text) }

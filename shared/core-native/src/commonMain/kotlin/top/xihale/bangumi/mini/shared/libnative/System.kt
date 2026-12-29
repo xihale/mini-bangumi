@@ -55,7 +55,6 @@ object AppForegroundState {
     }
 }
 
-val systemDevice by lazy { SystemDevice() }
 expect val platformContext: coil3.PlatformContext
 
 expect object System {
@@ -79,8 +78,6 @@ expect object System {
     fun createClipEntry(text: String): ClipEntry
 
     fun userAgent(): String
-
-    fun currentTimeMillis(): Long
 
     fun launchDeeplinkSettings()
 

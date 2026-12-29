@@ -26,6 +26,3 @@ data class SharedState(
 
 @Composable
 fun currentUser() = LocalSharedState.current.user
-
-@Composable
-fun currentLogin() = LocalSharedState.current.isLogin

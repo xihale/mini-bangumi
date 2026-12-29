@@ -30,11 +30,11 @@ import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import top.xihale.bangumi.mini.shared.data.repository.MonoRepository
 import top.xihale.bangumi.mini.shared.data.repository.TimelineRepository
 import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 
 /**
  * [PublishMainViewModel]
@@ -228,7 +228,7 @@ class PublishMainViewModel(
             reduceData {
                 state.copy(
                     turnstileToken = "",
-                    turnstileRefreshKey = maxOf(System.currentTimeMillis(), state.turnstileRefreshKey + 1L),
+                    turnstileRefreshKey = maxOf(Clock.System.now().toEpochMilliseconds(), state.turnstileRefreshKey + 1L),
                 )
             }
         }.onSuccess {

@@ -1,8 +1,8 @@
 package top.xihale.bangumi.mini.shared.data.repository
 
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.libnative.System
 import kotlinx.serialization.KSerializer
+import kotlin.time.Clock
 
 /**
  * [DatabaseRepository]
@@ -59,7 +59,7 @@ interface DatabaseRepository {
      * @param keyword 搜索关键词
      * @param timestamp 搜索时间戳（Unix 毫秒）
      */
-    suspend fun saveSearchHistory(keyword: String, timestamp: Long = System.currentTimeMillis())
+    suspend fun saveSearchHistory(keyword: String, timestamp: Long = Clock.System.now().toEpochMilliseconds())
 
     /**
      * 删除指定关键词的搜索历史记录。

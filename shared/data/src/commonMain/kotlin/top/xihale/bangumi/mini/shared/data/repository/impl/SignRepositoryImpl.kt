@@ -7,8 +7,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeLoginForm
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeLoginResult
 import top.xihale.bangumi.mini.shared.data.parser.SignParser
 import top.xihale.bangumi.mini.shared.data.repository.SignRepository
-import top.xihale.bangumi.mini.shared.libnative.System
 import io.ktor.client.statement.bodyAsBytes
+import kotlin.time.Clock
 
 /**
  * [SignRepositoryImpl]
@@ -31,7 +31,7 @@ class SignRepositoryImpl(
 
     override suspend fun fetchVerifyCodeImage(): Result<ByteArray> = runResult {
         client.bgmWebApi
-            .fetchVerifyCodeImage(mapOf(System.currentTimeMillis().toString() to ""))
+            .fetchVerifyCodeImage(mapOf(Clock.System.now().toEpochMilliseconds().toString() to ""))
             .bodyAsBytes()
     }
 

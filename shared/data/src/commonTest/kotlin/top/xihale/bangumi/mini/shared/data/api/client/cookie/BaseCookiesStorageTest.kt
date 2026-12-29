@@ -3,13 +3,13 @@ package top.xihale.bangumi.mini.shared.data.api.client.cookie
 import io.ktor.http.Cookie
 import io.ktor.http.Url
 import io.ktor.util.date.GMTDate
-import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 /**
  * [BaseCookiesStorage] 内存快照缓存与失效策略单元测试。
@@ -25,7 +25,7 @@ class BaseCookiesStorageTest {
                     value = "token-1",
                     domain = "bgm.tv",
                     path = "/",
-                    expires = GMTDate(getTimeMillis() + 600_000L),
+                    expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
                 )
             )
         }
@@ -55,7 +55,7 @@ class BaseCookiesStorageTest {
                 value = "abc",
                 domain = "bgm.tv",
                 path = "/",
-                expires = GMTDate(getTimeMillis() + 600_000L),
+                expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
             ),
         )
         storage.addCookie(
@@ -65,7 +65,7 @@ class BaseCookiesStorageTest {
                 value = "xyz",
                 domain = "example.com",
                 path = "/",
-                expires = GMTDate(getTimeMillis() + 600_000L),
+                expires = GMTDate(Clock.System.now().toEpochMilliseconds() + 600_000L),
             ),
         )
 

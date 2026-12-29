@@ -38,7 +38,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -46,6 +45,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
+import kotlin.time.Clock
 
 /**
  * 条目关联日志列表项组件。
@@ -185,7 +185,7 @@ private fun PreviewSubjectBlogItem() {
                     title = "Sample Blog Title",
                     summary = "This is a sample summary for the blog post. It can be multiple lines long and should be truncated if it exceeds the maximum number of lines.",
                     replies = 10,
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = Clock.System.now().toEpochMilliseconds(),
                     icon = "https://lain.bgm.tv/pic/user/l/icon.jpg"
                 )
             )
