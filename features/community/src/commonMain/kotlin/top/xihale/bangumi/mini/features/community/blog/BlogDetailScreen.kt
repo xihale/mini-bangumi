@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.features.community.blog
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,21 +24,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.blog_title
 import top.xihale.bangumi.mini.core_resource.resources.community_blog_related_subjects
-import top.xihale.bangumi.mini.core_resource.resources.community_comment_count
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_message
 import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_title
 import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
@@ -51,6 +52,12 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
 import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.features.community.CommunityDetailSkeleton
 import top.xihale.bangumi.mini.features.community.CommunityEmptyCommentTip
+import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
+import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
+import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
+import top.xihale.bangumi.mini.features.community.common.CommunityFloorJumpDialog
+import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.countAllReplies
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailEvent
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailSideEffect
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailState
@@ -84,7 +91,6 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.ThinBorderStrokeVariant
-import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
 import top.xihale.bangumi.mini.shared.ui.view.comment.LocalCommentTargetAuthorUsername
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineItem
@@ -97,12 +103,14 @@ private const val CONTENT_TYPE_RELATED_ITEM = "related_item"
 private const val CONTENT_TYPE_COMMENT_HEADER = "comment_header"
 private const val CONTENT_TYPE_COMMENT_ITEM = "comment_item"
 private const val CONTENT_TYPE_COMMENT_EMPTY = "comment_empty"
+private const val CONTENT_TYPE_COMMENT_FILTERED_EMPTY = "comment_filtered_empty"
 
 private const val KEY_BLOG_HEADER = "blog_header"
 private const val KEY_BLOG_BODY = "blog_body"
 private const val KEY_RELATED_HEADER = "related_header"
 private const val KEY_COMMENT_HEADER = "comment_header"
 private const val KEY_COMMENT_EMPTY = "comment_empty"
+private const val KEY_COMMENT_FILTERED_EMPTY = "comment_filtered_empty"
 
 /**
  * 日志详情页路由入口，绑定 [BlogDetailViewModel] 并处理返回与跨页跳转事件。
@@ -281,10 +289,65 @@ private fun BlogDetailContent(
     onReplyClick: (ComposeReply) -> Unit,
     onDeleteClick: (Long) -> Unit,
 ) {
+    var controlState by remember { mutableStateOf(CommunityCommentControlState()) }
+    var showFloorJumpDialog by remember { mutableStateOf(false) }
+    var pendingJumpFloor by remember { mutableStateOf<Int?>(null) }
+    val listState = rememberScrollUpLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    val headerItemCount = remember(state.relatedSubjects.size) {
+        3 + if (state.relatedSubjects.isNotEmpty()) 1 + state.relatedSubjects.size else 0
+    }
+    val totalReplyCount = remember(state.blog.replies, state.replies) {
+        state.blog.replies.coerceAtLeast(state.replies.countAllReplies())
+    }
+    val projection = remember(
+        state.replies,
+        controlState,
+        state.blog.user.username,
+        state.currentUsername,
+        headerItemCount,
+    ) {
+        buildCommunityCommentProjection(
+            comments = state.replies,
+            state = controlState,
+            authorUsername = state.blog.user.username,
+            currentUsername = state.currentUsername,
+            supportsReactions = false,
+            headerItemCount = headerItemCount,
+        )
+    }
+
+    LaunchedEffect(pendingJumpFloor, projection) {
+        val targetFloor = pendingJumpFloor ?: return@LaunchedEffect
+        val targetIndex = projection.floorToItemIndex[targetFloor] ?: return@LaunchedEffect
+        pendingJumpFloor = null
+        listState.animateScrollToItem(targetIndex)
+    }
+
+    if (showFloorJumpDialog) {
+        CommunityFloorJumpDialog(
+            totalFloorCount = projection.totalFloorCount,
+            onDismiss = { showFloorJumpDialog = false },
+            onConfirmFloor = { floor ->
+                showFloorJumpDialog = false
+                val targetIndex = projection.floorToItemIndex[floor]
+                if (targetIndex != null) {
+                    coroutineScope.launch {
+                        listState.animateScrollToItem(targetIndex)
+                    }
+                } else if (floor in 1..projection.totalFloorCount) {
+                    controlState = controlState.resetFilter()
+                    pendingJumpFloor = floor
+                }
+            },
+        )
+    }
+
     CompositionLocalProvider(LocalCommentTargetAuthorUsername provides state.blog.user.username) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            state = rememberScrollUpLazyListState(),
+            state = listState,
             contentPadding = PaddingValues(
                 top = ContentMarginHalf,
                 bottom = zenContentBottomPadding(),
@@ -326,20 +389,18 @@ private fun BlogDetailContent(
             }
 
             stickyHeader(key = KEY_COMMENT_HEADER, contentType = CONTENT_TYPE_COMMENT_HEADER) {
-                val commentCount = state.blog.replies.coerceAtLeast(state.replies.size)
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
-                    text = stringResource(Res.string.community_comment_count, commentCount),
-                    style = MaterialTheme.typography.titleMedium.tabularNums(),
-                    color = MaterialTheme.colorScheme.onSurface,
+                CommunityCommentControlsBar(
+                    totalReplyCount = totalReplyCount,
+                    controlState = controlState,
+                    projection = projection,
+                    onToggleSort = { controlState = controlState.toggleSortOrder() },
+                    onSelectFilter = { filter -> controlState = controlState.selectFilter(filter) },
+                    onOpenFloorJump = { showFloorJumpDialog = true },
                 )
             }
 
             nodesIndexed(
-                nodes = state.replies,
+                nodes = projection.visibleComments,
                 key = { reply -> reply.id },
                 contentType = { CONTENT_TYPE_COMMENT_ITEM },
             ) { reply, level, _ ->
@@ -368,6 +429,15 @@ private fun BlogDetailContent(
             if (state.replies.isEmpty()) {
                 item(key = KEY_COMMENT_EMPTY, contentType = CONTENT_TYPE_COMMENT_EMPTY) {
                     CommunityEmptyCommentTip()
+                }
+            } else if (projection.visibleComments.isEmpty()) {
+                item(
+                    key = KEY_COMMENT_FILTERED_EMPTY,
+                    contentType = CONTENT_TYPE_COMMENT_FILTERED_EMPTY,
+                ) {
+                    CommunityFilteredEmptyCommentTip(
+                        onResetFilter = { controlState = controlState.resetFilter() },
+                    )
                 }
             }
         }

@@ -979,6 +979,22 @@
     <!-- 社区原生详情页 -->
     <string name="community_comment_count">%1$d 条回复</string>
     <string name="community_comment_empty">暂无回复，来抢沙发吧</string>
+    <string name="community_comment_sort_oldest">正序</string>
+    <string name="community_comment_sort_newest">倒序</string>
+    <string name="community_comment_sort_toggle_cd">切换回复排序（当前：%1$s）</string>
+    <string name="community_comment_filter_all">全部</string>
+    <string name="community_comment_filter_op">只看楼主</string>
+    <string name="community_comment_filter_me">只看自己</string>
+    <string name="community_comment_filter_liked">有贴贴</string>
+    <string name="community_comment_filter_count_fmt">%1$s %2$d</string>
+    <string name="community_comment_filter_empty">当前筛选条件下暂无回复</string>
+    <string name="community_comment_filter_reset">查看全部回复</string>
+    <string name="community_comment_jump_floor_cd">跳转到指定楼层</string>
+    <string name="community_comment_jump_floor_title">跳转楼层</string>
+    <string name="community_comment_jump_floor_hint">请输入 1 – %1$d 之间的楼层号</string>
+    <string name="community_comment_jump_floor_error">楼层号需在 1 – %1$d 之间</string>
+    <string name="community_topic_add_reaction">贴贴</string>
+    <string name="community_topic_add_reaction_cd">为主楼添加贴贴</string>
     <string name="community_episode_title">剧集讨论</string>
     <string name="community_topic_group_title">小组话题</string>
     <string name="community_topic_subject_title">条目讨论</string>
