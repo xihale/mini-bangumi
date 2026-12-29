@@ -1,8 +1,10 @@
 package top.xihale.bangumi.mini.features.subject.detail
 
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailViewModel
+import top.xihale.bangumi.mini.features.subject.detail.page.blog.SubjectDetailBlogViewModel
 import top.xihale.bangumi.mini.features.subject.detail.page.chart.SubjectDetailChartViewModel
 import top.xihale.bangumi.mini.features.subject.detail.page.rant.SubjectDetailRantViewModel
+import top.xihale.bangumi.mini.features.subject.detail.page.topic.SubjectDetailTopicViewModel
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.navScope
 import top.xihale.bangumi.mini.shared.ui.component.navigation.navigator
@@ -17,6 +19,12 @@ val subjectDetailModule = module {
     viewModelOf(::SubjectDetailViewModel)
     viewModel { (subjectId: Long) ->
         SubjectDetailChartViewModel(subjectId = subjectId, subjectRepository = get())
+    }
+    viewModel { (subjectId: Long) ->
+        SubjectDetailTopicViewModel(subjectId = subjectId, topicRepository = get())
+    }
+    viewModel { (subjectId: Long) ->
+        SubjectDetailBlogViewModel(subjectId = subjectId, blogRepository = get())
     }
     viewModel { (subjectId: Long, collectType: Int) ->
         SubjectDetailRantViewModel(
