@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.shared.ui.component.dialog.comment
 
 import androidx.compose.ui.text.input.TextFieldValue
 import top.xihale.bangumi.mini.shared.core.mvi.BaseMviViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.BBCode
@@ -30,6 +31,8 @@ class CommentViewModel(
     private val indexRepository: IndexRepository,
     private val timelineRepository: TimelineRepository,
 ) : BaseMviViewModel<CommentState, CommentSideEffect, CommentEvent>() {
+
+    private val mutationGuard = SingleFlightMutationGuard()
 
     override fun createInitialState(): CommentState {
         return CommentState(anchor = dialogAnchor)
@@ -63,110 +66,125 @@ class CommentViewModel(
     }
 
     private fun onImagePickResult(file: PlatformFile) = intent {
-        reduce { state.copy(sending = true, errorMessage = null) }
-        choreRepository.compressImageAndUpload(file)
-            .onCompletion { reduce { state.copy(sending = false) } }
-            .onFailure {
-                val errorMessage = it.toUiError().resolve()
-                reduce { state.copy(errorMessage = errorMessage) }
-            }
-            .onSuccess {
-                val imageUrl = it.thumbUrl.sanitizeImageUrl()
-                val code = BBCode(hint = imageUrl, code = "img")
+        mutationGuard.runIfIdle {
+            if (state.sending) return@runIfIdle
+            reduce { state.copy(sending = true, errorMessage = null) }
+            try {
+                choreRepository.compressImageAndUpload(file)
+                    .onFailure {
+                        val errorMessage = it.toUiError().resolve()
+                        reduce { state.copy(errorMessage = errorMessage) }
+                    }
+                    .onSuccess {
+                        val imageUrl = it.thumbUrl.sanitizeImageUrl()
+                        val code = BBCode(hint = imageUrl, code = "img")
 
-                reduce { state.copy(comment = state.comment.insertBBCode(code, suffix = "\n")) }
+                        reduce { state.copy(comment = state.comment.insertBBCode(code, suffix = "\n")) }
+                    }
+            } finally {
+                reduce { state.copy(sending = false) }
             }
+        }
     }
 
     /**
      * 发表评论
      */
     private fun onSendComment() = intent {
-        reduce { state.copy(sending = true, errorMessage = null) }
+        mutationGuard.runIfIdle {
+            if (state.sending) return@runIfIdle
+            reduce { state.copy(sending = true, errorMessage = null) }
 
-        val comment = state.comment.text.trim()
-        val payload = state.anchor.createSubmitPayload(comment)
+            val comment = state.comment.text.trim()
+            val payload = state.anchor.createSubmitPayload(comment)
 
-        val result = when (val target = state.anchor.target) {
-            is CommentTarget.Topic -> when (target.type) {
-                TopicType.TYPE_GROUP -> topicRepository.submitGroupComment(
-                    topicId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+            try {
+                val result = when (val target = state.anchor.target) {
+                    is CommentTarget.Topic -> when (target.type) {
+                        TopicType.TYPE_GROUP -> topicRepository.submitGroupComment(
+                            topicId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_SUBJECT -> topicRepository.submitSubjectComment(
-                    topicId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_SUBJECT -> topicRepository.submitSubjectComment(
+                            topicId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_EP -> topicRepository.submitSubjectEpisodeComment(
-                    episodeId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_EP -> topicRepository.submitSubjectEpisodeComment(
+                            episodeId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_PERSON -> monoRepository.submitMonoComment(
-                    type = MonoType.PERSON,
-                    monoId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_PERSON -> monoRepository.submitMonoComment(
+                            type = MonoType.PERSON,
+                            monoId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_CRT -> monoRepository.submitMonoComment(
-                    type = MonoType.CHARACTER,
-                    monoId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_CRT -> monoRepository.submitMonoComment(
+                            type = MonoType.CHARACTER,
+                            monoId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_INDEX -> indexRepository.submitIndexComment(
-                    indexId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_INDEX -> indexRepository.submitIndexComment(
+                            indexId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                TopicType.TYPE_BLOG -> blogRepository.submitBlogComment(
-                    blogId = target.id,
-                    content = payload.content,
-                    turnstile = state.turnstile,
-                    replyTo = payload.replyTo,
-                )
+                        TopicType.TYPE_BLOG -> blogRepository.submitBlogComment(
+                            blogId = target.id,
+                            content = payload.content,
+                            turnstile = state.turnstile,
+                            replyTo = payload.replyTo,
+                        )
 
-                else -> Result.failure(IllegalStateException())
-            }
+                        else -> Result.failure(IllegalStateException())
+                    }
 
-            is CommentTarget.Timeline -> timelineRepository.submitTimelineReply(
-                timelineId = target.id,
-                content = payload.content,
-                turnstile = state.turnstile,
-                replyTo = payload.replyTo,
-            )
-        }
-
-        result
-            .onFailure {
-                val errorMessage = it.toUiError().resolve()
-                reduce {
-                    state.copy(
-                        sending = false,
-                        errorMessage = errorMessage,
-                        turnstile = "",
-                        turnstileRefreshKey = nextTurnstileRefreshKey(state.turnstileRefreshKey),
+                    is CommentTarget.Timeline -> timelineRepository.submitTimelineReply(
+                        timelineId = target.id,
+                        content = payload.content,
+                        turnstile = state.turnstile,
+                        replyTo = payload.replyTo,
                     )
                 }
+
+                result
+                    .onFailure {
+                        val errorMessage = it.toUiError().resolve()
+                        reduce {
+                            state.copy(
+                                sending = false,
+                                errorMessage = errorMessage,
+                                turnstile = "",
+                                turnstileRefreshKey = nextTurnstileRefreshKey(state.turnstileRefreshKey),
+                            )
+                        }
+                    }
+                    .onSuccess {
+                        reduce { state.copy(sending = false, comment = TextFieldValue(), errorMessage = null) }
+                        postSideEffect(CommentSideEffect.OnSendCommentSuccess(it.id))
+                    }
+            } finally {
+                if (state.sending) {
+                    reduce { state.copy(sending = false) }
+                }
             }
-            .onSuccess {
-                reduce { state.copy(sending = false, comment = TextFieldValue(), errorMessage = null) }
-                postSideEffect(CommentSideEffect.OnSendCommentSuccess(it.id))
-            }
+        }
     }
 }
 

@@ -82,7 +82,6 @@ class GroupDetailViewModel(
                 isJoin = targetJoin,
             )
         }.onFailure {
-            postToast { it.toUiError().resolve() }
             reduceData { state.copy(isMembershipUpdating = false) }
         }.onSuccess { updatedGroup ->
             reduceData {

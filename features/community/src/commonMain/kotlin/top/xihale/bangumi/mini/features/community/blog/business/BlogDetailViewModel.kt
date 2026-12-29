@@ -77,8 +77,6 @@ class BlogDetailViewModel(
     private fun onDeleteComment(commentId: Long) = intent {
         withActionLoading {
             topicRepository.deleteComment(TopicType.TYPE_BLOG, commentId)
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             blogRepository.fetchBlogComments(args.blogId)
                 .onFailure { postToast { it.toUiError().resolve() } }

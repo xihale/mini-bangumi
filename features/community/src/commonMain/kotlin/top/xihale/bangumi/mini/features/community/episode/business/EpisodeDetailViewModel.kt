@@ -5,7 +5,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.features.community.applyReactionToggle
+import top.xihale.bangumi.mini.features.community.findCommentReactions
+import top.xihale.bangumi.mini.features.community.restoreCommentReactions
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.KeyedMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -14,6 +17,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
@@ -35,6 +39,8 @@ class EpisodeDetailViewModel(
     private val topicRepository: TopicRepository,
     private val userManager: UserManager,
 ) : BaseViewModel<EpisodeDetailState, EpisodeDetailSideEffect, EpisodeDetailEvent.Action>() {
+
+    private val reactionGuard = KeyedMutationGuard<Long>()
 
     override fun initBaseState(): UiState<EpisodeDetailState> = UiState(
         data = createInitialState(),
@@ -92,28 +98,43 @@ class EpisodeDetailViewModel(
     }
 
     private fun onClickReaction(commentId: Long, reaction: ComposeReaction) = intent {
-        val selfUser = userManager.userInfo
-        val previousComments = state.data.comments
-        val (nextComments, apiValue) = previousComments.applyReactionToggle(
-            commentId = commentId,
-            reaction = reaction,
-            selfUser = selfUser,
-        ) ?: return@intent
+        reactionGuard.runIfIdle(commentId) {
+            val selfUser = userManager.userInfo
+            var apiValue: String? = null
+            var previousReactions: SerializeList<ComposeReaction>? = null
 
-        reduceData { state.copy(comments = nextComments) }
-
-        subjectRepository.submitEpisodeCommentReaction(commentId, apiValue)
-            .onFailure { error ->
-                reduceData { state.copy(comments = previousComments) }
-                postToast { error.toUiError().resolve() }
+            reduceData {
+                val prev = state.comments.findCommentReactions(commentId) ?: return@reduceData state
+                val toggled = state.comments.applyReactionToggle(
+                    commentId = commentId,
+                    reaction = reaction,
+                    selfUser = selfUser,
+                ) ?: return@reduceData state
+                previousReactions = prev
+                apiValue = toggled.second
+                state.copy(comments = toggled.first)
             }
+
+            val rollbackReactions = previousReactions ?: return@runIfIdle
+
+            subjectRepository.submitEpisodeCommentReaction(commentId, apiValue)
+                .onFailure { error ->
+                    reduceData {
+                        state.copy(
+                            comments = state.comments.restoreCommentReactions(
+                                commentId = commentId,
+                                reactions = rollbackReactions,
+                            ),
+                        )
+                    }
+                    postToast { error.toUiError().resolve() }
+                }
+        }
     }
 
     private fun onDeleteComment(commentId: Long) = intent {
         withActionLoading {
             topicRepository.deleteComment(TopicType.TYPE_EP, commentId)
-        }.onFailure { error ->
-            postToast { error.toUiError().resolve() }
         }.onSuccess {
             reloadComments()
         }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_cancel
@@ -60,12 +61,21 @@ internal fun hasUnsavedIndexChanges(
 }
 
 /**
+ * 判断目录新建/编辑弹窗当前是否允许手动关闭。
+ *
+ * @param submitting 是否正在提交创建或更新请求。
+ * @return 仅当未处于提交中状态时返回 `true`。
+ */
+internal fun canDismissIndexEditDialog(submitting: Boolean): Boolean = !submitting
+
+/**
  * 目录新建/编辑复用弹窗。
  *
  * @param dialogTitle 弹窗标题。
  * @param initialTitle 初始目录标题。
  * @param initialDesc 初始目录简介。
  * @param initialPrivate 初始私密状态。
+ * @param submitting 是否正在提交请求；提交中将禁用表单控件、确认按钮与关闭操作。
  * @param onDismiss 关闭弹窗回调。
  * @param onConfirm 提交回调，参数依次为标题、简介、是否仅自己可见。
  */
@@ -75,6 +85,7 @@ fun IndexEditDialog(
     initialTitle: String = "",
     initialDesc: String = "",
     initialPrivate: Boolean = false,
+    submitting: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (title: String, desc: String, isPrivate: Boolean) -> Unit,
 ) {
@@ -107,7 +118,15 @@ fun IndexEditDialog(
     )
 
     AlertDialog(
-        onDismissRequest = requestDismiss,
+        onDismissRequest = {
+            if (canDismissIndexEditDialog(submitting)) {
+                requestDismiss()
+            }
+        },
+        properties = DialogProperties(
+            dismissOnBackPress = !submitting,
+            dismissOnClickOutside = !submitting,
+        ),
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
@@ -121,6 +140,7 @@ fun IndexEditDialog(
             Column(verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
                 TextField(
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !submitting,
                     value = title,
                     onValueChange = {
                         if (it.length <= MAX_INDEX_TITLE_LENGTH) {
@@ -143,6 +163,7 @@ fun IndexEditDialog(
 
                 TextField(
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !submitting,
                     value = desc,
                     onValueChange = { desc = it },
                     label = { Text(stringResource(Res.string.index_form_desc_label)) },
@@ -166,6 +187,7 @@ fun IndexEditDialog(
                     )
                     Switch(
                         checked = isPrivate,
+                        enabled = !submitting,
                         onCheckedChange = { isPrivate = it },
                     )
                 }
@@ -173,8 +195,10 @@ fun IndexEditDialog(
         },
         confirmButton = {
             Button(
+                enabled = !submitting,
                 shape = MaterialTheme.shapes.small,
                 onClick = {
+                    if (submitting) return@Button
                     val trimmedTitle = title.trim()
                     if (trimmedTitle.isEmpty()) {
                         showTitleError = true
@@ -187,8 +211,13 @@ fun IndexEditDialog(
         },
         dismissButton = {
             TextButton(
+                enabled = !submitting,
                 shape = MaterialTheme.shapes.small,
-                onClick = requestDismiss,
+                onClick = {
+                    if (canDismissIndexEditDialog(submitting)) {
+                        requestDismiss()
+                    }
+                },
                 content = { Text(stringResource(Res.string.global_cancel)) }
             )
         }

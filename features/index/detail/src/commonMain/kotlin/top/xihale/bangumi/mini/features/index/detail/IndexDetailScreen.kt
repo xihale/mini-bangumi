@@ -141,15 +141,19 @@ fun IndexDetailRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    var showEditDialog by remember { mutableStateOf(false) }
 
     viewModel.collectBaseSideEffect { effect ->
         when (effect) {
             IndexDetailSideEffect.OnNavUp -> onNavUp()
+            IndexDetailSideEffect.OnUpdateIndexSuccess -> showEditDialog = false
         }
     }
 
     IndexDetailScreen(
         uiState = baseState,
+        showEditDialog = showEditDialog,
+        onShowEditDialogChange = { showEditDialog = it },
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
@@ -163,6 +167,8 @@ fun IndexDetailRoute(
 @Composable
 private fun IndexDetailScreen(
     uiState: UiState<IndexDetailState>,
+    showEditDialog: Boolean = false,
+    onShowEditDialogChange: (Boolean) -> Unit = {},
     onUiEvent: (IndexDetailEvent.UI) -> Unit,
     onActionEvent: (IndexDetailEvent.Action) -> Unit,
 ) {
@@ -171,7 +177,6 @@ private fun IndexDetailScreen(
     val pagerState = rememberPagerState { uiState.data.tabs.size }
     val commentDialogState = rememberAlertDialogState()
     val deleteDialogState = rememberAlertDialogState()
-    var showEditDialog by remember { mutableStateOf(false) }
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
 
     val currentTabType = uiState.data.tabs.getOrNull(pagerState.currentPage)?.type
@@ -208,9 +213,13 @@ private fun IndexDetailScreen(
             initialTitle = uiState.data.index.title,
             initialDesc = uiState.data.index.desc,
             initialPrivate = uiState.data.index.private,
-            onDismiss = { showEditDialog = false },
+            submitting = uiState.data.updatingIndex,
+            onDismiss = {
+                if (!uiState.data.updatingIndex) {
+                    onShowEditDialogChange(false)
+                }
+            },
             onConfirm = { title, desc, isPrivate ->
-                showEditDialog = false
                 onActionEvent(
                     IndexDetailEvent.Action.OnUpdateIndex(
                         title = title,
@@ -304,7 +313,7 @@ private fun IndexDetailScreen(
                                 }
                             ) { item ->
                                 when (item.type) {
-                                    ButtonType.Edit -> showEditDialog = true
+                                    ButtonType.Edit -> onShowEditDialogChange(true)
                                     ButtonType.Delete -> deleteDialogState.show()
                                     ButtonType.Share -> actionHandler.shareContent(uiState.data.index.shareUrl)
                                     ButtonType.OpenInBrowser -> actionHandler.openInBrowser(uiState.data.index.shareUrl)

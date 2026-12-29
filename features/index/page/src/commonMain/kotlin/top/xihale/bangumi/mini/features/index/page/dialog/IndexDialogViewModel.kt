@@ -7,6 +7,7 @@ import top.xihale.bangumi.mini.core_resource.resources.index_create_success
 import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
 import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
@@ -15,12 +16,12 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.utils.UiError
-import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateIndexParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.repository.IndexRepository
 import kotlinx.collections.immutable.toPersistentList
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -47,6 +48,9 @@ class IndexDialogViewModel(
     private val param: IndexCreateParam,
     private val userManager: UserManager,
 ) : BaseViewModel<IndexDialogState, IndexDialogSideEffect, IndexDialogEvent.Action>() {
+    private val createIndexGuard = SingleFlightMutationGuard()
+    internal var stringResolver: suspend (StringResource) -> String = { getString(it) }
+
     override fun initBaseState(): UiState<IndexDialogState> = initBaseLoadingState()
 
     override fun createInitialState() = IndexDialogState()
@@ -89,9 +93,8 @@ class IndexDialogViewModel(
     private fun onSaveToCollection(indexId: Long, comment: String) = intent {
         val requestParam = param.copy(comment = comment.trim().ifBlank { null })
         withActionLoading { indexRepository.submitIndexAddRelated(indexId, requestParam) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
-                postToast { getString(Res.string.index_add_related_success) }
+                postToast { stringResolver(Res.string.index_add_related_success) }
 
                 postEffect { IndexDialogSideEffect.OnSaveSuccess }
             }
@@ -102,19 +105,25 @@ class IndexDialogViewModel(
         desc: String,
         isPrivate: Boolean,
     ) = intent {
-        withActionLoading {
-            indexRepository.submitCreateIndex(
-                CreateIndexParam(
-                    title = title,
-                    desc = desc,
-                    isPrivate = isPrivate,
-                )
-            )
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
-        }.onSuccess {
-            postToast { getString(Res.string.index_create_success) }
-            onRefreshCollection()
+        createIndexGuard.runIfIdle {
+            reduceData { state.copy(creatingIndex = true) }
+            try {
+                withActionLoading {
+                    indexRepository.submitCreateIndex(
+                        CreateIndexParam(
+                            title = title,
+                            desc = desc,
+                            isPrivate = isPrivate,
+                        )
+                    )
+                }.onSuccess {
+                    postToast { stringResolver(Res.string.index_create_success) }
+                    postEffect { IndexDialogSideEffect.OnCreateIndexSuccess }
+                    onRefreshCollection()
+                }
+            } finally {
+                reduceData { state.copy(creatingIndex = false) }
+            }
         }
     }
 }

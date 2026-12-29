@@ -67,8 +67,6 @@ class TimelineDetailViewModel(
 
         withActionLoading {
             timelineRepository.submitTimelineReaction(timeline.id, if (isLiked) null else reaction.value)
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineUpdated(timeline.id, timeline.refreshReaction(userManager, reaction))
         }
@@ -77,8 +75,6 @@ class TimelineDetailViewModel(
     private fun onDeleteTimeline(timeline: ComposeTimeline) = intent {
         withActionLoading {
             timelineRepository.submitDeleteTimeline(timeline.id)
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
         }.onSuccess {
             personalStateStore.emitTimelineDeleted(timeline.id)
             postEffect { TimelineDetailSideEffect.OnNavUp }

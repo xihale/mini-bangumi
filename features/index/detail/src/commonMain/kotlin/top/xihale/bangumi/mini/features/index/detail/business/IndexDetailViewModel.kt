@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.core_resource.resources.index_detail_update_succe
 import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
+import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
@@ -47,6 +48,7 @@ import kotlinx.coroutines.IO
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 import kotlin.time.Clock
@@ -67,6 +69,13 @@ class IndexDetailViewModel(
     private var pendingBroadcastUpdate = false
     private var secondaryJob: Job? = null
     private var refreshGeneration: Long = 0L
+    private val updateIndexGuard = SingleFlightMutationGuard()
+    internal var stringResolver: suspend (StringResource, Array<out Any>) -> String = { resource, formatArgs ->
+        if (formatArgs.isEmpty()) getString(resource) else getString(resource, *formatArgs)
+    }
+
+    private suspend fun resolveString(resource: StringResource, vararg formatArgs: Any): String =
+        stringResolver(resource, formatArgs)
 
     override fun initBaseState(): UiState<IndexDetailState> = initBaseLoadingState()
 
@@ -160,15 +169,14 @@ class IndexDetailViewModel(
 
     private fun onToggleBookmarkIndex() = intent {
         if (userManager.userInfo.username.isBlank()) {
-            postToast { getString(Res.string.index_dialog_login_required) }
+            postToast { resolveString(Res.string.index_dialog_login_required) }
             return@intent
         }
 
         val isBookmarked = state.data.index.isBookmarked
-        val toast = if (isBookmarked) getString(Res.string.collect_cancel_success) else getString(Res.string.collect_success)
+        val toast = if (isBookmarked) resolveString(Res.string.collect_cancel_success) else resolveString(Res.string.collect_success)
 
         withActionLoading { indexRepository.submitBookmarkOrCancelIndex(args.id, !isBookmarked) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess { bookmarked ->
                 val delta = if (bookmarked) 1 else -1
                 val updatedIndex = state.data.index.copy(
@@ -206,37 +214,42 @@ class IndexDetailViewModel(
         desc: String,
         isPrivate: Boolean,
     ) = intent {
-        withActionLoading {
-            indexRepository.submitUpdateIndex(
-                indexId = args.id,
-                param = UpdateIndexParam(
-                    title = title,
-                    desc = desc,
-                    isPrivate = isPrivate,
-                ),
-            )
-        }.onFailure {
-            postToast { it.toUiError().resolve() }
-        }.onSuccess {
-            val updatedIndex = state.data.index.copy(
-                title = title,
-                desc = desc,
-                private = isPrivate,
-            )
-            reduceData {
-                state.copy(index = updatedIndex)
+        updateIndexGuard.runIfIdle {
+            reduceData { state.copy(updatingIndex = true) }
+            try {
+                withActionLoading {
+                    indexRepository.submitUpdateIndex(
+                        indexId = args.id,
+                        param = UpdateIndexParam(
+                            title = title,
+                            desc = desc,
+                            isPrivate = isPrivate,
+                        ),
+                    )
+                }.onSuccess {
+                    val updatedIndex = state.data.index.copy(
+                        title = title,
+                        desc = desc,
+                        private = isPrivate,
+                    )
+                    reduceData {
+                        state.copy(index = updatedIndex)
+                    }
+                    personalStateStore.emitIndexUpdated(updatedIndex.id, updatedIndex)
+                    postToast { resolveString(Res.string.index_detail_update_success) }
+                    postEffect { IndexDetailSideEffect.OnUpdateIndexSuccess }
+                }
+            } finally {
+                reduceData { state.copy(updatingIndex = false) }
             }
-            personalStateStore.emitIndexUpdated(updatedIndex.id, updatedIndex)
-            postToast { getString(Res.string.index_detail_update_success) }
         }
     }
 
     private fun onDeleteIndex() = intent {
         withActionLoading { indexRepository.submitDeleteIndex(args.id) }
-            .onFailure { postToast { it.toUiError().resolve() } }
             .onSuccess {
                 personalStateStore.emitIndexDeleted(args.id)
-                postToast { getString(Res.string.index_detail_delete_success) }
+                postToast { resolveString(Res.string.index_detail_delete_success) }
                 postEffect { IndexDetailSideEffect.OnNavUp }
             }
     }
@@ -252,7 +265,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.SUBJECT_ANIME,
-                    labelText = getString(Res.string.global_anime) + " " + stats.subject.anime
+                    labelText = resolveString(Res.string.global_anime) + " " + stats.subject.anime
                 )
             )
         }
@@ -260,7 +273,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.SUBJECT_BOOK,
-                    labelText = getString(Res.string.global_book) + " " + stats.subject.book
+                    labelText = resolveString(Res.string.global_book) + " " + stats.subject.book
                 )
             )
         }
@@ -268,7 +281,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.SUBJECT_MUSIC,
-                    labelText = getString(Res.string.global_music) + " " + stats.subject.music
+                    labelText = resolveString(Res.string.global_music) + " " + stats.subject.music
                 )
             )
         }
@@ -276,7 +289,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.SUBJECT_GAME,
-                    labelText = getString(Res.string.global_game) + " " + stats.subject.game
+                    labelText = resolveString(Res.string.global_game) + " " + stats.subject.game
                 )
             )
         }
@@ -284,7 +297,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.SUBJECT_REAL,
-                    labelText = getString(Res.string.global_real) + " " + stats.subject.real
+                    labelText = resolveString(Res.string.global_real) + " " + stats.subject.real
                 )
             )
         }
@@ -293,7 +306,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.CHARACTER,
-                    labelText = getString(Res.string.global_character) + " " + stats.character
+                    labelText = resolveString(Res.string.global_character) + " " + stats.character
                 )
             )
         }
@@ -301,7 +314,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.PERSON,
-                    labelText = getString(Res.string.global_person) + " " + stats.person
+                    labelText = resolveString(Res.string.global_person) + " " + stats.person
                 )
             )
         }
@@ -309,7 +322,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.EP,
-                    labelText = getString(Res.string.global_episode) + " " + stats.episode
+                    labelText = resolveString(Res.string.global_episode) + " " + stats.episode
                 )
             )
         }
@@ -317,7 +330,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.BLOG,
-                    labelText = getString(Res.string.global_blog) + " " + stats.blog
+                    labelText = resolveString(Res.string.global_blog) + " " + stats.blog
                 )
             )
         }
@@ -325,7 +338,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.TOPIC_GROUP,
-                    labelText = getString(Res.string.global_group_topic) + " " + stats.groupTopic
+                    labelText = resolveString(Res.string.global_group_topic) + " " + stats.groupTopic
                 )
             )
         }
@@ -333,7 +346,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.TOPIC_SUBJECT,
-                    labelText = getString(Res.string.global_subject_topic) + " " + stats.subjectTopic
+                    labelText = resolveString(Res.string.global_subject_topic) + " " + stats.subjectTopic
                 )
             )
         }
@@ -342,7 +355,7 @@ class IndexDetailViewModel(
             items.add(
                 ComposeTextTab(
                     IndexCatWebTabType.ALL,
-                    labelText = getString(Res.string.global_all) + " " + index.total
+                    labelText = resolveString(Res.string.global_all) + " " + index.total
                 )
             )
         }
@@ -350,7 +363,7 @@ class IndexDetailViewModel(
         items.add(
             ComposeTextTab(
                 IndexCatWebTabType.COMMENTS,
-                labelText = getString(Res.string.index_detail_tab_comments, commentsCount)
+                labelText = resolveString(Res.string.index_detail_tab_comments, commentsCount)
             )
         )
 

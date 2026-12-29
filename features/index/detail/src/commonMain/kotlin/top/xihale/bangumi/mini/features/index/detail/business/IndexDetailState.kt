@@ -20,4 +20,5 @@ data class IndexDetailState(
     val tabs: SerializeList<ComposeTextTab<String>> = persistentListOf(),
     val replies: SerializeList<ComposeReply> = persistentListOf(),
     val isOwner: Boolean = false,
+    val updatingIndex: Boolean = false,
 )

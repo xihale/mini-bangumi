@@ -78,15 +78,20 @@ fun IndexDialog(
         viewModel.collectBaseSideEffect {
             when (it) {
                 IndexDialogSideEffect.OnSaveSuccess -> state.dismiss()
+                IndexDialogSideEffect.OnCreateIndexSuccess -> showCreateDialog = false
             }
         }
 
         if (showCreateDialog) {
             IndexEditDialog(
                 dialogTitle = stringResource(Res.string.index_create_title),
-                onDismiss = { showCreateDialog = false },
+                submitting = baseState.data.creatingIndex,
+                onDismiss = {
+                    if (!baseState.data.creatingIndex) {
+                        showCreateDialog = false
+                    }
+                },
                 onConfirm = { title, desc, isPrivate ->
-                    showCreateDialog = false
                     viewModel.onEvent(
                         IndexDialogEvent.Action.OnCreateIndex(
                             title = title,
