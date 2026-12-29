@@ -131,6 +131,7 @@ private fun BlogDetailScreen(
         },
         uiState = uiState,
         onNavUp = { onUiEvent(BlogDetailEvent.UI.OnNavUp) },
+        onNavScreen = { screen -> onUiEvent(BlogDetailEvent.UI.OnNavScreen(screen)) },
         onRefresh = { loading -> onActionEvent(BlogDetailEvent.Action.OnRefresh(loading)) },
         onAppendComment = { onActionEvent(BlogDetailEvent.Action.OnAppendComment) },
         onDeleteComment = { commentId ->

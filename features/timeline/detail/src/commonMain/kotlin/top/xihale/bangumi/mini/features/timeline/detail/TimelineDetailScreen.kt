@@ -37,6 +37,7 @@ import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailS
 import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
+import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
@@ -111,6 +112,7 @@ private fun TimelineDetailScreen(
     onUiEvent: (TimelineDetailEvent.UI) -> Unit,
     onActionEvent: (TimelineDetailEvent.Action) -> Unit
 ) {
+    val sharedState = LocalSharedState.current
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
     val commentDialogState = rememberAlertDialogState()
 
@@ -152,8 +154,12 @@ private fun TimelineDetailScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {
-                    replyTarget = ComposeReply.Empty
-                    commentDialogState.show()
+                    if (sharedState.isLogin) {
+                        replyTarget = ComposeReply.Empty
+                        commentDialogState.show()
+                    } else {
+                        onUiEvent(TimelineDetailEvent.UI.OnNavScreen(Screen.SignIn))
+                    }
                 },
             ) {
                 Icon(
@@ -177,8 +183,12 @@ private fun TimelineDetailScreen(
                     onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                     onReplyClick = { reply ->
-                        replyTarget = reply
-                        commentDialogState.show()
+                        if (sharedState.isLogin) {
+                            replyTarget = reply
+                            commentDialogState.show()
+                        } else {
+                            onUiEvent(TimelineDetailEvent.UI.OnNavScreen(Screen.SignIn))
+                        }
                     }
                 )
             }

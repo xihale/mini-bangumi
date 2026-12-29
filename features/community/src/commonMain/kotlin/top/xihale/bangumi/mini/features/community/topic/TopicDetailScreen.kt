@@ -122,6 +122,7 @@ private fun TopicDetailScreen(
         },
         uiState = uiState,
         onNavUp = { onUiEvent(TopicDetailEvent.UI.OnNavUp) },
+        onNavScreen = { screen -> onUiEvent(TopicDetailEvent.UI.OnNavScreen(screen)) },
         onRefresh = { loading -> onActionEvent(TopicDetailEvent.Action.OnRefresh(loading)) },
         onAppendComment = { onActionEvent(TopicDetailEvent.Action.OnAppendComment) },
         onDeleteComment = { commentId ->

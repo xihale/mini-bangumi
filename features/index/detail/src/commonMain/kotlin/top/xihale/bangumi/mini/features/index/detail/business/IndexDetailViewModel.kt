@@ -19,12 +19,12 @@ import top.xihale.bangumi.mini.core_resource.resources.global_subject_topic
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_delete_success
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_tab_comments
 import top.xihale.bangumi.mini.core_resource.resources.index_detail_update_success
-import top.xihale.bangumi.mini.core_resource.resources.index_dialog_login_required
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
+import top.xihale.bangumi.mini.shared.core.mvi.postRequireLogin
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
@@ -159,8 +159,8 @@ class IndexDetailViewModel(
     }
 
     private fun onToggleBookmarkIndex() = intent {
-        if (userManager.userInfo.username.isBlank()) {
-            postToast { getString(Res.string.index_dialog_login_required) }
+        if (!userManager.isLogin) {
+            postRequireLogin()
             return@intent
         }
 
