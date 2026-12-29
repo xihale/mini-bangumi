@@ -72,6 +72,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.adaptive.AdaptiveGrid
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.painterResource
@@ -93,12 +94,17 @@ private data class LayoutZonePalette(
 
 @Composable
 private fun rememberLayoutZonePalette(): LayoutZonePalette {
+    val inDarkTheme = currentInDarkTheme()
     val colorScheme = MaterialTheme.colorScheme
     val semanticColors = MaterialTheme.semanticColors
-    return remember(colorScheme, semanticColors) {
+    return remember(colorScheme, semanticColors, inDarkTheme) {
         LayoutZonePalette(
             homeAccent = colorScheme.primary,
-            homeContainer = colorScheme.primaryContainer.copy(alpha = 0.72f),
+            homeContainer = if (inDarkTheme) {
+                colorScheme.primaryContainer
+            } else {
+                colorScheme.primaryContainer.copy(alpha = 0.72f)
+            },
             homeOnContainer = colorScheme.onPrimaryContainer,
             bottomAccent = semanticColors.statusDone,
             bottomContainer = semanticColors.statusDoneContainer,

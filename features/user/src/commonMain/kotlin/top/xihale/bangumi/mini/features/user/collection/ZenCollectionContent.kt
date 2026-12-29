@@ -46,6 +46,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_collection_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_collection_title
 import top.xihale.bangumi.mini.core_resource.resources.global_all
 import top.xihale.bangumi.mini.core_resource.resources.global_anime
 import top.xihale.bangumi.mini.core_resource.resources.global_book
@@ -62,6 +64,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_rate
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_rating
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_title
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_update
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_clear_all
@@ -94,6 +97,8 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFil
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRefresh
 import top.xihale.bangumi.mini.shared.ui.component.layout.refresh.PullToRefreshBox
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenErrorState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -235,8 +240,17 @@ fun ZenCollectionContent(
 
         if (state.isPartial) {
             // 超过本地全量快照阈值时优雅回退至 Web 端分页列表
+            val fallbackEmptySpec = remember {
+                ZenEmptySpec(
+                    icon = Res.drawable.ic_nav_browse,
+                    titleRes = Res.string.empty_collection_title,
+                    subtitleRes = Res.string.empty_collection_subtitle,
+                    primaryAction = ZenEmptyAction.refresh(),
+                )
+            }
             SubjectPageRoute(
                 param = state.toFallbackListParam(username),
+                emptySpec = fallbackEmptySpec,
                 onNavScreen = onNavScreen,
             )
         } else {

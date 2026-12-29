@@ -216,6 +216,18 @@ fun parseValidFloorNumber(
     return floor.takeIf { it in 1..totalFloorCount }
 }
 
+/**
+ * 根据吸顶评论控制栏的实测像素高度，计算跳楼滚动应传入 `LazyListState.animateScrollToItem` 的 `scrollOffset`。
+ *
+ * 返回负值以将目标评论条目定位在吸顶控制栏正下方，避免标题与首行内容被遮挡。
+ *
+ * @param stickyHeaderHeightPx 吸顶控制栏的实测高度（像素）。
+ * @return 供 `animateScrollToItem` 使用的垂直滚动偏移量（非正整数像素）。
+ */
+fun communityFloorJumpScrollOffset(stickyHeaderHeightPx: Int): Int {
+    return -stickyHeaderHeightPx.coerceAtLeast(0)
+}
+
 private data class IndexedFloor(
     val floorNumber: Int,
     val reply: ComposeReply,

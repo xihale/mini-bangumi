@@ -31,10 +31,12 @@ import top.xihale.bangumi.mini.core_resource.resources.global_ignore
 import top.xihale.bangumi.mini.core_resource.resources.global_no_more_notice
 import top.xihale.bangumi.mini.core_resource.resources.global_notification
 import top.xihale.bangumi.mini.core_resource.resources.global_unread
+import top.xihale.bangumi.mini.core_resource.resources.notification_no_data
 import top.xihale.bangumi.mini.features.notification.business.NotificationEvent
 import top.xihale.bangumi.mini.features.notification.business.NotificationSideEffect
 import top.xihale.bangumi.mini.features.notification.business.NotificationState
 import top.xihale.bangumi.mini.features.notification.business.NotificationViewModel
+import top.xihale.bangumi.mini.features.notification.business.shouldAutoMarkReadOnCardClick
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
@@ -172,6 +174,7 @@ private fun NotificationScreenContent(
 ) {
     if (state.notifications.isEmpty()) {
         ZenEmptyState(
+            title = stringResource(Res.string.notification_no_data),
             modifier = Modifier.fillMaxSize(),
             onAction = { onActionEvent(NotificationEvent.Action.OnRefresh(loading = true)) },
         )
@@ -203,7 +206,7 @@ private fun NotificationScreenContent(
                 },
                 onClick = {
                     onActionEvent(NotificationEvent.Action.OnClickItem(item))
-                    if (item.unread) {
+                    if (shouldAutoMarkReadOnCardClick(item)) {
                         onActionEvent(NotificationEvent.Action.OnMarkRead(item, showLoading = false))
                     }
                 },

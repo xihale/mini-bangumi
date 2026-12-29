@@ -21,5 +21,6 @@ sealed class MonoBrowserEvent {
         data class OnChangeFilterGender(val gender: String) : Action()
         data class OnChangeFilterBloodType(val bloodType: String) : Action()
         data class OnChangeFilterMonth(val month: String) : Action()
+        data object OnResetFilters : Action()
     }
 }
