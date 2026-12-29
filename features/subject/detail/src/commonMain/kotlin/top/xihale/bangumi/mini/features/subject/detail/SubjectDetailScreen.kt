@@ -83,6 +83,8 @@ import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailPersonS
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailPreviewScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailRantScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailRelatedScreen
+import top.xihale.bangumi.mini.features.subject.detail.page.blog.SubjectDetailBlogScreen
+import top.xihale.bangumi.mini.features.subject.detail.page.topic.SubjectDetailTopicScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.mvi.rememberInterceptEvent
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
@@ -161,7 +163,9 @@ private fun SubjectDetailScreen(
     val tabs = uiState.data.rememberTabs()
     val imageColorState = rememberImageColorState()
     val collapsingState = rememberCollapsingScaffoldState()
-    val initialPage = remember { tabs.indexOfFirst { it.type == uiState.data.selectedTab } }
+    val initialPage = remember(tabs, uiState.data.selectedTab) {
+        tabs.indexOfFirst { it.type == uiState.data.selectedTab }.coerceAtLeast(0)
+    }
     val pagerState = rememberPagerState(initialPage) { tabs.size }
 
     LaunchedEffect(pagerState, collapsingState) {
@@ -612,7 +616,10 @@ fun SubjectDetailScreenContent(
                 state = state,
                 onUiEvent = rememberInterceptEvent(onUiEvent) { event ->
                     if (event is SubjectDetailEvent.UI.OnSelectedPageType) {
-                        scope.launch { pagerState.animateScrollToPage(tabs.indexOfFirst { tab -> tab.type == event.tab }) }
+                        val targetIndex = tabs.indexOfFirst { tab -> tab.type == event.tab }
+                        if (targetIndex >= 0) {
+                            scope.launch { pagerState.animateScrollToPage(targetIndex) }
+                        }
                     }
                     false
                 },
@@ -628,6 +635,16 @@ fun SubjectDetailScreenContent(
             SubjectDetailTab.RANT -> SubjectDetailRantScreen(
                 subjectId = state.id,
                 subjectType = state.subject.type,
+                onUiEvent = onUiEvent,
+            )
+
+            SubjectDetailTab.TOPIC -> SubjectDetailTopicScreen(
+                subjectId = state.id,
+                onUiEvent = onUiEvent,
+            )
+
+            SubjectDetailTab.BLOG -> SubjectDetailBlogScreen(
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
             )
 
