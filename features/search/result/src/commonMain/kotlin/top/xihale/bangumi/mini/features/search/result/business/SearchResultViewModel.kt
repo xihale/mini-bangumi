@@ -1,5 +1,9 @@
 package top.xihale.bangumi.mini.features.search.result.business
 
+import io.ktor.client.plugins.ResponseException
+import io.ktor.http.HttpStatusCode
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CancellationException
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_character
 import top.xihale.bangumi.mini.core_resource.resources.global_index
@@ -10,6 +14,8 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_rank
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_rating
 import top.xihale.bangumi.mini.core_resource.resources.global_subject
 import top.xihale.bangumi.mini.core_resource.resources.global_tag
+import top.xihale.bangumi.mini.core_resource.resources.global_user
+import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
@@ -22,6 +28,7 @@ import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTagType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.IndexSearchBody
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.mono.ListMonoParam
@@ -34,18 +41,56 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.tag.TagSearchBody
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.TopicSearchBody
 import top.xihale.bangumi.mini.shared.data.model.ui.PageUI
+import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
-import kotlinx.collections.immutable.persistentListOf
+
+private val BANGUMI_USERNAME_REGEX = Regex("^[A-Za-z0-9_-]+$")
+
+/**
+ * 规范化并校验 Bangumi 精确用户名或数字 ID 输入。
+ *
+ * 去除首尾空白并剥离单个前导 `@` 后，仅允许英文字母、数字、下划线或连字符，
+ * 以过滤中文昵称、空格及非法路径字符。
+ *
+ * @param query 原始搜索关键词。
+ * @return 合法时返回规范化后的用户名或数字 ID，否则返回 `null`。
+ */
+internal fun normalizeUserLookupQuery(query: String): String? {
+    val candidate = query.trim().removePrefix("@")
+    return candidate.takeIf { it.isNotEmpty() && BANGUMI_USERNAME_REGEX.matches(it) }
+}
+
+/**
+ * 判断异常是否表示目标用户不存在（HTTP 404）。
+ *
+ * @param throwable 捕获的异常对象。
+ */
+private fun isUserNotFoundError(throwable: Throwable?): Boolean {
+    var current = throwable
+    while (current != null) {
+        when (current) {
+            is ApiHttpException -> if (current.code == HttpStatusCode.NotFound.value) return true
+            is ResponseException -> if (current.response.status == HttpStatusCode.NotFound) return true
+        }
+        val next = current.cause
+        if (next === current) break
+        current = next
+    }
+    return false
+}
 
 /**
  * [SearchResultViewModel]
  *
+ * @param args 搜索结果路由参数。
+ * @param userRepository 用户仓储，用于用户标签页按精确用户名查询资料。
  * @author why
  * @since 2025/1/12
  */
 class SearchResultViewModel(
     private val args: Screen.SearchResult,
+    private val userRepository: UserRepository,
 ) : BaseViewModel<SearchResultState, SearchResultSideEffect, SearchResultEvent.Action>() {
     override fun createInitialState() = SearchResultState(
         query = args.query,
@@ -55,6 +100,7 @@ class SearchResultViewModel(
             ComposeTextTab(SearchType.PERSON, Res.string.global_person),
             ComposeTextTab(SearchType.INDEX, Res.string.global_index),
             ComposeTextTab(SearchType.TAG, Res.string.global_tag),
+            ComposeTextTab(SearchType.USER, Res.string.global_user),
         ),
         filterSubjectSort = persistentListOf(
             ComposeTextTab(SubjectSortSearchType.MATCH, Res.string.global_sort_match),
@@ -122,7 +168,61 @@ class SearchResultViewModel(
             is SearchResultEvent.Action.OnUpdateSearchTopicParam -> onUpdateSearchTopicParam(event.body)
             is SearchResultEvent.Action.OnUpdateSearchIndexParam -> onUpdateSearchIndexParam(event.body)
             is SearchResultEvent.Action.OnUpdateSearchTagParam -> onUpdateSearchTagParam(event.body)
+            is SearchResultEvent.Action.OnLoadUser -> onLookupUser(force = false)
+            is SearchResultEvent.Action.OnRetryUser -> onLookupUser(force = true)
         }
+    }
+
+    /**
+     * 按当前搜索关键词执行精确用户查询；在未强制重试时对同一关键词保持幂等。
+     *
+     * @param force 是否忽略已有查询结果并强制重新发起请求。
+     */
+    private fun onLookupUser(force: Boolean) = intent {
+        val rawQuery = state.data.query
+        if (!force && state.data.lastUserLookupQuery == rawQuery &&
+            state.data.userLookupState !is SearchResultUserLookupState.Idle
+        ) {
+            return@intent
+        }
+
+        val normalizedUsername = normalizeUserLookupQuery(rawQuery)
+        if (normalizedUsername == null) {
+            reduceData {
+                state.copy(
+                    lastUserLookupQuery = rawQuery,
+                    userLookupState = SearchResultUserLookupState.InvalidInput(rawQuery),
+                )
+            }
+            return@intent
+        }
+
+        reduceData {
+            state.copy(
+                lastUserLookupQuery = rawQuery,
+                userLookupState = SearchResultUserLookupState.Loading,
+            )
+        }
+
+        userRepository.fetchUserByUsername(normalizedUsername)
+            .onSuccess { user ->
+                reduceData {
+                    state.copy(
+                        userLookupState = SearchResultUserLookupState.Found(user),
+                    )
+                }
+            }
+            .onFailure { throwable ->
+                if (throwable is CancellationException) throw throwable
+                val nextLookupState = if (isUserNotFoundError(throwable)) {
+                    SearchResultUserLookupState.NotFound(normalizedUsername)
+                } else {
+                    SearchResultUserLookupState.Error(throwable.toUiError())
+                }
+                reduceData {
+                    state.copy(userLookupState = nextLookupState)
+                }
+            }
     }
 
     private fun onUpdateLayout(ui: PageUI) = intent {

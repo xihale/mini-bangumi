@@ -182,6 +182,11 @@ class UserRepositoryImpl(
             }
         }
 
+    override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> =
+        client.requestNextUserApi {
+            getUser(username)
+        }
+
     override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = client.requestWebApi {
         fetchMyFriends()
     }

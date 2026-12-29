@@ -40,6 +40,8 @@ open class StubUserRepository : UserRepository {
 
     override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
 
+    override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = error("Unused")
+
     override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = error("Unused")
 
     override suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>> = error("Unused")

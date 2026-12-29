@@ -65,6 +65,7 @@
     <string name="global_comments_cnt">讨论%1$d</string>
     <string name="global_real">三次元</string>
     <string name="global_tag">标签</string>
+    <string name="global_user">用户</string>
     <string name="global_music">音乐</string>
     <string name="global_topic">话题</string>
     <string name="message_topic_hint">输入主题</string>
@@ -834,6 +835,14 @@
     <string name="search_filter_score_title">评分</string>
     <string name="search_filter_score_hint">评分，多个空格分隔</string>
     <string name="search_filter_score_desc">用于搜索指定评分的条目，多值之间为 且 关系，多个使用空格分隔。\n示例：&gt;6 &lt;=10</string>
+
+    <!-- 用户搜索 -->
+    <string name="search_user_invalid_title">请输入准确的用户名或 ID</string>
+    <string name="search_user_invalid_desc">Bangumi 暂不支持按昵称模糊搜索，请使用英文字母、数字、下划线或连字符组成的用户名或数字 ID（可带 @ 前缀）。</string>
+    <string name="search_user_not_found_title">未找到用户「%1$s」</string>
+    <string name="search_user_not_found_desc">请检查用户名或数字 ID 是否拼写正确。</string>
+    <string name="search_user_error_title">用户查询失败</string>
+    <string name="search_user_retry">重试</string>
 
     <!-- 条目模块 -->
     <string name="subject_browser_year_unit">年</string>

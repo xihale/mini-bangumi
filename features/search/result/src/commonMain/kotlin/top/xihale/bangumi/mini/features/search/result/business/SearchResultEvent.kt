@@ -56,5 +56,15 @@ sealed class SearchResultEvent {
         data class OnUpdateSearchTopicParam(val body: TopicSearchBody) : Action()
         data class OnUpdateSearchIndexParam(val body: IndexSearchBody) : Action()
         data class OnUpdateSearchTagParam(val body: TagSearchBody) : Action()
+
+        /**
+         * 懒加载当前关键词对应的用户精确查询结果。
+         */
+        data object OnLoadUser : Action()
+
+        /**
+         * 重试当前关键词对应的用户精确查询。
+         */
+        data object OnRetryUser : Action()
     }
 }

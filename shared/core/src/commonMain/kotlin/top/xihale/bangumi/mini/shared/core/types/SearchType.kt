@@ -15,6 +15,7 @@ import androidx.annotation.StringDef
     SearchType.INDEX,
     SearchType.TOPIC,
     SearchType.TAG,
+    SearchType.USER,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class SearchType {
@@ -25,5 +26,6 @@ annotation class SearchType {
         const val INDEX = "index"
         const val TOPIC = "topic"
         const val TAG = "tag"
+        const val USER = "user"
     }
 }
