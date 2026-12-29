@@ -35,7 +35,7 @@ import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailView
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
@@ -213,10 +213,8 @@ private fun TopicHeaderCard(
     onClickReaction: (Long, ComposeReaction) -> Unit,
 ) {
     val bodyText = originalPost?.content?.ifBlank { topic.summary } ?: topic.summary
-    val createdAt = remember(topic.createdAt, originalPost?.createdAt) {
-        val ts = if (topic.createdAt > 0L) topic.createdAt else originalPost?.createdAt ?: 0L
-        if (ts > 0L) ts.formatAgo() else ""
-    }
+    val createdTimestamp = if (topic.createdAt > 0L) topic.createdAt else originalPost?.createdAt ?: 0L
+    val createdAt = createdTimestamp.rememberRelativeTimeText()
 
     Surface(
         modifier = modifier,

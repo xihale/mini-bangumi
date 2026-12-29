@@ -38,7 +38,7 @@ import top.xihale.bangumi.mini.core_resource.resources.index_page_item_collects
 import top.xihale.bangumi.mini.core_resource.resources.index_page_item_replies
 import top.xihale.bangumi.mini.core_resource.resources.index_page_item_total
 import top.xihale.bangumi.mini.core_resource.resources.index_page_item_updated
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -211,7 +211,7 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
                 )
             }
             if (item.updatedAt > 0L) {
-                val updatedAgo = remember(item.updatedAt) { item.updatedAt.formatAgo() }
+                val updatedAgo = item.updatedAt.rememberRelativeTimeText()
                 Text(
                     text = stringResource(Res.string.index_page_item_updated, updatedAgo),
                     style = MaterialTheme.typography.bodySmall.tabularNums(),

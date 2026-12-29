@@ -36,7 +36,7 @@ import top.xihale.bangumi.mini.features.message.business.MessageMainEvent
 import top.xihale.bangumi.mini.features.message.business.MessageMainState
 import top.xihale.bangumi.mini.features.message.business.MessageMainViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.formatMills
 import top.xihale.bangumi.mini.shared.data.constant.userImage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
@@ -245,8 +245,9 @@ private fun MessageMainConversationItem(
                         fontWeight = if (item.unread > 0) FontWeight.SemiBold else FontWeight.Medium,
                         style = MaterialTheme.typography.bodyLarge,
                     )
+                    val timeMillis = remember(item.time) { item.time.formatMills() }
                     Text(
-                        text = remember(item.time) { item.time.formatMills().formatAgo() },
+                        text = timeMillis.rememberRelativeTimeText(),
                         maxLines = 1,
                         style = MaterialTheme.typography.bodySmall.tabularNums(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -39,7 +39,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.core.utils.formatAgo
+import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.data.manager.shared.shareViewModel
 import top.xihale.bangumi.mini.shared.data.model.PreviewComposeNotice
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.rememberDisplayAnnotatedString
@@ -248,7 +248,7 @@ private fun NotificationScreenContent(
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)) {
                             Text(
                                 modifier = Modifier.padding(top = ContentMarginHalf / 2),
-                                text = item.createdAt.formatAgo(),
+                                text = item.createdAt.rememberRelativeTimeText(),
                                 style = MaterialTheme.typography.bodySmall.tabularNums().copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

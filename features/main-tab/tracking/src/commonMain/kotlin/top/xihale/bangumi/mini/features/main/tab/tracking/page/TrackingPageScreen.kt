@@ -46,6 +46,8 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_align_top
 import top.xihale.bangumi.mini.core_resource.resources.ic_collect_to
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_schedule
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_ep
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_vol
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_pin
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_quick_collect
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_unpin
@@ -499,7 +501,7 @@ private fun TrackingPageItem(
                         slideOptions = epSlideOptions,
                         canIncrease = canIncreaseEp,
                         onClickComplete = onMarkSubjectDone,
-                        prefixLabel = "Chp.",
+                        prefixLabel = stringResource(Res.string.subject_book_progress_unit_ep),
                         increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
                         onInputChangeConfirm = { target ->
                             val safeTarget = clampBookProgress(target = target, total = subject.eps)
@@ -540,7 +542,7 @@ private fun TrackingPageItem(
                         slideOptions = volSlideOptions,
                         canIncrease = canIncreaseVol,
                         onClickComplete = onMarkSubjectDone,
-                        prefixLabel = "Vol.",
+                        prefixLabel = stringResource(Res.string.subject_book_progress_unit_vol),
                         increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
                         onInputChangeConfirm = { target ->
                             val safeTarget = clampBookProgress(target = target, total = subject.volumes)

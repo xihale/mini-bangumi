@@ -35,6 +35,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePersonPosition
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
+import top.xihale.bangumi.mini.shared.ui.kts.monoCastTypeLabelRes
+import top.xihale.bangumi.mini.shared.ui.kts.personTypeLabelRes
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -135,9 +137,9 @@ fun MonoLineItem(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 )
-                if (item.type == MonoType.CHARACTER) {
-                    val roleLabel = MonoCastType.string(info.type)
-                    if (roleLabel.isNotBlank() && info.type != MonoCastType.UNKNOWN) {
+                if (item.type == MonoType.CHARACTER && info.type != MonoCastType.UNKNOWN) {
+                    val roleLabel = stringResource(monoCastTypeLabelRes(info.type))
+                    if (roleLabel.isNotBlank()) {
                         ZenStatusPill(
                             text = roleLabel,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -349,7 +351,7 @@ private fun monoCardSubtitle(item: ComposeMonoDisplay): String {
     return when (item.type) {
         MonoType.CHARACTER -> {
             if (item.mono.role != MonoCastType.UNKNOWN) {
-                MonoCastType.string(item.mono.role)
+                stringResource(monoCastTypeLabelRes(item.mono.role))
             } else {
                 item.mono.name
             }
@@ -358,7 +360,7 @@ private fun monoCardSubtitle(item: ComposeMonoDisplay): String {
         MonoType.PERSON -> {
             val texts = mutableListOf<String>()
             if (item.mono.type != PersonType.MAIN && item.mono.type != PersonType.UNKNOWN) {
-                texts.add(PersonType.string(item.mono.type))
+                texts.add(stringResource(personTypeLabelRes(item.mono.type)))
             }
             texts.addAll(item.mono.displayCareer.map { stringResource(it) })
             texts.joinToString(" · ").ifBlank { item.mono.name }
