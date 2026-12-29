@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -79,6 +78,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
@@ -224,15 +224,10 @@ private fun BlogDetailScreen(
         },
         floatingActionButton = {
             if (uiState.data.blog.id > 0L) {
-                val zenChromeState = LocalZenChromeState.current
                 FloatingActionButton(
                     modifier = Modifier
                         .padding(bottom = zenContentBottomPadding(extra = ContentMarginHalf))
-                        .graphicsLayer {
-                            val progress = zenChromeState?.collapseFraction?.coerceIn(0f, 1f) ?: 0f
-                            translationY = progress * 48.dp.toPx()
-                            alpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
-                        },
+                        .zenCollapsibleFab(LocalZenChromeState.current),
                     shape = MaterialTheme.shapes.small,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
