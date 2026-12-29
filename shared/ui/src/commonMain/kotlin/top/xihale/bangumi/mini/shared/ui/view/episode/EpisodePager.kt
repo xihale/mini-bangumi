@@ -481,26 +481,28 @@ fun EpisodeDropMenu(
             )
         }
 
-        DropdownMenuItem(
-            onClick = {
-                onDismissRequest()
-                onClickEpisode()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = vectorResource(Res.drawable.ic_action_tag),
-                    contentDescription = stringResource(Res.string.global_topic),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            text = {
-                Text(
-                    text = item.displayTitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        )
+        if (item.id > 0L) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onClickEpisode()
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_action_tag),
+                        contentDescription = stringResource(Res.string.global_topic),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                text = {
+                    Text(
+                        text = item.displayTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
 
         if (content != null) content()
     }

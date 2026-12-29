@@ -142,6 +142,14 @@ fun TrackingPageScreen(
         return
     }
 
+    val onClickEpisode: (ComposeEpisode) -> Unit = remember(onUiEvent) {
+        { episode ->
+            trackingEpisodeDetailDestination(episode)?.let { destination ->
+                onUiEvent(TrackingEvent.UI.OnNavScreen(destination))
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
@@ -219,7 +227,7 @@ fun TrackingPageScreen(
                 onTogglePin = onTogglePin,
                 onClickSubject = onClickSubject,
                 onLongClickSubject = onLongClickSubjectItem,
-                onClickEpisode = {},
+                onClickEpisode = onClickEpisode,
                 onScheduleEpisodeProgress = onScheduleEpisodeProgress,
                 onScheduleSubjectProgress = onScheduleSubjectProgress,
                 onUpdateEpisode = onUpdateEpisode,
@@ -241,6 +249,14 @@ internal fun trackingEmptyStateDestination(@SubjectType subjectType: Int): Scree
         ),
     )
 }
+
+/**
+ * 根据剧集解析追番页剧集讨论详情的目标路由；无效剧集 ID 返回 null 以拦截跳转。
+ *
+ * @param episode 被点击的剧集数据。
+ */
+internal fun trackingEpisodeDetailDestination(episode: ComposeEpisode): Screen.EpisodeDetail? =
+    if (episode.id > 0L) Screen.EpisodeDetail(episode.id) else null
 
 private data class TrackingEmptyCopy(
     val title: org.jetbrains.compose.resources.StringResource,
