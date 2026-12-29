@@ -2,14 +2,8 @@ package top.xihale.bangumi.mini.features.community
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -24,11 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -51,6 +40,8 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogA
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
@@ -124,8 +115,6 @@ internal fun <T> CommunityDiscussionDetailScaffold(
         onCancel = { pendingDeleteCommentId = 0L },
     )
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
-
     ZenHeaderScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -193,10 +182,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                 )
             }
 
-            DiscussionZenStatusBarScrim(
-                surfaceColor = surfaceColor,
-                modifier = Modifier.align(Alignment.TopStart),
-            )
+            ZenStatusBarScrim(modifier = Modifier.align(Alignment.TopStart))
         }
     }
 }
@@ -210,15 +196,10 @@ internal fun <T> CommunityDiscussionDetailScaffold(
 private fun DiscussionCollapsibleReplyFab(
     onClick: () -> Unit,
 ) {
-    val zenChromeState = LocalZenChromeState.current
     FloatingActionButton(
         modifier = Modifier
             .padding(bottom = zenContentBottomPadding(extra = ContentMarginHalf))
-            .graphicsLayer {
-                val progress = zenChromeState?.collapseFraction?.coerceIn(0f, 1f) ?: 0f
-                translationY = progress * 48.dp.toPx()
-                alpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
-            },
+            .zenCollapsibleFab(LocalZenChromeState.current),
         shape = MaterialTheme.shapes.small,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -227,53 +208,6 @@ private fun DiscussionCollapsibleReplyFab(
         Icon(
             imageVector = vectorResource(Res.drawable.ic_action_post_add),
             contentDescription = stringResource(Res.string.reply_comment),
-        )
-    }
-}
-
-/**
- * Zen 顶栏收起时绘制在状态栏及下方过渡区的半透明底色遮罩。
- *
- * @param surfaceColor 当前页面底色。
- * @param modifier 外部修饰符。
- */
-@Composable
-private fun DiscussionZenStatusBarScrim(
-    surfaceColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val zenChromeState = LocalZenChromeState.current ?: return
-    Column(
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .drawBehind {
-                    val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                    if (fraction > 0f) {
-                        drawRect(color = surfaceColor, alpha = 0.96f * fraction)
-                    }
-                },
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ContentMarginHalf)
-                .drawBehind {
-                    val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                    if (fraction > 0f) {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    surfaceColor.copy(alpha = 0.85f * fraction),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        )
-                    }
-                },
         )
     }
 }

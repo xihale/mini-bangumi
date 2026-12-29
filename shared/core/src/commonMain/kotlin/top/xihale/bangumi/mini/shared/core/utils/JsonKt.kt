@@ -23,8 +23,3 @@ inline fun <reified T : Any> String?.fromJson(): T? {
     return runCatching { defaultJson.decodeFromString<T>(data) }.getOrNull()
 }
 
-inline fun <reified T : Any> T?.toJson(): String {
-    val default = if (this is Collection<*>?) "[]" else "{}"
-    return defaultJson.encodeToString(this ?: return default)
-}
-

@@ -4,12 +4,9 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoInfo
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -57,23 +54,6 @@ fun MemoryPagingController<ComposeSubjectRelation, Long>.bindSubjectDisplayPerso
             }
         } else {
             updateById(event.id) { display -> display.copy(subject = event.data) }
-        }
-    }
-}
-
-fun MemoryPagingController<ComposeSubject, Long>.bindCollectionSubjectPersonalState(
-    scope: CoroutineScope,
-    personalStateStore: PersonalStateStore,
-): Job = scope.launch {
-    personalStateStore.onSubjectUpdated.collect { event ->
-        val subject = event.data
-        updateById(event.id) { current ->
-            subject.copy(
-                episodes = current.episodes.map { episode ->
-                    if (episode.splitter.isNotEmpty()) episode
-                    else subject.episodes.find { it.id == episode.id } ?: episode
-                }.toImmutableList().grouped()
-            )
         }
     }
 }

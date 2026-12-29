@@ -11,13 +11,3 @@ fun Regex.groupValueOne(targetText: String): String {
 fun Regex.groupValue(targetText: String, group: Int): String {
     return find(targetText)?.groupValues?.getOrNull(group).orEmpty()
 }
-
-/**
- * 获取磁力链接 hash
- */
-fun String.magnetHash(): String {
-    return "magnet:\\?xt=urn:btih:(\\w+)"
-        .toRegex(RegexOption.IGNORE_CASE)
-        .groupValueOne(this)
-        .uppercase()
-}

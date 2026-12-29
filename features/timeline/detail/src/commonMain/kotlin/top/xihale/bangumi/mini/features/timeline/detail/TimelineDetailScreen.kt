@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -25,10 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -60,7 +52,9 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKe
 import top.xihale.bangumi.mini.shared.ui.component.navigation.rememberTimelineOriginTag
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -133,7 +127,6 @@ private fun TimelineDetailScreen(
     )
 
     val timelineOriginTag = rememberTimelineOriginTag(uiState.data.timeline.id)
-    val surfaceColor = MaterialTheme.colorScheme.surface
     ZenHeaderScaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -149,15 +142,10 @@ private fun TimelineDetailScreen(
             )
         },
         floatingActionButton = {
-            val zenChromeState = LocalZenChromeState.current
             FloatingActionButton(
                 modifier = Modifier
                     .padding(bottom = zenContentBottomPadding(extra = ContentMarginHalf))
-                    .graphicsLayer {
-                        val progress = zenChromeState?.collapseFraction?.coerceIn(0f, 1f) ?: 0f
-                        translationY = progress * 48.dp.toPx()
-                        alpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
-                    },
+                    .zenCollapsibleFab(LocalZenChromeState.current),
                 shape = MaterialTheme.shapes.small,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -190,44 +178,7 @@ private fun TimelineDetailScreen(
                 )
             }
 
-            val zenChromeState = LocalZenChromeState.current
-            if (zenChromeState != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsTopHeight(WindowInsets.statusBars)
-                            .drawBehind {
-                                val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                                if (fraction > 0f) {
-                                    drawRect(color = surfaceColor, alpha = 0.96f * fraction)
-                                }
-                            },
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(ContentMarginHalf)
-                            .drawBehind {
-                                val fraction = zenChromeState.collapseFraction.coerceIn(0f, 1f)
-                                if (fraction > 0f) {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                surfaceColor.copy(alpha = 0.85f * fraction),
-                                                Color.Transparent,
-                                            ),
-                                        ),
-                                    )
-                                }
-                            },
-                    )
-                }
-            }
+            ZenStatusBarScrim(modifier = Modifier.align(Alignment.TopStart))
         }
     }
 }
