@@ -29,6 +29,7 @@ import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_comments
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
+import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.core_resource.resources.timeline_title
 import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailEvent
 import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailSideEffect
@@ -154,7 +155,10 @@ private fun TimelineDetailScreen(
                     commentDialogState.show()
                 },
             ) {
-                Icon(imageVector = vectorResource(Res.drawable.ic_action_post_add), contentDescription = null)
+                Icon(
+                    imageVector = vectorResource(Res.drawable.ic_action_post_add),
+                    contentDescription = stringResource(Res.string.reply_comment),
+                )
             }
         },
     ) { innerPadding ->

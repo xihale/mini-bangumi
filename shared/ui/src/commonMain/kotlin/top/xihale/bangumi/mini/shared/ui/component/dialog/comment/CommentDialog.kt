@@ -79,6 +79,7 @@ import top.xihale.bangumi.mini.core_resource.resources.bbcode_action_underline
 import top.xihale.bangumi.mini.core_resource.resources.comment_error_dismiss
 import top.xihale.bangumi.mini.core_resource.resources.composer_action_emoji
 import top.xihale.bangumi.mini.core_resource.resources.composer_action_keyboard
+import top.xihale.bangumi.mini.core_resource.resources.composer_emoji_item_cd
 import top.xihale.bangumi.mini.core_resource.resources.emoji_bgm
 import top.xihale.bangumi.mini.core_resource.resources.emoji_blake
 import top.xihale.bangumi.mini.core_resource.resources.emoji_musume
@@ -668,6 +669,7 @@ fun CommentDialogPanel(
                     verticalArrangement = Arrangement.spacedBy(ContentMarginHalf)
                 ) {
                     items(emojis, key = { emoji -> emoji.smileId }) { emoji ->
+                        val emojiDescription = stringResource(Res.string.composer_emoji_item_cd, emoji.smileId)
                         val modifier = Modifier
                             .clip(MaterialTheme.shapes.small)
                             .fillMaxWidth()
@@ -680,14 +682,14 @@ fun CommentDialogPanel(
                                 model = emoji.url,
                                 modifier = modifier,
                                 contentScale = ContentScale.Crop,
-                                contentDescription = null,
+                                contentDescription = emojiDescription,
                             )
                         } else {
                             Image(
                                 modifier = modifier,
                                 painter = painterResource(requireNotNull(emoji.image)),
                                 contentScale = ContentScale.Crop,
-                                contentDescription = null,
+                                contentDescription = emojiDescription,
                             )
                         }
                     }

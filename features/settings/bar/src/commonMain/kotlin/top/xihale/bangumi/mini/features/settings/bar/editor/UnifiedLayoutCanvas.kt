@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +46,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_bar_canvas_rejec
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar_canvas_reject_unsupported
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar_canvas_tip
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar_home_actions
+import top.xihale.bangumi.mini.core_resource.resources.settings_bar_remove_item_cd
 import top.xihale.bangumi.mini.core_resource.resources.settings_bar_tab
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.ui.component.layout.adaptive.AdaptiveGrid
@@ -588,20 +591,32 @@ private fun InlineRemoveBadge(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .size(16.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(1.5.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick),
+        modifier = modifier.size(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(Res.drawable.ic_action_close),
-            contentDescription = null,
-            modifier = Modifier.size(9.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(
+            modifier = Modifier
+                .requiredSize(48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .border(1.5.dp, borderColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_action_close),
+                    contentDescription = stringResource(Res.string.settings_bar_remove_item_cd),
+                    modifier = Modifier.size(9.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -637,8 +652,7 @@ private fun DraggableCanvasSlot(
                     Rect(pos.x, pos.y, pos.x + coords.size.width, pos.y + coords.size.height),
                 )
             }
-            .clip(MaterialTheme.shapes.medium)
-            .background(dropHighlightColor)
+            .background(dropHighlightColor, MaterialTheme.shapes.medium)
             .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
             .pointerInput(zone, component.type, index) {
                 detectDragGesturesAfterLongPress(

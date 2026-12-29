@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,6 +60,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +76,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_active_count
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_apply
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_apply_count
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_clear_input_cd
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_reset
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags_less
@@ -715,10 +719,13 @@ fun ZenFilterTextPill(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(start = 14.dp, end = ContentMarginHalf),
+            .padding(
+                start = 14.dp,
+                end = if (trailingLabel.isNullOrBlank()) 0.dp else ContentMarginHalf,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
@@ -754,15 +761,15 @@ fun ZenFilterTextPill(
         if (value.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable { onValueChange("") },
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) { onValueChange("") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     modifier = Modifier.size(15.dp),
                     imageVector = vectorResource(Res.drawable.ic_action_close),
-                    contentDescription = null,
+                    contentDescription = stringResource(Res.string.zen_filter_clear_input_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

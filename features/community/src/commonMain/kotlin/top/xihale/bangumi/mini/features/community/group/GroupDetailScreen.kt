@@ -46,6 +46,7 @@ import top.xihale.bangumi.mini.core_resource.resources.community_group_topics
 import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
 import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_confirm
+import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.group_join
 import top.xihale.bangumi.mini.core_resource.resources.group_joined
 import top.xihale.bangumi.mini.core_resource.resources.group_member_count_fmt
@@ -172,7 +173,7 @@ private fun GroupDetailScreen(
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
                                     imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(Res.string.global_more),
                                 )
                             }
                             DropdownMenu(

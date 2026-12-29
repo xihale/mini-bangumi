@@ -1003,4 +1003,14 @@
     <string name="subject_book_progress_increase_ep_cd">增加一话</string>
     <string name="subject_book_progress_decrease_vol_cd">减少一卷</string>
     <string name="subject_book_progress_increase_vol_cd">增加一卷</string>
+    <!-- 无障碍操作描述 -->
+    <string name="calendar_switch_to_list_cd">切换为列表视图</string>
+    <string name="calendar_switch_to_grid_cd">切换为网格视图</string>
+    <string name="preview_text_translate_cd">翻译文本</string>
+    <string name="preview_text_show_origin_cd">查看原文</string>
+    <string name="settings_bar_remove_item_cd">移除项目</string>
+    <string name="zen_filter_clear_input_cd">清空输入</string>
+    <string name="composer_emoji_item_cd">表情 %1$s</string>
+    <string name="login_show_password_cd">显示密码</string>
+    <string name="login_hide_password_cd">隐藏密码</string>
 </resources>

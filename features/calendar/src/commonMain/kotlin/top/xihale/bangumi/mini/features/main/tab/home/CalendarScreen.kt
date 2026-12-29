@@ -43,6 +43,8 @@ import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_sub
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_empty_title
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_only_collected
 import top.xihale.bangumi.mini.core_resource.resources.calendar_filter_show_all
+import top.xihale.bangumi.mini.core_resource.resources.calendar_switch_to_grid_cd
+import top.xihale.bangumi.mini.core_resource.resources.calendar_switch_to_list_cd
 import top.xihale.bangumi.mini.core_resource.resources.calendar_title
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_add
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_bookmark_added
@@ -161,7 +163,13 @@ private fun CalendarScreen(
                                             } else {
                                                 vectorResource(Res.drawable.ic_action_grid_view)
                                             },
-                                            contentDescription = null
+                                            contentDescription = stringResource(
+                                                if (isGrid) {
+                                                    Res.string.calendar_switch_to_list_cd
+                                                } else {
+                                                    Res.string.calendar_switch_to_grid_cd
+                                                }
+                                            )
                                         )
                                     }
                                 }

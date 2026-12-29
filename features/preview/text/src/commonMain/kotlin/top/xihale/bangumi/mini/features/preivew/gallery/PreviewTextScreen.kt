@@ -20,6 +20,8 @@ import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_detail
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_article
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_translate
+import top.xihale.bangumi.mini.core_resource.resources.preview_text_show_origin_cd
+import top.xihale.bangumi.mini.core_resource.resources.preview_text_translate_cd
 import top.xihale.bangumi.mini.features.preivew.gallery.business.PreviewTextEvent
 import top.xihale.bangumi.mini.features.preivew.gallery.business.PreviewTextState
 import top.xihale.bangumi.mini.features.preivew.gallery.business.PreviewTextViewModel
@@ -89,7 +91,13 @@ private fun PreviewTextScreen(
                             } else {
                                 Icon(
                                     imageVector = if (showOrigin) vectorResource(Res.drawable.ic_action_translate) else vectorResource(Res.drawable.ic_action_article),
-                                    contentDescription = null
+                                    contentDescription = stringResource(
+                                        if (showOrigin) {
+                                            Res.string.preview_text_translate_cd
+                                        } else {
+                                            Res.string.preview_text_show_origin_cd
+                                        }
+                                    )
                                 )
                             }
                         }
