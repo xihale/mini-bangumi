@@ -13,15 +13,18 @@ import top.xihale.bangumi.mini.features.main.tab.tracking.page.trackingEmptyStat
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanSuggest
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
@@ -179,6 +182,138 @@ class TrackingViewModelTest {
             )
             awaitCondition { relaunchedViewModel.container.stateFlow.value.status == PageStatus.Idle }
             assertTrue(relaunchedViewModel.container.stateFlow.value.data.trackingSlideHintDismissed)
+        } finally {
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun sortModeAndDirectionReorderLocallyPersistAndMakeZeroExtraNetworkCalls() = runBlocking {
+        val animeItems = listOf(
+            ComposeHomeProgress(
+                subject = ComposeSubject(
+                    id = 1L,
+                    type = SubjectType.ANIME,
+                    name = "Charlie",
+                    nameCn = "Charlie",
+                    rating = ComposeRating(score = 7.0),
+                ),
+                interest = ComposeSubjectInterest(updatedAt = 100L, rate = 0),
+                percent = 0.2,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(
+                    id = 2L,
+                    type = SubjectType.ANIME,
+                    name = "Alpha",
+                    nameCn = "Alpha",
+                    rating = ComposeRating(score = 9.0),
+                ),
+                interest = ComposeSubjectInterest(updatedAt = 300L, rate = 0),
+                percent = 0.8,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(
+                    id = 3L,
+                    type = SubjectType.ANIME,
+                    name = "Bravo",
+                    nameCn = "Bravo",
+                    rating = ComposeRating(score = 8.0),
+                ),
+                interest = ComposeSubjectInterest(updatedAt = 200L, rate = 10),
+                percent = 0.5,
+            ),
+        )
+        val bookItems = listOf(
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 10L, type = SubjectType.BOOK, name = "Zebra", nameCn = "Zebra"),
+                interest = ComposeSubjectInterest(updatedAt = 50L),
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 11L, type = SubjectType.BOOK, name = "Apple", nameCn = "Apple"),
+                interest = ComposeSubjectInterest(updatedAt = 500L),
+            ),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(progress = persistentListOf(*(animeItems + bookItems).toTypedArray())),
+            ),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = createUserManager(
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+            initialUser = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+        )
+        val subjectRepository = object : StubSubjectRepository() {
+            override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> =
+                flowOf(Result.success(ComposeDoubanSuggest.Empty))
+        }
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = StubCollectionRepository(),
+            subjectRepository = subjectRepository,
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition {
+                viewModel.container.stateFlow.value.data.progressAnime.size == 3 &&
+                    viewModel.container.stateFlow.value.data.progressBook.size == 2
+            }
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+
+            // 置顶条目 1 后，切换排序模式应始终保持置顶条目在最前
+            viewModel.onEvent(TrackingEvent.Action.OnTogglePinSubject(1L))
+            awaitCondition {
+                viewModel.container.stateFlow.value.data.pinnedSubjectIds == listOf(1L)
+            }
+
+            // 切换为评分排序：置顶 1 在最前，其余 3(用户评分 10) > 2(社区评分 9.0)
+            viewModel.onEvent(TrackingEvent.Action.OnSelectSortMode(SettingTrackingSortMode.RATING))
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.sortMode == SettingTrackingSortMode.RATING &&
+                    data.progressAnime.map { it.subject.id } == listOf(1L, 3L, 2L)
+            }
+            assertEquals(SettingTrackingSortMode.RATING, userManager.settings.ui.trackingSortMode)
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+
+            // 翻转方向：置顶 1 仍在最前，其余 2 < 3
+            viewModel.onEvent(TrackingEvent.Action.OnToggleSortDirection)
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.sortDesc &&
+                    data.progressAnime.map { it.subject.id } == listOf(1L, 2L, 3L)
+            }
+            assertTrue(userManager.settings.ui.trackingDesc)
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+
+            // 外部设置页（SettingsUiScreen）更新排序模式与方向，TrackingViewModel 应自动同步并即时重排
+            userManager.updateSettings { current ->
+                current.copy(
+                    ui = current.ui.copy(
+                        trackingSortMode = SettingTrackingSortMode.TITLE,
+                        trackingDesc = false,
+                    ),
+                )
+            }
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.sortMode == SettingTrackingSortMode.TITLE &&
+                    !data.sortDesc &&
+                    data.progressAnime.map { it.subject.id } == listOf(1L, 2L, 3L) &&
+                    data.progressBook.map { it.subject.id } == listOf(11L, 10L)
+            }
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+
+            // 清空内联筛选不应重置排序模式
+            viewModel.onEvent(TrackingEvent.Action.OnFilterQueryChange("Alpha"))
+            viewModel.onEvent(TrackingEvent.Action.OnClearFilters)
+            awaitCondition { viewModel.container.stateFlow.value.data.filterQuery.isEmpty() }
+            assertEquals(SettingTrackingSortMode.TITLE, viewModel.container.stateFlow.value.data.sortMode)
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
         } finally {
             userManager.cancel()
         }

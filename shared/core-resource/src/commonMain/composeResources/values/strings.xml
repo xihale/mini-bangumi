@@ -328,6 +328,12 @@
     <string name="settings_theme_light">明亮</string>
     <string name="settings_theme_dark">黑暗</string>
     <string name="settings_time_machine_grid_limit">时光机格子限制</string>
+    <string name="settings_tracking_sort_mode">进度追踪排序</string>
+    <string name="settings_tracking_sort_on_air">放送优先</string>
+    <string name="settings_tracking_sort_recently_updated">最近更新</string>
+    <string name="settings_tracking_sort_progress">观看进度</string>
+    <string name="settings_tracking_sort_rating">评分</string>
+    <string name="settings_tracking_sort_title">标题</string>
     <string name="settings_tracking_desc">进度追踪倒序</string>
     <string name="settings_tracking_desc_desc">开启后，首次加载进度追踪列表，会按修改时间倒序排列，不会影响今日放送中的条目置顶</string>
     <string name="settings_navigation_animation">导航动画</string>

@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_zen_mode
 import top.xihale.bangumi.mini.core_resource.resources.settings_zen_mode_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_desc_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_mode
 import top.xihale.bangumi.mini.core_resource.resources.settings_ui
 import top.xihale.bangumi.mini.features.settings.ui.business.SettingsUiEvent
 import top.xihale.bangumi.mini.features.settings.ui.business.SettingsUiState
@@ -40,6 +41,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingIndication
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
@@ -196,7 +198,7 @@ private fun SettingsUiScreenContent(
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_behavior)) }) {
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_top_app_bar_scroll_up),
-                shape = ListItemDefaults.segmentedShapes(0, 4),
+                shape = ListItemDefaults.segmentedShapes(0, 5),
                 description = stringResource(Res.string.settings_top_app_bar_scroll_up_desc),
                 value = settings.ui.topAppBarScrollUp,
                 onValueChange = {
@@ -204,10 +206,20 @@ private fun SettingsUiScreenContent(
                 },
             )
 
+            SettingOptionItem(
+                title = stringResource(Res.string.settings_tracking_sort_mode),
+                shape = ListItemDefaults.segmentedShapes(1, 5),
+                value = stringResource(SettingTrackingSortMode.string(settings.ui.trackingSortMode)),
+                items = TabTokens.settingTrackingSortModeItems,
+                onClick = {
+                    onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(trackingSortMode = it)))
+                },
+            )
+
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_tracking_desc),
                 description = stringResource(Res.string.settings_tracking_desc_desc),
-                shape = ListItemDefaults.segmentedShapes(1, 4),
+                shape = ListItemDefaults.segmentedShapes(2, 5),
                 value = settings.ui.trackingDesc,
                 onValueChange = {
                     onActionEvent(SettingsUiEvent.Action.OnUpdate(settings.ui.copy(trackingDesc = it)))
@@ -216,7 +228,7 @@ private fun SettingsUiScreenContent(
 
             SettingSwitchItem(
                 title = stringResource(Res.string.settings_cache_state),
-                shape = ListItemDefaults.segmentedShapes(2, 4),
+                shape = ListItemDefaults.segmentedShapes(3, 5),
                 description = stringResource(Res.string.settings_cache_state_desc),
                 value = settings.ui.cacheState,
                 onValueChange = {
@@ -226,7 +238,7 @@ private fun SettingsUiScreenContent(
 
             SettingItem(
                 title = stringResource(Res.string.settings_deeplink),
-                shape = ListItemDefaults.segmentedShapes(3, 4),
+                shape = ListItemDefaults.segmentedShapes(4, 5),
                 onClick = {
                     System.launchDeeplinkSettings()
                 }

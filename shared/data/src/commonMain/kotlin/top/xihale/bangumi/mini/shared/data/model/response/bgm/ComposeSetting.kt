@@ -7,6 +7,7 @@ import top.xihale.bangumi.mini.shared.core.types.FeatureType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingIndication
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
@@ -36,6 +37,9 @@ data class ComposeSetting(
         @SerialName("topAppBarScrollUp") val topAppBarScrollUp: Boolean = true,
         @SerialName("zenMode") val zenMode: Boolean = true,
         @SerialName("hideStatusBar") val hideStatusBar: Boolean = false,
+
+        @field:SettingTrackingSortMode
+        @SerialName("trackingSortMode") val trackingSortMode: Int = SettingTrackingSortMode.ON_AIR,
 
         @SerialName("trackingDesc") val trackingDesc: Boolean = false,
 

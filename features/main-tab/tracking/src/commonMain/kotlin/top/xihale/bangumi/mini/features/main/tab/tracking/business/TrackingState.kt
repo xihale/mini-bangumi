@@ -5,6 +5,7 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.persistentListOf
 
@@ -57,6 +58,15 @@ data class TrackingState(
      * 已置顶条目的 ID 列表（按置顶顺序排列）。
      */
     val pinnedSubjectIds: SerializeList<Long> = persistentListOf(),
+    /**
+     * 当前生效的追番进度排序模式，取值见 [SettingTrackingSortMode]。
+     */
+    @field:SettingTrackingSortMode
+    val sortMode: Int = SettingTrackingSortMode.ON_AIR,
+    /**
+     * 当前是否启用倒序排列。
+     */
+    val sortDesc: Boolean = false,
     /**
      * 是否已关闭追番进度 `+` 按钮长按滑动批量跳转提示。
      */
