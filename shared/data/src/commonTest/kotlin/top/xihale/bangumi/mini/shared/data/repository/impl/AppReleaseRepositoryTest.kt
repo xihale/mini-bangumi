@@ -2,15 +2,13 @@ package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.KSerializer
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.api.ChoreApi
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeBangumiStatus
-import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -23,7 +21,7 @@ class AppReleaseRepositoryTest {
 
     @Test
     fun previewChannelQueriesReleasesListAndFiltersDrafts() = runBlocking {
-        val db = InMemoryLongDatabaseRepository()
+        val db = InMemoryDatabaseRepository()
         val api = FakeChoreApi(
             releasesResult = {
                 listOf(
@@ -68,7 +66,7 @@ class AppReleaseRepositoryTest {
 
     @Test
     fun notFoundCachesSixHourCooldownAndBlocksAutomaticCheck() = runBlocking {
-        val db = InMemoryLongDatabaseRepository()
+        val db = InMemoryDatabaseRepository()
         var now = 10_000L
         val api = FakeChoreApi(
             latestResult = { throw ApiHttpException(code = HttpStatusCode.NotFound.value) },
@@ -105,7 +103,7 @@ class AppReleaseRepositoryTest {
 
     @Test
     fun forceRefreshClearsAndBypassesActive404Cooldown() = runBlocking {
-        val db = InMemoryLongDatabaseRepository()
+        val db = InMemoryDatabaseRepository()
         val cacheKey = "$RELEASE_NOT_FOUND_KEY_PREFIX${SettingUpdateChannel.RELEASE}"
         val now = 10_000L
         db.put(cacheKey, now + RELEASE_NOT_FOUND_COOLDOWN_MS)
@@ -135,7 +133,7 @@ class AppReleaseRepositoryTest {
 
     @Test
     fun forceRefreshStillRecordsFreshCooldownWhenEndpointReturns404() = runBlocking {
-        val db = InMemoryLongDatabaseRepository()
+        val db = InMemoryDatabaseRepository()
         val cacheKey = "$RELEASE_NOT_FOUND_KEY_PREFIX${SettingUpdateChannel.RELEASE}"
         val now = 50_000L
         db.put(cacheKey, now + 1_000L)
@@ -179,35 +177,5 @@ class AppReleaseRepositoryTest {
         }
 
         override suspend fun fetchSubjectParade(subjectId: Long): ComposeParade = error("Unused")
-    }
-
-    private class InMemoryLongDatabaseRepository : DatabaseRepository {
-        private val longs = mutableMapOf<String, Long>()
-
-        override suspend fun fetchCurrentUser(): ComposeUser = ComposeUser.Empty
-        override suspend fun sendSaveUser(composeUser: ComposeUser) = Unit
-        override suspend fun getString(key: String, default: String): String = default
-        override suspend fun getBoolean(key: String, default: Boolean): Boolean = default
-        override suspend fun getLong(key: String, default: Long): Long = longs[key] ?: default
-        override suspend fun getShort(key: String, default: Short): Short = default
-        override suspend fun getInt(key: String, default: Int): Int = default
-        override suspend fun getFloat(key: String, default: Float): Float = default
-        override suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
-        override suspend fun put(key: String, value: String) = Unit
-        override suspend fun put(key: String, value: Boolean) = Unit
-        override suspend fun put(key: String, value: Long) {
-            longs[key] = value
-        }
-
-        override suspend fun put(key: String, value: Short) = Unit
-        override suspend fun put(key: String, value: Int) = Unit
-        override suspend fun put(key: String, value: Float) = Unit
-        override suspend fun <T> put(key: String, data: T, serializable: KSerializer<T>) = Unit
-        override suspend fun clearSubjectPreviewMappings() = Unit
-        override suspend fun deleteExpiredSerializable(expireBeforeMs: Long) = Unit
-        override suspend fun querySearchHistory(): List<String> = emptyList()
-        override suspend fun saveSearchHistory(keyword: String, timestamp: Long) = Unit
-        override suspend fun deleteSearchHistory(keyword: String) = Unit
-        override suspend fun clearSearchHistory() = Unit
     }
 }

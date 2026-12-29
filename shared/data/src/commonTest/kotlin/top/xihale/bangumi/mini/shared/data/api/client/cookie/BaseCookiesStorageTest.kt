@@ -4,8 +4,7 @@ import io.ktor.http.Cookie
 import io.ktor.http.Url
 import io.ktor.util.date.GMTDate
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
-import top.xihale.bangumi.mini.shared.core.utils.defaultJson
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCookiesStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,7 +17,7 @@ class BaseCookiesStorageTest {
 
     @Test
     fun cachesCookiesInMemoryAndAvoidsRepeatedDbReadsAndPrunes() = runBlocking {
-        val storage = FakeCookiesStorage().apply {
+        val storage = InMemoryCookiesStorage().apply {
             seed(
                 Cookie(
                     name = "chii_auth",
@@ -44,7 +43,7 @@ class BaseCookiesStorageTest {
 
     @Test
     fun updatesCacheOnAddRemoveAndClear() = runBlocking {
-        val storage = FakeCookiesStorage()
+        val storage = InMemoryCookiesStorage()
         val bgmUrl = Url("https://bgm.tv/home")
         val otherUrl = Url("https://example.com/")
 
@@ -79,61 +78,5 @@ class BaseCookiesStorageTest {
         storage.removeAll()
         assertTrue(storage.get(otherUrl).isEmpty())
         assertEquals(0, storage.rows.size)
-    }
-
-    private class FakeCookiesStorage : BaseCookiesStorage() {
-        val rows = mutableListOf<Row>()
-        var selectCalls = 0
-        var pruneCalls = 0
-
-        fun seed(cookie: Cookie) {
-            rows += Row(
-                name = cookie.name,
-                domain = cookie.domain.orEmpty(),
-                path = cookie.path,
-                expires = cookie.expires?.timestamp,
-                json = defaultJson.encodeToString(cookie),
-            )
-        }
-
-        override fun storedCookieJsons(): List<String?> {
-            selectCalls += 1
-            return rows.map { it.json }
-        }
-
-        override fun inTransaction(block: () -> Unit) {
-            block()
-        }
-
-        override fun deleteCookie(name: String, domain: String, path: String?) {
-            rows.removeAll { it.name == name && it.domain == domain && it.path == path }
-        }
-
-        override fun insertCookie(
-            name: String,
-            domain: String,
-            path: String?,
-            expires: Long?,
-            cookieJson: String,
-        ) {
-            rows += Row(name, domain, path, expires, cookieJson)
-        }
-
-        override fun deleteExpiredCookies(timestamp: Long) {
-            pruneCalls += 1
-            rows.removeAll { it.expires != null && it.expires <= timestamp }
-        }
-
-        override fun clearCookies() {
-            rows.clear()
-        }
-
-        data class Row(
-            val name: String,
-            val domain: String,
-            val path: String?,
-            val expires: Long?,
-            val json: String,
-        )
     }
 }

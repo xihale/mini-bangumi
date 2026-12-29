@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.features.user.collection
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -16,42 +15,20 @@ import top.xihale.bangumi.mini.core_resource.resources.error_unknown
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionViewMode
-import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
-import top.xihale.bangumi.mini.shared.core.types.cache.CacheLayer
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
-import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
-import top.xihale.bangumi.mini.shared.data.cache.CacheOptions
-import top.xihale.bangumi.mini.shared.data.cache.CacheResult
-import top.xihale.bangumi.mini.shared.data.cache.CacheStats
-import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionTagFacet
-import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
-import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
-import top.xihale.bangumi.mini.shared.data.model.request.list.tag.ListTagParam
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomeSection
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
-import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
-import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanSuggest
-import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
-import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryMultiLevelCache
+import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -596,60 +573,10 @@ class ZenCollectionControllerTest {
         )
     }
 
-    private class InMemoryMultiLevelCache : MultiLevelCache {
-        private val store = mutableMapOf<String, ByteArray>()
-
-        fun putRaw(key: String, bytes: ByteArray) {
-            store[key] = bytes
-        }
-
-        override suspend fun <T : Any> get(
-            key: String,
-            options: CacheOptions,
-            deserializer: (ByteArray) -> T,
-        ): CacheResult<T>? {
-            val bytes = store[key] ?: return null
-            return CacheResult(
-                data = deserializer(bytes),
-                layer = CacheLayer.MEMORY,
-            )
-        }
-
-        override suspend fun <T : Any> put(
-            key: String,
-            value: T,
-            options: CacheOptions,
-            serializer: (T) -> ByteArray,
-        ) {
-            store[key] = serializer(value)
-        }
-
-        override suspend fun <T : Any> getOrFetch(
-            key: String,
-            options: CacheOptions,
-            serializer: (T) -> ByteArray,
-            deserializer: (ByteArray) -> T,
-            fetcher: suspend () -> T,
-        ): CacheResult<T> = error("Unused")
-
-        override suspend fun remove(key: String) {
-            store.remove(key)
-        }
-
-        override suspend fun invalidatePrefix(prefix: String) = Unit
-        override suspend fun invalidateNamespace(@CacheNamespace namespace: String) = Unit
-        override suspend fun invalidateScope(@CacheScope scope: Int) = Unit
-        override suspend fun invalidateTag(tag: String) = Unit
-        override suspend fun pruneExpired(): Int = 0
-        override suspend fun clearAll(): Long = 0L
-        override suspend fun stats(): CacheStats = CacheStats()
-        override suspend fun diskSizeBytes(): Long = 0L
-    }
-
     private class FakeSubjectRepository(
         private val responses: Map<Pair<Int, Int>, Result<ComposeCollectionSnapshot>> = emptyMap(),
         private val deferredResponses: Map<Pair<Int, Int>, CompletableDeferred<Result<ComposeCollectionSnapshot>>> = emptyMap(),
-    ) : SubjectRepository {
+    ) : StubSubjectRepository() {
         var myFetchCount: Int = 0
             private set
         var userFetchCount: Int = 0
@@ -678,32 +605,7 @@ class ZenCollectionControllerTest {
                 ?: Result.success(ComposeCollectionSnapshot.Empty)
         }
 
-        override fun fetchSubjectPager(param: ListSubjectParam): MemoryPagingController<ComposeSubjectRelation, Long> = error("Unused")
-        override fun fetchSubjectCommentPager(subjectId: Long, @CollectionType collectionType: Int): MemoryPagingController<ComposeReply, Long> = error("Unused")
-        override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> = error("Unused")
-        override fun fetchSubjectTagPager(param: ListTagParam): MemoryPagingController<ComposeTag, String> = error("Unused")
-        override suspend fun fetchSubjectPreview(subject: ComposeSubject): Result<ComposeDoubanPhoto> = error("Unused")
-        override suspend fun fetchCalendar(): Result<Map<String, List<ComposeHomeSection>>> = error("Unused")
-        override suspend fun fetchTrends(@SubjectType type: Int, limit: Int): Result<List<ComposeHomeSection>> = error("Unused")
-        override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> = error("Unused")
-        override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = error("Unused")
-        override suspend fun fetchSubjectWebInfoAndTags(subjectId: Long): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> = error("Unused")
-        override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> = error("Unused")
-        override suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode> = error("Unused")
-        override suspend fun fetchSubjectEpisodes(subjectId: Long, @EpisodeType type: Int?, offset: Int, limit: Int): Result<List<ComposeEpisode>> = error("Unused")
-        override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> = error("Unused")
-        override suspend fun fetchSubjectEpisodeComments(episodeId: Long): Result<List<ComposeReply>> = error("Unused")
-        override suspend fun fetchSubjectStats(id: Long): Result<ComposeSubjectStats> = error("Unused")
-        override suspend fun fetchSubjectCharacter(subjectId: Long, type: Int?, offset: Int, limit: Int): Result<List<ComposeMonoDisplay>> = error("Unused")
-        override suspend fun fetchSubjectPerson(subjectId: Long, position: Int?, offset: Int, limit: Int): Result<List<ComposeMonoDisplay>> = error("Unused")
-        override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> = error("Unused")
-        override suspend fun fetchSubjectList(param: ListSubjectParam, offset: Int, pageSize: Int): Result<List<ComposeSubjectRelation>> = error("Unused")
         override suspend fun invalidateCollectionSnapshot(username: String, @SubjectType subjectType: Int, @CollectionType collectionType: Int) = Unit
         override suspend fun removeItemFromCollectionSnapshots(username: String, subjectId: Long) = Unit
-        override suspend fun fetchSearchSubjects(body: SubjectSearchBody, offset: Int, limit: Int): Result<ComposePage<ComposeSubjectRelation>> = error("Unused")
-        override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = error("Unused")
-        override suspend fun fetchSearchSubjectTags(query: String, @SubjectType type: Int): Result<List<ComposeTag>> = error("Unused")
-        override suspend fun fetchBrowserSubjectTags(@SubjectType type: Int, page: Int): Result<List<ComposeTag>> = error("Unused")
-        override suspend fun submitEpisodeCommentReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
     }
 }

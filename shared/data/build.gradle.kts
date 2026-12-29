@@ -29,6 +29,7 @@ kotlin {
             kotlin.srcDir(generateBuildSecrets.flatMap { it.outputDir })
         }
         commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
             implementation(libs.ktor.client.mock)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }

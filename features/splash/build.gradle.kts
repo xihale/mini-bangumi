@@ -15,6 +15,7 @@ kotlin {
             implementation(projects.shared.ui)
         }
         commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
             implementation(libs.androidx.datastore.preferences.core)
             implementation(libs.bundles.file.kit)
         }

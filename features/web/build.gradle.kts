@@ -16,6 +16,7 @@ kotlin {
             implementation(libs.ktor.client.core)
         }
         commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
             implementation(kotlin("test"))
         }
     }

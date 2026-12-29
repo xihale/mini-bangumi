@@ -15,6 +15,7 @@ kotlin {
             implementation(projects.shared.ui)
         }
         commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }

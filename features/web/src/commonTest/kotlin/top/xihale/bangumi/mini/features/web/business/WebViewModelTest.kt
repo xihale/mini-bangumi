@@ -1,7 +1,5 @@
 package top.xihale.bangumi.mini.features.web.business
 
-import io.ktor.http.Cookie
-import io.ktor.http.Url
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -9,7 +7,7 @@ import kotlinx.coroutines.withTimeout
 import top.xihale.bangumi.mini.features.web.internal.shouldReportSslError
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
-import top.xihale.bangumi.mini.shared.data.api.client.cookie.BaseCookiesStorage
+import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCookiesStorage
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,35 +18,11 @@ import kotlin.test.assertTrue
 
 class WebViewModelTest {
 
-    private class FakeCookiesStorage(
-        private var failuresRemaining: Int = 0,
-    ) : BaseCookiesStorage() {
-        var getCalls: Int = 0
-            private set
-
-        override suspend fun get(requestUrl: Url): List<Cookie> {
-            getCalls++
-            if (failuresRemaining > 0) {
-                failuresRemaining--
-                throw IllegalStateException("cookie db unavailable")
-            }
-            return super.get(requestUrl)
-        }
-
-        override fun normalizeCookie(requestUrl: Url, cookie: Cookie): Cookie = cookie
-        override fun storedCookieJsons(): List<String?> = emptyList()
-        override fun inTransaction(block: () -> Unit) = block()
-        override fun deleteCookie(name: String, domain: String, path: String?) = Unit
-        override fun insertCookie(name: String, domain: String, path: String?, expires: Long?, cookieJson: String) = Unit
-        override fun deleteExpiredCookies(timestamp: Long) = Unit
-        override fun clearCookies() = Unit
-    }
-
     @Test
     fun onReloadActionEmitsReloadSideEffect() = runBlocking {
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/rakuen/topiclist"),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             val sideEffectDeferred = async {
@@ -74,7 +48,7 @@ class WebViewModelTest {
         val updatedUrl = "https://bgm.tv/group/boring/members"
         val viewModel = WebViewModel(
             args = Screen.Web(initialUrl),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             assertEquals(initialUrl, viewModel.container.stateFlow.value.data.url)
@@ -99,7 +73,7 @@ class WebViewModelTest {
 
     @Test
     fun onRefreshRetriesCookieStorageWhenInErrorState() = runBlocking {
-        val storage = FakeCookiesStorage(failuresRemaining = 1)
+        val storage = InMemoryCookiesStorage(getFailuresRemaining = 1)
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/rakuen/topiclist"),
             cookieStorage = storage,
@@ -127,7 +101,7 @@ class WebViewModelTest {
     fun onRefreshClearsLoadErrorAndEmitsReloadWhenPageIsActive() = runBlocking {
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/rakuen/topiclist"),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             withTimeout(5_000) {
@@ -165,7 +139,7 @@ class WebViewModelTest {
     fun onReloadClearsSslErrorAndEmitsReload() = runBlocking {
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/rakuen/topiclist"),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             val sslError = WebLoadError.Ssl(primaryError = 3)
@@ -199,7 +173,7 @@ class WebViewModelTest {
     fun onPageStartedClearsNetworkErrorAndResetsTitleOnNavigation() = runBlocking {
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/rakuen/topiclist"),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             viewModel.onEvent(WebEvent.Action.OnTitleChange("Old Title"))
@@ -228,7 +202,7 @@ class WebViewModelTest {
     fun blankTitleFallsBackToUrlHost() = runBlocking {
         val viewModel = WebViewModel(
             args = Screen.Web("https://bgm.tv/group/topic/404"),
-            cookieStorage = FakeCookiesStorage(),
+            cookieStorage = InMemoryCookiesStorage(),
         )
         try {
             assertEquals("bgm.tv", viewModel.container.stateFlow.value.data.displayTitleOrHost())
