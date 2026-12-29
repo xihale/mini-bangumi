@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
-import androidx.compose.ui.window.DialogProperties
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.theme.BgmAppTheme
@@ -87,37 +86,6 @@ fun <Key : Any> AlertOptionDialog(
                     )
                 }
             }
-        }
-    }
-}
-
-/**
- * 统一风格的自定义内容弹窗容器。
- *
- * @param state 弹窗显示状态。
- * @param modifier 外部修饰符。
- * @param properties 弹窗窗口属性。
- * @param content 弹窗内部内容。
- */
-@Composable
-fun AlertContentDialog(
-    state: AlertDialogState,
-    modifier: Modifier = Modifier,
-    properties: DialogProperties = DialogProperties(),
-    content: @Composable () -> Unit,
-) {
-    if (state.showing) BasicAlertDialog(
-        modifier = modifier,
-        properties = properties,
-        onDismissRequest = { state.dismiss() }
-    ) {
-        HideDialogStatusBar()
-        BgmAppTheme(
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        ) {
-            content()
         }
     }
 }

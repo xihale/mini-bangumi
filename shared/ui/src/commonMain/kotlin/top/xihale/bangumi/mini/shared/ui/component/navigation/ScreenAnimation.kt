@@ -194,7 +194,6 @@ object ContainerTransformNavTransitions {
     private val SPEC_ENTER_FADE = tween<Float>(durationMillis = 420, easing = ZenTransformEasing)
     private val SPEC_EXIT_FADE = tween<Float>(durationMillis = 360, delayMillis = 60, easing = LinearEasing)
     private val SPEC_ENTER_SCALE = tween<Float>(durationMillis = 460, easing = ZenTransformEasing)
-    private val SPEC_POP_ENTER_FADE = tween<Float>(durationMillis = 380, easing = ZenTransformEasing)
     private val SPEC_POP_EXIT_FADE = tween<Float>(durationMillis = 340, easing = ZenTransformEasing)
     private val SPEC_POP_EXIT_SCALE = tween<Float>(durationMillis = 400, easing = ZenTransformEasing)
 

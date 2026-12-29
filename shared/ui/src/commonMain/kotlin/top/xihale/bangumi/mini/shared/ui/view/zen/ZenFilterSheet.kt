@@ -64,26 +64,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_arrow_drop_down
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
-import top.xihale.bangumi.mini.core_resource.resources.ic_arrow_down
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_active_count
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_apply
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_apply_count
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_has_comment
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_all
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_unrated
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_reset
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_asc
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_desc
-import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_direction
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags_less
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_tags_more
@@ -119,7 +109,6 @@ data class ComposeZenTagOption(
     val count: Int = 0,
 )
 
-private val DefaultRatingThresholds = persistentListOf(6, 7, 8, 9)
 private val SheetActionButtonHeight = 46.dp
 private val SheetBottomFadeHeight = 20.dp
 
@@ -532,107 +521,6 @@ fun ZenFilterViewModeSection(
 }
 
 /**
- * 排序方向双态选择分组（降序 / 升序）。
- *
- * @param isAscending 当前是否为升序。
- * @param onChangeAscending 切换方向回调，参数为目标是否升序。
- * @param modifier 外部修饰符。
- */
-@Composable
-fun ZenFilterSortDirectionSection(
-    isAscending: Boolean,
-    onChangeAscending: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ZenFilterSection(
-        title = stringResource(Res.string.zen_filter_sort_direction),
-        modifier = modifier,
-    ) {
-        ZenSegmentedBar(height = 40.dp) {
-            ZenSegmentedItem(
-                modifier = Modifier.weight(1f),
-                label = stringResource(Res.string.zen_filter_sort_desc),
-                selected = !isAscending,
-                trailingIcon = Res.drawable.ic_arrow_down,
-                trailingIconRotation = 0f,
-                onClick = { onChangeAscending(false) },
-            )
-            ZenSegmentedDivider()
-            ZenSegmentedItem(
-                modifier = Modifier.weight(1f),
-                label = stringResource(Res.string.zen_filter_sort_asc),
-                selected = isAscending,
-                trailingIcon = Res.drawable.ic_arrow_down,
-                trailingIconRotation = 180f,
-                onClick = { onChangeAscending(true) },
-            )
-        }
-    }
-}
-
-/**
- * 评分与吐槽筛选分组，支持全部、未评分、最低分档位及“仅看有吐槽”。
- *
- * @param minRating 当前最低评分筛选值（0 表示不限）。
- * @param unratedOnly 是否仅看未评分条目。
- * @param hasCommentOnly 是否仅看有吐槽条目。
- * @param onSelectMinRating 选择最低评分阈值回调（点击“全部”传入 0）。
- * @param onToggleUnratedOnly 切换“未评分”回调。
- * @param onToggleHasCommentOnly 切换“仅看有吐槽”回调；为 null 时隐藏该胶囊。
- * @param modifier 外部修饰符。
- * @param thresholds 可选最低分阈值列表，默认 6/7/8/9。
- */
-@Composable
-fun ZenFilterRatingSection(
-    minRating: Int,
-    unratedOnly: Boolean,
-    onSelectMinRating: (Int) -> Unit,
-    onToggleUnratedOnly: () -> Unit,
-    modifier: Modifier = Modifier,
-    hasCommentOnly: Boolean = false,
-    onToggleHasCommentOnly: (() -> Unit)? = null,
-    thresholds: SerializeList<Int> = DefaultRatingThresholds,
-) {
-    ZenFilterSection(
-        title = stringResource(Res.string.zen_filter_rating),
-        modifier = modifier,
-    ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        ) {
-            ZenSheetOptionPill(
-                label = stringResource(Res.string.zen_filter_rating_all),
-                selected = !unratedOnly && minRating <= 0,
-                onClick = { onSelectMinRating(0) },
-            )
-            ZenSheetOptionPill(
-                label = stringResource(Res.string.zen_filter_rating_unrated),
-                selected = unratedOnly,
-                onClick = onToggleUnratedOnly,
-            )
-            thresholds.fastForEach { threshold ->
-                val selected = !unratedOnly && minRating == threshold
-                ZenSheetOptionPill(
-                    label = stringResource(Res.string.zen_filter_rating_gte, threshold),
-                    selected = selected,
-                    onClick = { onSelectMinRating(if (selected) 0 else threshold) },
-                    useTabularNums = true,
-                )
-            }
-            if (onToggleHasCommentOnly != null) {
-                ZenSheetOptionPill(
-                    label = stringResource(Res.string.zen_filter_has_comment),
-                    selected = hasCommentOnly,
-                    onClick = onToggleHasCommentOnly,
-                )
-            }
-        }
-    }
-}
-
-/**
  * 可展开的多选标签筛选分组，支持弱化展示标签计数。
  *
  * @param tags 可选标签列表。
@@ -735,25 +623,6 @@ fun ZenFilterToggleRow(
             ),
         )
     }
-}
-
-@Composable
-private fun ZenDirectionPill(
-    label: String,
-    ascendingArrow: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ZenSheetOptionPill(
-        label = label,
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        trailingIcon = Res.drawable.ic_arrow_down,
-        trailingIconRotation = if (ascendingArrow) 180f else 0f,
-        height = 40.dp,
-    )
 }
 
 /**

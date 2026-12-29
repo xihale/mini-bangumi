@@ -6,7 +6,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +31,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -45,7 +43,6 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 
-private val ZenQuickChipTrailingFadeWidth = 16.dp
 private const val ZenQuickSortArrowAscRotation = 90f
 private const val ZenQuickSortArrowDescRotation = -90f
 
@@ -197,82 +194,6 @@ fun <T> ZenQuickSortDropdownPill(
                     color = labelColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/**
- * 紧凑型外置胶囊快捷选项，底层复用全应用统一的 [ZenSelectablePill]。
- *
- * @param label 标签文案。
- * @param selected 当前是否选中。
- * @param onClick 点击回调。
- * @param modifier 外部修饰符。
- */
-@Composable
-fun ZenQuickScopeChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ZenSelectablePill(
-        label = label,
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-    )
-}
-
-/**
- * 可横向滚动的紧凑快捷胶囊选择条：
- * - 单击任意胶囊直接切换；
- * - 在任意胶囊上**下拉或长按**即可唤起 [ZenQuickScrubPicker] 单 Pill 磁吸浮层，一指滑选抬手提交，
- *   同时完整保留横向滚动而不与外层 `HorizontalPager` 冲突。
- *
- * @param options 选项列表。
- * @param selected 当前选中项。
- * @param onSelect 选中回调。
- * @param modifier 外部修饰符。
- */
-@Composable
-fun <T> ZenQuickChipRow(
-    options: ImmutableList<ComposeZenOption<T>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val useScrollable = options.size > 6
-    ZenSegmentedBar(
-        modifier = modifier,
-        height = ZenPillHeight,
-        scrollable = useScrollable,
-    ) {
-        options.forEachIndexed { index, option ->
-            if (index > 0) {
-                ZenSegmentedDivider()
-            }
-            val isSelected = option.value == selected
-            ZenQuickScrubPicker(
-                modifier = if (useScrollable) Modifier else Modifier.weight(1f),
-                options = options,
-                selected = selected,
-                onSelect = onSelect,
-                contentDescription = option.label,
-                onTap = {
-                    if (!isSelected) {
-                        onSelect(option.value)
-                    }
-                },
-            ) { _, expanded ->
-                ZenSegmentedItem(
-                    modifier = if (useScrollable) Modifier else Modifier.fillMaxWidth(),
-                    label = option.label,
-                    selected = isSelected,
-                    highlighted = !isSelected && expanded,
-                    horizontalPadding = if (useScrollable) 12.dp else 4.dp,
                 )
             }
         }
