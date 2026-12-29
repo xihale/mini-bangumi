@@ -31,7 +31,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_message_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_message_title
 import top.xihale.bangumi.mini.core_resource.resources.global_conversation
+import top.xihale.bangumi.mini.core_resource.resources.ic_section_mail
 import top.xihale.bangumi.mini.features.message.business.MessageMainEvent
 import top.xihale.bangumi.mini.features.message.business.MessageMainState
 import top.xihale.bangumi.mini.features.message.business.MessageMainViewModel
@@ -46,6 +49,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -173,6 +177,12 @@ private fun MessageMainScreenContent(
             bottom = zenContentBottomPadding(),
         ),
         contentType = { CONTENT_TYPE_CONVERSATION_ITEM },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_section_mail,
+            titleRes = Res.string.empty_message_title,
+            subtitleRes = Res.string.empty_message_subtitle,
+            primaryAction = null,
+        ),
         loadLayout = {
             SkeletonList(
                 count = 9,

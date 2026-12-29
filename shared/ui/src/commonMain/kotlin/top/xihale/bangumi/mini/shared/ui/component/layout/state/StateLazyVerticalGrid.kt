@@ -26,12 +26,19 @@ fun <T : Any> StateLazyVerticalGrid(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     showContentLoadingWhenPullRefresh: Boolean = false,
     reverseLayout: Boolean = false,
+    userScrollEnabled: Boolean = DEFAULT_PAGING_USER_SCROLL_ENABLED,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     header: LazyGridScope.() -> Unit = {},
     footer: LazyGridScope.() -> Unit = {},
     onRefresh: (Boolean) -> Unit = { pagingItems.refresh() },
-    emptyLayout: @Composable () -> Unit = { StateEmptyLayout(onRefresh = { onRefresh(true) }) },
+    emptySpec: ZenEmptySpec? = null,
+    emptyLayout: @Composable () -> Unit = {
+        StateEmptyLayout(
+            onRefresh = { onRefresh(true) },
+            emptySpec = emptySpec,
+        )
+    },
     loadLayout: @Composable () -> Unit = { StateLoadingLayout() },
     errorLayout: @Composable (LoadState.Error) -> Unit = {
         StateErrorLayout(
@@ -63,7 +70,7 @@ fun <T : Any> StateLazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
             columns = columns,
             state = state,
-            userScrollEnabled = pagingItems.itemCount > 0,
+            userScrollEnabled = userScrollEnabled,
             contentPadding = contentPadding,
             reverseLayout = reverseLayout,
             verticalArrangement = verticalArrangement,

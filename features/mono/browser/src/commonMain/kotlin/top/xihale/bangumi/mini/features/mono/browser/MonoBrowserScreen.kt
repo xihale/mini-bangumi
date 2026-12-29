@@ -24,6 +24,13 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_filter_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_reset_filters
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.ic_person
 import top.xihale.bangumi.mini.core_resource.resources.mono_birth_month
 import top.xihale.bangumi.mini.core_resource.resources.mono_blood_type
 import top.xihale.bangumi.mini.core_resource.resources.mono_gender
@@ -38,11 +45,14 @@ import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.request.list.mono.ListMonoParam
+import top.xihale.bangumi.mini.shared.data.model.request.list.mono.MonoBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.ui.PageUI
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectGrid
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
@@ -145,6 +155,28 @@ private fun MonoBrowserScreen(
                     }
                 },
             ) { state ->
+                val hasActiveFilters = state.param.mutexParam != MonoBrowserBody.BrowserMonoMutexParam.Empty
+                val emptySpec = remember(hasActiveFilters, onActionEvent) {
+                    if (hasActiveFilters) {
+                        ZenEmptySpec(
+                            icon = Res.drawable.ic_filter,
+                            titleRes = Res.string.empty_filter_title,
+                            subtitleRes = Res.string.empty_mono_filter_subtitle,
+                            primaryAction = ZenEmptyAction(
+                                textRes = Res.string.empty_reset_filters,
+                                onClick = { onActionEvent(MonoBrowserEvent.Action.OnResetFilters) },
+                            ),
+                            secondaryAction = ZenEmptyAction.refresh(),
+                        )
+                    } else {
+                        ZenEmptySpec(
+                            icon = Res.drawable.ic_person,
+                            titleRes = Res.string.empty_mono_title,
+                            subtitleRes = Res.string.empty_mono_subtitle,
+                            primaryAction = ZenEmptyAction.refresh(),
+                        )
+                    }
+                }
                 MonoPageRoute(
                     param = remember(state.param) {
                         ListMonoParam(
@@ -156,6 +188,7 @@ private fun MonoBrowserScreen(
                     onNavUp = { onUiEvent(MonoBrowserEvent.UI.OnNavUp) },
                     onNavScreen = { screen -> onUiEvent(MonoBrowserEvent.UI.OnNavScreen(screen)) },
                     header = { MonoBrowserScreenHeader(state, onActionEvent) },
+                    emptySpec = emptySpec,
                 )
             }
         }
