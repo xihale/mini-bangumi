@@ -34,8 +34,10 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
@@ -184,13 +186,15 @@ fun StateImage(
 
     if (!blurLoading) {
         val placeholderPainter = remember(containerColor) { ColorPainter(containerColor) }
+        val errorIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
+        val errorPainter = remember(errorIconColor) { ErrorImagePlaceholderPainter(errorIconColor) }
         if (transform === DefaultTransform) {
             AsyncImage(
                 modifier = imageModifier,
                 model = requestModel,
                 contentDescription = contentDescription,
                 placeholder = placeholderPainter,
-                error = placeholderPainter,
+                error = errorPainter,
                 alignment = alignment,
                 contentScale = contentScale,
                 alpha = alpha,
@@ -199,11 +203,20 @@ fun StateImage(
                 clipToBounds = clipToBounds,
             )
         } else {
+            val resolvedTransform = remember(transform, errorPainter) {
+                { state: State ->
+                    resolveErrorPlaceholderTransform(
+                        state = state,
+                        transform = transform,
+                        errorPainter = errorPainter,
+                    )
+                }
+            }
             AsyncImage(
                 modifier = imageModifier,
                 model = requestModel,
                 contentDescription = contentDescription,
-                transform = transform,
+                transform = resolvedTransform,
                 alignment = alignment,
                 contentScale = contentScale,
                 alpha = alpha,
@@ -258,6 +271,111 @@ fun StateImage(
 }
 
 /**
+ * 为自定义 [transform] 路径补充加载失败时的缺图占位图。
+ *
+ * 当 [transform] 返回 [State.Error] 且未指定自定义 [State.Error.painter] 时，自动回退为 [errorPainter]；
+ * 已指定自定义错误画笔或其他加载状态则原样返回。
+ *
+ * @param state Coil 当前图片加载状态
+ * @param transform 调用方传入的状态转换函数
+ * @param errorPainter 默认缺图占位画笔
+ */
+internal fun resolveErrorPlaceholderTransform(
+    state: State,
+    transform: (State) -> State,
+    errorPainter: Painter,
+): State {
+    val transformed = transform(state)
+    return if (transformed is State.Error && transformed.painter == null) {
+        transformed.copy(painter = errorPainter)
+    } else {
+        transformed
+    }
+}
+
+/**
+ * 图片加载失败时展示的轻量缺图占位图画笔。
+ *
+ * 复用 [drawErrorImagePlaceholder] 的矢量绘制逻辑，供非子组合 [AsyncImage] 路径直接作为错误占位图使用。
+ *
+ * @param color 缺图图标的基础绘制颜色
+ */
+internal class ErrorImagePlaceholderPainter(
+    private val color: Color,
+) : Painter() {
+    private var currentAlpha: Float = DefaultAlpha
+
+    override val intrinsicSize: Size = Size.Unspecified
+
+    override fun applyAlpha(alpha: Float): Boolean {
+        currentAlpha = alpha.coerceIn(0f, 1f)
+        return true
+    }
+
+    override fun DrawScope.onDraw() {
+        drawErrorImagePlaceholder(color = color.copy(alpha = color.alpha * currentAlpha))
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ErrorImagePlaceholderPainter) return false
+        return color == other.color
+    }
+
+    override fun hashCode(): Int = color.hashCode()
+}
+
+/**
+ * 在当前 [DrawScope] 中居中绘制轻量缺图矢量图形。
+ *
+ * 当绘制区域宽高非正数时直接返回，避免未完成测量阶段产生异常描边。
+ *
+ * @param color 图形绘制颜色
+ */
+internal fun DrawScope.drawErrorImagePlaceholder(color: Color) {
+    if (!(size.width > 0f && size.height > 0f) || size.minDimension <= 0f) return
+    val iconSize = minOf(size.width, size.height) * 0.34f
+    val center = Offset(size.width / 2f, size.height / 2f)
+    val width = iconSize
+    val height = iconSize * 0.72f
+    val left = center.x - width / 2f
+    val top = center.y - height / 2f
+    val strokeWidth = (iconSize * 0.055f).coerceAtLeast(1f)
+    val cornerRadius = iconSize * 0.08f
+
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        cornerRadius = CornerRadius(cornerRadius),
+        style = Stroke(width = strokeWidth),
+    )
+    drawCircle(
+        color = color,
+        radius = iconSize * 0.07f,
+        center = Offset(left + width * 0.72f, top + height * 0.28f),
+    )
+    drawLine(
+        color = color,
+        start = Offset(left + width * 0.16f, top + height * 0.76f),
+        end = Offset(left + width * 0.4f, top + height * 0.52f),
+        strokeWidth = strokeWidth,
+    )
+    drawLine(
+        color = color,
+        start = Offset(left + width * 0.4f, top + height * 0.52f),
+        end = Offset(left + width * 0.62f, top + height * 0.74f),
+        strokeWidth = strokeWidth,
+    )
+    drawLine(
+        color = color,
+        start = Offset(left + width * 0.62f, top + height * 0.74f),
+        end = Offset(left + width * 0.78f, top + height * 0.59f),
+        strokeWidth = strokeWidth,
+    )
+}
+
+/**
  * 图片加载失败时展示的轻量缺图占位图。
  *
  * 图形采用通用的 Broken Image 语义，并保持透明背景，避免干扰页面中的封面布局。
@@ -267,45 +385,7 @@ private fun ErrorImagePlaceholder() {
     val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
 
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val iconSize = minOf(size.width, size.height) * 0.34f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val width = iconSize
-        val height = iconSize * 0.72f
-        val left = center.x - width / 2f
-        val top = center.y - height / 2f
-        val strokeWidth = (iconSize * 0.055f).coerceAtLeast(1f)
-        val cornerRadius = iconSize * 0.08f
-
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(left, top),
-            size = Size(width, height),
-            cornerRadius = CornerRadius(cornerRadius),
-            style = Stroke(width = strokeWidth),
-        )
-        drawCircle(
-            color = color,
-            radius = iconSize * 0.07f,
-            center = Offset(left + width * 0.72f, top + height * 0.28f),
-        )
-        drawLine(
-            color = color,
-            start = Offset(left + width * 0.16f, top + height * 0.76f),
-            end = Offset(left + width * 0.4f, top + height * 0.52f),
-            strokeWidth = strokeWidth,
-        )
-        drawLine(
-            color = color,
-            start = Offset(left + width * 0.4f, top + height * 0.52f),
-            end = Offset(left + width * 0.62f, top + height * 0.74f),
-            strokeWidth = strokeWidth,
-        )
-        drawLine(
-            color = color,
-            start = Offset(left + width * 0.62f, top + height * 0.74f),
-            end = Offset(left + width * 0.78f, top + height * 0.59f),
-            strokeWidth = strokeWidth,
-        )
+        drawErrorImagePlaceholder(color = color)
     }
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -134,7 +135,11 @@ fun SubjectDetailEpisodeScreen(
                                         onEpisodeChange = { eps, type ->
                                             onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
                                         },
-                                        onClickEpisode = { },
+                                        onClickEpisode = {
+                                            subjectDetailEpisodeDestination(episode)?.let { destination ->
+                                                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(destination))
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -149,6 +154,14 @@ fun SubjectDetailEpisodeScreen(
         }
     }
 }
+
+/**
+ * 根据剧集解析条目详情页剧集讨论详情的目标路由；无效剧集 ID 返回 null 以拦截跳转。
+ *
+ * @param episode 被点击的剧集数据。
+ */
+internal fun subjectDetailEpisodeDestination(episode: ComposeEpisode): Screen.EpisodeDetail? =
+    if (episode.id > 0L) Screen.EpisodeDetail(episode.id) else null
 
 @Composable
 private fun BoxScope.EpisodeBottomSlider(

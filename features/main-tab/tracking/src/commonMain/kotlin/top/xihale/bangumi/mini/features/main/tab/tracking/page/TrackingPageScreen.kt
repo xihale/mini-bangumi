@@ -1,5 +1,10 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.page
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -14,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -29,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +49,7 @@ import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
 import top.xihale.bangumi.mini.core_resource.resources.ic_align_top
 import top.xihale.bangumi.mini.core_resource.resources.ic_collect_to
@@ -66,6 +75,9 @@ import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_more_actions_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_pinned_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_book
+import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_dismiss_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_ep
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.countAiredMainEpisodes
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
@@ -119,6 +131,8 @@ fun TrackingPageScreen(
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
     pinnedSubjectIds: Set<Long> = emptySet(),
+    showSlideHint: Boolean = false,
+    onDismissSlideHint: () -> Unit = {},
     hasActiveFilters: Boolean = false,
     onClearFilters: () -> Unit = {},
     onLongClickSubject: (ComposeSubject) -> Unit = {},
@@ -142,6 +156,14 @@ fun TrackingPageScreen(
         return
     }
 
+    val onClickEpisode: (ComposeEpisode) -> Unit = remember(onUiEvent) {
+        { episode ->
+            trackingEpisodeDetailDestination(episode)?.let { destination ->
+                onUiEvent(TrackingEvent.UI.OnNavScreen(destination))
+            }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberScrollUpLazyListState(),
@@ -153,11 +175,11 @@ fun TrackingPageScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(TrackingItemSpacing),
     ) {
-        items(
+        itemsIndexed(
             items = items,
-            key = { it.subject.id },
-            contentType = { CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
-        ) { item ->
+            key = { _, item -> item.subject.id },
+            contentType = { _, _ -> CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
+        ) { index, item ->
             val isPinned = item.subject.id in pinnedSubjectIds
             val onClickSubject = remember(item.subject.id, onUiEvent) {
                 {
@@ -216,10 +238,12 @@ fun TrackingPageScreen(
                 item = item,
                 subjectType = subjectType,
                 isPinned = isPinned,
+                showSlideHint = showSlideHint && index == 0,
+                onDismissSlideHint = onDismissSlideHint,
                 onTogglePin = onTogglePin,
                 onClickSubject = onClickSubject,
                 onLongClickSubject = onLongClickSubjectItem,
-                onClickEpisode = {},
+                onClickEpisode = onClickEpisode,
                 onScheduleEpisodeProgress = onScheduleEpisodeProgress,
                 onScheduleSubjectProgress = onScheduleSubjectProgress,
                 onUpdateEpisode = onUpdateEpisode,
@@ -241,6 +265,14 @@ internal fun trackingEmptyStateDestination(@SubjectType subjectType: Int): Scree
         ),
     )
 }
+
+/**
+ * 根据剧集解析追番页剧集讨论详情的目标路由；无效剧集 ID 返回 null 以拦截跳转。
+ *
+ * @param episode 被点击的剧集数据。
+ */
+internal fun trackingEpisodeDetailDestination(episode: ComposeEpisode): Screen.EpisodeDetail? =
+    if (episode.id > 0L) Screen.EpisodeDetail(episode.id) else null
 
 private data class TrackingEmptyCopy(
     val title: org.jetbrains.compose.resources.StringResource,
@@ -337,6 +369,8 @@ private fun TrackingFilterEmptyState(
  *
  * @param item 当前追番进度条目数据。
  * @param isPinned 当前条目是否已置顶。
+ * @param showSlideHint 是否在当前条目进度条下方展示一次性长按滑动提示。
+ * @param onDismissSlideHint 关闭长按滑动提示或完成一次滑动选择后自动隐藏的回调。
  * @param onTogglePin 切换当前条目置顶状态的回调。
  * @param onClickSubject 点击条目封面或标题的回调。
  * @param onLongClickSubject 长按条目封面或标题的回调。
@@ -351,6 +385,8 @@ private fun TrackingFilterEmptyState(
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
     isPinned: Boolean = false,
+    showSlideHint: Boolean = false,
+    onDismissSlideHint: () -> Unit = {},
     onTogglePin: () -> Unit = {},
     onClickSubject: () -> Unit = {},
     onLongClickSubject: () -> Unit = {},
@@ -481,6 +517,7 @@ private fun TrackingPageItem(
                         onSelectOption = { option ->
                             val selectedEps = unwatchedEps.take(option.value)
                             if (selectedEps.isNotEmpty()) {
+                                onDismissSlideHint()
                                 onScheduleEpisodeProgress(selectedEps, option.label)
                             }
                         },
@@ -519,6 +556,7 @@ private fun TrackingPageItem(
                             }
                         },
                         onSelectOption = { option ->
+                            onDismissSlideHint()
                             onScheduleSubjectProgress(
                                 CollectionSubjectProgressParam(epStatus = option.value),
                                 option.label,
@@ -560,6 +598,7 @@ private fun TrackingPageItem(
                             }
                         },
                         onSelectOption = { option ->
+                            onDismissSlideHint()
                             onScheduleSubjectProgress(
                                 CollectionSubjectProgressParam(volStatus = option.value),
                                 option.label,
@@ -569,6 +608,17 @@ private fun TrackingPageItem(
                     )
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = showSlideHint,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            TrackingSlideHintPill(
+                subjectType = subject.type,
+                onDismiss = onDismissSlideHint,
+            )
         }
 
         if (subjectType != SubjectType.BOOK && item.eps.isNotEmpty()) {
@@ -582,6 +632,64 @@ private fun TrackingPageItem(
                 onEpisodeChange = onUpdateEpisode,
                 onClickEpisode = onClickEpisode,
                 contentPadding = PaddingValues(top = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 追番进度首条进度条下方的一次性内联提示胶囊，引导用户长按 `+` 上下滑动批量推进进度。
+ *
+ * @param subjectType 当前条目类型，用于区分话数与书籍章节/卷数文案。
+ * @param onDismiss 点击关闭按钮时的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TrackingSlideHintPill(
+    @SubjectType subjectType: Int,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hintText = stringResource(
+        if (subjectType == SubjectType.BOOK) {
+            Res.string.tracking_slide_hint_book
+        } else {
+            Res.string.tracking_slide_hint_ep
+        },
+    )
+    val dismissCd = stringResource(Res.string.tracking_slide_hint_dismiss_cd)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            modifier = Modifier.weight(1f),
+            text = hintText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = dismissCd,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                modifier = Modifier.size(14.dp),
+                imageVector = vectorResource(Res.drawable.ic_action_close),
+                contentDescription = dismissCd,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

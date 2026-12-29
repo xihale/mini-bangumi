@@ -402,6 +402,8 @@ private fun TrackingScreenContent(
             subjectType = pageSubjectType,
             items = filteredItems,
             pinnedSubjectIds = pinnedSubjectIdSet,
+            showSlideHint = !state.trackingSlideHintDismissed,
+            onDismissSlideHint = { onActionEvent(TrackingEvent.Action.OnDismissTrackingSlideHint) },
             hasActiveFilters = hasActiveFiltersForTab,
             onClearFilters = { onActionEvent(TrackingEvent.Action.OnClearFilters) },
             onUiEvent = onUiEvent,

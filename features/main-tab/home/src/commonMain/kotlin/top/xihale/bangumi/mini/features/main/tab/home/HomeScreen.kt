@@ -152,12 +152,17 @@ private fun HomeScreen(
                     }
                 }
             ) { innerPadding ->
+                val stateLayoutUiState = if (uiState.status is PageStatus.Error && uiState.data.hasLocalContent) {
+                    uiState.copy(status = PageStatus.Idle)
+                } else {
+                    uiState
+                }
                 StateLayout(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
                     onRefresh = { onActionEvent(HomeEvent.Action.OnRefresh(it)) },
-                    uiState = uiState,
+                    uiState = stateLayoutUiState,
                     loadingContent = { HomeScreenSkeleton() },
                 ) { state ->
                     HomeScreenContent(uiState, state, onUiEvent, onActionEvent)

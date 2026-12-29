@@ -72,6 +72,7 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessage
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesBackGuard
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonMessageBubbleList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
@@ -111,6 +112,10 @@ fun MessageChatRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val requestExit = rememberUnsavedChangesBackGuard(
+        hasUnsavedChanges = baseState.data.hasUnsavedDraft,
+        onDiscard = onNavUp,
+    )
 
     viewModel.collectBaseSideEffect {
 
@@ -121,7 +126,7 @@ fun MessageChatRoute(
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
-                is MessageChatEvent.UI.OnNavUp -> onNavUp()
+                is MessageChatEvent.UI.OnNavUp -> requestExit()
                 is MessageChatEvent.UI.OnNavScreen -> onNavScreen(it.screen)
             }
         },
