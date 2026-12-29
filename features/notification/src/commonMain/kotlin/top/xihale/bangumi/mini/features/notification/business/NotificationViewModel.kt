@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.notification.business
 
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.notification_no_data
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -12,13 +13,13 @@ import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.NoticeType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
-import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
 
 /**
@@ -47,7 +48,7 @@ class NotificationViewModel(
 
     override suspend fun Syntax<UiState<NotificationState>, UiSideEffect<NotificationSideEffect>>.refreshSync() {
         userRepository.fetchUserNotify(null)
-            .mapCatching { it.ifEmpty { throw Exception(getString(Res.string.notification_no_data)) } }
+            .mapCatching { it.ifEmpty { throw UiMessageException(UiError.Resource(Res.string.notification_no_data)) } }
             .onFailure { reduceError { it } }
             .onSuccess { reduceData { state.copy(notifications = it.toPersistentList()) } }
     }

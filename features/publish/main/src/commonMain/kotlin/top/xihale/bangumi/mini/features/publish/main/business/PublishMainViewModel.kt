@@ -9,6 +9,7 @@ import top.xihale.bangumi.mini.core_resource.resources.publish_title_comment
 import top.xihale.bangumi.mini.core_resource.resources.publish_title_group
 import top.xihale.bangumi.mini.core_resource.resources.publish_title_subject
 import top.xihale.bangumi.mini.core_resource.resources.timeline_add
+import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
@@ -17,6 +18,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.utils.BBCode
+import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.insertBBCode
@@ -222,7 +224,7 @@ class PublishMainViewModel(
                     turnstile = turnstile
                 )
 
-                else -> Result.failure(IllegalStateException(getString(Res.string.publish_not_supported)))
+                else -> Result.failure(UiMessageException(UiError.Resource(Res.string.publish_not_supported)))
             }
         }.onFailure {
             reduceData {
