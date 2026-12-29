@@ -319,6 +319,82 @@ class TrackingViewModelTest {
         }
     }
 
+    @Test
+    fun onAirDescendingReversesUnpinnedItemsAndPreservesTieOrderOnPinToggle() = runBlocking {
+        val animeItems = listOf(
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 1L, type = SubjectType.ANIME, nameCn = "普通A", weekday = 0),
+                todayOnAir = false,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 2L, type = SubjectType.ANIME, nameCn = "普通B", weekday = 0),
+                todayOnAir = false,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 3L, type = SubjectType.ANIME, nameCn = "今日放送", weekday = 0),
+                todayOnAir = true,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 4L, type = SubjectType.ANIME, nameCn = "普通C", weekday = 0),
+                todayOnAir = false,
+            ),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(progress = persistentListOf(*animeItems.toTypedArray())),
+            ),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = createUserManager(
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+            initialUser = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+        )
+        val subjectRepository = object : StubSubjectRepository() {
+            override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> =
+                flowOf(Result.success(ComposeDoubanSuggest.Empty))
+        }
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = StubCollectionRepository(),
+            subjectRepository = subjectRepository,
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            // 默认 ON_AIR 升序：今日放送 3 在最前，其余按原始顺序 1, 2, 4
+            awaitCondition {
+                viewModel.container.stateFlow.value.data.progressAnime.map { it.subject.id } == listOf(3L, 1L, 2L, 4L)
+            }
+
+            // 切换为倒序：未置顶列表完全反转（4, 2, 1, 3）
+            viewModel.onEvent(TrackingEvent.Action.OnToggleSortDirection)
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.sortDesc && data.progressAnime.map { it.subject.id } == listOf(4L, 2L, 1L, 3L)
+            }
+
+            // 置顶 1 后，平局条目 4 与 2 应保持倒序相对顺序（4 在 2 前），不被二次反转
+            viewModel.onEvent(TrackingEvent.Action.OnTogglePinSubject(1L))
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.pinnedSubjectIds == listOf(1L) &&
+                    data.progressAnime.map { it.subject.id } == listOf(1L, 4L, 2L, 3L)
+            }
+
+            // 取消置顶 1 后，恢复完整倒序（4, 2, 1, 3）
+            viewModel.onEvent(TrackingEvent.Action.OnTogglePinSubject(1L))
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.pinnedSubjectIds.isEmpty() &&
+                    data.progressAnime.map { it.subject.id } == listOf(4L, 2L, 1L, 3L)
+            }
+        } finally {
+            userManager.cancel()
+        }
+    }
+
     private suspend fun awaitCondition(
         timeoutMs: Long = 2_000L,
         predicate: () -> Boolean,
