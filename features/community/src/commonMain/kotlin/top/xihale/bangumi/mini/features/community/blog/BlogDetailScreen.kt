@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.features.community.blog
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,51 +11,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.blog_title
 import top.xihale.bangumi.mini.core_resource.resources.community_blog_related_subjects
-import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_message
-import top.xihale.bangumi.mini.core_resource.resources.community_delete_comment_title
-import top.xihale.bangumi.mini.core_resource.resources.community_open_in_browser
-import top.xihale.bangumi.mini.core_resource.resources.global_cancel
-import top.xihale.bangumi.mini.core_resource.resources.global_confirm
-import top.xihale.bangumi.mini.core_resource.resources.global_more
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
-import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.features.community.CommunityDetailSkeleton
+import top.xihale.bangumi.mini.features.community.CommunityDiscussionDetailScaffold
 import top.xihale.bangumi.mini.features.community.CommunityEmptyCommentTip
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
 import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
-import top.xihale.bangumi.mini.features.community.common.CommunityFloorJumpDialog
 import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.common.rememberCommunityFloorJumpController
 import top.xihale.bangumi.mini.features.community.countAllReplies
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailEvent
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailSideEffect
@@ -67,26 +48,17 @@ import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
-import top.xihale.bangumi.mini.shared.data.constant.WebConstant
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
-import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
-import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
-import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialog
-import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentDialogAnchor
 import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
-import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
-import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.text.BgmLinkedText
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -95,7 +67,6 @@ import top.xihale.bangumi.mini.shared.ui.theme.ThinBorderStrokeVariant
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
 import top.xihale.bangumi.mini.shared.ui.view.comment.LocalCommentTargetAuthorUsername
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectLineItem
-import top.xihale.bangumi.mini.shared.ui.view.zen.ZenHeaderScaffold
 
 private const val CONTENT_TYPE_BLOG_HEADER = "blog_header"
 private const val CONTENT_TYPE_BLOG_BODY = "blog_body"
@@ -152,143 +123,36 @@ private fun BlogDetailScreen(
     onUiEvent: (BlogDetailEvent.UI) -> Unit,
     onActionEvent: (BlogDetailEvent.Action) -> Unit,
 ) {
-    var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
-    var pendingDeleteCommentId by remember { mutableStateOf<Long?>(null) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    val commentDialogState = rememberAlertDialogState()
-    val actionHandler = LocalActionHandler.current
-    val sharedState = LocalSharedState.current
-
-    CommentDialog(
-        dialogState = commentDialogState,
-        anchor = remember(uiState.data.blog.id, replyTarget) {
-            CommentDialogAnchor(
-                target = CommentTarget.Topic(TopicType.TYPE_BLOG, uiState.data.blog.id),
-                reply = replyTarget,
+    CommunityDiscussionDetailScaffold(
+        title = stringResource(Res.string.blog_title),
+        shareUrl = uiState.data.shareUrl,
+        commentTarget = remember(uiState.data.activeBlogId) {
+            CommentTarget.Topic(TopicType.TYPE_BLOG, uiState.data.activeBlogId)
+        },
+        uiState = uiState,
+        onNavUp = { onUiEvent(BlogDetailEvent.UI.OnNavUp) },
+        onNavScreen = { screen -> onUiEvent(BlogDetailEvent.UI.OnNavScreen(screen)) },
+        onRefresh = { loading -> onActionEvent(BlogDetailEvent.Action.OnRefresh(loading)) },
+        onAppendComment = { onActionEvent(BlogDetailEvent.Action.OnAppendComment) },
+        onDeleteComment = { commentId ->
+            onActionEvent(BlogDetailEvent.Action.OnDeleteComment(commentId))
+        },
+        enablePullRefresh = true,
+        loadingContent = {
+            CommunityDetailSkeleton(
+                headerMediaSize = 40.dp,
+                headerLineCount = 5,
+                sectionTitleWidth = 88.dp,
+                commentCount = 5,
             )
         },
-        onSendCommentSuccess = {
-            replyTarget = ComposeReply.Empty
-            onActionEvent(BlogDetailEvent.Action.OnAppendComment)
-        },
-    )
-
-    if (pendingDeleteCommentId != null) {
-        val commentId = pendingDeleteCommentId ?: 0L
-        AlertDialog(
-            onDismissRequest = { pendingDeleteCommentId = null },
-            title = { Text(text = stringResource(Res.string.community_delete_comment_title)) },
-            text = { Text(text = stringResource(Res.string.community_delete_comment_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDeleteCommentId = null
-                        onActionEvent(BlogDetailEvent.Action.OnDeleteComment(commentId))
-                    },
-                ) {
-                    Text(text = stringResource(Res.string.global_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteCommentId = null }) {
-                    Text(text = stringResource(Res.string.global_cancel))
-                }
-            },
+    ) { state, onReplyClick, onDeleteClick ->
+        BlogDetailContent(
+            state = state,
+            onUiEvent = onUiEvent,
+            onReplyClick = onReplyClick,
+            onDeleteClick = onDeleteClick,
         )
-    }
-
-    ZenHeaderScaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BgmTopAppBar(
-                title = stringResource(Res.string.blog_title),
-                onNavigationClick = { onUiEvent(BlogDetailEvent.UI.OnNavUp) },
-                actions = {
-                    if (uiState.data.blog.id > 0L) {
-                        Box {
-                            IconButton(onClick = { menuExpanded = true }) {
-                                Icon(
-                                    imageVector = vectorResource(Res.drawable.ic_action_more_horiz),
-                                    contentDescription = stringResource(Res.string.global_more),
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(Res.string.community_open_in_browser)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        actionHandler.openInBrowser(
-                                            WebConstant.URL_BASE_WEB + "blog/" + uiState.data.blog.id,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            if (uiState.data.blog.id > 0L) {
-                FloatingActionButton(
-                    modifier = Modifier
-                        .padding(bottom = zenContentBottomPadding(extra = ContentMarginHalf))
-                        .zenCollapsibleFab(LocalZenChromeState.current),
-                    shape = MaterialTheme.shapes.small,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    onClick = {
-                        if (sharedState.isLogin) {
-                            replyTarget = ComposeReply.Empty
-                            commentDialogState.show()
-                        } else {
-                            onUiEvent(BlogDetailEvent.UI.OnNavScreen(Screen.SignIn))
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = vectorResource(Res.drawable.ic_action_post_add),
-                        contentDescription = stringResource(Res.string.reply_comment),
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        StateLayout(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            enablePullRefresh = true,
-            onRefresh = { loading -> onActionEvent(BlogDetailEvent.Action.OnRefresh(loading)) },
-            uiState = uiState,
-            loadingContent = {
-                CommunityDetailSkeleton(
-                    headerMediaSize = 40.dp,
-                    headerLineCount = 5,
-                    sectionTitleWidth = 88.dp,
-                    commentCount = 5,
-                )
-            },
-        ) { state ->
-            BlogDetailContent(
-                state = state,
-                onUiEvent = onUiEvent,
-                onReplyClick = { reply ->
-                    if (sharedState.isLogin) {
-                        replyTarget = reply
-                        commentDialogState.show()
-                    } else {
-                        onUiEvent(BlogDetailEvent.UI.OnNavScreen(Screen.SignIn))
-                    }
-                },
-                onDeleteClick = { commentId ->
-                    pendingDeleteCommentId = commentId
-                },
-            )
-        }
     }
 }
 
@@ -300,10 +164,7 @@ private fun BlogDetailContent(
     onDeleteClick: (Long) -> Unit,
 ) {
     var controlState by remember { mutableStateOf(CommunityCommentControlState()) }
-    var showFloorJumpDialog by remember { mutableStateOf(false) }
-    var pendingJumpFloor by remember { mutableStateOf<Int?>(null) }
     val listState = rememberScrollUpLazyListState()
-    val coroutineScope = rememberCoroutineScope()
 
     val headerItemCount = remember(state.relatedSubjects.size) {
         3 + if (state.relatedSubjects.isNotEmpty()) 1 + state.relatedSubjects.size else 0
@@ -328,31 +189,11 @@ private fun BlogDetailContent(
         )
     }
 
-    LaunchedEffect(pendingJumpFloor, projection) {
-        val targetFloor = pendingJumpFloor ?: return@LaunchedEffect
-        val targetIndex = projection.floorToItemIndex[targetFloor] ?: return@LaunchedEffect
-        pendingJumpFloor = null
-        listState.animateScrollToItem(targetIndex)
-    }
-
-    if (showFloorJumpDialog) {
-        CommunityFloorJumpDialog(
-            totalFloorCount = projection.totalFloorCount,
-            onDismiss = { showFloorJumpDialog = false },
-            onConfirmFloor = { floor ->
-                showFloorJumpDialog = false
-                val targetIndex = projection.floorToItemIndex[floor]
-                if (targetIndex != null) {
-                    coroutineScope.launch {
-                        listState.animateScrollToItem(targetIndex)
-                    }
-                } else if (floor in 1..projection.totalFloorCount) {
-                    controlState = controlState.resetFilter()
-                    pendingJumpFloor = floor
-                }
-            },
-        )
-    }
+    val floorJumpController = rememberCommunityFloorJumpController(
+        listState = listState,
+        projection = projection,
+        onResetFilter = { controlState = controlState.resetFilter() },
+    )
 
     CompositionLocalProvider(LocalCommentTargetAuthorUsername provides state.blog.user.username) {
         LazyColumn(
@@ -360,7 +201,7 @@ private fun BlogDetailContent(
             state = listState,
             contentPadding = PaddingValues(
                 top = ContentMarginHalf,
-                bottom = zenContentBottomPadding(),
+                bottom = zenFabContentBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         ) {
@@ -400,12 +241,13 @@ private fun BlogDetailContent(
 
             stickyHeader(key = KEY_COMMENT_HEADER, contentType = CONTENT_TYPE_COMMENT_HEADER) {
                 CommunityCommentControlsBar(
+                    modifier = floorJumpController.stickyHeaderModifier(),
                     totalReplyCount = totalReplyCount,
                     controlState = controlState,
                     projection = projection,
                     onToggleSort = { controlState = controlState.toggleSortOrder() },
                     onSelectFilter = { filter -> controlState = controlState.selectFilter(filter) },
-                    onOpenFloorJump = { showFloorJumpDialog = true },
+                    onOpenFloorJump = floorJumpController::openDialog,
                 )
             }
 
@@ -512,24 +354,42 @@ private fun BlogHeaderSection(
             }
         }
 
-        if (blog.tags.isNotEmpty()) {
+        val visibleTags = remember(blog.tags) {
+            blog.tags.map { it.trim() }.filter { it.isNotEmpty() }
+        }
+        if (visibleTags.isNotEmpty()) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
             ) {
-                blog.tags.forEach { tag ->
-                    SuggestionChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = tag,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                    )
+                visibleTags.forEach { tag ->
+                    BlogTagBadge(tag = tag)
                 }
             }
         }
+    }
+}
+
+/**
+ * 日志只读标签徽章，采用无交互态的胶囊外观展示。
+ *
+ * @param tag 标签文案。
+ */
+@Composable
+private fun BlogTagBadge(tag: String) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = ThinBorderStrokeVariant,
+    ) {
+        Text(
+            modifier = Modifier.padding(horizontal = ContentMarginHalf, vertical = 4.dp),
+            text = tag,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

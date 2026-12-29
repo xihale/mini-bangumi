@@ -15,11 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_filter_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_mono_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_search_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.ic_person
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.features.mono.page.business.MonoPageEvent
 import top.xihale.bangumi.mini.features.mono.page.business.MonoPageState
 import top.xihale.bangumi.mini.features.mono.page.business.MonoPageViewModel
 import top.xihale.bangumi.mini.features.mono.page.business.koinMonoPageViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
 import top.xihale.bangumi.mini.shared.core.utils.ignoreLazyGridContentPadding
 import top.xihale.bangumi.mini.shared.data.model.request.list.mono.ListMonoParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
@@ -28,6 +39,8 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonSubjectG
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -51,6 +64,7 @@ fun MonoPageRoute(
     viewModel: MonoPageViewModel = koinMonoPageViewModel(param),
     headerSticky: Boolean = false,
     header: @Composable (() -> Unit)? = null,
+    emptySpec: ZenEmptySpec? = null,
     onNavUp: () -> Unit = {},
     onNavScreen: (Screen) -> Unit = {},
 ) {
@@ -73,6 +87,7 @@ fun MonoPageRoute(
         pagingItems = pagingItems,
         headerSticky = headerSticky,
         header = header,
+        emptySpec = emptySpec,
         onActionEvent = viewModel::onEvent,
         onUiEvent = onUiEvent,
     )
@@ -86,6 +101,7 @@ private fun MonoPageScreen(
     onActionEvent: (MonoPageEvent.Action) -> Unit,
     headerSticky: Boolean = false,
     header: @Composable (() -> Unit)? = null,
+    emptySpec: ZenEmptySpec? = null,
 ) {
     StateLayout(
         modifier = Modifier.fillMaxSize(),
@@ -113,12 +129,45 @@ private fun MonoPageScreen(
             }
         },
     ) { state ->
+        val resolvedEmptySpec = emptySpec ?: remember(state.param.type) {
+            defaultMonoPageEmptySpec(state.param.type)
+        }
         if (state.param.ui.gridLayout) {
-            MonoPageGridLayout(pagingItems, header, headerSticky, onUiEvent)
+            MonoPageGridLayout(pagingItems, header, headerSticky, resolvedEmptySpec, onUiEvent)
         } else {
-            MonoPageLineLayout(pagingItems, header, headerSticky, onUiEvent)
+            MonoPageLineLayout(pagingItems, header, headerSticky, resolvedEmptySpec, onUiEvent)
         }
     }
+}
+
+/**
+ * 根据人物分页请求类型提供默认的语义化空态规格。
+ *
+ * @param type 人物分页请求类型，取值见 [ListMonoType]。
+ */
+private fun defaultMonoPageEmptySpec(@ListMonoType type: Int): ZenEmptySpec = when (type) {
+    ListMonoType.SEARCH_CHARACTER,
+    ListMonoType.SEARCH_PERSON,
+    -> ZenEmptySpec(
+        icon = Res.drawable.ic_action_search,
+        titleRes = Res.string.zen_empty_filtered_title,
+        subtitleRes = Res.string.empty_search_subtitle,
+        primaryAction = null,
+    )
+
+    ListMonoType.BROWSER -> ZenEmptySpec(
+        icon = Res.drawable.ic_filter,
+        titleRes = Res.string.empty_filter_title,
+        subtitleRes = Res.string.empty_mono_filter_subtitle,
+        primaryAction = ZenEmptyAction.refresh(),
+    )
+
+    else -> ZenEmptySpec(
+        icon = Res.drawable.ic_person,
+        titleRes = Res.string.empty_mono_title,
+        subtitleRes = Res.string.empty_mono_subtitle,
+        primaryAction = ZenEmptyAction.refresh(),
+    )
 }
 
 /**
@@ -129,6 +178,7 @@ private fun MonoPageLineLayout(
     pagingItems: LazyPagingItems<ComposeMonoDisplay>,
     header: @Composable (() -> Unit)?,
     headerSticky: Boolean,
+    emptySpec: ZenEmptySpec,
     onUiEvent: (MonoPageEvent.UI) -> Unit,
 ) {
     val onItemClick: (Long, Int) -> Unit = remember(onUiEvent) {
@@ -141,6 +191,7 @@ private fun MonoPageLineLayout(
         state = top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
+        emptySpec = emptySpec,
         contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
         header = {
             if (header != null) {
@@ -201,6 +252,7 @@ private fun MonoPageGridLayout(
     pagingItems: LazyPagingItems<ComposeMonoDisplay>,
     header: @Composable (() -> Unit)?,
     headerSticky: Boolean,
+    emptySpec: ZenEmptySpec,
     onUiEvent: (MonoPageEvent.UI) -> Unit,
 ) {
     val onItemClick: (Long, Int) -> Unit = remember(onUiEvent) {
@@ -213,6 +265,7 @@ private fun MonoPageGridLayout(
         state = rememberScrollUpLazyGridState(),
         modifier = Modifier.fillMaxSize(),
         pagingItems = pagingItems,
+        emptySpec = emptySpec,
         columns = GridCells.Adaptive(100.dp),
         contentPadding = PaddingValues(
             start = 12.dp,

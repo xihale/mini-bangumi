@@ -44,13 +44,21 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_blocklist_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_blocklist_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_collectors_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_collectors_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_friend_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_friend_title
 import top.xihale.bangumi.mini.core_resource.resources.ic_person
+import top.xihale.bangumi.mini.core_resource.resources.ic_section_block
 import top.xihale.bangumi.mini.features.friend.business.FriendEvent
 import top.xihale.bangumi.mini.features.friend.business.FriendItem
 import top.xihale.bangumi.mini.features.friend.business.FriendState
 import top.xihale.bangumi.mini.features.friend.business.FriendViewModel
 import top.xihale.bangumi.mini.features.friend.business.koinFriendViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.list.ListUserType
 import top.xihale.bangumi.mini.shared.data.constant.userImage
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDisplay
@@ -58,6 +66,8 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -136,7 +146,11 @@ private fun FriendScreen(
         },
     ) { state ->
         if (state.param.ui.pageMode) {
-            FriendScreenPage(pagingItems, onUiEvent)
+            FriendScreenPage(
+                pagingItems = pagingItems,
+                userType = state.param.type,
+                onUiEvent = onUiEvent,
+            )
         } else {
             FriendScreenContent(state, onUiEvent)
         }
@@ -147,13 +161,43 @@ private fun FriendScreen(
  * 分页模式下的用户卡片列表。
  *
  * @param pagingItems 分页用户数据流。
+ * @param userType 用户列表类型，用于匹配语义化空态规格。
  * @param onUiEvent UI 导航事件回调。
  */
 @Composable
 private fun FriendScreenPage(
     pagingItems: LazyPagingItems<ComposeUserDisplay>,
+    @ListUserType userType: Int,
     onUiEvent: (FriendEvent.UI) -> Unit,
 ) {
+    val emptySpec = remember(userType) {
+        when (userType) {
+            ListUserType.USER_BLOCKLIST -> ZenEmptySpec(
+                icon = Res.drawable.ic_section_block,
+                titleRes = Res.string.empty_blocklist_title,
+                subtitleRes = Res.string.empty_blocklist_subtitle,
+                primaryAction = null,
+            )
+
+            ListUserType.CHARACTER_COLLECT,
+            ListUserType.PERSON_COLLECT,
+            ListUserType.SUBJECT_COLLECT,
+            -> ZenEmptySpec(
+                icon = Res.drawable.ic_person,
+                titleRes = Res.string.empty_collectors_title,
+                subtitleRes = Res.string.empty_collectors_subtitle,
+                primaryAction = ZenEmptyAction.refresh(),
+            )
+
+            else -> ZenEmptySpec(
+                icon = Res.drawable.ic_person,
+                titleRes = Res.string.empty_friend_title,
+                subtitleRes = Res.string.empty_friend_subtitle,
+                primaryAction = null,
+            )
+        }
+    }
+
     StateLazyColumn(
         state = rememberScrollUpLazyListState(),
         modifier = Modifier.fillMaxSize(),
@@ -167,6 +211,7 @@ private fun FriendScreenPage(
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, index -> item.user.username.ifBlank { "uid_${item.user.id}_$index" } },
         contentType = { CONTENT_TYPE_FRIEND_ITEM },
+        emptySpec = emptySpec,
         loadLayout = {
             SkeletonList(
                 count = 10,

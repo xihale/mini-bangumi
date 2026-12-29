@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -289,15 +291,105 @@ fun StateLoadingLayout(bias: Float = 0.4f) {
 }
 
 
+internal val DefaultStateLayoutMinHeight: Dp = 240.dp
+
 /**
- * 统一的 Zen 空态视图，包含柔和色调图标、标题、可选副标题与胶囊刷新按钮。
+ * 空态操作按钮配置模型。
+ *
+ * @param text 按钮显示文案；为空时回退至 [textRes]。
+ * @param textRes 按钮本地化文案资源。
+ * @param onClick 点击按钮触发的回调；为空且 [bindRefresh] 为 `true` 时，由容器绑定默认刷新回调。
+ * @param bindRefresh 当 [onClick] 为空时是否自动绑定容器的默认刷新动作。
+ */
+@Immutable
+data class ZenEmptyAction(
+    val text: String? = null,
+    val textRes: StringResource? = null,
+    val onClick: (() -> Unit)? = null,
+    val bindRefresh: Boolean = false,
+) {
+    companion object {
+        /**
+         * 创建绑定容器默认刷新动作的操作按钮配置。
+         *
+         * @param textRes 刷新按钮文案资源，默认为 [Res.string.global_refresh]。
+         */
+        fun refresh(textRes: StringResource = Res.string.global_refresh): ZenEmptyAction =
+            ZenEmptyAction(textRes = textRes, bindRefresh = true)
+    }
+}
+
+/**
+ * 业务语义化空态规格模型，用于描述不同分页页面的图标、主副标题以及主次操作按钮。
+ *
+ * @param icon 中心圆形徽章内展示的矢量图标资源。
+ * @param title 主标题文案；为空时回退至 [titleRes]。
+ * @param titleRes 主标题本地化文案资源。
+ * @param subtitle 可选补充说明文案；为空时回退至 [subtitleRes]。
+ * @param subtitleRes 可选补充说明本地化文案资源。
+ * @param primaryAction 可选主操作按钮（以 [FilledTonalButton] 样式渲染）。
+ * @param secondaryAction 可选次级操作按钮（以 [TextButton] 样式渲染）。
+ */
+@Immutable
+data class ZenEmptySpec(
+    val icon: DrawableResource = Res.drawable.ic_action_image,
+    val title: String? = null,
+    val titleRes: StringResource = Res.string.global_empty_content,
+    val subtitle: String? = null,
+    val subtitleRes: StringResource? = null,
+    val primaryAction: ZenEmptyAction? = ZenEmptyAction.refresh(),
+    val secondaryAction: ZenEmptyAction? = null,
+)
+
+/**
+ * 解析后的空态操作按钮数据，供渲染层与单元测试复用。
+ *
+ * @param text 已解析的按钮文案。
+ * @param onClick 已绑定的按钮点击回调。
+ */
+internal data class ResolvedZenEmptyAction(
+    val text: String,
+    val onClick: () -> Unit,
+)
+
+/**
+ * 解析生效的 [ZenEmptySpec]；调用方未提供时回退至默认规格。
+ *
+ * @param emptySpec 调用方传入的可选空态规格。
+ */
+internal fun resolveEffectiveEmptySpec(emptySpec: ZenEmptySpec?): ZenEmptySpec =
+    emptySpec ?: ZenEmptySpec()
+
+/**
+ * 根据 [ZenEmptyAction] 与容器默认刷新回调解析最终可渲染的操作按钮；文案为空或无有效回调时返回 `null`。
+ *
+ * @param action 空态操作按钮配置。
+ * @param resolvedText 已解析的按钮展示文案。
+ * @param onRefresh 容器默认刷新回调。
+ */
+internal fun resolveZenEmptyAction(
+    action: ZenEmptyAction?,
+    resolvedText: String?,
+    onRefresh: (() -> Unit)?,
+): ResolvedZenEmptyAction? {
+    if (action == null) return null
+    val label = resolvedText?.takeIf { it.isNotBlank() } ?: return null
+    val callback = action.onClick ?: if (action.bindRefresh) onRefresh else null
+    if (callback == null) return null
+    return ResolvedZenEmptyAction(text = label, onClick = callback)
+}
+
+/**
+ * 统一的 Zen 空态视图，包含柔和色调图标、标题、可选副标题与主次操作按钮。
  *
  * @param title 主提示文案。
  * @param modifier 外部修饰符。
  * @param subtitle 可选补充说明文案。
  * @param icon 可选中心图标资源。
- * @param actionText 操作按钮文案；与 [onAction] 同时非空时显示。
- * @param onAction 点击操作按钮回调。
+ * @param actionText 主操作按钮文案；与 [onAction] 同时非空时显示。
+ * @param onAction 点击主操作按钮回调。
+ * @param secondaryActionText 可选次级操作按钮文案；与 [onSecondaryAction] 同时非空时显示。
+ * @param onSecondaryAction 点击次级操作按钮回调。
  */
 @Composable
 fun ZenEmptyState(
@@ -307,6 +399,8 @@ fun ZenEmptyState(
     icon: DrawableResource = Res.drawable.ic_action_image,
     actionText: String? = stringResource(Res.string.global_refresh),
     onAction: (() -> Unit)? = null,
+    secondaryActionText: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -346,17 +440,33 @@ fun ZenEmptyState(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!actionText.isNullOrBlank() && onAction != null) {
+        val hasPrimary = !actionText.isNullOrBlank() && onAction != null
+        val hasSecondary = !secondaryActionText.isNullOrBlank() && onSecondaryAction != null
+        if (hasPrimary || hasSecondary) {
             Spacer(modifier = Modifier.height(ContentMarginHalf))
-            FilledTonalButton(
-                onClick = onAction,
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Text(
-                    text = actionText,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
-                )
+            if (hasPrimary) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = actionText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            if (hasSecondary) {
+                TextButton(
+                    onClick = onSecondaryAction,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = secondaryActionText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
     }
@@ -463,32 +573,82 @@ fun ZenErrorState(
     }
 }
 
+/**
+ * 统一的列表空态占位容器，支持通过 [ZenEmptySpec] 定制语义化图标、文案及主次操作按钮。
+ *
+ * @param onRefresh 默认刷新回调，供未指定自定义回调的刷新操作绑定。
+ * @param emptySpec 可选语义化空态规格；为空时使用默认空态配置。
+ * @param minHeight 最小占位高度，默认采用紧凑高度 [DefaultStateLayoutMinHeight] 以适配带多行筛选头的页面。
+ */
 @Composable
-fun StateEmptyLayout(onRefresh: () -> Unit) {
+fun StateEmptyLayout(
+    onRefresh: () -> Unit,
+    emptySpec: ZenEmptySpec? = null,
+    minHeight: Dp = DefaultStateLayoutMinHeight,
+) {
+    val effectiveSpec = resolveEffectiveEmptySpec(emptySpec)
+    val resolvedTitle = effectiveSpec.title ?: stringResource(effectiveSpec.titleRes)
+    val resolvedSubtitle = effectiveSpec.subtitle ?: effectiveSpec.subtitleRes?.let { stringResource(it) }
+    val primaryText = effectiveSpec.primaryAction?.let { action ->
+        action.text ?: action.textRes?.let { stringResource(it) }
+    }
+    val secondaryText = effectiveSpec.secondaryAction?.let { action ->
+        action.text ?: action.textRes?.let { stringResource(it) }
+    }
+    val resolvedPrimary = resolveZenEmptyAction(
+        action = effectiveSpec.primaryAction,
+        resolvedText = primaryText,
+        onRefresh = onRefresh,
+    )
+    val resolvedSecondary = resolveZenEmptyAction(
+        action = effectiveSpec.secondaryAction,
+        resolvedText = secondaryText,
+        onRefresh = onRefresh,
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
-            .heightIn(min = 400.dp)
+            .heightIn(min = minHeight)
             .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
-        ZenEmptyState(onAction = onRefresh)
+        ZenEmptyState(
+            title = resolvedTitle,
+            subtitle = resolvedSubtitle,
+            icon = effectiveSpec.icon,
+            actionText = resolvedPrimary?.text,
+            onAction = resolvedPrimary?.onClick,
+            secondaryActionText = resolvedSecondary?.text,
+            onSecondaryAction = resolvedSecondary?.onClick,
+        )
     }
 }
 
+/**
+ * 统一的错误态占位容器，支持 401 鉴权过期跳转与紧凑自适应最小高度。
+ *
+ * @param message 自定义错误文案。
+ * @param uiError 结构化错误描述对象。
+ * @param throwable 捕获的异常对象。
+ * @param bias 垂直居中偏置比例。
+ * @param minHeight 最小占位高度，默认采用紧凑高度 [DefaultStateLayoutMinHeight]。
+ * @param onRefresh 点击重试时的回调。
+ */
 @Composable
 fun StateErrorLayout(
     message: String = "",
     uiError: UiError? = null,
     throwable: Throwable? = null,
     bias: Float = 0.4f,
+    minHeight: Dp = DefaultStateLayoutMinHeight,
     onRefresh: (Boolean) -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .heightIn(min = 400.dp)
+            .heightIn(min = minHeight)
             .background(MaterialTheme.colorScheme.surface),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally

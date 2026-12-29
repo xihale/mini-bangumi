@@ -57,6 +57,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenCollapsibleFab
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScaffoldContentWindowInsets
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.timelineTabs
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
@@ -115,6 +116,7 @@ private fun TimelineScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .zenScrollSource(zenScope),
+                    contentWindowInsets = zenScaffoldContentWindowInsets(),
                     topBar = {
                         ZenCollapsibleHeader(state = zenScope.state) {
                             BgmTopAppBar(

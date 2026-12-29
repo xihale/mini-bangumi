@@ -324,16 +324,17 @@ private fun buildUnpinnedTrackingComparator(
         }
 
         else -> {
-            val onAirBase = if (trackingDesc) {
-                compareByDescending<ComposeHomeProgress> { baseIndexMap[it.subject.id] ?: Int.MIN_VALUE }
+            if (trackingDesc) {
+                compareByDescending<ComposeHomeProgress> { airingTodaySortPriority(it, todayPrefix) }
+                    .thenByDescending { weekdayProximity(it.subject.weekday, todayWeekday) }
+                    .thenByDescending { baseIndexMap[it.subject.id] ?: Int.MIN_VALUE }
                     .thenByDescending { it.subject.id }
             } else {
-                baseComparator
+                compareBy<ComposeHomeProgress>(
+                    { airingTodaySortPriority(it, todayPrefix) },
+                    { weekdayProximity(it.subject.weekday, todayWeekday) },
+                ).then(baseComparator)
             }
-            compareBy<ComposeHomeProgress>(
-                { airingTodaySortPriority(it, todayPrefix) },
-                { weekdayProximity(it.subject.weekday, todayWeekday) },
-            ).then(onAirBase)
         }
     }
 }

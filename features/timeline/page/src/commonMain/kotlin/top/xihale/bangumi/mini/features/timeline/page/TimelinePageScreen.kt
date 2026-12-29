@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_timeline_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_timeline_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_timeline
 import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageEvent
 import top.xihale.bangumi.mini.features.timeline.page.business.TimelinePageViewModel
 import top.xihale.bangumi.mini.features.timeline.page.business.koinTimelinePageViewModel
@@ -18,9 +22,11 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeRe
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
-import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.component.scroll.zenFabContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -64,11 +70,17 @@ private fun TimelinePageScreen(
             start = ContentMargin,
             end = ContentMargin,
             top = ContentMarginHalf,
-            bottom = zenContentBottomPadding(),
+            bottom = zenFabContentBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 2.dp),
         key = { item, _ -> item.id },
         contentType = { CONTENT_TYPE_TIMELINE },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_nav_timeline,
+            titleRes = Res.string.empty_timeline_title,
+            subtitleRes = Res.string.empty_timeline_subtitle,
+            primaryAction = ZenEmptyAction.refresh(),
+        ),
         loadLayout = {
             SkeletonList(
                 count = 7,

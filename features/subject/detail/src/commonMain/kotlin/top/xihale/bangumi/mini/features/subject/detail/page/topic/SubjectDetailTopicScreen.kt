@@ -9,12 +9,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.community_group_topic_empty
+import top.xihale.bangumi.mini.core_resource.resources.empty_topic_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_topic
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -104,6 +110,12 @@ private fun SubjectDetailTopicListContent(
         ),
         key = { item, _ -> item.id },
         contentType = { _ -> CONTENT_TYPE_SUBJECT_TOPIC_ITEM },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_action_topic,
+            titleRes = Res.string.community_group_topic_empty,
+            subtitleRes = Res.string.empty_topic_subtitle,
+            primaryAction = ZenEmptyAction.refresh(),
+        ),
         loadLayout = { SubjectDetailTopicSkeleton() },
         itemContent = { item, _ ->
             TopicPageItem(
