@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -69,6 +71,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_undo
+import top.xihale.bangumi.mini.core_resource.resources.ic_arrow_down
 import top.xihale.bangumi.mini.core_resource.resources.title_process
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_airing_today
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_clear_cd
@@ -77,6 +80,8 @@ import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_reset
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_unwatched_aired
 import top.xihale.bangumi.mini.core_resource.resources.tracking_marked_ep_to
 import top.xihale.bangumi.mini.core_resource.resources.tracking_marked_vol_to
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_asc
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_desc
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.ComposePendingProgressUndo
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingState
@@ -85,9 +90,11 @@ import top.xihale.bangumi.mini.features.main.tab.tracking.business.filterTrackin
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.TrackingPageScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuChip
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmRequireLogin
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
@@ -100,6 +107,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenStatusBarScrim
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberEffectiveZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenScrollSource
+import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -360,12 +368,16 @@ private fun TrackingScreenContent(
         divider = {
             TrackingInlineFilterBar(
                 query = state.filterQuery,
+                sortMode = state.sortMode,
+                sortDesc = state.sortDesc,
                 filterAiringToday = state.filterAiringToday,
                 filterHasUnwatchedAired = state.filterHasUnwatchedAired,
                 showAirFilters = showAirFilters,
                 hasActiveFilters = state.filterQuery.isNotBlank() ||
                     (showAirFilters && (state.filterAiringToday || state.filterHasUnwatchedAired)),
                 onQueryChange = { onActionEvent(TrackingEvent.Action.OnFilterQueryChange(it)) },
+                onSelectSortMode = { onActionEvent(TrackingEvent.Action.OnSelectSortMode(it)) },
+                onToggleSortDirection = { onActionEvent(TrackingEvent.Action.OnToggleSortDirection) },
                 onToggleAiringToday = { onActionEvent(TrackingEvent.Action.OnToggleFilterAiringToday) },
                 onToggleHasUnwatchedAired = { onActionEvent(TrackingEvent.Action.OnToggleFilterHasUnwatchedAired) },
                 onClearFilters = { onActionEvent(TrackingEvent.Action.OnClearFilters) },
@@ -414,16 +426,21 @@ private fun TrackingScreenContent(
 }
 
 /**
- * 位于分页标签栏下方、随 [ZenCollapsibleHeader] 联动收起的内联筛选栏。
+ * 位于分页标签栏下方、随 [ZenCollapsibleHeader] 联动收起的内联筛选与排序栏。
  *
- * 包含实时中/原名标题输入框及动画/三次元分页下的“今日放送”、“有未看已播”快捷筛选胶囊。
+ * 包含实时中/原名标题输入框、全分页通用的排序模式下拉菜单与方向切换按钮，
+ * 以及动画/三次元分页下的“今日放送”、“有未看已播”快捷筛选胶囊。
  *
  * @param query 当前标题筛选关键词。
+ * @param sortMode 当前排序模式，取值见 [SettingTrackingSortMode]。
+ * @param sortDesc 当前是否启用倒序排列。
  * @param filterAiringToday 是否启用“今日放送”快捷筛选。
  * @param filterHasUnwatchedAired 是否启用“有未看已播”快捷筛选。
  * @param showAirFilters 当前分页是否展示放送状态快捷筛选胶囊。
  * @param hasActiveFilters 当前分页是否存在任意生效筛选条件。
  * @param onQueryChange 关键词变更回调。
+ * @param onSelectSortMode 选择排序模式回调。
+ * @param onToggleSortDirection 翻转排序方向回调。
  * @param onToggleAiringToday 切换“今日放送”筛选回调。
  * @param onToggleHasUnwatchedAired 切换“有未看已播”筛选回调。
  * @param onClearFilters 清空全部筛选条件回调。
@@ -433,11 +450,15 @@ private fun TrackingScreenContent(
 @Composable
 private fun TrackingInlineFilterBar(
     query: String,
+    @SettingTrackingSortMode sortMode: Int,
+    sortDesc: Boolean,
     filterAiringToday: Boolean,
     filterHasUnwatchedAired: Boolean,
     showAirFilters: Boolean,
     hasActiveFilters: Boolean,
     onQueryChange: (String) -> Unit,
+    onSelectSortMode: (Int) -> Unit,
+    onToggleSortDirection: () -> Unit,
     onToggleAiringToday: () -> Unit,
     onToggleHasUnwatchedAired: () -> Unit,
     onClearFilters: () -> Unit,
@@ -540,14 +561,24 @@ private fun TrackingInlineFilterBar(
             }
         }
 
-        if (showAirFilters) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DropMenuChip(
+                options = TabTokens.settingTrackingSortModeItems,
+                current = sortMode,
+                isActive = sortMode != SettingTrackingSortMode.ON_AIR,
+                onOptionClick = { onSelectSortMode(it.type) },
+            )
+            TrackingSortDirectionPill(
+                sortDesc = sortDesc,
+                onClick = onToggleSortDirection,
+            )
+            if (showAirFilters) {
                 ZenSelectablePill(
                     label = stringResource(Res.string.tracking_filter_airing_today),
                     selected = filterAiringToday,
@@ -560,19 +591,78 @@ private fun TrackingInlineFilterBar(
                     onClick = onToggleHasUnwatchedAired,
                     height = 30.dp,
                 )
-                if (hasActiveFilters) {
-                    Text(
-                        text = stringResource(Res.string.tracking_filter_reset),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .clickable(onClick = onClearFilters)
-                            .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
-                    )
-                }
             }
+            if (hasActiveFilters) {
+                Text(
+                    text = stringResource(Res.string.tracking_filter_reset),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .clickable(onClick = onClearFilters)
+                        .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 追番进度内联排序方向切换胶囊，与 [DropMenuChip] 保持一致的 Zen 控件高度与描边。
+ *
+ * @param sortDesc 当前是否处于倒序状态。
+ * @param onClick 点击翻转排序方向回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TrackingSortDirectionPill(
+    sortDesc: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (sortDesc) 0f else 180f,
+        label = "TrackingSortDirectionArrow",
+    )
+    Surface(
+        modifier = modifier,
+        onClick = onClick,
+        shape = ZenControlDefaults.shape(),
+        color = if (sortDesc) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (sortDesc) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        border = BorderStroke(
+            width = ZenControlDefaults.BorderWidth,
+            color = if (sortDesc) {
+                ZenControlDefaults.activeBorderColor()
+            } else {
+                ZenControlDefaults.borderColor()
+            },
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .height(ZenControlDefaults.Height)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(arrowRotation),
+                imageVector = vectorResource(Res.drawable.ic_arrow_down),
+                contentDescription = stringResource(
+                    if (sortDesc) Res.string.zen_filter_sort_desc else Res.string.zen_filter_sort_asc
+                ),
+            )
         }
     }
 }

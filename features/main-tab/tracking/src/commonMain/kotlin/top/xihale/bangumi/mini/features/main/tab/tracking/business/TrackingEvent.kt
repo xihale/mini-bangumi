@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -85,6 +86,18 @@ sealed class TrackingEvent {
          * 清空全部内联筛选条件。
          */
         data object OnClearFilters : Action()
+
+        /**
+         * 切换追番进度排序模式并持久化。
+         *
+         * @param sortMode 目标排序模式，取值见 [SettingTrackingSortMode]。
+         */
+        data class OnSelectSortMode(@field:SettingTrackingSortMode val sortMode: Int) : Action()
+
+        /**
+         * 翻转追番进度排序方向并持久化。
+         */
+        data object OnToggleSortDirection : Action()
 
         /**
          * 切换指定条目的置顶状态。

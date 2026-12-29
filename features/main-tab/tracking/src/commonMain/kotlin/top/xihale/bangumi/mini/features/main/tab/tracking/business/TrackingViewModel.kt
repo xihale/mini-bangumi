@@ -15,6 +15,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -66,6 +67,9 @@ class TrackingViewModel(
     private var activeOptimisticItem: ComposeHomeProgress? = null
     private var pendingCommitJob: Job? = null
     private var undoIdSeed: Long = 0L
+    private var rawAnimeOrderIds: List<Long> = emptyList()
+    private var rawBookOrderIds: List<Long> = emptyList()
+    private var rawRealOrderIds: List<Long> = emptyList()
     private var baseAnimeOrderIds: List<Long> = emptyList()
     private var baseBookOrderIds: List<Long> = emptyList()
     private var baseRealOrderIds: List<Long> = emptyList()
@@ -112,8 +116,19 @@ class TrackingViewModel(
                 wasLoggedIn = isLoggedIn
                 val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
                 val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
+                val persistedSortMode = userManager.settings.ui.trackingSortMode
+                val persistedSortDesc = userManager.settings.ui.trackingDesc
                 intent {
-                    if (state.data.pinnedSubjectIds != persistedPins ||
+                    val sortChanged = state.data.sortMode != persistedSortMode ||
+                        state.data.sortDesc != persistedSortDesc
+                    if (sortChanged) {
+                        applySortChange(
+                            sortMode = persistedSortMode,
+                            sortDesc = persistedSortDesc,
+                            pinnedIds = persistedPins,
+                            hintDismissed = persistedHintDismissed,
+                        )
+                    } else if (state.data.pinnedSubjectIds != persistedPins ||
                         state.data.trackingSlideHintDismissed != persistedHintDismissed
                     ) {
                         reduceData {
@@ -144,6 +159,8 @@ class TrackingViewModel(
             ComposeTextTab(SubjectType.REAL, Res.string.global_real),
         ),
         pinnedSubjectIds = userManager.settings.ui.pinnedTrackingSubjectIds,
+        sortMode = userManager.settings.ui.trackingSortMode,
+        sortDesc = userManager.settings.ui.trackingDesc,
         trackingSlideHintDismissed = userManager.settings.ui.trackingSlideHintDismissed,
     )
 
@@ -174,6 +191,8 @@ class TrackingViewModel(
             is TrackingEvent.Action.OnToggleFilterAiringToday -> onToggleFilterAiringToday()
             is TrackingEvent.Action.OnToggleFilterHasUnwatchedAired -> onToggleFilterHasUnwatchedAired()
             is TrackingEvent.Action.OnClearFilters -> onClearFilters()
+            is TrackingEvent.Action.OnSelectSortMode -> onSelectSortMode(event.sortMode)
+            is TrackingEvent.Action.OnToggleSortDirection -> onToggleSortDirection()
             is TrackingEvent.Action.OnTogglePinSubject -> onTogglePinSubject(event.subjectId)
             is TrackingEvent.Action.OnDismissTrackingSlideHint -> onDismissTrackingSlideHint()
         }
@@ -234,6 +253,143 @@ class TrackingViewModel(
     }
 
     /**
+     * 切换追番进度排序模式，持久化至本地配置并在本地即时重排所有分页列表。
+     *
+     * @param sortMode 目标排序模式，取值见 [SettingTrackingSortMode]。
+     */
+    private fun onSelectSortMode(@SettingTrackingSortMode sortMode: Int) = intent {
+        val currentDesc = userManager.settings.ui.trackingDesc
+        if (state.data.sortMode == sortMode && userManager.settings.ui.trackingSortMode == sortMode) {
+            return@intent
+        }
+        val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
+        val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
+        applySortChange(
+            sortMode = sortMode,
+            sortDesc = currentDesc,
+            pinnedIds = persistedPins,
+            hintDismissed = persistedHintDismissed,
+        )
+        userManager.updateSettings { current ->
+            current.copy(
+                ui = current.ui.copy(
+                    trackingSortMode = sortMode,
+                ),
+            )
+        }
+    }
+
+    /**
+     * 翻转追番进度排序方向，持久化至本地配置并在本地即时重排所有分页列表。
+     */
+    private fun onToggleSortDirection() = intent {
+        val currentSortMode = userManager.settings.ui.trackingSortMode
+        val nextDesc = !userManager.settings.ui.trackingDesc
+        val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
+        val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
+        applySortChange(
+            sortMode = currentSortMode,
+            sortDesc = nextDesc,
+            pinnedIds = persistedPins,
+            hintDismissed = persistedHintDismissed,
+        )
+        userManager.updateSettings { current ->
+            current.copy(
+                ui = current.ui.copy(
+                    trackingDesc = nextDesc,
+                ),
+            )
+        }
+    }
+
+    /**
+     * 按给定排序模式与方向在本地重算基准顺序、即时重排三类进度列表并重置缓存顺序。
+     *
+     * @param sortMode 目标排序模式。
+     * @param sortDesc 目标排序方向。
+     * @param pinnedIds 当前置顶条目 ID 列表。
+     * @param hintDismissed 当前滑动提示关闭状态。
+     */
+    private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.applySortChange(
+        @SettingTrackingSortMode sortMode: Int,
+        sortDesc: Boolean,
+        pinnedIds: SerializeList<Long>,
+        hintDismissed: Boolean,
+    ) {
+        reduceData(forceRefresh = true) {
+            val rawAnime = reorderByRawIds(state.progressAnime, rawAnimeOrderIds)
+            val rawBook = reorderByRawIds(state.progressBook, rawBookOrderIds)
+            val rawReal = reorderByRawIds(state.progressReal, rawRealOrderIds)
+
+            baseAnimeOrderIds = sortTrackingProgress(
+                rawProgresses = rawAnime,
+                pinnedIds = emptyList(),
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            ).map { it.subject.id }
+            baseBookOrderIds = sortTrackingProgress(
+                rawProgresses = rawBook,
+                pinnedIds = emptyList(),
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            ).map { it.subject.id }
+            baseRealOrderIds = sortTrackingProgress(
+                rawProgresses = rawReal,
+                pinnedIds = emptyList(),
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            ).map { it.subject.id }
+
+            val anime = sortTrackingProgress(
+                rawProgresses = rawAnime,
+                pinnedIds = pinnedIds,
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            )
+            val book = sortTrackingProgress(
+                rawProgresses = rawBook,
+                pinnedIds = pinnedIds,
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            )
+            val real = sortTrackingProgress(
+                rawProgresses = rawReal,
+                pinnedIds = pinnedIds,
+                trackingDesc = sortDesc,
+                sortMode = sortMode,
+            )
+
+            state.copy(
+                progressAnime = anime,
+                progressBook = book,
+                progressReal = real,
+                animeOrder = anime.map { it.subject.id }.toImmutableList(),
+                bookOrder = book.map { it.subject.id }.toImmutableList(),
+                realOrder = real.map { it.subject.id }.toImmutableList(),
+                pinnedSubjectIds = pinnedIds,
+                sortMode = sortMode,
+                sortDesc = sortDesc,
+                trackingSlideHintDismissed = hintDismissed,
+            )
+        }
+    }
+
+    /**
+     * 按服务端原始顺序 [rawOrderIds] 还原列表顺序，确保多次切换排序或翻转方向时基准顺序不漂移。
+     *
+     * @param items 当前分页进度列表。
+     * @param rawOrderIds 服务端原始条目 ID 顺序。
+     */
+    private fun reorderByRawIds(
+        items: List<ComposeHomeProgress>,
+        rawOrderIds: List<Long>,
+    ): List<ComposeHomeProgress> {
+        if (rawOrderIds.isEmpty() || items.size <= 1) return items
+        val rawIndexMap = rawOrderIds.withIndex().associate { it.value to it.index }
+        return items.sortedBy { rawIndexMap[it.subject.id] ?: Int.MAX_VALUE }
+    }
+
+    /**
      * 切换指定条目的置顶状态，持久化至本地配置并立即重排列表同时重置缓存顺序。
      *
      * @param subjectId 目标条目 ID。
@@ -243,6 +399,8 @@ class TrackingViewModel(
             currentPinnedIds = userManager.settings.ui.pinnedTrackingSubjectIds,
             subjectId = subjectId,
         )
+        val sortMode = userManager.settings.ui.trackingSortMode
+        val sortDesc = userManager.settings.ui.trackingDesc
         userManager.updateSettings { current ->
             current.copy(
                 ui = current.ui.copy(
@@ -255,16 +413,22 @@ class TrackingViewModel(
                 items = state.progressAnime,
                 pinnedIds = updatedPins,
                 baseOrderIds = baseAnimeOrderIds,
+                sortMode = sortMode,
+                trackingDesc = sortDesc,
             )
             val (book, bookOrder) = resortTrackingItemsForPinChange(
                 items = state.progressBook,
                 pinnedIds = updatedPins,
                 baseOrderIds = baseBookOrderIds,
+                sortMode = sortMode,
+                trackingDesc = sortDesc,
             )
             val (real, realOrder) = resortTrackingItemsForPinChange(
                 items = state.progressReal,
                 pinnedIds = updatedPins,
                 baseOrderIds = baseRealOrderIds,
+                sortMode = sortMode,
+                trackingDesc = sortDesc,
             )
             state.copy(
                 progressAnime = anime,
@@ -324,6 +488,9 @@ class TrackingViewModel(
         pendingCommitJob = null
         pendingCommit = null
         activeOptimisticItem = null
+        rawAnimeOrderIds = emptyList()
+        rawBookOrderIds = emptyList()
+        rawRealOrderIds = emptyList()
         baseAnimeOrderIds = emptyList()
         baseBookOrderIds = emptyList()
         baseRealOrderIds = emptyList()
@@ -747,6 +914,8 @@ class TrackingViewModel(
             data
         }
         val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
+        val persistedSortMode = userManager.settings.ui.trackingSortMode
+        val persistedSortDesc = userManager.settings.ui.trackingDesc
         reduceData(forceRefresh = true) {
             // 显式下拉刷新时清空缓存顺序以按最新置顶/放送状态重排；普通单集点选保留稳定位置
             val (anime, animeOrder) = overlaid.first.stableSort(if (resetOrder) emptyList() else state.animeOrder)
@@ -761,6 +930,8 @@ class TrackingViewModel(
                 bookOrder = bookOrder,
                 realOrder = realOrder,
                 pinnedSubjectIds = persistedPins,
+                sortMode = persistedSortMode,
+                sortDesc = persistedSortDesc,
             )
         }
     }
@@ -792,12 +963,23 @@ class TrackingViewModel(
     private suspend fun queryTrackingData(): Result<Triple<ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>, ImmutableList<ComposeHomeProgress>>> {
         return userRepository.fetchUserHomeInfo().map { homeInfo ->
             withContext(Dispatchers.Default) {
+                val sortMode = userManager.settings.ui.trackingSortMode
                 val trackingDesc = userManager.settings.ui.trackingDesc
                 val pinnedIds = userManager.settings.ui.pinnedTrackingSubjectIds
+                rawAnimeOrderIds = homeInfo.progress
+                    .filter { it.subject.type == SubjectType.ANIME }
+                    .map { it.subject.id }
+                rawBookOrderIds = homeInfo.progress
+                    .filter { it.subject.type == SubjectType.BOOK }
+                    .map { it.subject.id }
+                rawRealOrderIds = homeInfo.progress
+                    .filter { it.subject.type == SubjectType.REAL }
+                    .map { it.subject.id }
                 val baseSorted = sortTrackingProgress(
                     rawProgresses = homeInfo.progress,
                     pinnedIds = emptyList(),
                     trackingDesc = trackingDesc,
+                    sortMode = sortMode,
                 )
                 baseAnimeOrderIds = baseSorted
                     .filter { it.subject.type == SubjectType.ANIME }
@@ -813,6 +995,7 @@ class TrackingViewModel(
                     rawProgresses = homeInfo.progress,
                     pinnedIds = pinnedIds,
                     trackingDesc = trackingDesc,
+                    sortMode = sortMode,
                 )
 
                 val progressAnime = subjectProgress

@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.data
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import top.xihale.bangumi.mini.shared.core.types.FeatureType
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import kotlin.test.Test
@@ -54,8 +55,33 @@ class ComposeSettingSerializationTest {
         val decoded = json.decodeFromString(ComposeSetting.serializer(), legacyJson)
 
         assertEquals(true, decoded.ui.trackingDesc)
+        assertEquals(SettingTrackingSortMode.ON_AIR, decoded.ui.trackingSortMode)
         assertEquals(emptyList<Long>(), decoded.ui.pinnedTrackingSubjectIds)
         assertFalse(decoded.ui.trackingSlideHintDismissed)
+    }
+
+    @Test
+    fun `trackingSortMode serializes and deserializes round-trip for all modes`() {
+        val modes = listOf(
+            SettingTrackingSortMode.ON_AIR,
+            SettingTrackingSortMode.RECENTLY_UPDATED,
+            SettingTrackingSortMode.PROGRESS,
+            SettingTrackingSortMode.RATING,
+            SettingTrackingSortMode.TITLE,
+        )
+        modes.forEach { mode ->
+            val original = ComposeSetting(
+                ui = ComposeSetting.UIConfig(
+                    trackingSortMode = mode,
+                    trackingDesc = true,
+                ),
+            )
+            val encoded = json.encodeToString(ComposeSetting.serializer(), original)
+            val decoded = json.decodeFromString(ComposeSetting.serializer(), encoded)
+
+            assertEquals(mode, decoded.ui.trackingSortMode)
+            assertEquals(true, decoded.ui.trackingDesc)
+        }
     }
 
     @Test

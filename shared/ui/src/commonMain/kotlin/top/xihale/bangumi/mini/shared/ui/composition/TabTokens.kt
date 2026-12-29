@@ -88,6 +88,11 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_privacy_scope_no
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme_dark
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme_light
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme_system
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_on_air
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_progress
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_rating
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_recently_updated
+import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_title
 import top.xihale.bangumi.mini.core_resource.resources.timeline_friend_title
 import top.xihale.bangumi.mini.core_resource.resources.timeline_status
 import top.xihale.bangumi.mini.core_resource.resources.timeline_timeline
@@ -124,6 +129,7 @@ import top.xihale.bangumi.mini.shared.core.types.TimelineTab
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingIndication
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
+import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.model.emnu.GroupMemberRole
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
@@ -440,6 +446,14 @@ object TabTokens {
         ComposeTextTab(SettingTheme.SYSTEM, Res.string.settings_theme_system),
         ComposeTextTab(SettingTheme.LIGHT, Res.string.settings_theme_light),
         ComposeTextTab(SettingTheme.DARK, Res.string.settings_theme_dark),
+    )
+
+    val settingTrackingSortModeItems = persistentListOf(
+        ComposeTextTab(SettingTrackingSortMode.ON_AIR, Res.string.settings_tracking_sort_on_air),
+        ComposeTextTab(SettingTrackingSortMode.RECENTLY_UPDATED, Res.string.settings_tracking_sort_recently_updated),
+        ComposeTextTab(SettingTrackingSortMode.PROGRESS, Res.string.settings_tracking_sort_progress),
+        ComposeTextTab(SettingTrackingSortMode.RATING, Res.string.settings_tracking_sort_rating),
+        ComposeTextTab(SettingTrackingSortMode.TITLE, Res.string.settings_tracking_sort_title),
     )
 
     val settingTimeoutItems = persistentListOf(
