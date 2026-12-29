@@ -20,9 +20,14 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_reset_filters
+import top.xihale.bangumi.mini.core_resource.resources.empty_search_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.global_date
 import top.xihale.bangumi.mini.core_resource.resources.global_rank_no
 import top.xihale.bangumi.mini.core_resource.resources.global_score
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_date_title
@@ -38,6 +43,8 @@ import top.xihale.bangumi.mini.core_resource.resources.search_filter_score_title
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_desc
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_hint
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_tag_title
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_display
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
@@ -58,6 +65,8 @@ import top.xihale.bangumi.mini.shared.core.utils.currentYear
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectFilterRange
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectAdvanceFilterTextField
@@ -115,6 +124,38 @@ fun SearchResultSubject(
         ?.let { stringResource(it) }
         .orEmpty()
     val activeFilters = rememberSearchActiveFilters(filter)
+    val onClearAllFilters = remember(searchBody, onActionEvent) {
+        {
+            onActionEvent(
+                SearchResultEvent.Action.OnUpdateSearchSubjectParam(
+                    body = searchBody.copy(
+                        filter = clearAllSearchFilters(),
+                    ),
+                )
+            )
+        }
+    }
+    val emptySpec = remember(activeFilters.isNotEmpty(), onClearAllFilters) {
+        if (activeFilters.isNotEmpty()) {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_filter,
+                titleRes = Res.string.empty_filter_title,
+                subtitleRes = Res.string.zen_empty_filtered_desc,
+                primaryAction = ZenEmptyAction(
+                    textRes = Res.string.empty_reset_filters,
+                    onClick = onClearAllFilters,
+                ),
+                secondaryAction = ZenEmptyAction.refresh(),
+            )
+        } else {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_action_search,
+                titleRes = Res.string.zen_empty_filtered_title,
+                subtitleRes = Res.string.empty_search_subtitle,
+                primaryAction = null,
+            )
+        }
+    }
     val displayOptions = remember(
         state.showSubjectRank,
         state.showSubjectScore,
@@ -172,15 +213,7 @@ fun SearchResultSubject(
                     )
                 )
             },
-            onClearAllFilters = {
-                onActionEvent(
-                    SearchResultEvent.Action.OnUpdateSearchSubjectParam(
-                        body = searchBody.copy(
-                            filter = clearAllSearchFilters(),
-                        ),
-                    )
-                )
-            },
+            onClearAllFilters = onClearAllFilters,
         )
 
         Box(
@@ -192,6 +225,7 @@ fun SearchResultSubject(
                 param = param,
                 viewMode = state.subjectViewMode,
                 displayOptions = displayOptions,
+                emptySpec = emptySpec,
                 onNavScreen = { onUiEvent(SearchResultEvent.UI.OnNavScreen(it)) },
             )
         }

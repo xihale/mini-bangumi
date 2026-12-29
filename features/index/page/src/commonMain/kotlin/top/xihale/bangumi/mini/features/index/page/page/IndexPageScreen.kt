@@ -15,11 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_index_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_index_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_checklist
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonLine
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
@@ -74,6 +80,12 @@ private fun IndexPageScreenContent(
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, _ -> item.id },
         contentType = { CONTENT_TYPE_INDEX_ITEM },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_action_checklist,
+            titleRes = Res.string.empty_index_title,
+            subtitleRes = Res.string.empty_index_subtitle,
+            primaryAction = ZenEmptyAction.refresh(),
+        ),
         loadLayout = { IndexPageSkeletonGrid() },
     ) { item, _ ->
         IndexPageItem(

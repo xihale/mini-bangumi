@@ -13,6 +13,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.PagingData
+import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_rant_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_rant_title
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_comment
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
@@ -21,6 +25,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyColumn
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -93,6 +99,12 @@ fun SubjectDetailRantPageScreen(
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
         key = { item, _ -> item.id },
         contentType = { _ -> ItemCommentItem },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_action_comment,
+            titleRes = Res.string.empty_rant_title,
+            subtitleRes = Res.string.empty_rant_subtitle,
+            primaryAction = ZenEmptyAction.refresh(),
+        ),
         loadLayout = { SubjectDetailRantSkeleton() },
         itemContent = { item, _ ->
             val pending = pendingReactions[item.id]

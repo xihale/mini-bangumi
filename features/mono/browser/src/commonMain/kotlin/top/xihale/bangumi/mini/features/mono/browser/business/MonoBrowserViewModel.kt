@@ -97,6 +97,7 @@ class MonoBrowserViewModel(
             is MonoBrowserEvent.Action.OnChangeFilterGender -> onChangeFilterGender(event.gender)
             is MonoBrowserEvent.Action.OnChangeFilterBloodType -> onChangeFilterBloodType(event.bloodType)
             is MonoBrowserEvent.Action.OnChangeFilterMonth -> onChangeFilterMonth(event.month)
+            is MonoBrowserEvent.Action.OnResetFilters -> onResetFilters()
         }
     }
 
@@ -141,6 +142,12 @@ class MonoBrowserViewModel(
             } else {
                 state.copy(param = state.param.copy(mutexParam = state.param.mutexParam.toFilterMonth(month)))
             }
+        }
+    }
+
+    private fun onResetFilters() = intent {
+        reduceData {
+            state.copy(param = state.param.copy(mutexParam = MonoBrowserBody.BrowserMonoMutexParam.Empty))
         }
     }
 

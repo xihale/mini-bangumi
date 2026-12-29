@@ -35,6 +35,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_filter_title
+import top.xihale.bangumi.mini.core_resource.resources.empty_reset_filters
+import top.xihale.bangumi.mini.core_resource.resources.empty_subject_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_subject_title
 import top.xihale.bangumi.mini.core_resource.resources.global_all
 import top.xihale.bangumi.mini.core_resource.resources.global_book
 import top.xihale.bangumi.mini.core_resource.resources.global_date
@@ -45,6 +49,8 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_arrow_back
 import top.xihale.bangumi.mini.core_resource.resources.global_back
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
+import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
 import top.xihale.bangumi.mini.core_resource.resources.mikan_kind
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_public_tag_title
 import top.xihale.bangumi.mini.core_resource.resources.search_filter_rank_title
@@ -54,6 +60,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_browser_month_uni
 import top.xihale.bangumi.mini.core_resource.resources.subject_browser_year_unit
 import top.xihale.bangumi.mini.core_resource.resources.type_path_browser
 import top.xihale.bangumi.mini.core_resource.resources.zen_date_sort_note
+import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_advanced
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_artbook
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_cat_boardgame
@@ -106,6 +113,8 @@ import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.date.MonthPicker
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
@@ -267,6 +276,45 @@ private fun SubjectBrowserScreenContent(
     val sortCapability = remember(body) { body.resolveSortCapability() }
     val showSortFallbackNote = sortCapability.usesSearchApi && !sortCapability.exactSortSupported
     val activeFilters = rememberBrowserActiveFilters(body)
+    val onClearAllFilters = remember(body, onActionEvent) {
+        {
+            val cleared = body.copy(
+                cat = 0,
+                series = false,
+                year = 0,
+                yearEnd = 0,
+                month = 0,
+                tags = persistentListOf(),
+                metaTags = persistentListOf(),
+                rankFilter = persistentListOf(),
+                ratingFilter = persistentListOf(),
+                includeNsfw = true,
+                tagsCat = null,
+            )
+            onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(cleared))
+        }
+    }
+    val emptySpec = remember(activeFilters.isNotEmpty(), onClearAllFilters) {
+        if (activeFilters.isNotEmpty()) {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_filter,
+                titleRes = Res.string.empty_filter_title,
+                subtitleRes = Res.string.zen_empty_filtered_desc,
+                primaryAction = ZenEmptyAction(
+                    textRes = Res.string.empty_reset_filters,
+                    onClick = onClearAllFilters,
+                ),
+                secondaryAction = ZenEmptyAction.refresh(),
+            )
+        } else {
+            ZenEmptySpec(
+                icon = Res.drawable.ic_nav_browse,
+                titleRes = Res.string.empty_subject_title,
+                subtitleRes = Res.string.empty_subject_subtitle,
+                primaryAction = ZenEmptyAction.refresh(),
+            )
+        }
+    }
     val displayOptions = remember(
         state.showRank,
         state.showScore,
@@ -343,22 +391,7 @@ private fun SubjectBrowserScreenContent(
                         val updated = removeBrowserFilterByKey(body, key)
                         onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(updated))
                     },
-                    onClearAllFilters = {
-                        val cleared = body.copy(
-                            cat = 0,
-                            series = false,
-                            year = 0,
-                            yearEnd = 0,
-                            month = 0,
-                            tags = persistentListOf(),
-                            metaTags = persistentListOf(),
-                            rankFilter = persistentListOf(),
-                            ratingFilter = persistentListOf(),
-                            includeNsfw = true,
-                            tagsCat = null,
-                        )
-                        onActionEvent(SubjectBrowserEvent.Action.OnUpdateBrowserSubjectParam(cleared))
-                    },
+                    onClearAllFilters = onClearAllFilters,
                 )
 
                 AnimatedVisibility(visible = showSortFallbackNote) {
@@ -381,6 +414,7 @@ private fun SubjectBrowserScreenContent(
                 param = param,
                 viewMode = state.viewMode,
                 displayOptions = displayOptions,
+                emptySpec = emptySpec,
                 onNavScreen = { onUiEvent(SubjectBrowserEvent.UI.OnNavScreen(it)) },
             )
         }

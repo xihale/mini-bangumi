@@ -26,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.empty_album_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.empty_album_title
 import top.xihale.bangumi.mini.core_resource.resources.global_file_size
 import top.xihale.bangumi.mini.core_resource.resources.global_resolution
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_preview
 import top.xihale.bangumi.mini.features.preivew.album.business.PreviewAlbumEvent
 import top.xihale.bangumi.mini.features.preivew.album.business.PreviewAlbumState
 import top.xihale.bangumi.mini.features.preivew.album.business.PreviewAlbumViewModel
@@ -40,6 +43,8 @@ import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLazyVerticalStaggeredGrid
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyAction
+import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
@@ -106,6 +111,12 @@ private fun PreviewAlbumScreenContent(
         contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
         key = { item, _ -> item.id },
         contentType = { "AlbumItem" },
+        emptySpec = ZenEmptySpec(
+            icon = Res.drawable.ic_action_preview,
+            titleRes = Res.string.empty_album_title,
+            subtitleRes = Res.string.empty_album_subtitle,
+            primaryAction = ZenEmptyAction.refresh(),
+        ),
         loadLayout = { PreviewAlbumSkeletonGrid() },
     ) { item, index ->
         MonoDetailPictureItem(
