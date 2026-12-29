@@ -8,9 +8,7 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
 import top.xihale.bangumi.mini.shared.core.types.SubjectWebPath
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.marker.AppWebApiDsl
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeDollarItem
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUploadImage
 import de.jensklingenberg.ktorfit.http.Body
 import de.jensklingenberg.ktorfit.http.Field
@@ -24,7 +22,6 @@ import de.jensklingenberg.ktorfit.http.Query
 import de.jensklingenberg.ktorfit.http.QueryMap
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.statement.HttpResponse
-import io.ktor.util.date.getTimeMillis
 
 /**
  * [BgmWebApi]
@@ -131,25 +128,6 @@ interface BgmWebApi {
     @GET("person/{monoId}/works")
     suspend fun fetchPersonWorkPosition(@Path("monoId") monoId: Long): Document
 
-
-    /**
-     * 全站闲聊
-     *
-     * https://bgm.tv/dollars?since_id=1756805557&_=1756806092131
-     */
-    @GET("dollars")
-    suspend fun fetchDollarChat(
-        @Query("since_id") sinceId: Long = 0,
-        @Query("_") timestamp: Long = getTimeMillis(),
-    ): List<ComposeDollarItem>
-
-
-    /**
-     * 小组主页
-     */
-    @GET("group/discover")
-    suspend fun fetchGroupHomepage(): Document
-
     /**
      * 我的朋友列表
      */
@@ -215,16 +193,6 @@ interface BgmWebApi {
      */
     @POST("settings/network_services")
     suspend fun submitUpdateUserServicesInfo(@Body body: MultiPartFormDataContent): Document
-
-    /**
-     * 发表Dollars
-     */
-    @POST("dollars")
-    @FormUrlEncoded
-    suspend fun summitDollarsChat(
-        @Field("message") message: String,
-        @Query("ajax") ajax: Int = 1,
-    ): ComposeStatus
 
     /**
      * 上传图片
