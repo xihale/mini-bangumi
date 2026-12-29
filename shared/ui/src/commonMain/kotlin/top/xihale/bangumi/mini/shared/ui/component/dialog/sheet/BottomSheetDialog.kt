@@ -31,6 +31,7 @@ import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogSta
  * @param sheetGesturesEnabled 是否允许手势拖拽关闭。
  * @param dragHandle 顶部拖拽手柄插槽。
  * @param contentWindowInsets 内容窗口内边距。
+ * @param onDismissRequest 外部点击遮罩、返回键或手势关闭面板时的回调，默认直接调用 `state.dismiss()`。
  * @param content 面板主体内容。
  */
 @Composable
@@ -49,12 +50,13 @@ fun BottomSheetDialog(
     sheetGesturesEnabled: Boolean = true,
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
+    onDismissRequest: () -> Unit = { state.dismiss() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (state.showing) {
         ModalBottomSheet(
             modifier = modifier.statusBarsPadding(),
-            onDismissRequest = { state.dismiss() },
+            onDismissRequest = onDismissRequest,
             sheetState = state.sheetState,
             sheetGesturesEnabled = sheetGesturesEnabled,
             sheetMaxWidth = sheetMaxWidth,

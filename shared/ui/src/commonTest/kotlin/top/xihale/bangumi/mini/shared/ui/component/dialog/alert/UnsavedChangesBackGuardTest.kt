@@ -63,4 +63,25 @@ class UnsavedChangesBackGuardTest {
         assertEquals(1, dialogShown)
         assertEquals(1, discarded)
     }
+
+    @Test
+    fun requestExit_promptsRepeatedlyWhenCancelledWhileDirty() {
+        var dialogShown = 0
+        var discarded = 0
+        val controller = UnsavedChangesBackGuardController(
+            hasUnsavedChanges = { true },
+            onShowDialog = { dialogShown++ },
+            onDiscard = { discarded++ },
+        )
+
+        controller.requestExit()
+        controller.requestExit()
+
+        assertEquals(2, dialogShown)
+        assertEquals(0, discarded)
+
+        controller.confirmDiscard()
+        assertEquals(2, dialogShown)
+        assertEquals(1, discarded)
+    }
 }
