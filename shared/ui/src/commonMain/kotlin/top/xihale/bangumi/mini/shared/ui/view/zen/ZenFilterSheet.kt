@@ -127,6 +127,7 @@ private val SheetBottomFadeHeight = 20.dp
  * @param title 面板标题，默认“筛选与排序”。
  * @param activeCount 当前激活的筛选条件数量，大于 0 时在标题旁以克制的纯文字提示。
  * @param onReset 点击“重置”操作回调；为 null 时隐藏重置入口。
+ * @param resetLabel 重置操作按钮文案，默认“重置”。
  * @param onApply 点击“应用”主按钮回调；为 null 时仅展示标题栏轻量重置与关闭交互。
  * @param applyLabel 主操作按钮文案，默认“应用”。
  * @param content 面板主体内容插槽，内部自动支持垂直滚动。
@@ -138,6 +139,7 @@ fun ZenFilterSheet(
     title: String = stringResource(Res.string.zen_filter_title),
     activeCount: Int = 0,
     onReset: (() -> Unit)? = null,
+    resetLabel: String = stringResource(Res.string.zen_filter_reset),
     onApply: (() -> Unit)? = onDismissRequest,
     applyLabel: String = stringResource(Res.string.zen_filter_apply),
     content: @Composable ColumnScope.() -> Unit,
@@ -175,6 +177,7 @@ fun ZenFilterSheet(
             ZenFilterSheetHeader(
                 title = title,
                 activeCount = activeCount,
+                resetLabel = resetLabel,
                 onReset = if (onReset != null && onApply == null) onReset else null,
             )
 
@@ -217,6 +220,7 @@ fun ZenFilterSheet(
             if (onApply != null) {
                 ZenFilterSheetFooter(
                     activeCount = activeCount,
+                    resetLabel = resetLabel,
                     applyLabel = applyLabel,
                     onReset = onReset,
                     onApply = onApply,
@@ -230,6 +234,7 @@ fun ZenFilterSheet(
 private fun ZenFilterSheetHeader(
     title: String,
     activeCount: Int,
+    resetLabel: String,
     onReset: (() -> Unit)?,
 ) {
     Row(
@@ -261,7 +266,7 @@ private fun ZenFilterSheetHeader(
                     .clip(MaterialTheme.shapes.small)
                     .clickable(onClick = onReset)
                     .padding(horizontal = ContentMarginHalf, vertical = 4.dp),
-                text = stringResource(Res.string.zen_filter_reset),
+                text = resetLabel,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -274,6 +279,7 @@ private fun ZenFilterSheetHeader(
 @Composable
 private fun ZenFilterSheetFooter(
     activeCount: Int,
+    resetLabel: String,
     applyLabel: String,
     onReset: (() -> Unit)?,
     onApply: () -> Unit,
@@ -307,7 +313,7 @@ private fun ZenFilterSheetFooter(
                 contentPadding = PaddingValues(horizontal = ContentMargin + 4.dp),
             ) {
                 Text(
-                    text = stringResource(Res.string.zen_filter_reset),
+                    text = resetLabel,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,

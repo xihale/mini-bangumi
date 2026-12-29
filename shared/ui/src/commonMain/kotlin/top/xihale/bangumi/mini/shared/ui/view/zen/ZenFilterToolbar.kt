@@ -67,6 +67,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_line_style
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_arrow_down
 import top.xihale.bangumi.mini.core_resource.resources.ic_filter
+import top.xihale.bangumi.mini.core_resource.resources.zen_display_settings
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_button
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_clear_all
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_asc
@@ -141,6 +142,7 @@ private const val ToolbarPlaceholderAlpha = 0.78f
  * @param searchEnabled 是否显示列表内搜索入口。
  * @param activeFilterCount 当前已激活的筛选条件数量（大于 0 时高亮筛选按钮并显示角标）。
  * @param onFilterClick 点击筛选按钮回调，通常用于打开 [ZenFilterSheet]。
+ * @param onDisplayOptionsClick 点击显示设置按钮回调；传入时替代循环视图按钮并用于打开 [ZenDisplayOptionsSheet]。
  * @param sortLabel 当前排序字段文案，为 blank 时隐藏排序胶囊。
  * @param sortAscending 当前是否为升序排列。
  * @param onSortClick 点击排序文案区域回调（如打开排序选择或筛选面板）。
@@ -166,6 +168,7 @@ fun ZenFilterToolbar(
     searchEnabled: Boolean = onSearchQueryChange != null,
     activeFilterCount: Int = 0,
     onFilterClick: (() -> Unit)? = null,
+    onDisplayOptionsClick: (() -> Unit)? = null,
     sortLabel: String = "",
     sortAscending: Boolean = false,
     onSortClick: (() -> Unit)? = null,
@@ -222,10 +225,17 @@ fun ZenFilterToolbar(
                     )
                 }
 
-                ZenViewModeToggle(
-                    viewMode = viewMode,
-                    onViewModeChange = onViewModeChange,
-                )
+                if (onDisplayOptionsClick != null) {
+                    ZenToolbarDisplayIconButton(
+                        viewMode = viewMode,
+                        onClick = onDisplayOptionsClick,
+                    )
+                } else {
+                    ZenViewModeToggle(
+                        viewMode = viewMode,
+                        onViewModeChange = onViewModeChange,
+                    )
+                }
             }
         } else {
             Row(
@@ -270,10 +280,17 @@ fun ZenFilterToolbar(
                     )
                 }
 
-                ZenViewModeToggle(
-                    viewMode = viewMode,
-                    onViewModeChange = onViewModeChange,
-                )
+                if (onDisplayOptionsClick != null) {
+                    ZenToolbarDisplayIconButton(
+                        viewMode = viewMode,
+                        onClick = onDisplayOptionsClick,
+                    )
+                } else {
+                    ZenViewModeToggle(
+                        viewMode = viewMode,
+                        onViewModeChange = onViewModeChange,
+                    )
+                }
             }
         }
 
@@ -585,6 +602,40 @@ private fun ZenToolbarFilterIconButton(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 工具栏显示设置图标按钮，图标随当前视图模式变化，点击打开 [ZenDisplayOptionsSheet]。
+ *
+ * @param viewMode 当前视图模式值，见 [ZenViewMode]。
+ * @param onClick 点击打开显示设置面板回调。
+ */
+@Composable
+private fun ZenToolbarDisplayIconButton(
+    viewMode: Int,
+    onClick: () -> Unit,
+) {
+    val icon = zenViewModeIcon(viewMode)
+    Box(
+        modifier = Modifier
+            .size(ToolbarPillHeight)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "zenDisplayOptionsIcon",
+        ) { targetIcon ->
+            Icon(
+                modifier = Modifier.size(ToolbarIconSize),
+                imageVector = vectorResource(targetIcon),
+                contentDescription = stringResource(Res.string.zen_display_settings),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
