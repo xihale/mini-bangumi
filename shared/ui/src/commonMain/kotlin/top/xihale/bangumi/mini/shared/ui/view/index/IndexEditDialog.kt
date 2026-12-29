@@ -30,11 +30,34 @@ import top.xihale.bangumi.mini.core_resource.resources.index_form_private_label
 import top.xihale.bangumi.mini.core_resource.resources.index_form_title_empty_tip
 import top.xihale.bangumi.mini.core_resource.resources.index_form_title_hint
 import top.xihale.bangumi.mini.core_resource.resources.index_form_title_label
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesDismissGuard
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.HideDialogStatusBar
 
 private const val MAX_INDEX_TITLE_LENGTH = 80
+
+/**
+ * 判断目录新建/编辑弹窗中的输入内容相对初始值是否存在未保存修改。
+ *
+ * @param initialTitle 初始目录标题。
+ * @param initialDesc 初始目录简介。
+ * @param initialPrivate 初始私密状态。
+ * @param title 当前目录标题输入。
+ * @param desc 当前目录简介输入。
+ * @param isPrivate 当前私密状态开关值。
+ * @return 若标题、简介或私密状态相对初始值发生变化则返回 `true`，否则返回 `false`。
+ */
+internal fun hasUnsavedIndexChanges(
+    initialTitle: String,
+    initialDesc: String,
+    initialPrivate: Boolean,
+    title: String,
+    desc: String,
+    isPrivate: Boolean,
+): Boolean {
+    return title != initialTitle || desc != initialDesc || isPrivate != initialPrivate
+}
 
 /**
  * 目录新建/编辑复用弹窗。
@@ -60,6 +83,19 @@ fun IndexEditDialog(
     var isPrivate by remember(initialPrivate) { mutableStateOf(initialPrivate) }
     var showTitleError by remember { mutableStateOf(false) }
 
+    val hasUnsavedChanges = hasUnsavedIndexChanges(
+        initialTitle = initialTitle,
+        initialDesc = initialDesc,
+        initialPrivate = initialPrivate,
+        title = title,
+        desc = desc,
+        isPrivate = isPrivate,
+    )
+    val requestDismiss = rememberUnsavedChangesDismissGuard(
+        hasUnsavedChanges = hasUnsavedChanges,
+        onDiscard = onDismiss,
+    )
+
     val tonalFieldColors = TextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -71,7 +107,7 @@ fun IndexEditDialog(
     )
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestDismiss,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
@@ -152,7 +188,7 @@ fun IndexEditDialog(
         dismissButton = {
             TextButton(
                 shape = MaterialTheme.shapes.small,
-                onClick = onDismiss,
+                onClick = requestDismiss,
                 content = { Text(stringResource(Res.string.global_cancel)) }
             )
         }

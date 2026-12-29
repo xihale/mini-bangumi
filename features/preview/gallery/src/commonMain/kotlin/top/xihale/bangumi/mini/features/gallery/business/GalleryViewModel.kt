@@ -70,6 +70,8 @@ class GalleryViewModel(
     }
 
     override fun onEvent(event: GalleryEvent.Action) {
-
+        when (event) {
+            is GalleryEvent.Action.OnRefresh -> refresh(contentLoading = event.loading)
+        }
     }
 }

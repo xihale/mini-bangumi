@@ -129,12 +129,7 @@ class HomeViewModel(
             },
             block2 = { subjectRepository.fetchCalendar() },
         ).onFailure {
-            val hasLocalContent = state.data.hotSubjects.isNotEmpty() ||
-                state.data.todayCalendar.isNotEmpty() ||
-                state.data.sections.isNotEmpty()
-            if (!hasLocalContent) {
-                reduceError { it }
-            }
+            reduceError { it }
         }.onSuccess {
             val weekDay = currentWeekDay().toString()
             val tomorrowWeekDay = tomorrowWeekDay().toString()
