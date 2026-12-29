@@ -37,6 +37,7 @@ import top.xihale.bangumi.mini.features.search.result.page.SearchResultIndex
 import top.xihale.bangumi.mini.features.search.result.page.SearchResultPerson
 import top.xihale.bangumi.mini.features.search.result.page.SearchResultSubject
 import top.xihale.bangumi.mini.features.search.result.page.SearchResultTag
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultUser
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.SearchType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
@@ -129,7 +130,7 @@ private fun SearchResultScreen(
                 loadingContent = {
                     Column(modifier = Modifier.fillMaxSize()) {
                         SkeletonChipRow(
-                            count = 5,
+                            count = 6,
                             chipWidth = 56.dp,
                             chipHeight = 28.dp,
                             contentPadding = PaddingValues(horizontal = ContentMargin, vertical = ContentMarginHalf),
@@ -181,6 +182,7 @@ private fun SearchResultScreenContent(
             SearchType.CHARACTER -> SearchResultCharacter(state, onUiEvent, onActionEvent)
             SearchType.INDEX -> SearchResultIndex(state, onUiEvent, onActionEvent)
             SearchType.TAG -> SearchResultTag(state, onUiEvent, onActionEvent)
+            SearchType.USER -> SearchResultUser(state, onUiEvent, onActionEvent)
         }
     }
 }

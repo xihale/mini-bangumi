@@ -42,6 +42,13 @@ interface UserRepository {
 
     suspend fun fetchUserInfo(username: String): Result<ComposeUser>
 
+    /**
+     * 按精确用户名或数字 ID 查询基础用户信息（仅调用 Next API，不抓取网页主页）。
+     *
+     * @param username 精确用户名或数字 ID。
+     */
+    suspend fun fetchUserByUsername(username: String): Result<ComposeUser>
+
     suspend fun fetchSelfFriends(): Result<List<ComposeFriend>>
 
     suspend fun fetchUserList(param: ListUserParam): Result<List<ComposeUserDisplay>>

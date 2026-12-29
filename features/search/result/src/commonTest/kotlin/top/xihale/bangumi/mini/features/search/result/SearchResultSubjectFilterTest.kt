@@ -11,6 +11,7 @@ import top.xihale.bangumi.mini.features.search.result.page.removeSearchFilterByK
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
+import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +26,10 @@ class SearchResultSubjectFilterTest {
 
     @Test
     fun initialSubjectSearchStateDefaultsToAllTypesAndOmitsTypeInJson() {
-        val viewModel = SearchResultViewModel(Screen.SearchResult(query = "Steins;Gate"))
+        val viewModel = SearchResultViewModel(
+            args = Screen.SearchResult(query = "Steins;Gate"),
+            userRepository = StubUserRepository(),
+        )
         val initialState = viewModel.createInitialState()
         val filter = initialState.subjectParam.search.filter
 
