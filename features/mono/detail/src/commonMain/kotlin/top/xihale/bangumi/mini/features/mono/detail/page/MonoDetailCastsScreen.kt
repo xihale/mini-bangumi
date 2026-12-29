@@ -28,7 +28,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.compose.collectAsLazyPagingItems
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailEvent
 import top.xihale.bangumi.mini.features.mono.detail.business.MonoDetailState
-import top.xihale.bangumi.mini.shared.core.types.MonoCastType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -51,6 +50,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
 import top.xihale.bangumi.mini.shared.ui.kts.HideInPreview
+import top.xihale.bangumi.mini.shared.ui.kts.monoCastTypeLabelRes
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -208,7 +208,7 @@ private fun MonoCharacterCastItem(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 ZenStatusPill(
-                    text = MonoCastType.string(item.type),
+                    text = stringResource(monoCastTypeLabelRes(item.type)),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -346,7 +346,7 @@ private fun MonoPersonCastItem(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         ZenStatusPill(
-                            text = MonoCastType.string(it.type),
+                            text = stringResource(monoCastTypeLabelRes(it.type)),
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )

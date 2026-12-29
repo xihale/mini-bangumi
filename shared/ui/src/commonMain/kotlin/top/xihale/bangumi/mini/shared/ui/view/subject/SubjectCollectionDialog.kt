@@ -68,6 +68,8 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_dec
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_decrease_vol_cd
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_increase_vol_cd
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_ep
+import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_vol
 import top.xihale.bangumi.mini.core_resource.resources.subject_comment_hint
 import top.xihale.bangumi.mini.core_resource.resources.subject_rating_clear
 import top.xihale.bangumi.mini.core_resource.resources.subject_tag_count
@@ -847,7 +849,7 @@ private fun BookCollectionProgressSection(
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         BookProgressStepperRow(
-            label = "Chp.",
+            label = stringResource(Res.string.subject_book_progress_unit_ep),
             input = epInput,
             total = totalEps,
             decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_ep_cd),
@@ -855,7 +857,7 @@ private fun BookCollectionProgressSection(
             onInputChange = onEpInputChange,
         )
         BookProgressStepperRow(
-            label = "Vol.",
+            label = stringResource(Res.string.subject_book_progress_unit_vol),
             input = volInput,
             total = totalVolumes,
             decreaseContentDescription = stringResource(Res.string.subject_book_progress_decrease_vol_cd),

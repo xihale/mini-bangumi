@@ -30,6 +30,10 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_domain_bgm_chang
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_resolver
 import top.xihale.bangumi.mini.core_resource.resources.settings_domain_resolver_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_key
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_key_desc
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_ua
+import top.xihale.bangumi.mini.core_resource.resources.settings_dou_ban_ua_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_network
 import top.xihale.bangumi.mini.core_resource.resources.settings_proxy_bypass_tip
 import top.xihale.bangumi.mini.core_resource.resources.settings_timeout_request
@@ -221,7 +225,8 @@ private fun SettingsNetworkScreenContent(
 
         SettingContainer(label = { Text(text = stringResource(Res.string.settings_dou_ban)) }) {
             SettingInputItem(
-                title = "Secret",
+                title = stringResource(Res.string.settings_dou_ban_key),
+                description = stringResource(Res.string.settings_dou_ban_key_desc),
                 shape = ListItemDefaults.segmentedShapes(0, 2),
                 value = settings.network.douBanKey,
                 displayValue = maskSecretValue(settings.network.douBanKey),
@@ -231,7 +236,8 @@ private fun SettingsNetworkScreenContent(
             )
 
             SettingInputItem(
-                title = "UA",
+                title = stringResource(Res.string.settings_dou_ban_ua),
+                description = stringResource(Res.string.settings_dou_ban_ua_desc),
                 shape = ListItemDefaults.segmentedShapes(1, 2),
                 value = settings.network.douBanUA,
                 onClick = {

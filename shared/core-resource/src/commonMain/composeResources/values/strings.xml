@@ -385,6 +385,10 @@
     <string name="settings_timeout_request">请求超时</string>
     <string name="settings_timeout_socket">读写超时</string>
     <string name="settings_dou_ban">豆瓣</string>
+    <string name="settings_dou_ban_key">豆瓣 API 密钥</string>
+    <string name="settings_dou_ban_key_desc">用于获取豆瓣剧照与演职员等补充信息，留空则使用默认配置</string>
+    <string name="settings_dou_ban_ua">豆瓣请求头 (User-Agent)</string>
+    <string name="settings_dou_ban_ua_desc">自定义请求豆瓣接口时使用的浏览器标识，留空则使用默认配置</string>
 
     <string name="search_history">搜索历史</string>
     <string name="search_clear_history_confirm">确定删除所有历史记录吗？</string>
@@ -468,6 +472,14 @@
     <string name="timeline_member_cnt">%1$s个成员</string>
     <string name="timeline_reply_cnt">%1$s 个回复</string>
     <string name="timeline_timeline">时间线</string>
+    <string name="timeline_progress_action_wish">想看</string>
+    <string name="timeline_progress_action_done">看过</string>
+    <string name="timeline_progress_action_dropped">抛弃了</string>
+    <string name="timeline_progress_action_batch_done">完成了</string>
+    <string name="timeline_progress_single_episode">第 %1$s 话 %2$s</string>
+    <string name="timeline_progress_batch_vols">%1$d/%2$d 卷</string>
+    <string name="timeline_progress_batch_eps">%1$d/%2$d 话</string>
+    <string name="timeline_progress_updated">更新了进度</string>
 
     <string name="timeline_add">吐个槽~</string>
     <string name="timeline_add_publish">发表</string>
@@ -819,6 +831,7 @@
     <!-- 条目模块 -->
     <string name="subject_browser_year_unit">年</string>
     <string name="subject_browser_month_unit">月</string>
+    <string name="subject_browser_detail_placeholder">从列表中选择条目查看详情</string>
 
     <!-- 用户中心与统计 -->
     <string name="user_no_collection_type">暂时没有收藏该类型</string>
@@ -948,7 +961,11 @@
     <string name="mono_cast_main">主角</string>
     <string name="mono_cast_co_star">配角</string>
     <string name="mono_cast_guest">客串</string>
+    <string name="mono_cast_blank">旁白</string>
     <string name="mono_cast_other">闲角</string>
+    <string name="person_type_individual">个人</string>
+    <string name="person_type_company">公司</string>
+    <string name="person_type_band">组合</string>
 
     <!-- 社区原生详情页 -->
     <string name="community_comment_count">%1$d 条回复</string>
@@ -1003,12 +1020,22 @@
     <string name="error_unknown">加载失败，请稍后重试</string>
     <!-- 书籍阅读进度 -->
     <string name="subject_book_progress">阅读进度</string>
+    <string name="subject_book_progress_unit_ep">话</string>
+    <string name="subject_book_progress_unit_vol">卷</string>
     <string name="subject_book_progress_hint">轻点进度条输入数字 · 长按 + 快速跳转</string>
     <string name="subject_book_progress_decrease_ep_cd">减少一话</string>
     <string name="subject_book_progress_increase_ep_cd">增加一话</string>
     <string name="subject_book_progress_decrease_vol_cd">减少一卷</string>
     <string name="subject_book_progress_increase_vol_cd">增加一卷</string>
 
+    <!-- 相对时间 -->
+    <string name="time_just_now">刚刚</string>
+    <string name="time_seconds_ago">%1$d秒前</string>
+    <string name="time_minutes_ago">%1$d分钟前</string>
+    <string name="time_hours_ago">%1$d小时前</string>
+    <string name="time_days_ago">%1$d天前</string>
+    <string name="time_months_ago">%1$d个月前</string>
+    <string name="time_years_ago">%1$d年前</string>
     <!-- 图片预览错误恢复 -->
     <string name="preview_image_load_failed">图片加载失败</string>
     <string name="preview_image_full_load_failed">原图加载失败</string>
