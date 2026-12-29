@@ -6,6 +6,7 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.preivew.gallery"
+        withHostTest {}
     }
 
     sourceSets {
@@ -13,6 +14,10 @@ kotlin {
             implementation(projects.shared.core)
             implementation(projects.shared.data)
             implementation(projects.shared.ui)
+        }
+        commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }
 }
