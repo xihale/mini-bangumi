@@ -1,5 +1,4 @@
 [versions]
-desugar_jdk_libs = "2.1.5"
 kotlin = "2.5.0"
 kotlin-compose-compiler = "2.5.0"
 kotlin-serialization = "1.13.0"
@@ -61,7 +60,6 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junit-android" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
-desugar_jdk_libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar_jdk_libs" }
 
 # compose-android
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
@@ -78,7 +76,6 @@ compose-resources = { module = "org.jetbrains.compose.components:components-reso
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 
 # compose-common
-compose-performance-annotation = { module = "androidx.performance:performance-annotation", version = "1.0.0-alpha01" }
 compose-lifecycle-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "androidx-lifecycle" }
 compose-lifecycle-viewmodel-navigation3 = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "androidx-lifecycle" }
 compose-lifecycle-runtime = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
@@ -143,8 +140,6 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
 # ktorfit
-ktorfit-converters-flow = { module = "de.jensklingenberg.ktorfit:ktorfit-converters-flow", version.ref = "ktorfit" }
-ktorfit-converters-call = { module = "de.jensklingenberg.ktorfit:ktorfit-converters-call", version.ref = "ktorfit" }
 ktorfit-converters-response = { module = "de.jensklingenberg.ktorfit:ktorfit-converters-response", version.ref = "ktorfit" }
 ktorfit-lib = { module = "de.jensklingenberg.ktorfit:ktorfit-lib", version.ref = "ktorfit" }
 
@@ -178,7 +173,6 @@ gradle-plugins = [
 ]
 compose-common = [
     "compose-material3",
-    "compose-performance-annotation",
     "compose-navigation3-ui",
     "compose-lifecycle-viewmodel",
     "compose-lifecycle-viewmodel-navigation3",
@@ -229,8 +223,6 @@ ktor-common = [
 ]
 ktorfit-common = [
     "ktorfit-lib",
-    "ktorfit-converters-call",
-    "ktorfit-converters-flow",
     "ktorfit-converters-response",
 ]
 vico = [
