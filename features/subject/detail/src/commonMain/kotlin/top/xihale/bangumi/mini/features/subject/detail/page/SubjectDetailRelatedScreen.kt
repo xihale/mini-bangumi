@@ -7,7 +7,6 @@ import top.xihale.bangumi.mini.core_resource.resources.empty_related_subject_sub
 import top.xihale.bangumi.mini.core_resource.resources.empty_related_subject_title
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.features.subject.page.SubjectPageRoute
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
@@ -16,15 +15,15 @@ import top.xihale.bangumi.mini.shared.data.model.ui.PageUI
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 
 /**
- * [SubjectDetailTopicScreen]
+ * 条目详情关联条目标签页。
  *
- * @since 2025/5/11
+ * @param subjectId 条目 ID。
+ * @param onUiEvent 页面导航等 UI 事件回调。
  */
 @Composable
 fun SubjectDetailRelatedScreen(
-    state: SubjectDetailState,
+    subjectId: Long,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val emptySpec = remember {
         ZenEmptySpec(
@@ -35,18 +34,18 @@ fun SubjectDetailRelatedScreen(
         )
     }
     SubjectPageRoute(
-        param = remember {
+        param = remember(subjectId) {
             ListSubjectParam(
                 type = ListSubjectType.SUBJECT_RELATED,
                 ui = PageUI(gridLayout = true),
                 related = SubjectRelatedBody(
-                    subjectId = state.id
+                    subjectId = subjectId
                 )
             )
         },
         emptySpec = emptySpec,
-        onNavScreen = {
-            onUiEvent(SubjectDetailEvent.UI.OnNavScreen(it))
-        }
+        onNavScreen = remember(onUiEvent) {
+            { screen -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen)) }
+        },
     )
 }
