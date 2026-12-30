@@ -53,7 +53,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -257,9 +256,7 @@ private fun SubjectPageScreenContent(
                     top = ContentMarginHalf,
                     bottom = zenContentBottomPadding(),
                 ),
-                key = { item, index ->
-                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
-                },
+                key = ::subjectPagePagingKey,
                 contentType = { CONTENT_TYPE_SUBJECT_CARD },
                 loadLayout = {
                     SubjectGridSkeletonList(
@@ -282,39 +279,22 @@ private fun SubjectPageScreenContent(
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
-                    onClick = remember(item.subject, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = subjectId,
-                                seed = SubjectPreviewSeed(
-                                    id = subjectId,
-                                    title = item.subject.displayName,
-                                    coverUrl = item.subject.images.displayMediumImage,
-                                    score = item.subject.rating.score.toFloat(),
-                                    rank = item.subject.rating.rank,
-                                ),
-                            )
-                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
-                        }
-                    },
+                    onClick = rememberSubjectClickHandler(
+                        subject = item.subject,
+                        onUiEvent = onUiEvent,
+                    ),
                 )
             }
         }
 
         CollectionViewMode.DETAILED -> {
-            val lazyListState = rememberScrollUpLazyListState()
-
-            StateLazyColumn(
-                state = lazyListState,
+            SubjectPageLazyColumn(
                 pagingItems = pagingItems,
+                collectionStatusMap = collectionStatusMap,
+                applyCollectionStatusOverlay = applyCollectionStatusOverlay,
+                header = header,
+                headerSticky = headerSticky,
                 emptySpec = emptySpec,
-                header = {
-                    if (header != null) {
-                        if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                        else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = ContentMargin,
                     end = ContentMargin,
@@ -322,98 +302,138 @@ private fun SubjectPageScreenContent(
                     bottom = zenContentBottomPadding(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-                key = { item, index ->
-                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
-                },
-                contentType = { CONTENT_TYPE_SUBJECT_DETAILED },
+                contentType = CONTENT_TYPE_SUBJECT_DETAILED,
                 loadLayout = {
                     SubjectDetailedSkeletonList(contentPadding = PaddingValues(0.dp))
                 },
-            ) { item, _ ->
-                val subjectId = item.subject.id
-                val resolvedSubject = item.subject.withResolvedCollectionStatus(
-                    collectionStatusMap = collectionStatusMap,
-                    applyOverlay = applyCollectionStatusOverlay,
-                )
+                onUiEvent = onUiEvent,
+            ) { resolvedSubject, onClick ->
                 ZenSubjectDetailedItem(
                     modifier = rememberSubjectContainerModifier(
-                        subjectId = subjectId,
+                        subjectId = resolvedSubject.id,
                         shape = MaterialTheme.shapes.medium,
                     ),
-                    coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
+                    coverModifier = rememberSubjectCoverModifier(subjectId = resolvedSubject.id),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
-                    onClick = remember(item.subject, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = subjectId,
-                                seed = SubjectPreviewSeed(
-                                    id = subjectId,
-                                    title = item.subject.displayName,
-                                    coverUrl = item.subject.images.displayMediumImage,
-                                    score = item.subject.rating.score.toFloat(),
-                                    rank = item.subject.rating.rank,
-                                ),
-                            )
-                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
-                        }
-                    },
+                    onClick = onClick,
                 )
             }
         }
 
         else -> {
-            val lazyListState = rememberScrollUpLazyListState()
-
-            StateLazyColumn(
-                state = lazyListState,
+            SubjectPageLazyColumn(
                 pagingItems = pagingItems,
+                collectionStatusMap = collectionStatusMap,
+                applyCollectionStatusOverlay = applyCollectionStatusOverlay,
+                header = header,
+                headerSticky = headerSticky,
                 emptySpec = emptySpec,
-                header = {
-                    if (header != null) {
-                        if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                        else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
-                key = { item, index ->
-                    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
-                },
-                contentType = { CONTENT_TYPE_SUBJECT_LINE },
+                contentType = CONTENT_TYPE_SUBJECT_LINE,
                 loadLayout = { SubjectMinimalSkeletonList() },
-            ) { item, _ ->
-                val subjectId = item.subject.id
-                val resolvedSubject = item.subject.withResolvedCollectionStatus(
-                    collectionStatusMap = collectionStatusMap,
-                    applyOverlay = applyCollectionStatusOverlay,
-                )
+                onUiEvent = onUiEvent,
+            ) { resolvedSubject, onClick ->
                 ZenSubjectMinimalItem(
                     modifier = rememberSubjectContainerModifier(
-                        subjectId = subjectId,
+                        subjectId = resolvedSubject.id,
                         shape = MaterialTheme.shapes.small,
                     ),
-                    coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
+                    coverModifier = rememberSubjectCoverModifier(subjectId = resolvedSubject.id),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
-                    onClick = remember(item.subject, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = subjectId,
-                                seed = SubjectPreviewSeed(
-                                    id = subjectId,
-                                    title = item.subject.displayName,
-                                    coverUrl = item.subject.images.displayMediumImage,
-                                    score = item.subject.rating.score.toFloat(),
-                                    rank = item.subject.rating.rank,
-                                ),
-                            )
-                            onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subjectId)))
-                        }
-                    },
+                    onClick = onClick,
                 )
             }
         }
+    }
+}
+
+/**
+ * 条目纵向分页列表容器，统一封装吸顶/普通头部、分页键、实时收藏状态覆盖与点击跳转逻辑。
+ *
+ * @param pagingItems 条目分页数据流。
+ * @param collectionStatusMap 实时收藏状态映射表。
+ * @param applyCollectionStatusOverlay 是否应用发现页收藏状态覆盖。
+ * @param header 可选列表头部插槽。
+ * @param headerSticky 头部是否吸顶。
+ * @param emptySpec 语义化空态规格。
+ * @param contentPadding 列表内边距。
+ * @param verticalArrangement 列表项纵向排列方式。
+ * @param contentType 列表项复用类型标识。
+ * @param loadLayout 首次加载骨架占位内容。
+ * @param onUiEvent 条目列表界面事件回调。
+ * @param itemContent 已解析收藏状态与点击回调的单项渲染内容。
+ */
+@Composable
+private fun SubjectPageLazyColumn(
+    pagingItems: LazyPagingItems<ComposeSubjectRelation>,
+    collectionStatusMap: ImmutableMap<Long, Int>,
+    applyCollectionStatusOverlay: Boolean,
+    header: (@Composable () -> Unit)?,
+    headerSticky: Boolean,
+    emptySpec: ZenEmptySpec,
+    contentPadding: PaddingValues,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    contentType: String,
+    loadLayout: @Composable () -> Unit,
+    onUiEvent: (SubjectPageEvent.UI) -> Unit,
+    itemContent: @Composable (resolvedSubject: ComposeSubject, onClick: () -> Unit) -> Unit,
+) {
+    val lazyListState = rememberScrollUpLazyListState()
+
+    StateLazyColumn(
+        state = lazyListState,
+        pagingItems = pagingItems,
+        emptySpec = emptySpec,
+        header = {
+            if (header != null) {
+                if (headerSticky) stickyHeader(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+                else item(key = ITEM_HEADER, contentType = ITEM_HEADER) { header() }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = verticalArrangement,
+        key = ::subjectPagePagingKey,
+        contentType = { contentType },
+        loadLayout = loadLayout,
+    ) { item, _ ->
+        val resolvedSubject = item.subject.withResolvedCollectionStatus(
+            collectionStatusMap = collectionStatusMap,
+            applyOverlay = applyCollectionStatusOverlay,
+        )
+        val onClick = rememberSubjectClickHandler(
+            subject = item.subject,
+            onUiEvent = onUiEvent,
+        )
+        itemContent(resolvedSubject, onClick)
+    }
+}
+
+/**
+ * 生成条目分页列表项稳定键值，在条目 ID 无效时回退至索引占位键避免重复冲突。
+ *
+ * @param item 分页条目关联模型。
+ * @param index 当前列表项索引。
+ */
+internal fun subjectPagePagingKey(item: ComposeSubjectRelation, index: Int): String =
+    if (item.subject.id > 0L) "${item.subject.id}-$index" else "empty-$index"
+
+/**
+ * 记住条目点击回调，先登记共享元素首帧预览快照再分发详情页导航事件。
+ *
+ * @param subject 被点击的条目展示模型。
+ * @param onUiEvent 条目列表界面事件回调。
+ */
+@Composable
+private fun rememberSubjectClickHandler(
+    subject: ComposeSubject,
+    onUiEvent: (SubjectPageEvent.UI) -> Unit,
+): () -> Unit = remember(subject, onUiEvent) {
+    {
+        SharedTransitionOrigins.selectSubject(subject = subject)
+        onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
     }
 }
 

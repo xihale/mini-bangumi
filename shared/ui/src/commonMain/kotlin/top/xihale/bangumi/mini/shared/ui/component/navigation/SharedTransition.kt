@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 
 /**
  * 容器展开 / 共享元素转场默认时长（毫秒）。
@@ -264,6 +265,17 @@ data class SubjectPreviewSeed(
 )
 
 /**
+ * 将条目展示模型转换为详情页首帧占位快照。
+ */
+fun ComposeSubject.toPreviewSeed(): SubjectPreviewSeed = SubjectPreviewSeed(
+    id = id,
+    title = displayName,
+    coverUrl = images.displayMediumImage,
+    score = rating.score.toFloat(),
+    rank = rating.rank,
+)
+
+/**
  * 人物/角色详情页首帧占位快照（仅存内存，不参与路由序列化）。
  *
  * @param id 人物或角色 ID。
@@ -313,6 +325,24 @@ object SharedTransitionOrigins {
         if (seed != null) {
             subjectSeeds[subjectId] = seed
         }
+    }
+
+    /**
+     * 从条目展示模型记录即将跳转时使用的来源标签与首帧预览快照。
+     *
+     * @param subject 条目展示模型。
+     * @param originTag 来源标签；默认空字符串用于单实例列表页。
+     */
+    fun selectSubject(
+        subject: ComposeSubject,
+        originTag: String = "",
+    ) {
+        if (subject.id <= 0L) return
+        selectSubject(
+            subjectId = subject.id,
+            originTag = originTag,
+            seed = subject.toPreviewSeed(),
+        )
     }
 
     /**
