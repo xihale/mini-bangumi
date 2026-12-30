@@ -75,8 +75,10 @@ import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileEvent
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileSideEffect
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileState
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileViewModel
+import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileBlogScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileCollectionScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileFriendScreen
+import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileGroupScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileIndexScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -517,6 +519,8 @@ private fun ProfileScreenContent(
                 ProfileTab.COLLECTION -> ProfileCollectionScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.MONO -> ProfileMonoScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.INDEX -> ProfileIndexScreen(state, onUiEvent, onActionEvent)
+                ProfileTab.GROUP -> ProfileGroupScreen(state, onUiEvent, onActionEvent)
+                ProfileTab.BLOG -> ProfileBlogScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.FRIEND -> ProfileFriendScreen(state, onUiEvent, onActionEvent)
             }
         }

@@ -106,6 +106,7 @@ data class ComposeSetting(
                 FeatureType.TYPE_TRACKING,
                 FeatureType.TYPE_SCHEDULE,
                 FeatureType.TYPE_TAG,
+                FeatureType.TYPE_RAKUEN,
             )
 
             val Default = HomeTabConfig()

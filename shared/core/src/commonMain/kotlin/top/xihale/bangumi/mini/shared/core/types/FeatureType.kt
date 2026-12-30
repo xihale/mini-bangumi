@@ -8,6 +8,7 @@ import top.xihale.bangumi.mini.core_resource.resources.type_feature_discover
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_pm
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_process
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_profile
+import top.xihale.bangumi.mini.core_resource.resources.type_feature_rakuen
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_rank
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_schedule
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_subject_browser
@@ -35,7 +36,8 @@ import org.jetbrains.compose.resources.StringResource
     FeatureType.TYPE_TAG,
     FeatureType.TYPE_SUBJECT_BROWSER,
     FeatureType.TYPE_HOME,
-    FeatureType.TYPE_SMS
+    FeatureType.TYPE_SMS,
+    FeatureType.TYPE_RAKUEN,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class FeatureType {
@@ -52,6 +54,7 @@ annotation class FeatureType {
         const val TYPE_TAG = "tag"
         const val TYPE_SUBJECT_BROWSER = "subject_browser"
         const val TYPE_SMS = "pm"
+        const val TYPE_RAKUEN = "rakuen"
 
         fun name(@FeatureType type: String): StringResource {
             return when (type) {
@@ -65,6 +68,7 @@ annotation class FeatureType {
                 TYPE_TAG -> Res.string.type_feature_tag
                 TYPE_SUBJECT_BROWSER -> Res.string.type_feature_subject_browser
                 TYPE_SMS -> Res.string.type_feature_pm
+                TYPE_RAKUEN -> Res.string.type_feature_rakuen
                 else -> Res.string.type_unknown
             }
         }

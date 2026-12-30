@@ -38,6 +38,8 @@ annotation class ProfileTab {
     ProfileMenu.COLLECTION,
     ProfileMenu.FRIEND,
     ProfileMenu.STATE,
+    ProfileMenu.GROUP,
+    ProfileMenu.BLOG,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class ProfileMenu {
@@ -48,6 +50,8 @@ annotation class ProfileMenu {
         const val COLLECTION = 4
         const val FRIEND = 5
         const val STATE = 6
+        const val GROUP = 7
+        const val BLOG = 8
     }
 }
 

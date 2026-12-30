@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.user
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -90,8 +92,10 @@ import top.xihale.bangumi.mini.features.user.business.UserSideEffect
 import top.xihale.bangumi.mini.features.user.business.UserState
 import top.xihale.bangumi.mini.features.user.business.UserViewModel
 import top.xihale.bangumi.mini.features.user.page.UserBioScreen
+import top.xihale.bangumi.mini.features.user.page.UserBlogScreen
 import top.xihale.bangumi.mini.features.user.page.UserCollectionScreen
 import top.xihale.bangumi.mini.features.user.page.UserFriendScreen
+import top.xihale.bangumi.mini.features.user.page.UserGroupScreen
 import top.xihale.bangumi.mini.features.user.page.UserMainScreen
 import top.xihale.bangumi.mini.features.user.page.UserStateScreen
 import top.xihale.bangumi.mini.features.user.page.UserTimelineScreen
@@ -206,6 +210,7 @@ private fun UserScreen(
         initialPage = initialPage.coerceAtLeast(0),
         pageCount = { tabs.size }
     )
+    val scope = rememberCoroutineScope()
 
     CollapseOnNonInitialPageEffect(
         pagerState = pagerState,
@@ -284,6 +289,12 @@ private fun UserScreen(
                     onSendPmClick = { pmSheetState.show() },
                     onUnblockClick = { onActionEvent(UserEvent.Action.OnUnblockUser) },
                     onRetryRelationshipClick = { onActionEvent(UserEvent.Action.OnRetryRelationship) },
+                    onSelectTab = { targetMenu ->
+                        val targetIndex = tabs.indexOfFirst { it.type == targetMenu }
+                        if (targetIndex >= 0) {
+                            scope.launch { pagerState.animateScrollToPage(targetIndex) }
+                        }
+                    },
                 )
             }
         }
@@ -333,6 +344,7 @@ private fun UserScreen(
  * @param onSendPmClick 点击发送私信按钮回调。
  * @param onUnblockClick 点击内联取消绝交按钮回调。
  * @param onRetryRelationshipClick 点击社交关系加载失败重试按钮回调。
+ * @param onSelectTab 点击头部统计指标跳转对应页签回调。
  */
 @Composable
 private fun UserScreenHeader(
@@ -343,6 +355,7 @@ private fun UserScreenHeader(
     onSendPmClick: () -> Unit = {},
     onUnblockClick: () -> Unit = {},
     onRetryRelationshipClick: () -> Unit = {},
+    onSelectTab: (Int) -> Unit = {},
 ) {
     if (isLoading) {
         Box(
@@ -414,21 +427,25 @@ private fun UserScreenHeader(
                     modifier = Modifier.weight(1f),
                     value = state.user.stats.subject.all.total.toString(),
                     label = stringResource(Res.string.global_collection),
+                    onClick = { onSelectTab(ProfileMenu.COLLECTION) },
                 )
                 UserScreenHeaderMetric(
                     modifier = Modifier.weight(1f),
                     value = state.user.stats.friend.toString(),
                     label = stringResource(Res.string.global_friend),
+                    onClick = { onSelectTab(ProfileMenu.FRIEND) },
                 )
                 UserScreenHeaderMetric(
                     modifier = Modifier.weight(1f),
                     value = state.user.stats.group.toString(),
                     label = stringResource(Res.string.global_group),
+                    onClick = { onSelectTab(ProfileMenu.GROUP) },
                 )
                 UserScreenHeaderMetric(
                     modifier = Modifier.weight(1f),
                     value = state.user.stats.blog.toString(),
                     label = stringResource(Res.string.global_blog),
+                    onClick = { onSelectTab(ProfileMenu.BLOG) },
                 )
             }
         },
@@ -441,14 +458,23 @@ private fun UserScreenHeader(
  * @param value 指标数值文本。
  * @param label 指标名称。
  * @param modifier 外部修饰符。
+ * @param onClick 点击指标回调，非空时支持点击跳转对应标签页。
  */
 @Composable
 private fun UserScreenHeaderMetric(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
-    Column(modifier = modifier) {
+    val clickableModifier = if (onClick != null) {
+        Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+    } else {
+        Modifier
+    }
+    Column(modifier = modifier.then(clickableModifier)) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium.tabularNums().copy(
@@ -793,6 +819,8 @@ private fun UserScreenContent(
 
             ProfileMenu.BIO -> UserBioScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.TIMELINE -> UserTimelineScreen(state, onUiEvent, onActionEvent)
+            ProfileMenu.GROUP -> UserGroupScreen(state, onUiEvent, onActionEvent)
+            ProfileMenu.BLOG -> UserBlogScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.COLLECTION -> UserCollectionScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.STATE -> UserStateScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.FRIEND -> UserFriendScreen(state, onUiEvent, onActionEvent)

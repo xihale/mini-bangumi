@@ -7,8 +7,10 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_blog
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
+import top.xihale.bangumi.mini.core_resource.resources.global_group
 import top.xihale.bangumi.mini.core_resource.resources.global_index
 import top.xihale.bangumi.mini.core_resource.resources.global_mono
 import top.xihale.bangumi.mini.core_resource.resources.global_timeline
@@ -103,6 +105,8 @@ class ProfileViewModel(
             ComposeTextTab(ProfileTab.COLLECTION, label = Res.string.global_collection),
             ComposeTextTab(ProfileTab.MONO, label = Res.string.global_mono),
             ComposeTextTab(ProfileTab.INDEX, label = Res.string.global_index),
+            ComposeTextTab(ProfileTab.GROUP, label = Res.string.global_group),
+            ComposeTextTab(ProfileTab.BLOG, label = Res.string.global_blog),
             ComposeTextTab(ProfileTab.FRIEND, label = Res.string.global_friend),
         ),
         topBarMenu = persistentListOf(

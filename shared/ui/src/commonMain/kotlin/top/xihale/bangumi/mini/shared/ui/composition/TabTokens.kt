@@ -22,9 +22,11 @@ import top.xihale.bangumi.mini.core_resource.resources.calendar_tuesday
 import top.xihale.bangumi.mini.core_resource.resources.calendar_wednesday
 import top.xihale.bangumi.mini.core_resource.resources.global_all
 import top.xihale.bangumi.mini.core_resource.resources.global_anime
+import top.xihale.bangumi.mini.core_resource.resources.global_blog
 import top.xihale.bangumi.mini.core_resource.resources.global_book
 import top.xihale.bangumi.mini.core_resource.resources.global_game
 import top.xihale.bangumi.mini.core_resource.resources.global_grid
+import top.xihale.bangumi.mini.core_resource.resources.global_group_topic
 import top.xihale.bangumi.mini.core_resource.resources.global_hide
 import top.xihale.bangumi.mini.core_resource.resources.global_home
 import top.xihale.bangumi.mini.core_resource.resources.global_hot
@@ -44,10 +46,17 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_rating
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_title
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_trends
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_update
+import top.xihale.bangumi.mini.core_resource.resources.global_subject_topic
+import top.xihale.bangumi.mini.core_resource.resources.group_filter_all
+import top.xihale.bangumi.mini.core_resource.resources.group_filter_joined
+import top.xihale.bangumi.mini.core_resource.resources.group_filter_managed
 import top.xihale.bangumi.mini.core_resource.resources.group_member_role_blocked
 import top.xihale.bangumi.mini.core_resource.resources.group_member_role_creator
 import top.xihale.bangumi.mini.core_resource.resources.group_member_role_member
 import top.xihale.bangumi.mini.core_resource.resources.group_member_role_moderator
+import top.xihale.bangumi.mini.core_resource.resources.group_sort_created
+import top.xihale.bangumi.mini.core_resource.resources.group_sort_members
+import top.xihale.bangumi.mini.core_resource.resources.group_sort_topics
 import top.xihale.bangumi.mini.core_resource.resources.group_tab_intro
 import top.xihale.bangumi.mini.core_resource.resources.group_tab_members
 import top.xihale.bangumi.mini.core_resource.resources.group_tab_recent_topics
@@ -57,6 +66,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_nav_hidden
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_home
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_message
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_profile
+import top.xihale.bangumi.mini.core_resource.resources.ic_nav_rakuen
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_rank
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_schedule
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_tag
@@ -69,6 +79,7 @@ import top.xihale.bangumi.mini.core_resource.resources.mono_cast_co_star
 import top.xihale.bangumi.mini.core_resource.resources.mono_cast_guest
 import top.xihale.bangumi.mini.core_resource.resources.mono_cast_main
 import top.xihale.bangumi.mini.core_resource.resources.mono_cast_other
+import top.xihale.bangumi.mini.core_resource.resources.rakuen_filter_joined_short
 import top.xihale.bangumi.mini.core_resource.resources.search_match_e
 import top.xihale.bangumi.mini.core_resource.resources.search_match_m
 import top.xihale.bangumi.mini.core_resource.resources.search_sort_date
@@ -96,8 +107,15 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_tracking_sort_ti
 import top.xihale.bangumi.mini.core_resource.resources.timeline_friend_title
 import top.xihale.bangumi.mini.core_resource.resources.timeline_status
 import top.xihale.bangumi.mini.core_resource.resources.timeline_timeline
+import top.xihale.bangumi.mini.core_resource.resources.topic_list_all
+import top.xihale.bangumi.mini.core_resource.resources.topic_list_created
+import top.xihale.bangumi.mini.core_resource.resources.topic_list_replied
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_discover
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_hidden
+import top.xihale.bangumi.mini.core_resource.resources.type_feature_rakuen
+import top.xihale.bangumi.mini.shared.data.model.emnu.GroupFilterMode
+import top.xihale.bangumi.mini.shared.data.model.emnu.GroupSortType
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.GroupTopicFilter
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_pm
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_process
 import top.xihale.bangumi.mini.core_resource.resources.type_feature_profile
@@ -288,6 +306,11 @@ object TabTokens {
             label = Res.string.type_feature_pm,
             icon = Res.drawable.ic_nav_message
         ),
+        Screen.Rakuen to ComposeNavigationTab(
+            type = FeatureType.TYPE_RAKUEN,
+            label = Res.string.type_feature_rakuen,
+            icon = Res.drawable.ic_nav_rakuen
+        ),
     )
 
     val mainTabFeatures: PersistentList<ComposeTextTab<String>> = mainTabFeatureItems
@@ -305,9 +328,38 @@ object TabTokens {
         createFeature(FeatureType.TYPE_TRACKING, Res.drawable.ic_nav_tracking),
         createFeature(FeatureType.TYPE_SCHEDULE, Res.drawable.ic_show),
         createFeature(FeatureType.TYPE_TAG, Res.drawable.ic_tag),
+        createFeature(FeatureType.TYPE_RAKUEN, Res.drawable.ic_nav_rakuen),
         createFeature(FeatureType.TYPE_SUBJECT_BROWSER, Res.drawable.ic_nav_browse),
         createFeature(FeatureType.TYPE_TIMELINE, Res.drawable.ic_nav_timeline),
         createFeature(FeatureType.TYPE_SMS, Res.drawable.ic_nav_message),
+    )
+
+    /**
+     * 超展开小组话题筛选芯片列表。
+     */
+    val rakuenGroupTopicFilters = persistentListOf(
+        ComposeTextTab(GroupTopicFilter.ALL, Res.string.topic_list_all),
+        ComposeTextTab(GroupTopicFilter.JOINED, Res.string.rakuen_filter_joined_short),
+        ComposeTextTab(GroupTopicFilter.CREATED, Res.string.topic_list_created),
+        ComposeTextTab(GroupTopicFilter.REPLIED, Res.string.topic_list_replied),
+    )
+
+    /**
+     * 小组目录筛选模式芯片列表。
+     */
+    val groupFilterModes = persistentListOf(
+        ComposeTextTab(GroupFilterMode.All, Res.string.group_filter_all),
+        ComposeTextTab(GroupFilterMode.Joined, Res.string.group_filter_joined),
+        ComposeTextTab(GroupFilterMode.Managed, Res.string.group_filter_managed),
+    )
+
+    /**
+     * 小组目录排序芯片列表（排除接口无效果的 POSTS 与 UPDATED）。
+     */
+    val groupSortTabs = persistentListOf(
+        ComposeTextTab(GroupSortType.TOPICS, Res.string.group_sort_topics),
+        ComposeTextTab(GroupSortType.MEMBERS, Res.string.group_sort_members),
+        ComposeTextTab(GroupSortType.CREATED, Res.string.group_sort_created),
     )
 
     /**

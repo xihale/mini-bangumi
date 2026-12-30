@@ -1185,6 +1185,24 @@
     <string name="empty_rant_subtitle">还没有人留下简评，下拉刷新看看</string>
     <string name="empty_tag_title">暂无标签</string>
     <string name="empty_tag_subtitle">暂时没有可展示的标签内容</string>
+    <string name="type_feature_rakuen">超展开</string>
+    <string name="rakuen_title">超展开</string>
+    <string name="rakuen_open_groups_cd">小组目录</string>
+    <string name="rakuen_filter_joined_short">已加入</string>
+    <string name="group_browser_title">小组</string>
+    <string name="group_filter_all">全部小组</string>
+    <string name="group_filter_joined">我加入的</string>
+    <string name="group_filter_managed">我管理的</string>
+    <string name="group_sort_topics">按话题</string>
+    <string name="group_sort_members">按成员</string>
+    <string name="group_sort_created">按创建</string>
+    <string name="group_topic_count_fmt">%1$d 话题</string>
+    <string name="empty_group_title">暂无小组</string>
+    <string name="empty_group_subtitle">暂时没有符合条件的小组，下拉刷新看看</string>
+    <string name="empty_user_blog_title">暂无日志</string>
+    <string name="empty_user_blog_subtitle">暂时还没有日志内容，下拉刷新看看</string>
+    <string name="empty_rakuen_topic_subtitle">暂时没有新话题，下拉刷新看看</string>
+
     <!-- 收藏列表内联进度推进与状态确认 -->
     <string name="zen_progress_increment_cd">进度加一</string>
     <string name="collection_move_to_doing_title">移至%1$s？</string>

@@ -69,6 +69,8 @@ val stateConfiguration = SavedStateConfiguration {
             subclass(Screen.EpisodeDetail::class, Screen.EpisodeDetail.serializer())
             subclass(Screen.BlogDetail::class, Screen.BlogDetail.serializer())
             subclass(Screen.GroupDetail::class, Screen.GroupDetail.serializer())
+            subclass(Screen.Rakuen::class, Screen.Rakuen.serializer())
+            subclass(Screen.GroupBrowser::class, Screen.GroupBrowser.serializer())
         }
     }
 }
@@ -243,4 +245,16 @@ sealed class Screen(
     data class GroupDetail(
         val groupName: String,
     ) : Screen(SCREEN_ROUTE_GROUP_DETAIL)
+
+    /**
+     * 超展开社区聚合页路由键。
+     */
+    @Serializable
+    data object Rakuen : Screen(SCREEN_ROUTE_RAKUEN)
+
+    /**
+     * 小组目录浏览页路由键。
+     */
+    @Serializable
+    data object GroupBrowser : Screen(SCREEN_ROUTE_GROUP_BROWSER)
 }

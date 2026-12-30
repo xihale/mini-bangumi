@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.features.community.group.groupDetailTopicComposeDestination
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.model.request.list.group.ListGroupParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
@@ -116,6 +117,9 @@ class GroupDetailViewModelTest {
     }
 
     private class StubGroupRepository : GroupRepository {
+        override fun fetchGroupPager(param: ListGroupParam): MemoryPagingController<ComposeGroup, String> =
+            RecordingPagingController()
+
         override suspend fun fetchGroupDetail(name: String): Result<ComposeGroup> =
             Result.success(ComposeGroup(name = name))
 
