@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDi
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserEdit
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserServicesEdit
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 
 /**
@@ -45,6 +46,13 @@ interface UserRepository {
      * @param username 精确用户名或数字 ID。
      */
     suspend fun fetchUserByUsername(username: String): Result<ComposeUser>
+
+    /**
+     * 抓取用户网页主页的评分分布统计数据。
+     *
+     * @param username 目标用户名。
+     */
+    suspend fun fetchUserRatingStats(username: String): Result<ComposeUserStats.Rating>
 
     /**
      * 获取当前登录用户的好友 ID 集合。

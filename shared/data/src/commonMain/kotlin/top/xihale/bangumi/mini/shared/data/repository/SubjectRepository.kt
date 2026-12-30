@@ -135,6 +135,13 @@ interface SubjectRepository {
 
     suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>>
 
+    /**
+     * 失效已缓存的用户条目个人标签（传入 `null` 时清空全部条目缓存）。
+     *
+     * @param subjectId 指定要失效的条目 ID；为空时清空全部缓存。
+     */
+    suspend fun invalidateMySubjectTags(subjectId: Long? = null) {}
+
     suspend fun fetchSearchSubjectTags(query: String, @SubjectType type: Int): Result<List<ComposeTag>>
 
     suspend fun fetchBrowserSubjectTags(@SubjectType type: Int, page: Int): Result<List<ComposeTag>>

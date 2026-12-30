@@ -453,6 +453,71 @@ class TrackingViewModelTest {
         }
     }
 
+    @Test
+    fun onLoadSubjectTagsSkipsPersonalTagScrapeUntilExplicitlyRequested() = runBlocking {
+        val personalStateStore = PersonalStateStore()
+        val userRepository = RecordingUserRepository(Result.success(ComposeHome.Empty))
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 1L, username = "alice"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val fetchDetailCalls = mutableListOf<Long>()
+        val fetchMyTagsCalls = mutableListOf<Long>()
+        val subjectRepository = object : StubSubjectRepository() {
+            override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> {
+                fetchDetailCalls += subjectId
+                return Result.success(
+                    ComposeSubject(
+                        id = subjectId,
+                        name = "Bocchi",
+                        tags = persistentListOf(
+                            top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag(name = "music", count = 50),
+                        ),
+                    ),
+                )
+            }
+
+            override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag>> {
+                fetchMyTagsCalls += subjectId
+                return Result.success(
+                    listOf(top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag(name = "personal-music")),
+                )
+            }
+        }
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = StubCollectionRepository(),
+            subjectRepository = subjectRepository,
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            viewModel.onEvent(TrackingEvent.Action.OnLoadSubjectTags(77L))
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.editingSubjectId == 77L && data.editingCommonTags.map { it.name } == listOf("music")
+            }
+
+            assertEquals(listOf(77L), fetchDetailCalls)
+            assertTrue(
+                fetchMyTagsCalls.isEmpty(),
+                "OnLoadSubjectTags must not eagerly call fetchMySubjectTags",
+            )
+            assertTrue(viewModel.container.stateFlow.value.data.editingMyTags.isEmpty())
+
+            viewModel.onEvent(TrackingEvent.Action.OnLoadMySubjectTags(77L))
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.editingMyTags.map { it.name } == listOf("personal-music")
+            }
+            assertEquals(listOf(77L), fetchMyTagsCalls)
+        } finally {
+            viewModel.container.cancel()
+            userManager.cancel()
+        }
+    }
+
     private class RecordingUserRepository(
         private val homeResult: Result<ComposeHome>,
     ) : StubUserRepository() {

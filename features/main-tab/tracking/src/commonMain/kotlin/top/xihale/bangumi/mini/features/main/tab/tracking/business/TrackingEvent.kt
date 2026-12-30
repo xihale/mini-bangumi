@@ -64,6 +64,12 @@ sealed class TrackingEvent {
          */
         data class OnUndoPendingProgress(val undoId: Long) : Action()
         data class OnLoadSubjectTags(val subjectId: Long) : Action()
+        /**
+         * 按需懒加载指定条目的当前用户个人标签。
+         *
+         * @param subjectId 目标条目 ID。
+         */
+        data class OnLoadMySubjectTags(val subjectId: Long) : Action()
 
         /**
          * 更新内联标题筛选关键词。

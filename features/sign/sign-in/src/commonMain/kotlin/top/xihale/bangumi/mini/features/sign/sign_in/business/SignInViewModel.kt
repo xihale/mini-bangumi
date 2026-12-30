@@ -179,7 +179,7 @@ class SignInViewModel(
         runCatching {
             val user = loginInfo.composeUser
             val token = userRepository.submitRequestToken(user.formHash).getOrThrow()
-            val info = userRepository.fetchUserInfo(user.username).getOrThrow()
+            val info = userRepository.fetchUserByUsername(user.username).getOrThrow()
             user.copy(id = info.id, group = info.group, sign = info.sign) to token
         }.onFailure {
             reduceData { state.copy(loggingRunning = false, loginResult = ComposeLoginResult.Empty) }

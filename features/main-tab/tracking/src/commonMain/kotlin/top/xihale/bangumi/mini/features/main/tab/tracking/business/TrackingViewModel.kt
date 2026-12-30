@@ -200,6 +200,7 @@ class TrackingViewModel(
             )
             is TrackingEvent.Action.OnUndoPendingProgress -> onUndoPendingProgress(event.undoId)
             is TrackingEvent.Action.OnLoadSubjectTags -> onLoadSubjectTags(event.subjectId)
+            is TrackingEvent.Action.OnLoadMySubjectTags -> onLoadMySubjectTags(event.subjectId)
             is TrackingEvent.Action.OnFilterQueryChange -> onFilterQueryChange(event.query)
             is TrackingEvent.Action.OnToggleFilterAiringToday -> onToggleFilterAiringToday()
             is TrackingEvent.Action.OnToggleFilterHasUnwatchedAired -> onToggleFilterHasUnwatchedAired()
@@ -554,20 +555,38 @@ class TrackingViewModel(
             )
         }
 
-        val (detailResult, myTagsResult) = coroutineScope {
-            val detailDeferred = async { subjectRepository.fetchSubjectDetail(subjectId) }
-            val tagsDeferred = async { subjectRepository.fetchMySubjectTags(subjectId).recover { emptyList() } }
-            detailDeferred.await() to tagsDeferred.await()
-        }
-        val commonTags = detailResult.getOrNull()?.tags.orEmpty()
-        val myTags = myTagsResult.getOrDefault(emptyList())
+        val commonTags = subjectRepository.fetchSubjectDetail(subjectId)
+            .getOrNull()
+            ?.tags
+            .orEmpty()
 
         reduceData {
             if (state.editingSubjectId == subjectId) {
                 state.copy(
                     editingCommonTags = commonTags.toPersistentList(),
-                    editingMyTags = myTags.toPersistentList(),
                 )
+            } else {
+                state
+            }
+        }
+    }
+
+    /**
+     * 按需懒加载当前正在编辑条目的用户个人标签，避免打开弹窗时触发网页抓取。
+     *
+     * @param subjectId 目标条目 ID。
+     */
+    private fun onLoadMySubjectTags(subjectId: Long) = intent {
+        if (subjectId <= 0L) return@intent
+        if (state.data.editingSubjectId != subjectId || state.data.editingMyTags.isNotEmpty()) return@intent
+
+        val myTags = subjectRepository.fetchMySubjectTags(subjectId)
+            .recover { emptyList() }
+            .getOrDefault(emptyList())
+
+        reduceData {
+            if (state.editingSubjectId == subjectId) {
+                state.copy(editingMyTags = myTags.toPersistentList())
             } else {
                 state
             }

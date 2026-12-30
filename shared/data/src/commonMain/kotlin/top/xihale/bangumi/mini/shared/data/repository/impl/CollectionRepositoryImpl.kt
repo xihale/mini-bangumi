@@ -65,8 +65,10 @@ class CollectionRepositoryImpl(
     override suspend fun submitUpdateSubjectCollection(
         subjectId: Long,
         update: CollectionSubjectParam,
-    ): Result<Unit> = client.requestNextCollectionApi {
+    ): Result<Unit> = client.requestNextCollectionApi<Unit> {
         updateSubjectCollection(subjectId, param = update)
+    }.onSuccess {
+        subjectRepository.invalidateMySubjectTags(subjectId)
     }
 
     override suspend fun submitUpdateSubjectProgress(
