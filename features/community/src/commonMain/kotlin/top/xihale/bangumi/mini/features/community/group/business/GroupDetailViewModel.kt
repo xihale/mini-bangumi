@@ -3,6 +3,8 @@ package top.xihale.bangumi.mini.features.community.group.business
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
@@ -13,8 +15,10 @@ import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
+import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
@@ -30,12 +34,14 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
  * @param groupRepository 小组数据仓库。
  * @param topicRepository 话题数据仓库，用于分页加载小组话题。
  * @param userManager 当前登录用户管理器。
+ * @param personalStateStore 全局个人状态事件存储，用于监听小组话题发布成功事件。
  */
 class GroupDetailViewModel(
     private val args: Screen.GroupDetail,
     private val groupRepository: GroupRepository,
     private val topicRepository: TopicRepository,
     private val userManager: UserManager,
+    private val personalStateStore: PersonalStateStore,
 ) : BaseViewModel<GroupDetailState, GroupDetailSideEffect, GroupDetailEvent.Action>() {
 
     private val topicsController = topicRepository.fetchTopicPager(
@@ -49,6 +55,18 @@ class GroupDetailViewModel(
      * 小组话题分页数据流。
      */
     val topics: Flow<PagingData<ComposeTopicDetail>> = topicsController.cachedIn(viewModelScope)
+
+    init {
+        viewModelScope.launch {
+            personalStateStore.publishSuccess
+                .filter {
+                    it.type == PublishPostType.TOPIC_GROUP && it.publishAttachId == args.groupName
+                }
+                .collect {
+                    topicsController.refresh()
+                }
+        }
+    }
 
     override fun initBaseState(): UiState<GroupDetailState> = UiState(
         data = createInitialState(),

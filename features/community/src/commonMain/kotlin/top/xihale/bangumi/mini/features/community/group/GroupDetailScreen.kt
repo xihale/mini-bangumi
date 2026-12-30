@@ -51,12 +51,15 @@ import top.xihale.bangumi.mini.core_resource.resources.group_join
 import top.xihale.bangumi.mini.core_resource.resources.group_joined
 import top.xihale.bangumi.mini.core_resource.resources.group_member_count_fmt
 import top.xihale.bangumi.mini.core_resource.resources.group_topics_suffix
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_create
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_horiz
+import top.xihale.bangumi.mini.core_resource.resources.publish_title_group
 import top.xihale.bangumi.mini.features.community.group.business.GroupDetailEvent
 import top.xihale.bangumi.mini.features.community.group.business.GroupDetailSideEffect
 import top.xihale.bangumi.mini.features.community.group.business.GroupDetailState
 import top.xihale.bangumi.mini.features.community.group.business.GroupDetailViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
@@ -90,6 +93,20 @@ private const val KEY_GROUP_HEADER = "group_header"
 private const val KEY_GROUP_DESCRIPTION = "group_description"
 private const val KEY_TOPIC_HEADER = "topic_header"
 private const val KEY_TOPIC_STATE = "topic_state"
+
+/**
+ * 解析小组发表讨论目标路由，仅在小组标识非空时返回 [Screen.PublishMain]。
+ *
+ * @param groupName 小组唯一标识名。
+ */
+internal fun groupDetailTopicComposeDestination(groupName: String): Screen.PublishMain? {
+    return groupName.takeIf { it.isNotBlank() }?.let {
+        Screen.PublishMain(
+            type = PublishPostType.TOPIC_GROUP,
+            publishAttachId = it,
+        )
+    }
+}
 
 /**
  * 小组详情页路由入口，绑定 [GroupDetailViewModel] 并收集话题分页列表。
@@ -168,7 +185,15 @@ private fun GroupDetailScreen(
                 title = group.title.ifBlank { group.name },
                 onNavigationClick = { onUiEvent(GroupDetailEvent.UI.OnNavUp) },
                 actions = {
-                    if (group.name.isNotBlank()) {
+                    groupDetailTopicComposeDestination(group.name)?.let { destination ->
+                        IconButton(
+                            onClick = { onUiEvent(GroupDetailEvent.UI.OnNavScreen(destination)) },
+                        ) {
+                            Icon(
+                                imageVector = vectorResource(Res.drawable.ic_action_create),
+                                contentDescription = stringResource(Res.string.publish_title_group),
+                            )
+                        }
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
