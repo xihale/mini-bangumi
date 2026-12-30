@@ -10,13 +10,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessageDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmThread
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -86,12 +86,12 @@ class MessageChatViewModelTest {
             }
         }
         try {
-            awaitUntil { viewModel.container.stateFlow.value.data.thread.id == 7L }
+            awaitCondition { viewModel.container.stateFlow.value.data.thread.id == 7L }
 
             viewModel.onEvent(MessageChatEvent.Action.OnEnableTopicInput(true))
             viewModel.onEvent(MessageChatEvent.Action.OnTopicInputChange(TextFieldValue("问候")))
             viewModel.onEvent(MessageChatEvent.Action.OnTextChange(TextFieldValue("你好")))
-            awaitUntil {
+            awaitCondition {
                 val data = viewModel.container.stateFlow.value.data
                 data.input.text == "你好" && data.topic.text == "问候"
             }
@@ -108,8 +108,8 @@ class MessageChatViewModelTest {
 
             // 发送成功，但随后的 fetchUserPmMessage 失败
             sendGate.complete(Result.success(Unit))
-            awaitUntil { viewModel.container.stateFlow.value.data.sending == LoadingState.NotLoading }
-            awaitUntil { toasts.isNotEmpty() }
+            awaitCondition { viewModel.container.stateFlow.value.data.sending == LoadingState.NotLoading }
+            awaitCondition { toasts.isNotEmpty() }
 
             val finalData = viewModel.container.stateFlow.value.data
             assertEquals(1, sendCalls)
@@ -157,15 +157,15 @@ class MessageChatViewModelTest {
             }
         }
         try {
-            awaitUntil { viewModel.container.stateFlow.value.data.thread.id == 9L }
+            awaitCondition { viewModel.container.stateFlow.value.data.thread.id == 9L }
 
             viewModel.onEvent(MessageChatEvent.Action.OnEnableTopicInput(true))
             viewModel.onEvent(MessageChatEvent.Action.OnTopicInputChange(TextFieldValue("主题")))
             viewModel.onEvent(MessageChatEvent.Action.OnTextChange(TextFieldValue("正文草稿")))
-            awaitUntil { viewModel.container.stateFlow.value.data.input.text == "正文草稿" }
+            awaitCondition { viewModel.container.stateFlow.value.data.input.text == "正文草稿" }
 
             viewModel.onEvent(MessageChatEvent.Action.OnSendReply("正文草稿"))
-            awaitUntil { toasts.isNotEmpty() && viewModel.container.stateFlow.value.data.sending == LoadingState.NotLoading }
+            awaitCondition { toasts.isNotEmpty() && viewModel.container.stateFlow.value.data.sending == LoadingState.NotLoading }
 
             val finalData = viewModel.container.stateFlow.value.data
             assertEquals("正文草稿", finalData.input.text)
@@ -174,14 +174,6 @@ class MessageChatViewModelTest {
         } finally {
             stateCollector.cancel()
             collector.cancel()
-        }
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!predicate()) {
-                delay(10)
-            }
         }
     }
 }

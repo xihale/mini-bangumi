@@ -10,6 +10,7 @@ import top.xihale.bangumi.mini.shared.core.types.SearchType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,7 +18,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.time.Clock
 
 /**
  * 搜索结果页“用户”标签的懒加载、输入规范化、404 与重试行为单元测试。
@@ -193,16 +193,6 @@ class SearchResultUserLookupTest {
             viewModel.container.stateFlow.value.data.userLookupState
         )
         assertEquals(expectedUser, found.user)
-    }
-
-    private suspend fun awaitCondition(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val start = Clock.System.now().toEpochMilliseconds()
-        while (!predicate()) {
-            if (Clock.System.now().toEpochMilliseconds() - start > timeoutMs) {
-                error("Condition not met within ${timeoutMs}ms")
-            }
-            delay(10)
-        }
     }
 
     private fun sampleUser(username: String, id: Long = 1L) = ComposeUser(

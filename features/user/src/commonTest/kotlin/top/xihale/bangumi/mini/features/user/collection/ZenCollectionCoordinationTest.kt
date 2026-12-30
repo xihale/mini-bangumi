@@ -13,21 +13,17 @@ import top.xihale.bangumi.mini.features.user.business.UserViewModel
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
-import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -98,7 +94,11 @@ class ZenCollectionCoordinationTest {
     @Test
     fun rapidKeywordChangesUpdateQueryImmediatelyCancelSupersededJobsAndApplyOnlyLatestResult() = runBlocking {
         val personalStateStore = PersonalStateStore()
-        val userManager = createUserManager(loggedInUsername = "xihale", personalStateStore = personalStateStore)
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 1L, username = "xihale", nickname = "xihale"),
+            userRepository = createStubUserRepository(),
+            personalStateStore = personalStateStore,
+        )
         val subjectRepository = FakeCollectionSubjectRepository(
             snapshots = mapOf(
                 (SubjectType.ANIME to CollectionType.DONE) to ComposeCollectionSnapshot(
@@ -130,20 +130,20 @@ class ZenCollectionCoordinationTest {
             )
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.EnsureLoaded("xihale")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.filteredItems.map { it.id } == listOf(1L, 2L)
             }
 
             // 连续快速输入关键词：UI 状态中的 query.keyword 必须立即更新，且前序在途检索任务必须被取消
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeKeyword("Cowboy")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.query.keyword == "Cowboy" &&
                     viewModel.collectionQueryJob != null
             }
             val firstJob = viewModel.collectionQueryJob
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeKeyword("NonExistent")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.query.keyword == "NonExistent" &&
                     firstJob?.isCancelled == true &&
                     viewModel.collectionQueryJob != null &&
@@ -152,12 +152,12 @@ class ZenCollectionCoordinationTest {
             val secondJob = viewModel.collectionQueryJob
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeKeyword("Frieren")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.query.keyword == "Frieren" &&
                     secondJob?.isCancelled == true
             }
 
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.filteredItems.map { it.id } == listOf(frieren.id)
             }
             // 等待可能的残留协程
@@ -173,7 +173,11 @@ class ZenCollectionCoordinationTest {
     @Test
     fun subjectUpdateCancelsInFlightQueryAndIncrementallyUpdatesIndexAndFacets() = runBlocking {
         val personalStateStore = PersonalStateStore()
-        val userManager = createUserManager(loggedInUsername = "xihale", personalStateStore = personalStateStore)
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 1L, username = "xihale", nickname = "xihale"),
+            userRepository = createStubUserRepository(),
+            personalStateStore = personalStateStore,
+        )
         val subjectRepository = FakeCollectionSubjectRepository(
             snapshots = mapOf(
                 (SubjectType.ANIME to CollectionType.DONE) to ComposeCollectionSnapshot(
@@ -205,13 +209,13 @@ class ZenCollectionCoordinationTest {
             )
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.EnsureLoaded("xihale")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.rawSnapshotItems.size == 2
             }
 
             // 启动一个防抖中的关键词检索，然后立即触发条目变更事件
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeKeyword("二刷")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.query.keyword == "二刷" &&
                     viewModel.collectionQueryJob != null
             }
@@ -225,7 +229,7 @@ class ZenCollectionCoordinationTest {
                 ),
             )
             personalStateStore.emitSubjectUpdated(id = frieren.id, data = updatedFrieren, isMutation = true)
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 val collection = viewModel.container.stateFlow.value.data.collection
                 inFlightKeywordJob?.isCancelled == true &&
                     collection.filteredItems.map { it.id } == listOf(frieren.id) &&
@@ -245,7 +249,11 @@ class ZenCollectionCoordinationTest {
     @Test
     fun switchingCollectionTypeCancelsInFlightQueryAndLoadsTargetSnapshotCleanly() = runBlocking {
         val personalStateStore = PersonalStateStore()
-        val userManager = createUserManager(loggedInUsername = "xihale", personalStateStore = personalStateStore)
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 1L, username = "xihale", nickname = "xihale"),
+            userRepository = createStubUserRepository(),
+            personalStateStore = personalStateStore,
+        )
         val subjectRepository = FakeCollectionSubjectRepository(
             snapshots = mapOf(
                 (SubjectType.ANIME to CollectionType.DONE) to ComposeCollectionSnapshot(
@@ -285,13 +293,13 @@ class ZenCollectionCoordinationTest {
             )
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.EnsureLoaded("xihale")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.filteredItems.map { it.id } == listOf(1L, 2L)
             }
 
             // 触发防抖检索后立即切换收藏状态维度
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeKeyword("Cowboy")))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.query.keyword == "Cowboy" &&
                     viewModel.collectionQueryJob != null
             }
@@ -299,7 +307,7 @@ class ZenCollectionCoordinationTest {
 
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnChangeCollectionType(CollectionType.DOING)))
             val expectedDoingKey = ComposeZenCollectionState.snapshotKey("xihale", SubjectType.ANIME, CollectionType.DOING)
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 previousQueryJob?.isCancelled == true &&
                     viewModel.container.stateFlow.value.data.collection.loadedKey == expectedDoingKey
             }
@@ -307,7 +315,7 @@ class ZenCollectionCoordinationTest {
 
             // 清除关键词以查看 DOING 快照
             viewModel.onEvent(UserEvent.Action.OnCollectionAction(ZenCollectionAction.OnClearAllFilters))
-            awaitUntil {
+            awaitCondition(pollMs = 5L) {
                 viewModel.container.stateFlow.value.data.collection.filteredItems.map { it.id } == listOf(doingAnime.id)
             }
 
@@ -318,41 +326,6 @@ class ZenCollectionCoordinationTest {
         } finally {
             userManager.cancel()
         }
-    }
-
-    private suspend fun awaitUntil(
-        timeoutMs: Long = 2_000L,
-        pollMs: Long = 5L,
-        condition: () -> Boolean,
-    ) {
-        val deadline = kotlin.time.TimeSource.Monotonic.markNow()
-        while (!condition()) {
-            if (deadline.elapsedNow().inWholeMilliseconds >= timeoutMs) {
-                throw AssertionError("Condition not met within ${timeoutMs}ms")
-            }
-            delay(pollMs)
-        }
-    }
-
-    private fun createUserManager(
-        loggedInUsername: String,
-        personalStateStore: PersonalStateStore,
-    ): UserManager {
-        val loggedInUser = ComposeUser(id = 1L, username = loggedInUsername, nickname = loggedInUsername)
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(currentUser = loggedInUser),
-        ).apply {
-            userInfo = loggedInUser
-            settings = ComposeSetting.Default
-        }
-        return UserManager(
-            userRepository = createStubUserRepository(),
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = personalStateStore,
-        )
     }
 
     private fun createStubUserRepository() = object : StubUserRepository() {

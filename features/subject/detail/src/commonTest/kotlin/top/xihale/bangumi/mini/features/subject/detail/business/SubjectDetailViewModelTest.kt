@@ -43,12 +43,12 @@ import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubCollectionRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * [SubjectDetailViewModel] 书籍阅读进度更新守卫、同步广播及收藏弹窗联动更新测试。
@@ -86,7 +86,7 @@ class SubjectDetailViewModelTest {
         )
 
         viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
-        awaitCondition { viewModel.container.stateFlow.value.data.subject.id == 42L }
+        awaitCondition(timeoutMs = 3_000L) { viewModel.container.stateFlow.value.data.subject.id == 42L }
 
         viewModel.onEvent(
             SubjectDetailEvent.Action.OnUpdateSubjectProgress(
@@ -127,7 +127,7 @@ class SubjectDetailViewModelTest {
         )
 
         viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
-        awaitCondition { viewModel.container.stateFlow.value.data.subject.interest.epStatus == 42 }
+        awaitCondition(timeoutMs = 3_000L) { viewModel.container.stateFlow.value.data.subject.interest.epStatus == 42 }
         delay(50)
         val episodeCallsBeforeProgress = subjectRepository.fetchAllEpisodesCalls
 
@@ -138,8 +138,8 @@ class SubjectDetailViewModelTest {
             )
         )
 
-        awaitCondition { viewModel.container.stateFlow.value.data.subject.interest.epStatus == 43 }
-        awaitCondition { syncedEvents.any { it.interest.epStatus == 43 } }
+        awaitCondition(timeoutMs = 3_000L) { viewModel.container.stateFlow.value.data.subject.interest.epStatus == 43 }
+        awaitCondition(timeoutMs = 3_000L) { syncedEvents.any { it.interest.epStatus == 43 } }
 
         assertEquals(listOf(CollectionSubjectProgressParam(epStatus = 43)), collectionRepository.progressCalls)
         assertEquals(episodeCallsBeforeProgress, subjectRepository.fetchAllEpisodesCalls)
@@ -167,7 +167,7 @@ class SubjectDetailViewModelTest {
         )
 
         viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
-        awaitCondition { viewModel.container.stateFlow.value.data.subject.id == 42L }
+        awaitCondition(timeoutMs = 3_000L) { viewModel.container.stateFlow.value.data.subject.id == 42L }
 
         viewModel.onEvent(
             SubjectDetailEvent.Action.OnUpdateSubjectCollection(
@@ -177,7 +177,7 @@ class SubjectDetailViewModelTest {
             )
         )
 
-        awaitCondition {
+        awaitCondition(timeoutMs = 3_000L) {
             val state = viewModel.container.stateFlow.value.data
             state.loading == LoadingState.NotLoading &&
                 state.subject.interest.type == CollectionType.DOING &&
@@ -217,7 +217,7 @@ class SubjectDetailViewModelTest {
         )
 
         viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
-        awaitCondition { viewModel.container.stateFlow.value.data.subject.id == 42L }
+        awaitCondition(timeoutMs = 3_000L) { viewModel.container.stateFlow.value.data.subject.id == 42L }
 
         viewModel.onEvent(
             SubjectDetailEvent.Action.OnUpdateSubjectCollection(
@@ -227,12 +227,12 @@ class SubjectDetailViewModelTest {
             )
         )
 
-        awaitCondition {
+        awaitCondition(timeoutMs = 3_000L) {
             val state = viewModel.container.stateFlow.value.data
             state.loading == LoadingState.NotLoading &&
                 state.subject.interest.type == CollectionType.DOING
         }
-        awaitCondition { syncedEvents.any { it.interest.type == CollectionType.DOING && it.interest.rate == 8 } }
+        awaitCondition(timeoutMs = 3_000L) { syncedEvents.any { it.interest.type == CollectionType.DOING && it.interest.rate == 8 } }
 
         val finalInterest = viewModel.container.stateFlow.value.data.subject.interest
         assertEquals(CollectionType.DOING, finalInterest.type)
@@ -290,18 +290,6 @@ class SubjectDetailViewModelTest {
             assertEquals(persistentListOf(SubjectType.ANIME), searchBody.filter.type)
             assertEquals(persistentListOf("科幻"), searchBody.filter.tags)
         }
-    }
-
-    private suspend fun awaitCondition(
-        timeoutMs: Long = 3_000L,
-        predicate: () -> Boolean,
-    ) {
-        val deadline = timeoutMs / 10L
-        repeat(deadline.toInt()) {
-            if (predicate()) return
-            delay(10)
-        }
-        assertTrue(predicate(), "Condition not satisfied within ${timeoutMs}ms")
     }
 
     private fun createViewModel(

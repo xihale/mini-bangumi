@@ -3,21 +3,16 @@ package top.xihale.bangumi.mini.features.settings.main.business
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
-import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
-import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubChoreRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -43,7 +38,11 @@ class SettingsMainViewModelTest {
 
     @Test
     fun updateNotifyTogglesPreferenceInPlace() = runBlocking {
-        val userManager = createUserManager(updateNotify = true)
+        val userManager = TestUserManagerFactory.create(
+            settings = ComposeSetting.Default.copy(
+                network = ComposeSetting.NetworkConfig.Default.copy(updateNotify = true),
+            ),
+        )
         try {
             val viewModel = SettingsMainViewModel(
                 userManager = userManager,
@@ -68,7 +67,11 @@ class SettingsMainViewModelTest {
 
     @Test
     fun updateChannelPersistsSelectedChannelInPlace() = runBlocking {
-        val userManager = createUserManager(updateChannel = SettingUpdateChannel.RELEASE)
+        val userManager = TestUserManagerFactory.create(
+            settings = ComposeSetting.Default.copy(
+                network = ComposeSetting.NetworkConfig.Default.copy(updateChannel = SettingUpdateChannel.RELEASE),
+            ),
+        )
         try {
             val viewModel = SettingsMainViewModel(
                 userManager = userManager,
@@ -89,37 +92,6 @@ class SettingsMainViewModelTest {
     private class FakeChoreRepository : StubChoreRepository() {
         override suspend fun fetchBangumiStatus() = Result.failure<top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeBangumiStatus>(
             IllegalStateException("offline"),
-        )
-    }
-
-    private suspend fun awaitCondition(predicate: () -> Boolean) {
-        repeat(50) {
-            if (predicate()) return
-            delay(10)
-        }
-    }
-
-    private fun createUserManager(
-        updateNotify: Boolean = true,
-        @SettingUpdateChannel updateChannel: Int = SettingUpdateChannel.RELEASE,
-    ): UserManager {
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(),
-        ).apply {
-            settings = ComposeSetting.Default.copy(
-                network = ComposeSetting.NetworkConfig.Default.copy(
-                    updateNotify = updateNotify,
-                    updateChannel = updateChannel,
-                ),
-            )
-        }
-        return UserManager(
-            userRepository = StubUserRepository(),
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = PersonalStateStore(),
         )
     }
 }

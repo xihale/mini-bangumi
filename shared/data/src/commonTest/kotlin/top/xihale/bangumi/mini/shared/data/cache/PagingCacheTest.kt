@@ -11,6 +11,7 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CacheLayer
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.MemoryPagingStore
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PageResult
 import top.xihale.bangumi.mini.shared.data.repository.datasource.store.PagingCacheAdapter
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -73,14 +74,6 @@ class PagingCacheTest {
             savedCount: Int,
             originalNextCursor: Int?,
         ): Int? = if (savedCount < loadedCount) savedCount else originalNextCursor
-    }
-
-    private suspend fun waitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        var elapsed = 0L
-        while (!predicate() && elapsed < timeoutMs) {
-            delay(10L)
-            elapsed += 10L
-        }
     }
 
     @Test
@@ -150,7 +143,7 @@ class PagingCacheTest {
 
         // 等待后台静默刷新完成
         refreshDone.await()
-        waitUntil { invalidated && adapter.writeCount == 1 }
+        awaitCondition { invalidated && adapter.writeCount == 1 }
 
         assertEquals(1, networkCalls)
         assertTrue(invalidated)
@@ -292,7 +285,7 @@ class PagingCacheTest {
 
         val afterBg = store.loadRefresh(loadSize = 20)
         assertEquals(listOf(FakeItem(1, "Manual Fresh")), afterBg.data)
-        waitUntil { adapter.stored?.data?.items == listOf(FakeItem(1, "Manual Fresh")) }
+        awaitCondition { adapter.stored?.data?.items == listOf(FakeItem(1, "Manual Fresh")) }
         assertEquals(listOf(FakeItem(1, "Manual Fresh")), adapter.stored?.data?.items)
     }
 
@@ -323,7 +316,7 @@ class PagingCacheTest {
         )
 
         store.loadRefresh(loadSize = 3)
-        waitUntil { adapter.writeCount == 1 }
+        awaitCondition { adapter.writeCount == 1 }
         val saved = adapter.stored?.data
         assertNotNull(saved)
         assertEquals(2, saved.items.size)
@@ -333,7 +326,7 @@ class PagingCacheTest {
         returnEmpty = true
         store.refresh()
         store.loadRefresh(loadSize = 3)
-        waitUntil { adapter.removeCount == 1 }
+        awaitCondition { adapter.removeCount == 1 }
         assertNull(adapter.stored)
     }
 }
