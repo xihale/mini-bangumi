@@ -34,25 +34,19 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.source
 import io.github.vinceglb.filekit.write
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.timeout
 import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
-import io.ktor.client.request.head
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.data.repository.DatabaseRepository
 import kotlinx.io.buffered
@@ -98,17 +92,6 @@ class ChoreRepositoryImpl(
             }
         }
         throw lastException ?: IllegalStateException("No IPv4 address found for $normalizedHostname via DoH")
-    }
-
-    override suspend fun checkHostReachable(
-        hostUrl: String,
-        timeoutMillis: Long,
-    ): Boolean = withContext(Dispatchers.IO) {
-        probeHostReachable(
-            httpClient = client.dnsHttpClient,
-            hostUrl = hostUrl,
-            timeoutMillis = timeoutMillis,
-        )
     }
 
     override suspend fun optimizeCloudflareIps(
@@ -377,41 +360,5 @@ internal suspend fun fetchAppReleaseWithCooldown(
             }
             throw e
         }
-    }
-}
-
-/**
- * 使用指定免鉴权 [HttpClient] 探测目标域名是否可达。
- *
- * 收到任意 HTTP 状态码响应（含 2xx、3xx、4xx、5xx）均视为可达；
- * 仅在 DNS、连接、TLS 或超时失败时返回 `false`。
- *
- * @param httpClient 免鉴权 HTTP 客户端。
- * @param hostUrl 目标站点地址。
- * @param timeoutMillis 探测超时时间（毫秒）。
- */
-internal suspend fun probeHostReachable(
-    httpClient: HttpClient,
-    hostUrl: String,
-    timeoutMillis: Long = ChoreRepository.DEFAULT_HOST_PROBE_TIMEOUT_MILLIS,
-): Boolean {
-    val targetUrl = hostUrl.trim()
-    if (targetUrl.isBlank()) return false
-    return runCatching {
-        withTimeout(timeoutMillis) {
-            httpClient.head(targetUrl) {
-                timeout {
-                    connectTimeoutMillis = timeoutMillis
-                    socketTimeoutMillis = timeoutMillis
-                    requestTimeoutMillis = timeoutMillis
-                }
-            }
-        }
-        true
-    }.getOrElse { error ->
-        if (error is CancellationException && error !is TimeoutCancellationException) {
-            throw error
-        }
-        false
     }
 }

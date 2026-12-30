@@ -14,7 +14,6 @@ kotlin {
             implementation(projects.shared.coreNative)
             implementation(projects.shared.coreResource)
             implementation(projects.shared.data)
-            implementation(projects.features.splash)
             implementation(projects.features.sign.signIn)
             implementation(projects.features.main)
             implementation(projects.features.mainTab.home)

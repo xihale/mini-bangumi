@@ -1,6 +1,5 @@
 package top.xihale.bangumi.mini.shared.ui.component.navigation
 
-const val SCREEN_ROUTE_SPLASH = "splash"
 const val SCREEN_ROUTE_DNS = "dns"
 const val SCREEN_ROUTE_MAIN = "main"
 const val SCREEN_ROUTE_SUBJECT = "subject"

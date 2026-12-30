@@ -32,7 +32,6 @@ val stateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(Screen.Empty::class, Screen.Empty.serializer())
-            subclass(Screen.Splash::class, Screen.Splash.serializer())
             subclass(Screen.Main::class, Screen.Main.serializer())
             subclass(Screen.SignIn::class, Screen.SignIn.serializer())
             subclass(Screen.Timeline::class, Screen.Timeline.serializer())
@@ -85,18 +84,11 @@ sealed class Screen(
     @Serializable
     data object Empty : Screen("")
 
-    @Serializable
-    data object Splash : Screen(SCREEN_ROUTE_SPLASH)
-
     /**
      * 域名解析设置页路由键。
-     *
-     * @param fromSplash 是否由启动页连通性恢复流程进入。
      */
     @Serializable
-    data class DnsResolver(
-        val fromSplash: Boolean = false,
-    ) : Screen(SCREEN_ROUTE_DNS)
+    data object DnsResolver : Screen(SCREEN_ROUTE_DNS)
 
     @Serializable
     data object Main : Screen(SCREEN_ROUTE_MAIN, LaunchMode.SINGLE_TASK, StackAction.ClearAll)

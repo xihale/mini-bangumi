@@ -16,13 +16,11 @@ import top.xihale.bangumi.mini.core_resource.resources.error_request_cancelled
 import top.xihale.bangumi.mini.core_resource.resources.error_server
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_failed
 import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimize_success
-import top.xihale.bangumi.mini.core_resource.resources.splash_resolve_empty_ip_tip
 import top.xihale.bangumi.mini.core_resource.resources.splash_resolve_finish_empty_ip_tip
 import top.xihale.bangumi.mini.shared.core.exception.DnsTimeoutException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.utils.UiError
@@ -80,19 +78,6 @@ class SettingsDnsResolverViewModel(
 
     override fun onEvent(event: SettingsDnsResolverEvent.Action) {
         when (event) {
-            SettingsDnsResolverEvent.Action.OnLaunch -> intent {
-                if (state.data.isComplete) {
-                    val hasEmptyAddressNode = state.data.nodes.any { node ->
-                        node.addresses.isEmpty() || node.addresses.all { it.isBlank() }
-                    }
-                    if (hasEmptyAddressNode) {
-                        postToast { getString(Res.string.splash_resolve_empty_ip_tip) }
-                    } else {
-                        postEffect { SettingsDnsResolverSideEffect.NavigateMain }
-                    }
-                }
-            }
-
             SettingsDnsResolverEvent.Action.OnRefresh -> intent {
                 if (!state.data.isResolving) refreshSync()
             }

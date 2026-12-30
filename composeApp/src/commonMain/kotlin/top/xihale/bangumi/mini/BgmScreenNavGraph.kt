@@ -52,7 +52,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 
 /**
- * 全局导航与业务页面 Koin 模块定义（已移除未使用的 `splashModule`）。
+ * 全局导航与业务页面 Koin 模块定义。
  *
  * 底部栏支持自定义任意功能页且主 Tab 会内嵌 `*PageViewModel`，因此统一在启动时注册工厂定义
  * 以确保所有页面与内嵌组件在任何导航宿主（`ScreenNavHost` / `PagerNavHost`）下均可解析。

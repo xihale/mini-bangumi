@@ -14,8 +14,6 @@ import top.xihale.bangumi.mini.shared.libnative.CloudflareProbeResult
 open class StubChoreRepository : ChoreRepository {
     override suspend fun fetchDns(hostname: String): Result<Pair<String, List<String>>> = error("Unused")
 
-    override suspend fun checkHostReachable(hostUrl: String, timeoutMillis: Long): Boolean = error("Unused")
-
     override suspend fun optimizeCloudflareIps(
         extraCandidates: List<String>,
     ): Result<List<CloudflareProbeResult>> = error("Unused")
