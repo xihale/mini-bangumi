@@ -391,4 +391,51 @@ class SubjectCollectionDialogLogicTest {
             )
         )
     }
+
+    @Test
+    fun hasUnsavedCollectionChanges_respectsInitialCollectionTypeOverrideForCompletionFlow() {
+        val doingInterest = ComposeSubjectInterest(
+            type = CollectionType.DOING,
+            rate = ScoreStarType.TYPE_8,
+            comment = "完结撒花",
+            tags = persistentListOf("治愈"),
+            isPrivate = false,
+        )
+
+        // 完结弹窗预选 DONE 时，用户未做额外编辑直接关闭不应触发未保存草稿拦截
+        assertFalse(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.ANIME,
+                initialInterest = doingInterest,
+                totalEps = 12,
+                totalVolumes = 0,
+                type = CollectionType.DONE,
+                rate = ScoreStarType.TYPE_8,
+                commentInput = "完结撒花",
+                tagInput = "治愈",
+                isPrivate = false,
+                epInput = "0",
+                volInput = "0",
+                initialCollectionTypeOverride = CollectionType.DONE,
+            )
+        )
+
+        // 用户在完结弹窗中进一步修改评分或切换状态时，应正常检测为未保存改动
+        assertTrue(
+            hasUnsavedCollectionChanges(
+                subjectType = SubjectType.ANIME,
+                initialInterest = doingInterest,
+                totalEps = 12,
+                totalVolumes = 0,
+                type = CollectionType.DONE,
+                rate = ScoreStarType.TYPE_9,
+                commentInput = "完结撒花",
+                tagInput = "治愈",
+                isPrivate = false,
+                epInput = "0",
+                volInput = "0",
+                initialCollectionTypeOverride = CollectionType.DONE,
+            )
+        )
+    }
 }

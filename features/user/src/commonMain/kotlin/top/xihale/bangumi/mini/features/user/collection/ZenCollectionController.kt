@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -16,8 +17,10 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
@@ -30,13 +33,18 @@ import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.cache.getJson
 import top.xihale.bangumi.mini.shared.data.cache.putJson
 import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.collection.CollectionFilterEngine
 import top.xihale.bangumi.mini.shared.data.model.collection.CollectionSnapshotIndex
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionQuery
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
+import top.xihale.bangumi.mini.shared.ui.view.zen.canIncrementSubjectProgress
 
 /**
  * 活跃筛选胶囊键前缀常量，用于统一生成与解析 [ZenCollectionAction.OnRemoveActiveFilter]。
@@ -154,6 +162,8 @@ interface ZenCollectionIntentScope {
  * @param isMyCollection 判断目标用户名是否为当前登录用户本人收藏。
  * @param shouldHandleSubjectUpdate 判断当前是否应响应全局 [AppEvent.SubjectUpdated] 事件。
  * @param onDimensionChanged 切换条目类型或收藏状态后的可选附加回调（如持久化页面缓存）。
+ * @param onShowToast 行内进度提交失败时展示错误提示的回调。
+ * @param onPromptCompletion 行内进度推进至最终话/章/卷后打开完成确认弹窗的回调。
  */
 class ZenCollectionHost(
     val scope: CoroutineScope,
@@ -162,6 +172,8 @@ class ZenCollectionHost(
     val isMyCollection: (username: String) -> Boolean,
     val shouldHandleSubjectUpdate: () -> Boolean = { true },
     val onDimensionChanged: (() -> Unit)? = null,
+    val onShowToast: ((Throwable) -> Unit)? = null,
+    val onPromptCompletion: ((ComposeSubject) -> Unit)? = null,
 )
 
 /**
@@ -171,17 +183,34 @@ class ZenCollectionHost(
  *
  * @param subjectRepository 条目与收藏快照仓库。
  * @param multiLevelCache 用于持久化展示与排序偏好的多级缓存。
+ * @param collectionRepository 收藏与剧集/书籍进度提交仓库，传入后启用本人收藏卡片的行内 `+1` 能力。
+ * @param personalStateStore 全局个人数据状态总线，用于在进度提交后同步追番页与收藏列表。
  * @param computeDispatcher 执行索引构建、分面提取与检索排序的计算调度器，默认 [Dispatchers.Default]。
  * @param keywordDebounceMs 关键词输入后台检索防抖时长（毫秒）。
  * @param ioDispatcher 执行偏好读写与快照网络/磁盘加载的 IO 调度器，默认 [Dispatchers.IO]。
+ * @param progressDebounceMs 行内 `+1` 连续点击防抖提交时长（毫秒）。
  */
 class ZenCollectionController(
     private val subjectRepository: SubjectRepository,
     private val multiLevelCache: MultiLevelCache,
+    private val collectionRepository: CollectionRepository? = null,
+    private val personalStateStore: PersonalStateStore? = null,
     val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     val keywordDebounceMs: Long = DEFAULT_KEYWORD_DEBOUNCE_MS,
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    val progressDebounceMs: Long = DEFAULT_PROGRESS_DEBOUNCE_MS,
 ) {
+    private data class PendingProgressIncrement(
+        val subjectId: Long,
+        val baselineSubject: ComposeSubject,
+        val optimisticSubject: ComposeSubject,
+        val deltaSteps: Int,
+        val moveToDoing: Boolean,
+        val isVolumeTracked: Boolean,
+        val job: Job,
+    )
+
+    private val pendingProgressIncrements = mutableMapOf<Long, PendingProgressIncrement>()
     /**
      * 当前正在执行的收藏快照拉取任务。
      */
@@ -303,6 +332,12 @@ class ZenCollectionController(
                     skipIfLoaded = false,
                 )
             }
+
+            is ZenCollectionAction.OnIncrementProgress -> handleIncrementProgress(
+                host = host,
+                subject = action.subject,
+                moveToDoing = action.moveToDoing,
+            )
 
             else -> host.dispatchIntent {
                 val reduction = reduceLocalActionImmediate(collectionState, action)
@@ -443,6 +478,7 @@ class ZenCollectionController(
         host.dispatchIntent {
             val current = collectionState
             if (current.rawSnapshotItems.isEmpty() || updated.id <= 0L) return@dispatchIntent
+            if (updated.id in pendingProgressIncrements) return@dispatchIntent
             val targetKey = current.loadedKey
             val indexSnapshot = if (cachedSnapshotKey == targetKey && cachedSnapshotIndex.size == current.rawSnapshotItems.size) {
                 if (updated.id !in cachedSnapshotIndex) return@dispatchIntent
@@ -1145,6 +1181,7 @@ class ZenCollectionController(
             is ZenCollectionAction.OnRefresh,
             is ZenCollectionAction.OnChangeSubjectType,
             is ZenCollectionAction.OnChangeCollectionType,
+            is ZenCollectionAction.OnIncrementProgress,
             -> ZenLocalActionReduction(
                 state = state,
                 shouldPersistPreferences = false,
@@ -1152,6 +1189,232 @@ class ZenCollectionController(
                 debounceQuery = false,
             )
         }
+    }
+
+    /**
+     * 在本人收藏卡片上执行乐观 `+1` 更新，并按条目 ID 合并连续点击后防抖提交至服务端。
+     *
+     * @param host 宿主 ViewModel 提供的编排桥接配置。
+     * @param subject 用户点击 `+1` 的条目数据。
+     * @param moveToDoing 提交进度前是否先将条目标记为在看/在读。
+     */
+    private fun handleIncrementProgress(
+        host: ZenCollectionHost,
+        subject: ComposeSubject,
+        moveToDoing: Boolean,
+    ) {
+        val repo = collectionRepository ?: return
+        host.dispatchIntent {
+            val currentSubject = collectionState.rawSnapshotItems.firstOrNull { it.id == subject.id } ?: subject
+            if (!canIncrementSubjectProgress(currentSubject)) return@dispatchIntent
+
+            val isVolumeTracked = currentSubject.type == SubjectType.BOOK &&
+                (currentSubject.volumes > 0 || currentSubject.interest.volStatus > 0)
+            val currentCount = if (isVolumeTracked) {
+                currentSubject.interest.volStatus
+            } else {
+                currentSubject.interest.epStatus
+            }
+            val totalCount = if (isVolumeTracked) {
+                currentSubject.volumes
+            } else {
+                currentSubject.eps
+            }
+            val nextCount = if (totalCount > 0) {
+                (currentCount + 1).coerceAtMost(totalCount)
+            } else {
+                currentCount + 1
+            }
+            if (nextCount <= currentCount) return@dispatchIntent
+
+            val existing = pendingProgressIncrements[subject.id]
+            existing?.job?.cancel()
+            val baselineSubject = existing?.baselineSubject ?: currentSubject
+            val effectiveMoveToDoing = (existing?.moveToDoing ?: false) || moveToDoing
+            val nextType = if (effectiveMoveToDoing) {
+                CollectionType.DOING
+            } else {
+                currentSubject.interest.type
+            }
+            val optimisticInterest = if (isVolumeTracked) {
+                currentSubject.interest.copy(type = nextType, volStatus = nextCount)
+            } else {
+                currentSubject.interest.copy(type = nextType, epStatus = nextCount)
+            }
+            val optimisticSubject = currentSubject.copy(interest = optimisticInterest)
+            val totalSteps = (existing?.deltaSteps ?: 0) + 1
+
+            reduceCollection { state ->
+                state.replaceSubjectInPlace(optimisticSubject)
+            }
+
+            val commitJob = host.scope.launch(ioDispatcher) {
+                if (progressDebounceMs > 0L) {
+                    delay(progressDebounceMs)
+                }
+                commitPendingProgress(
+                    host = host,
+                    collectionRepository = repo,
+                    subjectId = subject.id,
+                )
+            }
+            pendingProgressIncrements[subject.id] = PendingProgressIncrement(
+                subjectId = subject.id,
+                baselineSubject = baselineSubject,
+                optimisticSubject = optimisticSubject,
+                deltaSteps = totalSteps,
+                moveToDoing = effectiveMoveToDoing,
+                isVolumeTracked = isVolumeTracked,
+                job = commitJob,
+            )
+        }
+    }
+
+    private suspend fun commitPendingProgress(
+        host: ZenCollectionHost,
+        collectionRepository: CollectionRepository,
+        subjectId: Long,
+    ) {
+        val activeJob = currentCoroutineContext()[Job]
+        val pending = pendingProgressIncrements[subjectId] ?: return
+        if (pending.job !== activeJob) return
+
+        val commitResult = runCatching {
+            if (pending.moveToDoing) {
+                val baseInterest = pending.baselineSubject.interest
+                collectionRepository.submitUpdateSubjectCollection(
+                    subjectId = subjectId,
+                    update = CollectionSubjectParam(
+                        type = CollectionType.DOING,
+                        rate = baseInterest.rate.takeIf { it > 0 },
+                        comment = baseInterest.comment,
+                        tags = baseInterest.tags,
+                        isPrivate = baseInterest.isPrivate,
+                    ),
+                ).getOrThrow()
+            }
+            if (pending.baselineSubject.type == SubjectType.BOOK) {
+                val param = if (pending.isVolumeTracked) {
+                    CollectionSubjectProgressParam(volStatus = pending.optimisticSubject.interest.volStatus)
+                } else {
+                    CollectionSubjectProgressParam(epStatus = pending.optimisticSubject.interest.epStatus)
+                }
+                collectionRepository.submitUpdateSubjectProgress(subjectId, param).getOrThrow()
+                pending.optimisticSubject
+            } else {
+                val episodes = subjectRepository.fetchSubjectAllEpisodes(
+                    subjectId = subjectId,
+                    type = EpisodeType.TYPE_MAIN,
+                ).getOrThrow()
+                val unwatched = episodes
+                    .filter { it.collection.status != CollectionEpisodeType.DONE }
+                    .sortedBy { it.sortOrder }
+                val toMark = unwatched.take(pending.deltaSteps)
+                if (toMark.isEmpty()) {
+                    throw IllegalStateException("No unwatched episodes available for subject $subjectId")
+                }
+                collectionRepository.submitUpdateUserEpisode(
+                    subjectId = subjectId,
+                    episodes = toMark,
+                    type = CollectionEpisodeType.DONE,
+                ).getOrThrow()
+                val markedIds = toMark.mapTo(HashSet(toMark.size)) { it.id }
+                val updatedEpisodes = episodes.map { ep ->
+                    if (ep.id in markedIds) {
+                        ep.copy(collection = ep.collection.copy(status = CollectionEpisodeType.DONE))
+                    } else {
+                        ep
+                    }
+                }.toImmutableList()
+                val watchedCount = updatedEpisodes.count { it.collection.status == CollectionEpisodeType.DONE }
+                pending.optimisticSubject.copy(
+                    interest = pending.optimisticSubject.interest.copy(epStatus = watchedCount),
+                    episodes = updatedEpisodes,
+                )
+            }
+        }
+
+        commitResult
+            .onSuccess { committedSubject ->
+                host.dispatchIntent {
+                    if (pendingProgressIncrements[subjectId]?.job !== activeJob) return@dispatchIntent
+                    pendingProgressIncrements.remove(subjectId)
+                    cachedSnapshotKey = ""
+                    cachedSnapshotIndex = CollectionSnapshotIndex.Empty
+                    reduceCollection { state ->
+                        state.replaceSubjectInPlace(committedSubject)
+                    }
+                    personalStateStore?.emitSubjectUpdated(
+                        id = subjectId,
+                        data = committedSubject,
+                        isMutation = true,
+                    )
+                    personalStateStore?.emitUpdateTrackingSuccess(
+                        id = subjectId,
+                        source = COLLECTION_EVENT_SOURCE,
+                    )
+                    if (hasReachedFinalProgress(committedSubject, pending.baselineSubject, pending.isVolumeTracked)) {
+                        host.onPromptCompletion?.invoke(committedSubject)
+                    }
+                }
+            }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                host.dispatchIntent {
+                    if (pendingProgressIncrements[subjectId]?.job !== activeJob) return@dispatchIntent
+                    pendingProgressIncrements.remove(subjectId)
+                    reduceCollection { state ->
+                        state.replaceSubjectInPlace(pending.baselineSubject)
+                    }
+                    host.onShowToast?.invoke(error)
+                }
+            }
+    }
+
+    private fun hasReachedFinalProgress(
+        committedSubject: ComposeSubject,
+        baselineSubject: ComposeSubject,
+        isVolumeTracked: Boolean,
+    ): Boolean {
+        if (committedSubject.interest.type == CollectionType.DONE) return false
+        if (committedSubject.type == SubjectType.BOOK) {
+            return if (isVolumeTracked) {
+                committedSubject.volumes > 0 &&
+                    committedSubject.interest.volStatus >= committedSubject.volumes &&
+                    baselineSubject.interest.volStatus < committedSubject.volumes
+            } else {
+                committedSubject.eps > 0 &&
+                    committedSubject.interest.epStatus >= committedSubject.eps &&
+                    baselineSubject.interest.epStatus < committedSubject.eps
+            }
+        }
+        val mainEps = committedSubject.episodes.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+        if (mainEps.isNotEmpty() && mainEps.all { it.collection.status == CollectionEpisodeType.DONE }) {
+            return true
+        }
+        return committedSubject.eps > 0 &&
+            committedSubject.interest.epStatus >= committedSubject.eps &&
+            baselineSubject.interest.epStatus < committedSubject.eps
+    }
+
+    private fun ComposeZenCollectionState.replaceSubjectInPlace(
+        replacement: ComposeSubject,
+    ): ComposeZenCollectionState {
+        val nextRaw = rawSnapshotItems.replaceById(replacement)
+        val nextFiltered = filteredItems.replaceById(replacement)
+        if (nextRaw === rawSnapshotItems && nextFiltered === filteredItems) return this
+        return copy(
+            rawSnapshotItems = nextRaw,
+            filteredItems = nextFiltered,
+        )
+    }
+
+    private fun ImmutableList<ComposeSubject>.replaceById(
+        replacement: ComposeSubject,
+    ): ImmutableList<ComposeSubject> {
+        val index = indexOfFirst { it.id == replacement.id }
+        if (index < 0) return this
+        return toMutableList().apply { set(index, replacement) }.toImmutableList()
     }
 
     private fun ComposeZenCollectionState.withUpdatedQueryOnly(
@@ -1177,5 +1440,12 @@ class ZenCollectionController(
          * 关键词连续输入时的默认后台检索防抖时长（毫秒）。
          */
         const val DEFAULT_KEYWORD_DEBOUNCE_MS = 120L
+
+        /**
+         * 行内 `+1` 进度连续点击时的默认防抖提交时长（毫秒）。
+         */
+        const val DEFAULT_PROGRESS_DEBOUNCE_MS = 600L
+
+        private const val COLLECTION_EVENT_SOURCE = "zen_collection_controller"
     }
 }

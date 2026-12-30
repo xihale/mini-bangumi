@@ -25,9 +25,11 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,11 +48,15 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.collection_move_to_doing_message
+import top.xihale.bangumi.mini.core_resource.resources.collection_move_to_doing_title
 import top.xihale.bangumi.mini.core_resource.resources.empty_collection_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.empty_collection_title
 import top.xihale.bangumi.mini.core_resource.resources.global_all
 import top.xihale.bangumi.mini.core_resource.resources.global_anime
 import top.xihale.bangumi.mini.core_resource.resources.global_book
+import top.xihale.bangumi.mini.core_resource.resources.global_cancel
+import top.xihale.bangumi.mini.core_resource.resources.global_confirm
 import top.xihale.bangumi.mini.core_resource.resources.global_empty_tip
 import top.xihale.bangumi.mini.core_resource.resources.global_game
 import top.xihale.bangumi.mini.core_resource.resources.global_music
@@ -167,7 +173,24 @@ fun ZenCollectionContent(
     isMyCollection: Boolean = false,
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
+    var pendingMoveToDoingSubject by remember { mutableStateOf<ComposeSubject?>(null) }
     val headerChromeState = rememberZenChromeState(enabled = true)
+    val onIncrementProgress: ((ComposeSubject) -> Unit)? = remember(isMyCollection, onAction) {
+        if (isMyCollection) {
+            { subject ->
+                if (subject.interest.type == CollectionType.WISH ||
+                    subject.interest.type == CollectionType.ASIDE ||
+                    subject.interest.type == CollectionType.DROP
+                ) {
+                    pendingMoveToDoingSubject = subject
+                } else {
+                    onAction(ZenCollectionAction.OnIncrementProgress(subject = subject, moveToDoing = false))
+                }
+            }
+        } else {
+            null
+        }
+    }
 
     LaunchedEffect(username, state.subjectType, state.collectionType) {
         if (username.isNotBlank()) {
@@ -281,9 +304,50 @@ fun ZenCollectionContent(
                     },
                     onClearFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },
                     onRetry = { onAction(ZenCollectionAction.OnRefresh(username, forceRefresh = true)) },
+                    onIncrementProgress = onIncrementProgress,
                 )
             }
         }
+    }
+
+    val confirmSubject = pendingMoveToDoingSubject
+    if (confirmSubject != null) {
+        val doingLabel = CollectionType.string(confirmSubject.type, CollectionType.DOING)
+        AlertDialog(
+            onDismissRequest = { pendingMoveToDoingSubject = null },
+            title = {
+                Text(text = stringResource(Res.string.collection_move_to_doing_title))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        Res.string.collection_move_to_doing_message,
+                        confirmSubject.displayName,
+                        doingLabel,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingMoveToDoingSubject = null
+                        onAction(
+                            ZenCollectionAction.OnIncrementProgress(
+                                subject = confirmSubject,
+                                moveToDoing = true,
+                            )
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(Res.string.global_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingMoveToDoingSubject = null }) {
+                    Text(text = stringResource(Res.string.global_cancel))
+                }
+            },
+        )
     }
 
     if (showFilterSheet) {
@@ -429,6 +493,7 @@ private fun ZenCollectionScopeBar(
  * @param onNavSubject 点击条目跳转详情回调。
  * @param onClearFilters 点击清空筛选条件回调。
  * @param onRetry 点击重试刷新回调。
+ * @param onIncrementProgress 本人收藏卡片上的行内 `+1` 进度回调；非本人收藏为 `null`。
  */
 @Composable
 private fun ZenCollectionBody(
@@ -436,6 +501,7 @@ private fun ZenCollectionBody(
     onNavSubject: (ComposeSubject) -> Unit,
     onClearFilters: () -> Unit,
     onRetry: () -> Unit,
+    onIncrementProgress: ((ComposeSubject) -> Unit)? = null,
 ) {
     when {
         state.isLoading && state.rawSnapshotItems.isEmpty() -> {
@@ -468,18 +534,21 @@ private fun ZenCollectionBody(
                         items = state.filteredItems,
                         state = state,
                         onNavSubject = onNavSubject,
+                        onIncrementProgress = onIncrementProgress,
                     )
 
                     CollectionViewMode.DETAILED -> ZenCollectionDetailedList(
                         items = state.filteredItems,
                         state = state,
                         onNavSubject = onNavSubject,
+                        onIncrementProgress = onIncrementProgress,
                     )
 
                     else -> ZenCollectionMinimalList(
                         items = state.filteredItems,
                         state = state,
                         onNavSubject = onNavSubject,
+                        onIncrementProgress = onIncrementProgress,
                     )
                 }
             }
@@ -493,12 +562,14 @@ private fun ZenCollectionBody(
  * @param items 当前待展示条目列表。
  * @param state 当前收藏状态。
  * @param onNavSubject 点击条目回调。
+ * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
 @Composable
 private fun ZenCollectionMinimalList(
     items: List<ComposeSubject>,
     state: ComposeZenCollectionState,
     onNavSubject: (ComposeSubject) -> Unit,
+    onIncrementProgress: ((ComposeSubject) -> Unit)? = null,
 ) {
     val listState = rememberScrollUpLazyListState()
     val displayOptions = state.displayOptions
@@ -525,6 +596,7 @@ private fun ZenCollectionMinimalList(
                     shape = MaterialTheme.shapes.small,
                 ),
                 onClick = { onNavSubject(subject) },
+                onIncrementProgress = onIncrementProgress?.let { callback -> { callback(subject) } },
             )
         }
     }
@@ -536,12 +608,14 @@ private fun ZenCollectionMinimalList(
  * @param items 当前待展示条目列表。
  * @param state 当前收藏状态。
  * @param onNavSubject 点击条目回调。
+ * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
 @Composable
 private fun ZenCollectionGrid(
     items: List<ComposeSubject>,
     state: ComposeZenCollectionState,
     onNavSubject: (ComposeSubject) -> Unit,
+    onIncrementProgress: ((ComposeSubject) -> Unit)? = null,
 ) {
     val gridState = rememberScrollUpLazyGridState()
     val displayOptions = state.displayOptions
@@ -577,6 +651,7 @@ private fun ZenCollectionGrid(
                     shape = cardShape,
                 ),
                 onClick = { onNavSubject(subject) },
+                onIncrementProgress = onIncrementProgress?.let { callback -> { callback(subject) } },
             )
         }
     }
@@ -588,12 +663,14 @@ private fun ZenCollectionGrid(
  * @param items 当前待展示条目列表。
  * @param state 当前收藏状态。
  * @param onNavSubject 点击条目回调。
+ * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
 @Composable
 private fun ZenCollectionDetailedList(
     items: List<ComposeSubject>,
     state: ComposeZenCollectionState,
     onNavSubject: (ComposeSubject) -> Unit,
+    onIncrementProgress: ((ComposeSubject) -> Unit)? = null,
 ) {
     val listState = rememberScrollUpLazyListState()
     val displayOptions = state.displayOptions
@@ -627,6 +704,7 @@ private fun ZenCollectionDetailedList(
                     shape = cardShape,
                 ),
                 onClick = { onNavSubject(subject) },
+                onIncrementProgress = onIncrementProgress?.let { callback -> { callback(subject) } },
             )
         }
     }

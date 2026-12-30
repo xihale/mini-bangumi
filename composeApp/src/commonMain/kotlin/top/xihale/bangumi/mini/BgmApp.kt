@@ -61,6 +61,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalScrollUpState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpState
 import top.xihale.bangumi.mini.shared.ui.theme.BgmAppTheme
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectHost
 import top.xihale.bangumi.mini.shared.ui.view.subject.rememberSubjectQuickCollectController
 import kotlinx.coroutines.Dispatchers
@@ -249,7 +250,10 @@ fun App(
             onRequireSignIn = { navigator.navigate(Screen.SignIn) },
         )
         CompositionLocalProvider(
-            LocalSubjectQuickCollect provides quickCollectController::open,
+            LocalSubjectQuickCollect provides { subject -> quickCollectController.open(subject) },
+            LocalSubjectQuickCollectWithType provides { subject, initialType ->
+                quickCollectController.open(subject, initialTypeOverride = initialType)
+            },
         ) {
             SharedStateProvider(stateFlow = sharedViewModel.container.stateFlow) {
                 BgmAppTheme(modifier = Modifier.fillMaxSize()) {

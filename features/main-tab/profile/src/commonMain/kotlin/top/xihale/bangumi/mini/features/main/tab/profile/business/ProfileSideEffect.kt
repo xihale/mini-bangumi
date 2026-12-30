@@ -1,9 +1,18 @@
 package top.xihale.bangumi.mini.features.main.tab.profile.business
 
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+
 /**
  * [ProfileSideEffect]
  *
  * @author why
  * @since 2025/1/12
  */
-sealed class ProfileSideEffect
+sealed class ProfileSideEffect {
+    /**
+     * 行内进度推进至最终话/章/卷后打开预选为“看过/读过”的收藏完成确认弹窗。
+     *
+     * @param subject 已完成最终进度的条目数据。
+     */
+    data class OpenCompletionDialog(val subject: ComposeSubject) : ProfileSideEffect()
+}

@@ -248,12 +248,14 @@ fun TrackingPageScreen(
                     onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
                 }
             }
-            val onMarkSubjectDone = remember(item.subject, onActionEvent) {
+            val onMarkSubjectDone = remember(item, onActionEvent) {
                 {
                     onActionEvent(
-                        TrackingEvent.Action.OnUpdateSubjectCollection(
-                            subject = item.subject,
-                            param = CollectionSubjectParam(type = CollectionType.DONE),
+                        TrackingEvent.Action.OnRequestMarkSubjectDone(
+                            subject = item.subject.copy(
+                                interest = item.interest,
+                                episodes = item.eps,
+                            ),
                         )
                     )
                 }

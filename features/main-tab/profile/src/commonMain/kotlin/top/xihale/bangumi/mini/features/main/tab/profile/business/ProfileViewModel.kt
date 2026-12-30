@@ -25,14 +25,18 @@ import top.xihale.bangumi.mini.features.user.collection.ZenCollectionController
 import top.xihale.bangumi.mini.features.user.collection.ZenCollectionHost
 import top.xihale.bangumi.mini.features.user.collection.ZenCollectionIntentScope
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.mvi.postEffect
+import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
 import top.xihale.bangumi.mini.shared.core.types.list.ListIndexType
+import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 
@@ -40,12 +44,14 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
  * 个人中心 Tab 页 ViewModel，管理标签配置及个人收藏 Zen 快照筛选与偏好持久化。
  *
  * @param subjectRepository 条目与收藏快照仓库。
+ * @param collectionRepository 收藏与剧集/书籍进度提交仓库。
  * @param multiLevelCache 用于持久化展示与排序偏好的多级缓存。
  * @param userManager 当前登录用户管理器。
  * @param personalStateStore 全局个人数据事件总线。
  */
 class ProfileViewModel(
     subjectRepository: SubjectRepository,
+    collectionRepository: CollectionRepository,
     multiLevelCache: MultiLevelCache,
     private val userManager: UserManager,
     private val personalStateStore: PersonalStateStore,
@@ -55,6 +61,8 @@ class ProfileViewModel(
     internal var collectionController = ZenCollectionController(
         subjectRepository = subjectRepository,
         multiLevelCache = multiLevelCache,
+        collectionRepository = collectionRepository,
+        personalStateStore = personalStateStore,
     )
         set(value) {
             field.resetWorkers()
@@ -77,6 +85,12 @@ class ProfileViewModel(
             }
         },
         isMyCollection = { true },
+        onShowToast = { error ->
+            intent { postToast { error.toUiError().resolve() } }
+        },
+        onPromptCompletion = { subject ->
+            intent { postEffect { ProfileSideEffect.OpenCompletionDialog(subject) } }
+        },
     )
 
     init {

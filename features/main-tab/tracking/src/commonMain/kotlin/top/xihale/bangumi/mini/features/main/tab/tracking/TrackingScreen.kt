@@ -70,12 +70,14 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_asc
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_desc
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.ComposePendingProgressUndo
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingSideEffect
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingState
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingViewModel
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.filterTrackingItems
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.supportsBroadcastFilters
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.TrackingPageScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
@@ -101,6 +103,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenInlineSearchField
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
@@ -119,9 +122,14 @@ fun TrackingRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val uiState by viewModel.collectAsState()
+    val quickCollectWithType = LocalSubjectQuickCollectWithType.current
 
-    viewModel.collectBaseSideEffect {
-
+    viewModel.collectBaseSideEffect { sideEffect ->
+        when (sideEffect) {
+            is TrackingSideEffect.OpenCompletionDialog -> {
+                quickCollectWithType(sideEffect.subject, CollectionType.DONE)
+            }
+        }
     }
 
     TrackingScreen(

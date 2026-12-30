@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
+import androidx.lifecycle.viewModelScope
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -12,14 +13,19 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.trackingEmptyStateDestination
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
+import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
+import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
+import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
@@ -118,6 +124,7 @@ class TrackingViewModelTest {
 
     @Test
     fun emptyStateDestinationsMatchCategoryRoutes() {
+        assertEquals(Screen.Calendar(true), trackingEmptyStateDestination(SubjectType.ANIME))
         assertEquals(
             Screen.SubjectBrowser(
                 body = SubjectBrowserBody(
@@ -127,7 +134,6 @@ class TrackingViewModelTest {
             ),
             trackingEmptyStateDestination(SubjectType.UNKNOWN),
         )
-        assertEquals(Screen.Calendar(true), trackingEmptyStateDestination(SubjectType.ANIME))
         assertEquals(
             Screen.SubjectBrowser(
                 body = SubjectBrowserBody(
@@ -808,15 +814,241 @@ class TrackingViewModelTest {
         }
     }
 
+    @Test
+    fun requestMarkSubjectDoneOpensCompletionDialogWithoutDirectCollectionMutation() = runBlocking {
+        val sampleSubject = ComposeSubject(
+            id = 501L,
+            type = SubjectType.ANIME,
+            nameCn = "待标记完成番剧",
+            eps = 12,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 11),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(
+                    progress = persistentListOf(
+                        ComposeHomeProgress(
+                            subject = sampleSubject,
+                            interest = sampleSubject.interest,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val collectionRepository = RecordingCollectionRepository()
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+        val emittedEffects = mutableListOf<TrackingSideEffect>()
+        val effectJob = launch(Dispatchers.Default) {
+            viewModel.container.sideEffectFlow.collect { sideEffect ->
+                if (sideEffect is UiSideEffect.Wrapped) {
+                    emittedEffects += sideEffect.effect
+                }
+            }
+        }
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressAnime.size == 1
+            }
+
+            viewModel.onEvent(TrackingEvent.Action.OnRequestMarkSubjectDone(sampleSubject))
+            awaitCondition(pollMs = 20L) {
+                emittedEffects.any { it is TrackingSideEffect.OpenCompletionDialog && it.subject.id == 501L }
+            }
+
+            assertTrue(collectionRepository.collectionCalls.isEmpty())
+            assertEquals(1, emittedEffects.count { it is TrackingSideEffect.OpenCompletionDialog })
+        } finally {
+            effectJob.cancel()
+            viewModel.viewModelScope.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+            delay(20L)
+        }
+    }
+
+    @Test
+    fun finalEpisodeScheduleOpensCompletionDialogAfterUndoWindowAndSkipsWhenUndone() = runBlocking {
+        val ep1 = ComposeEpisode(
+            id = 6001L,
+            subjectId = 601L,
+            sortOrder = 1.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+        )
+        val ep2 = ComposeEpisode(
+            id = 6002L,
+            subjectId = 601L,
+            sortOrder = 2.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+        )
+        val subject = ComposeSubject(
+            id = 601L,
+            type = SubjectType.ANIME,
+            nameCn = "两集完结番剧",
+            eps = 2,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 1),
+        )
+        val homeProgress = ComposeHomeProgress(
+            subject = subject,
+            interest = subject.interest,
+            lastUnwatchedEp = ep2,
+            eps = persistentListOf(ep1, ep2),
+        )
+        val collectionRepository = RecordingCollectionRepository()
+        val userRepository = RecordingUserRepository(
+            homeResultProvider = {
+                val committed = collectionRepository.episodeCalls.isNotEmpty()
+                val updatedEp2 = if (committed) {
+                    ep2.copy(collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE))
+                } else {
+                    ep2
+                }
+                val updatedSubject = if (committed) {
+                    subject.copy(interest = subject.interest.copy(epStatus = 2))
+                } else {
+                    subject
+                }
+                Result.success(
+                    ComposeHome(
+                        progress = persistentListOf(
+                            homeProgress.copy(
+                                subject = updatedSubject,
+                                interest = updatedSubject.interest,
+                                lastUnwatchedEp = if (committed) ComposeEpisode.Empty else updatedEp2,
+                                eps = persistentListOf(ep1, updatedEp2),
+                            ),
+                        ),
+                    ),
+                )
+            },
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+        val emittedEffects = mutableListOf<TrackingSideEffect>()
+        val effectJob = launch(Dispatchers.Default) {
+            viewModel.container.sideEffectFlow.collect { sideEffect ->
+                if (sideEffect is UiSideEffect.Wrapped) {
+                    emittedEffects += sideEffect.effect
+                }
+            }
+        }
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressAnime.size == 1
+            }
+
+            // 第一次推进到最终话但在撤销窗口内撤销：不应提交网络也不应弹出完成弹窗
+            viewModel.onEvent(
+                TrackingEvent.Action.OnScheduleEpisodeProgress(
+                    subject = subject,
+                    episodes = listOf(ep2),
+                    targetLabel = "2",
+                ),
+            )
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.pendingUndo != null
+            }
+            val pendingUndoId = viewModel.container.stateFlow.value.data.pendingUndo!!.id
+            assertTrue(emittedEffects.isEmpty())
+
+            viewModel.onEvent(TrackingEvent.Action.OnUndoPendingProgress(pendingUndoId))
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.pendingUndo == null
+            }
+            delay(200L)
+            assertTrue(collectionRepository.episodeCalls.isEmpty())
+            assertTrue(emittedEffects.isEmpty())
+
+            // 第二次推进到最终话且不撤销：撤销窗口结束后提交成功并弹出完成弹窗
+            viewModel.onEvent(
+                TrackingEvent.Action.OnScheduleEpisodeProgress(
+                    subject = subject,
+                    episodes = listOf(ep2),
+                    targetLabel = "2",
+                ),
+            )
+            awaitCondition(timeoutMs = 6000L, pollMs = 50L) {
+                collectionRepository.episodeCalls.size == 1 &&
+                    emittedEffects.any { it is TrackingSideEffect.OpenCompletionDialog && it.subject.id == 601L }
+            }
+            assertEquals(listOf(6002L), collectionRepository.episodeCalls.single().second.map { it.id })
+        } finally {
+            effectJob.cancel()
+            viewModel.viewModelScope.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+            delay(20L)
+        }
+    }
+
+    private class RecordingCollectionRepository : StubCollectionRepository() {
+        val episodeCalls = mutableListOf<Triple<Long, List<ComposeEpisode>, Int>>()
+        val collectionCalls = mutableListOf<Pair<Long, CollectionSubjectParam>>()
+        val progressCalls = mutableListOf<Pair<Long, CollectionSubjectProgressParam>>()
+
+        override suspend fun submitUpdateUserEpisode(
+            subjectId: Long,
+            episodes: List<ComposeEpisode>,
+            @CollectionEpisodeType type: Int,
+        ): Result<Unit> {
+            episodeCalls += Triple(subjectId, episodes, type)
+            return Result.success(Unit)
+        }
+
+        override suspend fun submitUpdateSubjectCollection(
+            subjectId: Long,
+            update: CollectionSubjectParam,
+        ): Result<Unit> {
+            collectionCalls += subjectId to update
+            return Result.success(Unit)
+        }
+
+        override suspend fun submitUpdateSubjectProgress(
+            subjectId: Long,
+            update: CollectionSubjectProgressParam,
+        ): Result<Unit> {
+            progressCalls += subjectId to update
+            return Result.success(Unit)
+        }
+    }
+
     private class RecordingUserRepository(
-        private val homeResult: Result<ComposeHome>,
+        private val homeResultProvider: () -> Result<ComposeHome>,
     ) : StubUserRepository() {
+        constructor(homeResult: Result<ComposeHome>) : this({ homeResult })
+
         var fetchHomeInfoCalls: Int = 0
             private set
 
         override suspend fun fetchUserHomeInfo(): Result<ComposeHome> {
             fetchHomeInfoCalls += 1
-            return homeResult
+            return homeResultProvider()
         }
 
         override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = Result.success(ComposeUnRead())
