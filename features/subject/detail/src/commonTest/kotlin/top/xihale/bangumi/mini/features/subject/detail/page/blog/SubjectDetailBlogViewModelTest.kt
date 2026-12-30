@@ -6,15 +6,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.shared.core.types.list.ListBlogType
 import top.xihale.bangumi.mini.shared.data.model.request.list.blog.ListBlogParam
-import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.data.repository.BlogRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
+import top.xihale.bangumi.mini.shared.test.fixtures.StubBlogRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -98,7 +95,7 @@ class SubjectDetailBlogViewModelTest {
         assertNull(subjectDetailBlogUserDestination(ComposeUser(username = "  ")))
     }
 
-    private class RecordingBlogRepository : BlogRepository {
+    private class RecordingBlogRepository : StubBlogRepository() {
         val recordedParams = mutableListOf<ListBlogParam>()
 
         override fun fetchBlogPager(param: ListBlogParam): MemoryPagingController<ComposeBlogDisplay, Long> {
@@ -109,27 +106,5 @@ class SubjectDetailBlogViewModelTest {
                 onLoadData = { emptyList() },
             )
         }
-
-        override suspend fun fetchBlogDetail(blogId: Long): Result<ComposeBlogEntry> = error("unused")
-
-        override suspend fun fetchBlogComments(blogId: Long): Result<List<ComposeReply>> = error("unused")
-
-        override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> = error("unused")
-
-        override suspend fun submitBlogComment(
-            blogId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = error("unused")
-
-        override suspend fun submitCreateBlog(
-            title: String,
-            content: String,
-            turnstile: String,
-            public: Boolean,
-            tags: List<String>,
-            subjectIDs: List<Long>,
-        ): Result<ComposeId> = error("unused")
     }
 }

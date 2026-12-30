@@ -12,13 +12,13 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjec
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 
 /**
  * [SearchSubjectDialogViewModel] 防抖、状态流转、即时搜索、清空取消与错误重试单元测试。
@@ -242,16 +242,6 @@ class SearchSubjectDialogViewModelTest {
         }
         assertEquals(listOf("frieren", "steins", "steins"), repo.requestedKeywords)
         assertEquals("steins", viewModel.container.stateFlow.value.data.subjects.single().name)
-    }
-
-    private suspend fun awaitCondition(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val start = Clock.System.now().toEpochMilliseconds()
-        while (!predicate()) {
-            if (Clock.System.now().toEpochMilliseconds() - start > timeoutMs) {
-                error("Condition not met within ${timeoutMs}ms")
-            }
-            delay(10)
-        }
     }
 
     private class RecordingSubjectRepository(

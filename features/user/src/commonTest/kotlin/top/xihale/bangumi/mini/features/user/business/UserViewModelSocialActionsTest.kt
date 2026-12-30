@@ -17,20 +17,17 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -62,7 +59,7 @@ class UserViewModelSocialActionsTest {
             stats = ComposeUserStats(subject = ComposeUserStats.Subject.Empty),
         )
         val repository = FakeSocialUserRepository(userInfoResult = Result.success(selfUser))
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "myself",
@@ -70,7 +67,7 @@ class UserViewModelSocialActionsTest {
                 userManager = userManager,
             )
 
-            awaitUntil { viewModel.container.stateFlow.value.data.user.username == "myself" }
+            awaitCondition { viewModel.container.stateFlow.value.data.user.username == "myself" }
             viewModel.relationshipJob?.join()
 
             val data = viewModel.container.stateFlow.value.data
@@ -102,7 +99,7 @@ class UserViewModelSocialActionsTest {
             stats = ComposeUserStats(subject = ComposeUserStats.Subject.Empty),
         )
         val repository = FakeSocialUserRepository(userInfoResult = Result.success(otherUser))
-        val userManager = createUserManager(loggedInUser = null)
+        val userManager = TestUserManagerFactory.create(userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -110,7 +107,7 @@ class UserViewModelSocialActionsTest {
                 userManager = userManager,
             )
 
-            awaitUntil { viewModel.container.stateFlow.value.data.user.username == "alice" }
+            awaitCondition { viewModel.container.stateFlow.value.data.user.username == "alice" }
             viewModel.relationshipJob?.join()
 
             val data = viewModel.container.stateFlow.value.data
@@ -138,7 +135,7 @@ class UserViewModelSocialActionsTest {
             addBlockResult = Result.success(ComposeBlocklist(persistentListOf(99L, 88L))),
             removeBlockResult = Result.success(ComposeBlocklist(persistentListOf(99L))),
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -150,7 +147,7 @@ class UserViewModelSocialActionsTest {
                 viewModel.container.sideEffectFlow.collect { effects += it }
             }
 
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.user.id == 88L &&
                     repository.fetchFriendIdsCalls == 1 &&
                     repository.fetchBlocklistIdsCalls == 1
@@ -164,25 +161,25 @@ class UserViewModelSocialActionsTest {
 
             // 添加好友
             viewModel.onEvent(UserEvent.Action.OnAddFriend)
-            awaitUntil { viewModel.container.stateFlow.value.data.isFriend && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
+            awaitCondition { viewModel.container.stateFlow.value.data.isFriend && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
             assertEquals(listOf("alice"), repository.addFriendCalls)
             assertTrue(viewModel.container.stateFlow.value.data.isFriend)
 
             // 解除好友
             viewModel.onEvent(UserEvent.Action.OnRemoveFriend)
-            awaitUntil { !viewModel.container.stateFlow.value.data.isFriend && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
+            awaitCondition { !viewModel.container.stateFlow.value.data.isFriend && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
             assertEquals(listOf("alice"), repository.removeFriendCalls)
             assertFalse(viewModel.container.stateFlow.value.data.isFriend)
 
             // 加入绝交名单（根据返回的 ComposeBlocklist 更新 isBlocked）
             viewModel.onEvent(UserEvent.Action.OnBlockUser)
-            awaitUntil { viewModel.container.stateFlow.value.data.isBlocked && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
+            awaitCondition { viewModel.container.stateFlow.value.data.isBlocked && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
             assertEquals(listOf("alice"), repository.addBlockCalls)
             assertTrue(viewModel.container.stateFlow.value.data.isBlocked)
 
             // 取消绝交
             viewModel.onEvent(UserEvent.Action.OnUnblockUser)
-            awaitUntil { !viewModel.container.stateFlow.value.data.isBlocked && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
+            awaitCondition { !viewModel.container.stateFlow.value.data.isBlocked && !viewModel.container.stateFlow.value.data.isRelationshipBusy }
             assertEquals(listOf("alice"), repository.removeBlockCalls)
             assertFalse(viewModel.container.stateFlow.value.data.isBlocked)
 
@@ -212,7 +209,7 @@ class UserViewModelSocialActionsTest {
             addFriendResult = Result.failure(ApiException("好友请求失败")),
             addBlockResult = Result.failure(ApiException("绝交请求失败")),
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -224,16 +221,16 @@ class UserViewModelSocialActionsTest {
                 viewModel.container.sideEffectFlow.collect { effects += it }
             }
 
-            awaitUntil { viewModel.container.stateFlow.value.data.user.id == 88L }
+            awaitCondition { viewModel.container.stateFlow.value.data.user.id == 88L }
             viewModel.relationshipJob?.join()
 
             viewModel.onEvent(UserEvent.Action.OnAddFriend)
-            awaitUntil { effects.filterIsInstance<UiSideEffect.Toast<*>>().isNotEmpty() }
+            awaitCondition { effects.filterIsInstance<UiSideEffect.Toast<*>>().isNotEmpty() }
             assertFalse(viewModel.container.stateFlow.value.data.isFriend)
             assertFalse(viewModel.container.stateFlow.value.data.isRelationshipBusy)
 
             viewModel.onEvent(UserEvent.Action.OnBlockUser)
-            awaitUntil { effects.filterIsInstance<UiSideEffect.Toast<*>>().size >= 2 }
+            awaitCondition { effects.filterIsInstance<UiSideEffect.Toast<*>>().size >= 2 }
             assertFalse(viewModel.container.stateFlow.value.data.isBlocked)
             assertFalse(viewModel.container.stateFlow.value.data.isRelationshipBusy)
 
@@ -261,7 +258,7 @@ class UserViewModelSocialActionsTest {
                 Result.failure(UiMessageException(UiError.Resource(Res.string.user_pm_form_hash_missing_error)))
             },
         )
-        val userManager = createUserManager(loggedInUser = selfUserWithoutHash)
+        val userManager = TestUserManagerFactory.create(user = selfUserWithoutHash, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -273,12 +270,12 @@ class UserViewModelSocialActionsTest {
                 viewModel.container.sideEffectFlow.collect { effects += it }
             }
 
-            awaitUntil { viewModel.container.stateFlow.value.data.user.id == 88L }
+            awaitCondition { viewModel.container.stateFlow.value.data.user.id == 88L }
             viewModel.relationshipJob?.join()
 
             // 空 formHash 快速失败，不发出 OnPmSent，仅弹出本地化错误提示
             viewModel.onEvent(UserEvent.Action.OnSendPrivateMessage(title = "问候", body = "你好"))
-            awaitUntil { effects.filterIsInstance<UiSideEffect.Toast<*>>().isNotEmpty() }
+            awaitCondition { effects.filterIsInstance<UiSideEffect.Toast<*>>().isNotEmpty() }
 
             assertFalse(viewModel.container.stateFlow.value.data.isSendingPm)
             assertTrue(effects.filterIsInstance<UiSideEffect.Wrapped<UserSideEffect>>().isEmpty())
@@ -290,7 +287,7 @@ class UserViewModelSocialActionsTest {
             // 切换到成功提交场景，应发出 OnPmSent 并弹出成功提示
             repository.pmHandler = { _, _, _ -> Result.success(Unit) }
             viewModel.onEvent(UserEvent.Action.OnSendPrivateMessage(title = "  问候  ", body = "  你好  "))
-            awaitUntil { effects.filterIsInstance<UiSideEffect.Toast<*>>().size >= 2 }
+            awaitCondition { effects.filterIsInstance<UiSideEffect.Toast<*>>().size >= 2 }
 
             assertFalse(viewModel.container.stateFlow.value.data.isSendingPm)
             assertEquals(
@@ -326,7 +323,7 @@ class UserViewModelSocialActionsTest {
             friendIdsHandler = { friendGate.await() },
             blocklistIdsHandler = { blockGate.await() },
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -342,7 +339,7 @@ class UserViewModelSocialActionsTest {
                 }
             }
 
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.user.id == 88L &&
                     repository.fetchFriendIdsCalls == 1 &&
                     repository.fetchBlocklistIdsCalls == 1
@@ -379,7 +376,7 @@ class UserViewModelSocialActionsTest {
             friendIdsResult = Result.failure(ApiException("好友列表加载失败")),
             blocklistIdsResult = Result.failure(ApiException("绝交列表加载失败")),
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -387,7 +384,7 @@ class UserViewModelSocialActionsTest {
                 userManager = userManager,
             )
 
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.user.id == 88L &&
                     repository.fetchFriendIdsCalls == 1 &&
                     repository.fetchBlocklistIdsCalls == 1
@@ -400,7 +397,7 @@ class UserViewModelSocialActionsTest {
             repository.friendIdsHandler = { Result.success(setOf(88L)) }
             repository.blocklistIdsHandler = { Result.success(emptySet()) }
             viewModel.onEvent(UserEvent.Action.OnRetryRelationship)
-            awaitUntil {
+            awaitCondition {
                 repository.fetchFriendIdsCalls == 2 &&
                     repository.fetchBlocklistIdsCalls == 2 &&
                     viewModel.container.stateFlow.value.data.relationshipStatus is RelationshipStatus.Loaded
@@ -430,7 +427,7 @@ class UserViewModelSocialActionsTest {
             blocklistIdsResult = Result.success(emptySet()),
             addBlockResult = Result.success(ComposeBlocklist(persistentListOf(88L))),
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser, userRepository = FakeSocialUserRepository())
         try {
             val viewModel = createViewModel(
                 targetUsername = "alice",
@@ -438,14 +435,14 @@ class UserViewModelSocialActionsTest {
                 userManager = userManager,
             )
 
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.relationshipStatus ==
                     RelationshipStatus.Loaded(isFriend = true, isBlocked = false)
             }
             viewModel.relationshipJob?.join()
 
             viewModel.onEvent(UserEvent.Action.OnBlockUser)
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.isBlocked &&
                     !viewModel.container.stateFlow.value.data.isRelationshipBusy
             }
@@ -481,13 +478,6 @@ class UserViewModelSocialActionsTest {
         assertFalse(decoded.isSendingPm)
     }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val deadline = kotlin.time.Clock.System.now().toEpochMilliseconds() + timeoutMs
-        while (!predicate() && kotlin.time.Clock.System.now().toEpochMilliseconds() < deadline) {
-            delay(10)
-        }
-    }
-
     private fun createViewModel(
         targetUsername: String,
         userRepository: UserRepository,
@@ -504,24 +494,6 @@ class UserViewModelSocialActionsTest {
     ).apply {
         timeMachineStringResolver = FakeTimeMachineStringResolver
         socialStringResolver = FakeSocialStringResolver
-    }
-
-    private fun createUserManager(loggedInUser: ComposeUser?): UserManager {
-        val user = loggedInUser ?: ComposeUser.Empty
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(currentUser = user),
-        ).apply {
-            userInfo = user
-            settings = ComposeSetting.Default
-        }
-        return UserManager(
-            userRepository = FakeSocialUserRepository(),
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = PersonalStateStore(),
-        )
     }
 
     private data class PmCall(

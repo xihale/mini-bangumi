@@ -9,27 +9,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
-import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
-import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
-import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
-import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
-import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.StubTopicRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -92,16 +80,16 @@ class EpisodeDetailViewModelTest {
                 }
             }
         }
-        val userManager = createUserManager(selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser)
         val viewModel = EpisodeDetailViewModel(
             args = Screen.EpisodeDetail(episodeId = 500L),
             subjectRepository = subjectRepo,
-            topicRepository = UnusedTopicRepository(),
+            topicRepository = StubTopicRepository(),
             userManager = userManager,
         )
         val stateCollector = launch { viewModel.container.stateFlow.collect {} }
         try {
-            awaitUntil { viewModel.container.stateFlow.value.data.comments.size == 2 }
+            awaitCondition { viewModel.container.stateFlow.value.data.comments.size == 2 }
 
             val reaction140 = ComposeReaction(value = "140")
             val reaction141 = ComposeReaction(value = "141")
@@ -122,7 +110,7 @@ class EpisodeDetailViewModelTest {
             gateB.complete(Result.success(Unit))
             gateA.complete(Result.failure(ApiException(message = "剧集贴贴失败")))
 
-            awaitUntil {
+            awaitCondition {
                 val comments = viewModel.container.stateFlow.value.data.comments
                 comments.first { it.id == 101L }.reactions.isEmpty()
             }
@@ -137,43 +125,5 @@ class EpisodeDetailViewModelTest {
             stateCollector.cancel()
             userManager.cancel()
         }
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!predicate()) {
-                delay(10)
-            }
-        }
-    }
-
-    private fun createUserManager(user: ComposeUser): UserManager {
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(currentUser = user),
-        ).apply {
-            userInfo = user
-            settings = ComposeSetting.Default
-        }
-        return UserManager(
-            userRepository = StubUserRepository(),
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = PersonalStateStore(),
-        )
-    }
-
-    private class UnusedTopicRepository : TopicRepository {
-        override fun fetchTopicPager(param: ListTopicParam): MemoryPagingController<ComposeTopicDetail, Long> = error("Unused")
-        override suspend fun fetchTopicDetail(topicId: Long, type: String): Result<ComposeTopicDetail> = error("Unused")
-        override suspend fun deleteComment(type: String, commentId: Long): Result<Unit> = Result.success(Unit)
-        override suspend fun submitGroupReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
-        override suspend fun submitSubjectReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
-        override suspend fun submitSubjectCommentReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
-        override suspend fun submitGroupComment(topicId: Long, content: String, turnstile: String, replyTo: Long?): Result<ComposeId> = error("Unused")
-        override suspend fun submitSubjectComment(topicId: Long, content: String, turnstile: String, replyTo: Long?): Result<ComposeId> = error("Unused")
-        override suspend fun submitSubjectEpisodeComment(episodeId: Long, content: String, turnstile: String, replyTo: Long?): Result<ComposeId> = error("Unused")
-        override suspend fun submitCreateSubjectTopic(subjectId: Int, title: String, content: String, turnstile: String): Result<ComposeId> = error("Unused")
     }
 }

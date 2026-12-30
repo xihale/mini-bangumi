@@ -21,27 +21,19 @@ import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailView
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.types.TopicType
-import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
-import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.repository.GroupRepository
-import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.StubTopicRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -79,7 +71,7 @@ class CommunityLoginGuardViewModelTest {
                 )
             )
         )
-        val userManager = createUserManager(loggedInUser = null)
+        val userManager = TestUserManagerFactory.create()
         val viewModel = TopicDetailViewModel(
             args = Screen.TopicDetail(topicId = 10L, type = TopicType.TYPE_GROUP),
             topicRepository = topicRepo,
@@ -124,7 +116,7 @@ class CommunityLoginGuardViewModelTest {
                 )
             )
         )
-        val userManager = createUserManager(loggedInUser = selfUser)
+        val userManager = TestUserManagerFactory.create(user = selfUser)
         val viewModel = TopicDetailViewModel(
             args = Screen.TopicDetail(topicId = 10L, type = TopicType.TYPE_GROUP),
             topicRepository = topicRepo,
@@ -163,7 +155,7 @@ class CommunityLoginGuardViewModelTest {
             comments = listOf(comment),
         )
         val topicRepo = FakeTopicRepository()
-        val userManager = createUserManager(loggedInUser = null)
+        val userManager = TestUserManagerFactory.create()
         val viewModel = EpisodeDetailViewModel(
             args = Screen.EpisodeDetail(episodeId = 20L),
             subjectRepository = subjectRepo,
@@ -200,7 +192,7 @@ class CommunityLoginGuardViewModelTest {
             detailResult = Result.success(ComposeGroup(name = "bangumi", title = "Bangumi"))
         )
         val topicRepo = FakeTopicRepository()
-        val userManager = createUserManager(loggedInUser = null)
+        val userManager = TestUserManagerFactory.create()
         val viewModel = GroupDetailViewModel(
             args = Screen.GroupDetail(groupName = "bangumi"),
             groupRepository = groupRepo,
@@ -225,27 +217,9 @@ class CommunityLoginGuardViewModelTest {
         }
     }
 
-    private fun createUserManager(loggedInUser: ComposeUser?): UserManager {
-        val user = loggedInUser ?: ComposeUser.Empty
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(currentUser = user),
-        ).apply {
-            userInfo = user
-            settings = ComposeSetting.Default
-        }
-        return UserManager(
-            userRepository = object : StubUserRepository() {},
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = PersonalStateStore(),
-        )
-    }
-
     private class FakeTopicRepository(
         private val detailResult: Result<ComposeTopicDetail> = Result.success(ComposeTopicDetail.Empty),
-    ) : TopicRepository {
+    ) : StubTopicRepository() {
         var submitGroupReactionCalls = 0
         var submitSubjectReactionCalls = 0
 
@@ -253,8 +227,6 @@ class CommunityLoginGuardViewModelTest {
             emptyPagingController()
 
         override suspend fun fetchTopicDetail(topicId: Long, type: String): Result<ComposeTopicDetail> = detailResult
-
-        override suspend fun deleteComment(type: String, commentId: Long): Result<Unit> = Result.success(Unit)
 
         override suspend fun submitGroupReaction(commentId: Long, value: String?): Result<Unit> {
             submitGroupReactionCalls++
@@ -265,37 +237,6 @@ class CommunityLoginGuardViewModelTest {
             submitSubjectReactionCalls++
             return Result.success(Unit)
         }
-
-        override suspend fun submitSubjectCommentReaction(commentId: Long, value: String?): Result<Unit> =
-            Result.success(Unit)
-
-        override suspend fun submitGroupComment(
-            topicId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = Result.success(ComposeId())
-
-        override suspend fun submitSubjectComment(
-            topicId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = Result.success(ComposeId())
-
-        override suspend fun submitSubjectEpisodeComment(
-            episodeId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = Result.success(ComposeId())
-
-        override suspend fun submitCreateSubjectTopic(
-            subjectId: Int,
-            title: String,
-            content: String,
-            turnstile: String,
-        ): Result<ComposeId> = Result.success(ComposeId())
     }
 
     private class FakeEpisodeSubjectRepository(

@@ -12,7 +12,6 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.cache.MultiLevelCache
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
-import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeCollectionInfo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
@@ -21,12 +20,11 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryCacheRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
-import top.xihale.bangumi.mini.shared.test.fixtures.NoOpCookiesStorage
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -38,6 +36,10 @@ import kotlin.test.assertTrue
  * [UserViewModel] 时光机按统计门控请求与分组构建逻辑单元测试。
  */
 class UserViewModelTimeMachineTest {
+
+    private val timeMachineSettings = ComposeSetting.Default.copy(
+        ui = ComposeSetting.UIConfig.Default.copy(timeMachineGridLimit = 10),
+    )
 
     @BeforeTest
     fun setUp() {
@@ -53,7 +55,10 @@ class UserViewModelTimeMachineTest {
     fun zeroCountsAcrossAllSubjectTypesTriggersZeroRequests() = runBlocking {
         val repository = RecordingUserRepository()
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "visitor_zero",
@@ -81,7 +86,10 @@ class UserViewModelTimeMachineTest {
     fun onlyWishOnHoldDroppedWithZeroCollectAndDoingTriggersZeroRequests() = runBlocking {
         val repository = RecordingUserRepository()
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "wish_only_user",
@@ -117,7 +125,10 @@ class UserViewModelTimeMachineTest {
             ),
         )
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "anime_only",
@@ -176,7 +187,10 @@ class UserViewModelTimeMachineTest {
             ),
         )
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "mixed_user",
@@ -255,7 +269,10 @@ class UserViewModelTimeMachineTest {
             ),
         )
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "partial_fail",
@@ -308,7 +325,10 @@ class UserViewModelTimeMachineTest {
             userInfoResult = Result.success(user),
         )
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = null)
+        val userManager = TestUserManagerFactory.create(
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "cached_user",
@@ -318,7 +338,7 @@ class UserViewModelTimeMachineTest {
             )
 
             // 首次刷新（由 init/refreshSync 触发）写入时光机数据并执行单次缓存写入
-            awaitUntil {
+            awaitCondition {
                 viewModel.container.stateFlow.value.data.timeMachine.isNotEmpty() && cache.putCount > 0
             }
             viewModel.timeMachineJob?.join()
@@ -352,7 +372,11 @@ class UserViewModelTimeMachineTest {
             userInfoResult = Result.failure(IllegalStateException("skip init")),
         )
         val cache = NoOpMultiLevelCache()
-        val userManager = createUserManager(loggedInUsername = "myself")
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 42L, username = "myself"),
+            settings = timeMachineSettings,
+            userRepository = RecordingUserRepository(),
+        )
         try {
             val viewModel = createViewModel(
                 targetUsername = "myself",
@@ -376,13 +400,6 @@ class UserViewModelTimeMachineTest {
         }
     }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val deadline = kotlin.time.Clock.System.now().toEpochMilliseconds() + timeoutMs
-        while (!predicate() && kotlin.time.Clock.System.now().toEpochMilliseconds() < deadline) {
-            delay(10)
-        }
-    }
-
     private fun createViewModel(
         targetUsername: String,
         userRepository: UserRepository,
@@ -399,30 +416,6 @@ class UserViewModelTimeMachineTest {
         userManager = userManager,
     ).apply {
         timeMachineStringResolver = FakeTimeMachineStringResolver
-    }
-
-    private fun createUserManager(loggedInUsername: String?): UserManager {
-        val loggedInUser = if (loggedInUsername != null) {
-            ComposeUser(id = 42L, username = loggedInUsername)
-        } else {
-            ComposeUser.Empty
-        }
-        val preferenceStore = PreferenceStore(
-            cacheRepository = InMemoryCacheRepository(),
-            databaseRepository = InMemoryDatabaseRepository(currentUser = loggedInUser),
-        ).apply {
-            userInfo = loggedInUser
-            settings = ComposeSetting.Default.copy(
-                ui = ComposeSetting.UIConfig.Default.copy(timeMachineGridLimit = 10),
-            )
-        }
-        return UserManager(
-            userRepository = RecordingUserRepository(),
-            preferenceStore = preferenceStore,
-            cookieStorage = NoOpCookiesStorage(),
-            multiLevelCache = NoOpMultiLevelCache(),
-            personalStateStore = PersonalStateStore(),
-        )
     }
 
     private data class CollectionRequest(

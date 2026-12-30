@@ -7,12 +7,11 @@ import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTopicType
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
-import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.topic.ComposeTopicDetail
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
-import top.xihale.bangumi.mini.shared.data.repository.TopicRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
+import top.xihale.bangumi.mini.shared.test.fixtures.StubTopicRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -76,7 +75,7 @@ class SubjectDetailTopicViewModelTest {
         assertNull(subjectDetailTopicUserDestination(ComposeUser(username = "   ")))
     }
 
-    private class RecordingTopicRepository : TopicRepository {
+    private class RecordingTopicRepository : StubTopicRepository() {
         val recordedParams = mutableListOf<ListTopicParam>()
 
         override fun fetchTopicPager(param: ListTopicParam): MemoryPagingController<ComposeTopicDetail, Long> {
@@ -87,48 +86,5 @@ class SubjectDetailTopicViewModelTest {
                 onLoadData = { emptyList() },
             )
         }
-
-        override suspend fun fetchTopicDetail(topicId: Long, @TopicType type: String): Result<ComposeTopicDetail> =
-            error("unused")
-
-        override suspend fun deleteComment(@TopicType type: String, commentId: Long): Result<Unit> =
-            error("unused")
-
-        override suspend fun submitGroupReaction(commentId: Long, value: String?): Result<Unit> =
-            error("unused")
-
-        override suspend fun submitSubjectReaction(commentId: Long, value: String?): Result<Unit> =
-            error("unused")
-
-        override suspend fun submitSubjectCommentReaction(commentId: Long, value: String?): Result<Unit> =
-            error("unused")
-
-        override suspend fun submitGroupComment(
-            topicId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = error("unused")
-
-        override suspend fun submitSubjectComment(
-            topicId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = error("unused")
-
-        override suspend fun submitSubjectEpisodeComment(
-            episodeId: Long,
-            content: String,
-            turnstile: String,
-            replyTo: Long?,
-        ): Result<ComposeId> = error("unused")
-
-        override suspend fun submitCreateSubjectTopic(
-            subjectId: Int,
-            title: String,
-            content: String,
-            turnstile: String,
-        ): Result<ComposeId> = error("unused")
     }
 }

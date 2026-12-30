@@ -12,12 +12,12 @@ import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanSuggest
 import top.xihale.bangumi.mini.shared.test.fixtures.InMemoryDatabaseRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
+import top.xihale.bangumi.mini.shared.test.fixtures.awaitCondition
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 
 /**
  * [SearchInputViewModel] 搜索历史仓储委托与空白输入防抖查库单元测试。
@@ -85,16 +85,6 @@ class SearchInputViewModelTest {
         viewModel.onEvent(SearchInputEvent.Action.OnSearch)
         awaitCondition { db.savedKeywords == listOf("steins;gate") }
         assertEquals(listOf("steins;gate"), db.savedKeywords)
-    }
-
-    private suspend fun awaitCondition(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        val start = Clock.System.now().toEpochMilliseconds()
-        while (!predicate()) {
-            if (Clock.System.now().toEpochMilliseconds() - start > timeoutMs) {
-                error("Condition not met within ${timeoutMs}ms")
-            }
-            delay(10)
-        }
     }
 
     private fun suggestionSubjectRepository() = object : StubSubjectRepository() {
