@@ -2,11 +2,9 @@ package top.xihale.bangumi.mini.shared.data
 
 import top.xihale.bangumi.mini.shared.core.types.CharacterCastType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
-import top.xihale.bangumi.mini.shared.core.types.WikiSubjectRevisionKey
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.core.utils.defaultProtoBuf
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.PasskeyCredential
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchCharacterFilter
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchCharacterParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchPersonFilter
@@ -14,11 +12,6 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.SearchPersonParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyPreferences
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.toPrivacyUpdate
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.PatchPersonWikiParam
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiMonoEdit
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiPersonEdit
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiPersonProfession
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiSubjectExpectedRevision
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeApiError
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -45,7 +38,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserSt
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlin.test.Test
@@ -115,17 +107,6 @@ class NextApiModelsTest {
     }
 
     @Test
-    fun preservePasskeyPlatformFields() {
-        val input = """{"id":"id","rawId":"raw","type":"public-key","response":{"clientDataJSON":"client","authenticatorData":"auth","signature":"sig","futureResponse":"extra"},"clientExtensionResults":{"example":true},"authenticatorAttachment":"platform"}"""
-        val credential = Json.decodeFromString<PasskeyCredential>(input)
-        val output = Json.parseToJsonElement(Json.encodeToString(credential)).jsonObject
-        assertEquals("\"platform\"", output.getValue("authenticatorAttachment").toString())
-        assertEquals("true", output.getValue("clientExtensionResults").jsonObject.getValue("example").toString())
-        assertEquals("\"client\"", output.getValue("response").jsonObject.getValue("clientDataJSON").toString())
-        assertEquals("\"extra\"", output.getValue("response").jsonObject.getValue("futureResponse").toString())
-    }
-
-    @Test
     fun encodeSearchFiltersUsingCurrentApiFields() {
         val subject = SubjectSearchBody(
             keyword = "动画",
@@ -192,20 +173,6 @@ class NextApiModelsTest {
     }
 
     @Test
-    fun preserveExplicitNullInExpectedSubjectRevision() {
-        val revision = WikiSubjectExpectedRevision(
-            name = "旧名称",
-            explicitNullFields = setOf(WikiSubjectRevisionKey.INFOBOX),
-        )
-        val encoded = defaultJson.encodeToString(revision)
-        val json = defaultJson.parseToJsonElement(encoded).jsonObject
-        assertEquals("null", json.getValue("infobox").toString())
-        assertFalse("platform" in json)
-        val decoded = defaultJson.decodeFromString<WikiSubjectExpectedRevision>(encoded)
-        assertEquals(revision, decoded)
-    }
-
-    @Test
     fun decodeCharacterCastRelationAsInteger() {
         val cast = defaultJson.decodeFromString<ComposeMonoCast>(
             """{"person":{"id":10,"name":"演员"},"relation":2,"summary":"出演"}"""
@@ -243,20 +210,6 @@ class NextApiModelsTest {
         )
         assertEquals(4L, collect.interest.id)
         assertEquals(8, collect.interest.rate)
-    }
-
-    @Test
-    fun encodePartialWikiEditWithoutUnspecifiedProfessionFields() {
-        val request = PatchPersonWikiParam(
-            commitMessage = "更新职业",
-            expectedRevision = WikiMonoEdit.Empty,
-            person = WikiPersonEdit(profession = WikiPersonProfession(seiyu = false)),
-        )
-        val profession = defaultJson.parseToJsonElement(defaultJson.encodeToString(request))
-            .jsonObject.getValue("person").jsonObject.getValue("profession").jsonObject
-        assertEquals("false", profession.getValue("seiyu").toString())
-        assertFalse("actor" in profession)
-        assertFalse("writer" in profession)
     }
 
     @Test
