@@ -43,6 +43,11 @@ import org.koin.compose.currentKoinScope
 val LocalSubjectQuickCollect = staticCompositionLocalOf<(ComposeSubject) -> Unit> { {} }
 
 /**
+ * 全局条目快捷收藏触发入口（支持指定初始收藏状态覆写，例如完成流程预选 [CollectionType.DONE]）。
+ */
+val LocalSubjectQuickCollectWithType = staticCompositionLocalOf<(ComposeSubject, Int?) -> Unit> { { _, _ -> } }
+
+/**
  * 全局条目快捷收藏弹窗控制器。
  *
  * 长按卡片后立即弹出弹窗；「常用标签」与「我的标签」仅在用户点击对应标签页时按需懒加载。
@@ -78,6 +83,9 @@ class SubjectQuickCollectController(
     var editingSubject by mutableStateOf(ComposeSubject.Empty)
         private set
 
+    var initialCollectionTypeOverride by mutableStateOf<Int?>(null)
+        private set
+
     var myTags by mutableStateOf(persistentListOf<ComposeTag>())
         private set
 
@@ -96,9 +104,13 @@ class SubjectQuickCollectController(
      * 若条目缺少收藏状态，会在后台静默请求轻量详情接口以回填既有评分/状态/评价，
      * 不会阻塞弹窗弹出，也不会预抓取网页个人标签。
      *
-     * @param subject 目标条目
+     * @param subject 目标条目。
+     * @param initialTypeOverride 可选初始收藏状态覆写（如完成流程传入 [CollectionType.DONE]）。
      */
-    fun open(subject: ComposeSubject) {
+    fun open(
+        subject: ComposeSubject,
+        @CollectionType initialTypeOverride: Int? = null,
+    ) {
         if (subject == ComposeSubject.Empty || subject.id <= 0L) return
         if (!isLoginProvider()) {
             onRequireSignIn()
@@ -107,6 +119,7 @@ class SubjectQuickCollectController(
 
         val initialInterest = subject.interest
         editingSubject = subject
+        initialCollectionTypeOverride = initialTypeOverride
         myTags = persistentListOf()
         commonTagsLoading = false
         myTagsLoading = false
@@ -343,6 +356,7 @@ fun SubjectQuickCollectHost(controller: SubjectQuickCollectController) {
             onRequestCommonTags = controller::loadCommonTags,
             onRequestMyTags = controller::loadMyTags,
             onCollectionDelete = controller::remove,
+            initialCollectionTypeOverride = controller.initialCollectionTypeOverride,
             onCollectionUpdate = controller::submit,
         )
     }

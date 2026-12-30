@@ -102,6 +102,7 @@ import top.xihale.bangumi.mini.features.user.page.UserTimelineScreen
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
@@ -131,6 +132,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenProfileHeroHeader
 
 /**
@@ -150,10 +152,14 @@ fun UserRoute(
 ) {
     val baseState by viewModel.collectAsState()
     val pmSheetState = rememberSheetDialogState()
+    val quickCollectWithType = LocalSubjectQuickCollectWithType.current
 
     viewModel.collectBaseSideEffect { sideEffect ->
         when (sideEffect) {
             UserSideEffect.OnPmSent -> pmSheetState.dismiss()
+            is UserSideEffect.OpenCompletionDialog -> {
+                quickCollectWithType(sideEffect.subject, CollectionType.DONE)
+            }
         }
     }
 

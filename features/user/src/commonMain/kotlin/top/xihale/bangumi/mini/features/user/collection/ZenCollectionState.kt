@@ -324,4 +324,15 @@ sealed class ZenCollectionAction {
      * 重置筛选面板内的条件与排序至默认值（保留当前快照状态与类型）。
      */
     data object OnResetSheetFilters : ZenCollectionAction()
+
+    /**
+     * 在本人收藏卡片上触发行内 `+1` 进度推进，先乐观更新本地列表再经防抖提交至服务端。
+     *
+     * @param subject 目标条目数据。
+     * @param moveToDoing 若条目原处于想看/搁置/抛弃且用户已确认，提交进度前先将其移至在看/在读。
+     */
+    data class OnIncrementProgress(
+        val subject: ComposeSubject,
+        val moveToDoing: Boolean = false,
+    ) : ZenCollectionAction()
 }

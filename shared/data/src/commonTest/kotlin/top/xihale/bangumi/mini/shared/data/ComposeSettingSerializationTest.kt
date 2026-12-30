@@ -9,6 +9,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeSetting
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ComposeSettingSerializationTest {
 
@@ -59,6 +60,20 @@ class ComposeSettingSerializationTest {
         assertEquals(SettingTrackingSortMode.ON_AIR, decoded.ui.trackingSortMode)
         assertEquals(emptyList<Long>(), decoded.ui.pinnedTrackingSubjectIds)
         assertFalse(decoded.ui.trackingSlideHintDismissed)
+        assertTrue(decoded.ui.trackingShowGameInAll)
+    }
+
+    @Test
+    fun `trackingShowGameInAll serializes and deserializes round-trip`() {
+        val disabled = ComposeSetting(
+            ui = ComposeSetting.UIConfig(
+                trackingShowGameInAll = false,
+            ),
+        )
+        val encoded = json.encodeToString(ComposeSetting.serializer(), disabled)
+        val decoded = json.decodeFromString(ComposeSetting.serializer(), encoded)
+
+        assertFalse(decoded.ui.trackingShowGameInAll)
     }
 
     @Test

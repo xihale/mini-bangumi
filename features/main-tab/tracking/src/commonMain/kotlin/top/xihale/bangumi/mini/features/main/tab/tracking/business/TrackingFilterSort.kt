@@ -86,7 +86,20 @@ internal fun hasUnwatchedAiredEpisode(
 }
 
 /**
- * 判断条目是否匹配当前内联筛选条件（中/原名忽略大小写匹配 + 动画/三次元快捷筛选胶囊）。
+ * 判断指定分页是否展示并应用放送状态快捷筛选（全部、动画、三次元分页启用；书籍与游戏分页隐藏）。
+ *
+ * @param tabSubjectType 当前分页对应的条目类型。
+ */
+internal fun supportsBroadcastFilters(@SubjectType tabSubjectType: Int): Boolean =
+    tabSubjectType == SubjectType.UNKNOWN ||
+        tabSubjectType == SubjectType.ANIME ||
+        tabSubjectType == SubjectType.REAL
+
+private fun isEpisodicSubjectType(@SubjectType subjectType: Int): Boolean =
+    subjectType == SubjectType.ANIME || subjectType == SubjectType.REAL
+
+/**
+ * 判断条目是否匹配当前内联筛选条件（中/原名忽略大小写匹配 + 全部/动画/三次元快捷筛选胶囊）。
  *
  * @param item 追番进度条目。
  * @param subjectType 当前分页对应的条目类型。
@@ -111,9 +124,10 @@ internal fun matchesTrackingFilter(
         val matchesOriginal = item.subject.name.contains(trimmedQuery, ignoreCase = true)
         if (!matchesCn && !matchesOriginal) return false
     }
-    if (subjectType == SubjectType.ANIME || subjectType == SubjectType.REAL) {
-        if (airingTodayOnly && !item.todayOnAir) return false
-        if (hasUnwatchedAiredOnly && !hasUnwatchedAiredEpisode(item, nowMillis, todayPrefix)) return false
+    if (supportsBroadcastFilters(subjectType)) {
+        val isEpisodic = isEpisodicSubjectType(item.subject.type)
+        if (airingTodayOnly && (!isEpisodic || !item.todayOnAir)) return false
+        if (hasUnwatchedAiredOnly && (!isEpisodic || !hasUnwatchedAiredEpisode(item, nowMillis, todayPrefix))) return false
     }
     return true
 }
@@ -138,7 +152,7 @@ internal fun filterTrackingItems(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): SerializeList<ComposeHomeProgress> {
-    val applyAirFilters = subjectType == SubjectType.ANIME || subjectType == SubjectType.REAL
+    val applyAirFilters = supportsBroadcastFilters(subjectType)
     if (query.isBlank() && (!applyAirFilters || (!airingTodayOnly && !hasUnwatchedAiredOnly))) {
         return items.toImmutableList()
     }
