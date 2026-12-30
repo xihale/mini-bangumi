@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +43,7 @@ import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionQue
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
@@ -1280,20 +1283,14 @@ class ZenCollectionController(
         if (pending.job !== activeJob) return
 
         val commitResult = runCatching {
-            if (pending.moveToDoing) {
-                val baseInterest = pending.baselineSubject.interest
-                collectionRepository.submitUpdateSubjectCollection(
-                    subjectId = subjectId,
-                    update = CollectionSubjectParam(
-                        type = CollectionType.DOING,
-                        rate = baseInterest.rate.takeIf { it > 0 },
-                        comment = baseInterest.comment,
-                        tags = baseInterest.tags,
-                        isPrivate = baseInterest.isPrivate,
-                    ),
-                ).getOrThrow()
-            }
             if (pending.baselineSubject.type == SubjectType.BOOK) {
+                if (pending.moveToDoing) {
+                    submitMoveToDoing(
+                        collectionRepository = collectionRepository,
+                        subjectId = subjectId,
+                        baselineSubject = pending.baselineSubject,
+                    )
+                }
                 val param = if (pending.isVolumeTracked) {
                     CollectionSubjectProgressParam(volStatus = pending.optimisticSubject.interest.volStatus)
                 } else {
@@ -1302,10 +1299,43 @@ class ZenCollectionController(
                 collectionRepository.submitUpdateSubjectProgress(subjectId, param).getOrThrow()
                 pending.optimisticSubject
             } else {
-                val episodes = subjectRepository.fetchSubjectAllEpisodes(
-                    subjectId = subjectId,
-                    type = EpisodeType.TYPE_MAIN,
-                ).getOrThrow()
+                val cachedMainEpisodes = reusableMainEpisodes(
+                    subject = pending.baselineSubject,
+                    requiredUnwatched = pending.deltaSteps,
+                )
+                val episodes = if (cachedMainEpisodes != null) {
+                    if (pending.moveToDoing) {
+                        submitMoveToDoing(
+                            collectionRepository = collectionRepository,
+                            subjectId = subjectId,
+                            baselineSubject = pending.baselineSubject,
+                        )
+                    }
+                    cachedMainEpisodes
+                } else if (pending.moveToDoing) {
+                    coroutineScope {
+                        val updateCollectionDeferred = async {
+                            submitMoveToDoing(
+                                collectionRepository = collectionRepository,
+                                subjectId = subjectId,
+                                baselineSubject = pending.baselineSubject,
+                            )
+                        }
+                        val episodesDeferred = async {
+                            subjectRepository.fetchSubjectAllEpisodes(
+                                subjectId = subjectId,
+                                type = EpisodeType.TYPE_MAIN,
+                            ).getOrThrow()
+                        }
+                        updateCollectionDeferred.await()
+                        episodesDeferred.await()
+                    }
+                } else {
+                    subjectRepository.fetchSubjectAllEpisodes(
+                        subjectId = subjectId,
+                        type = EpisodeType.TYPE_MAIN,
+                    ).getOrThrow()
+                }
                 val unwatched = episodes
                     .filter { it.collection.status != CollectionEpisodeType.DONE }
                     .sortedBy { it.sortOrder }
@@ -1369,6 +1399,47 @@ class ZenCollectionController(
                     host.onShowToast?.invoke(error)
                 }
             }
+    }
+
+    /**
+     * 检查条目的基线状态中是否已缓存足够的本篇未看剧集，可直接复用以避免重复网络拉取。
+     *
+     * @param subject 待提交进度更新的条目基线数据。
+     * @param requiredUnwatched 本次提交需要标记为已看的未看本篇剧集数量。
+     */
+    private fun reusableMainEpisodes(
+        subject: ComposeSubject,
+        requiredUnwatched: Int,
+    ): List<ComposeEpisode>? {
+        val mainEpisodes = subject.episodes.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+        if (mainEpisodes.isEmpty()) return null
+        val unwatchedCount = mainEpisodes.count { it.collection.status != CollectionEpisodeType.DONE }
+        return mainEpisodes.takeIf { unwatchedCount >= requiredUnwatched }
+    }
+
+    /**
+     * 提交将条目收藏状态切换为在看/在读的请求，保留条目原有评分、吐槽、标签与私密设置。
+     *
+     * @param collectionRepository 收藏仓储接口。
+     * @param subjectId 目标条目 ID。
+     * @param baselineSubject 变更前的条目基线数据。
+     */
+    private suspend fun submitMoveToDoing(
+        collectionRepository: CollectionRepository,
+        subjectId: Long,
+        baselineSubject: ComposeSubject,
+    ) {
+        val baseInterest = baselineSubject.interest
+        collectionRepository.submitUpdateSubjectCollection(
+            subjectId = subjectId,
+            update = CollectionSubjectParam(
+                type = CollectionType.DOING,
+                rate = baseInterest.rate.takeIf { it > 0 },
+                comment = baseInterest.comment,
+                tags = baseInterest.tags,
+                isPrivate = baseInterest.isPrivate,
+            ),
+        ).getOrThrow()
     }
 
     private fun hasReachedFinalProgress(
