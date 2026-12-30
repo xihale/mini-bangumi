@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.features.search.result
 
 import top.xihale.bangumi.mini.features.search.result.business.SearchResultViewModel
+import top.xihale.bangumi.mini.features.search.result.page.SearchResultTopicViewModel
 import org.koin.core.module.dsl.viewModelOf
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.navScope
@@ -13,6 +14,7 @@ import org.koin.dsl.navigation3.navigation
 
 val searchResultModule = module {
     viewModelOf(::SearchResultViewModel)
+    viewModelOf(::SearchResultTopicViewModel)
 
     navScope {
         navigation<Screen.SearchResult> { key ->
