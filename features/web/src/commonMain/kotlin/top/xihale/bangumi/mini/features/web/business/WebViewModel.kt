@@ -129,17 +129,15 @@ class WebViewModel(
         if (hasCloudFlare) {
             debugLog { "CloudFlare Cookie 同步" }
             val parsedUrl = url.toUrl()
-            webCookies.forEach { cookie ->
-                cookieStorage.addCookie(
-                    parsedUrl,
-                    Cookie(
-                        name = cookie.name,
-                        value = cookie.value,
-                        path = cookie.path ?: "/",
-                        domain = cookie.domain ?: parsedUrl.host,
-                    )
+            val mappedCookies = webCookies.map { cookie ->
+                Cookie(
+                    name = cookie.name,
+                    value = cookie.value,
+                    path = cookie.path ?: "/",
+                    domain = cookie.domain ?: parsedUrl.host,
                 )
             }
+            cookieStorage.addCookies(parsedUrl, mappedCookies)
         }
     }
 }

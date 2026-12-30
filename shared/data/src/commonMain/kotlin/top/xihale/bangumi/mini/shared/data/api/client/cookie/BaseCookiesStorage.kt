@@ -46,42 +46,98 @@ abstract class BaseCookiesStorage : CookiesStorage {
     }
 
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) {
-        if (cookie.name.isBlank()) return
-        val normalizedCookie = normalizeCookie(requestUrl, cookie)
-        val now = currentTimeMillis()
-        val targetDomain = normalizedCookie.domain.orEmpty()
+        addCookies(requestUrl, listOf(cookie))
+    }
+
+    /**
+     * 批量写入指定请求地址关联的 Cookie。
+     *
+     * 在单次 [writeMutex] 加锁与单次 [inTransaction] 事务内完成去重、增量对比、持久化与内存快照更新；
+     * 若内存快照已加载且所有条目均未发生变化，则直接跳过事务与版本号变更。
+     *
+     * @param requestUrl 触发设置 Cookie 的请求地址。
+     * @param cookies 待写入的 Cookie 列表。
+     */
+    suspend fun addCookies(requestUrl: Url, cookies: List<Cookie>) {
+        if (cookies.isEmpty()) return
+
+        val deduplicated = LinkedHashMap<CookieKey, Cookie>()
+        cookies.forEach { cookie ->
+            if (cookie.name.isBlank()) return@forEach
+            val normalized = normalizeCookie(requestUrl, cookie)
+            deduplicated[normalized.toCookieKey()] = normalized
+        }
+        if (deduplicated.isEmpty()) return
 
         writeMutex.withLock {
-            val encoded = if (targetDomain.isNotBlank()) defaultJson.encodeToString(normalizedCookie) else null
+            val currentCache = cachedCookies.value
+            val pendingWrites = if (currentCache == null) {
+                deduplicated.map { (key, normalized) ->
+                    val encoded = if (key.domain.isNotBlank()) defaultJson.encodeToString(normalized) else null
+                    PendingCookieWrite(key = key, cookie = normalized, encoded = encoded)
+                }
+            } else {
+                val cachedByKey = currentCache.associateBy { it.toCookieKey() }
+                buildList(deduplicated.size) {
+                    deduplicated.forEach { (key, normalized) ->
+                        val existing = cachedByKey[key]
+                        if (key.domain.isBlank()) {
+                            if (existing != null) {
+                                add(PendingCookieWrite(key = key, cookie = normalized, encoded = null))
+                            }
+                        } else if (existing != normalized || normalized.maxAge != null) {
+                            add(
+                                PendingCookieWrite(
+                                    key = key,
+                                    cookie = normalized,
+                                    encoded = defaultJson.encodeToString(normalized),
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            if (pendingWrites.isEmpty()) return@withLock
+
+            val now = currentTimeMillis()
+            val changedKeys = pendingWrites.mapTo(HashSet(pendingWrites.size)) { it.key }
+            val toInsert = pendingWrites.mapNotNull { entry ->
+                if (entry.encoded != null) entry.cookie else null
+            }
+
             mutationVersion.incrementAndGet()
             try {
                 withContext(Dispatchers.IO) {
                     inTransaction {
-                        deleteCookie(
-                            name = normalizedCookie.name,
-                            domain = targetDomain,
-                            path = normalizedCookie.path,
-                        )
-                        if (encoded == null) return@inTransaction
-                        insertCookie(
-                            name = normalizedCookie.name,
-                            domain = targetDomain,
-                            path = normalizedCookie.path,
-                            expires = normalizedCookie.maxAgeOrExpires(now),
-                            cookieJson = encoded,
-                        )
+                        pendingWrites.forEach { entry ->
+                            deleteCookie(
+                                name = entry.key.name,
+                                domain = entry.key.domain,
+                                path = entry.key.path,
+                            )
+                            val encoded = entry.encoded ?: return@forEach
+                            insertCookie(
+                                name = entry.key.name,
+                                domain = entry.key.domain,
+                                path = entry.key.path,
+                                expires = entry.cookie.maxAgeOrExpires(now),
+                                cookieJson = encoded,
+                            )
+                        }
                     }
                 }
                 cachedCookies.update { current ->
                     if (current == null) {
                         null
                     } else {
-                        val updated = current.filterNot {
-                            it.name == normalizedCookie.name &&
-                                it.domain.orEmpty() == targetDomain &&
-                                it.path == normalizedCookie.path
+                        buildList(current.size + toInsert.size) {
+                            current.forEach { existing ->
+                                if (existing.toCookieKey() !in changedKeys) {
+                                    add(existing)
+                                }
+                            }
+                            addAll(toInsert)
                         }
-                        if (encoded != null) updated + normalizedCookie else updated
                     }
                 }
             } finally {
@@ -218,4 +274,22 @@ abstract class BaseCookiesStorage : CookiesStorage {
 
     private fun Cookie.maxAgeOrExpires(createdAt: Long): Long? =
         maxAge?.let { createdAt + it * 1000L } ?: expires?.timestamp
+
+    private fun Cookie.toCookieKey(): CookieKey = CookieKey(
+        name = name,
+        domain = domain.orEmpty(),
+        path = path,
+    )
+
+    private data class CookieKey(
+        val name: String,
+        val domain: String,
+        val path: String?,
+    )
+
+    private data class PendingCookieWrite(
+        val key: CookieKey,
+        val cookie: Cookie,
+        val encoded: String?,
+    )
 }
