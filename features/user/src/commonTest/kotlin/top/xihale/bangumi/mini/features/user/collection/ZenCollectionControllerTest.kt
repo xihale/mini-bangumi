@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -865,6 +866,437 @@ class ZenCollectionControllerTest {
         assertEquals("network down", toasts.single().message)
     }
 
+    @Test
+    fun incrementProgressReusesStoredMainEpisodesAcrossConsecutiveAnimeCommits() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val doingAnime = ComposeSubject(
+            id = 501L,
+            name = "Repeat Anime",
+            nameCn = "连续点击动画",
+            type = SubjectType.ANIME,
+            eps = 12,
+            interest = ComposeSubjectInterest(
+                type = CollectionType.DOING,
+                epStatus = 1,
+            ),
+        )
+        val episodes = listOf(
+            ComposeEpisode(
+                id = 1001L,
+                subjectId = 501L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+            ),
+            ComposeEpisode(
+                id = 1002L,
+                subjectId = 501L,
+                sortOrder = 2.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+            ComposeEpisode(
+                id = 1003L,
+                subjectId = 501L,
+                sortOrder = 3.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        val subjectRepository = FakeSubjectRepository(
+            episodesBySubject = mapOf(501L to Result.success(episodes)),
+        )
+        val collectionRepository = RecordingCollectionRepository()
+        val controller = ZenCollectionController(
+            subjectRepository = subjectRepository,
+            multiLevelCache = InMemoryMultiLevelCache(),
+            collectionRepository = collectionRepository,
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+            progressDebounceMs = 200L,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DOING,
+                rawSnapshotItems = persistentListOf(doingAnime),
+                filteredItems = persistentListOf(doingAnime),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.DOING),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+        )
+
+        // 首次冷提交：拉取本篇剧集 + 更新剧集状态（共 2 次请求）
+        controller.handleAction(harness.host, ZenCollectionAction.OnIncrementProgress(doingAnime))
+        advanceUntilIdle()
+        assertEquals(1, subjectRepository.episodeFetchCount)
+        assertEquals(1, collectionRepository.episodeCalls.size)
+        assertEquals(listOf(1002L), collectionRepository.episodeCalls[0].second.map { it.id })
+        assertEquals(2, harness.state.filteredItems.first().interest.epStatus)
+        val firstCommitTotalRequests = subjectRepository.episodeFetchCount + collectionRepository.episodeCalls.size
+        assertEquals(2, firstCommitTotalRequests)
+
+        // 第二次提交：复用状态中的本篇剧集，不发起剧集拉取（仅 1 次请求）
+        val fetchCountBeforeSecond = subjectRepository.episodeFetchCount
+        val episodeCallsBeforeSecond = collectionRepository.episodeCalls.size
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnIncrementProgress(harness.state.filteredItems.first()),
+        )
+        advanceUntilIdle()
+        assertEquals(1, subjectRepository.episodeFetchCount)
+        assertEquals(2, collectionRepository.episodeCalls.size)
+        assertEquals(listOf(1003L), collectionRepository.episodeCalls[1].second.map { it.id })
+        assertEquals(3, harness.state.filteredItems.first().interest.epStatus)
+        val secondCommitEpisodeFetches = subjectRepository.episodeFetchCount - fetchCountBeforeSecond
+        val secondCommitTotalRequests = secondCommitEpisodeFetches +
+            (collectionRepository.episodeCalls.size - episodeCallsBeforeSecond)
+        assertEquals(0, secondCommitEpisodeFetches)
+        assertEquals(1, secondCommitTotalRequests)
+    }
+
+    @Test
+    fun incrementProgressColdMoveToDoingOverlapsCollectionUpdateAndEpisodeFetch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val wishAnime = ComposeSubject(
+            id = 502L,
+            name = "Wish Anime",
+            nameCn = "想看动画",
+            type = SubjectType.ANIME,
+            eps = 12,
+            interest = ComposeSubjectInterest(
+                type = CollectionType.WISH,
+                epStatus = 0,
+            ),
+        )
+        val episodes = listOf(
+            ComposeEpisode(
+                id = 2001L,
+                subjectId = 502L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+            ComposeEpisode(
+                id = 2002L,
+                subjectId = 502L,
+                sortOrder = 2.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        val collectionDeferred = CompletableDeferred<Result<Unit>>()
+        val episodesDeferred = CompletableDeferred<Result<List<ComposeEpisode>>>()
+        var collectionUpdateStarted = false
+        var episodeFetchStarted = false
+        val subjectRepository = FakeSubjectRepository(
+            deferredEpisodesBySubject = mapOf(502L to episodesDeferred),
+            onEpisodeFetchStarted = { episodeFetchStarted = true },
+        )
+        val collectionRepository = RecordingCollectionRepository(
+            deferredCollectionResult = collectionDeferred,
+            onCollectionUpdateStarted = { collectionUpdateStarted = true },
+        )
+        val controller = ZenCollectionController(
+            subjectRepository = subjectRepository,
+            multiLevelCache = InMemoryMultiLevelCache(),
+            collectionRepository = collectionRepository,
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+            progressDebounceMs = 200L,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.WISH,
+                rawSnapshotItems = persistentListOf(wishAnime),
+                filteredItems = persistentListOf(wishAnime),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.WISH),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+        )
+
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnIncrementProgress(wishAnime, moveToDoing = true),
+        )
+        advanceTimeBy(200L)
+        runCurrent()
+
+        // 第 1 波：收藏状态更新与全量本篇剧集拉取必须并发启动，且尚未提交剧集进度
+        assertTrue(collectionUpdateStarted)
+        assertTrue(episodeFetchStarted)
+        assertEquals(1, subjectRepository.episodeFetchCount)
+        assertEquals(1, collectionRepository.collectionCalls.size)
+        assertTrue(collectionRepository.episodeCalls.isEmpty())
+
+        // 即使剧集拉取先返回，在收藏状态更新成功前也不得提交剧集进度
+        episodesDeferred.complete(Result.success(episodes))
+        runCurrent()
+        assertTrue(collectionRepository.episodeCalls.isEmpty())
+
+        // 第 2 波：收藏状态更新完成后才调用 submitUpdateUserEpisode（共 2 个串行波次）
+        collectionDeferred.complete(Result.success(Unit))
+        advanceUntilIdle()
+        assertEquals(listOf("collection", "episode"), collectionRepository.callOrder)
+        assertEquals(1, collectionRepository.episodeCalls.size)
+        assertEquals(listOf(2001L), collectionRepository.episodeCalls.single().second.map { it.id })
+        assertEquals(CollectionType.DOING, harness.state.filteredItems.first().interest.type)
+        assertEquals(1, harness.state.filteredItems.first().interest.epStatus)
+    }
+
+    @Test
+    fun incrementProgressFallsBackToNetworkWhenStoredEpisodesLackUnwatchedSteps() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val staleStoredEpisodes = persistentListOf(
+            ComposeEpisode(
+                id = 3001L,
+                subjectId = 503L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+            ),
+            ComposeEpisode(
+                id = 3002L,
+                subjectId = 503L,
+                sortOrder = 2.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+            ComposeEpisode(
+                id = 3099L,
+                subjectId = 503L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_SP,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        val doingAnime = ComposeSubject(
+            id = 503L,
+            name = "Stale Episodes Anime",
+            nameCn = "缓存剧集不足动画",
+            type = SubjectType.ANIME,
+            eps = 12,
+            interest = ComposeSubjectInterest(
+                type = CollectionType.DOING,
+                epStatus = 1,
+            ),
+            episodes = staleStoredEpisodes,
+        )
+        val freshEpisodes = listOf(
+            ComposeEpisode(
+                id = 3001L,
+                subjectId = 503L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+            ),
+            ComposeEpisode(
+                id = 3002L,
+                subjectId = 503L,
+                sortOrder = 2.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+            ComposeEpisode(
+                id = 3003L,
+                subjectId = 503L,
+                sortOrder = 3.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        val subjectRepository = FakeSubjectRepository(
+            episodesBySubject = mapOf(503L to Result.success(freshEpisodes)),
+        )
+        val collectionRepository = RecordingCollectionRepository()
+        val controller = ZenCollectionController(
+            subjectRepository = subjectRepository,
+            multiLevelCache = InMemoryMultiLevelCache(),
+            collectionRepository = collectionRepository,
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+            progressDebounceMs = 300L,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DOING,
+                rawSnapshotItems = persistentListOf(doingAnime),
+                filteredItems = persistentListOf(doingAnime),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.DOING),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+        )
+
+        // 连续两次 +1（deltaSteps = 2），缓存中仅有 1 集未看本篇（SP 剧集不计入），应回退拉取服务端剧集
+        controller.handleAction(harness.host, ZenCollectionAction.OnIncrementProgress(doingAnime))
+        advanceTimeBy(100L)
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnIncrementProgress(harness.state.filteredItems.first()),
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, subjectRepository.episodeFetchCount)
+        assertEquals(1, collectionRepository.episodeCalls.size)
+        assertEquals(listOf(3002L, 3003L), collectionRepository.episodeCalls.single().second.map { it.id })
+        assertEquals(3, harness.state.filteredItems.first().interest.epStatus)
+    }
+
+    @Test
+    fun incrementProgressMoveToDoingWithReusableEpisodesUpdatesCollectionBeforeEpisode() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cachedEpisodes = persistentListOf(
+            ComposeEpisode(
+                id = 4001L,
+                subjectId = 504L,
+                sortOrder = 1.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+            ComposeEpisode(
+                id = 4002L,
+                subjectId = 504L,
+                sortOrder = 2.0,
+                episodeType = EpisodeType.TYPE_MAIN,
+                collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        val wishAnimeWithEpisodes = ComposeSubject(
+            id = 504L,
+            name = "Cached Wish Anime",
+            nameCn = "已缓存剧集的想看动画",
+            type = SubjectType.ANIME,
+            eps = 12,
+            interest = ComposeSubjectInterest(
+                type = CollectionType.WISH,
+                epStatus = 0,
+            ),
+            episodes = cachedEpisodes,
+        )
+        val collectionDeferred = CompletableDeferred<Result<Unit>>()
+        val subjectRepository = FakeSubjectRepository()
+        val collectionRepository = RecordingCollectionRepository(
+            deferredCollectionResult = collectionDeferred,
+        )
+        val controller = ZenCollectionController(
+            subjectRepository = subjectRepository,
+            multiLevelCache = InMemoryMultiLevelCache(),
+            collectionRepository = collectionRepository,
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+            progressDebounceMs = 200L,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.WISH,
+                rawSnapshotItems = persistentListOf(wishAnimeWithEpisodes),
+                filteredItems = persistentListOf(wishAnimeWithEpisodes),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.WISH),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+        )
+
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnIncrementProgress(wishAnimeWithEpisodes, moveToDoing = true),
+        )
+        advanceTimeBy(200L)
+        runCurrent()
+
+        assertEquals(0, subjectRepository.episodeFetchCount)
+        assertEquals(1, collectionRepository.collectionCalls.size)
+        assertTrue(collectionRepository.episodeCalls.isEmpty())
+
+        collectionDeferred.complete(Result.success(Unit))
+        advanceUntilIdle()
+
+        assertEquals(0, subjectRepository.episodeFetchCount)
+        assertEquals(listOf("collection", "episode"), collectionRepository.callOrder)
+        assertEquals(listOf(4001L), collectionRepository.episodeCalls.single().second.map { it.id })
+        assertEquals(1, harness.state.filteredItems.first().interest.epStatus)
+    }
+
+    @Test
+    fun incrementProgressColdMoveToDoingFailureCancelsSiblingAndRollsBack() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val wishAnime = ComposeSubject(
+            id = 505L,
+            name = "Fail Concurrent Anime",
+            nameCn = "并发失败动画",
+            type = SubjectType.ANIME,
+            eps = 12,
+            interest = ComposeSubjectInterest(
+                type = CollectionType.WISH,
+                epStatus = 0,
+            ),
+        )
+        val collectionDeferred = CompletableDeferred<Result<Unit>>()
+        val episodesDeferred = CompletableDeferred<Result<List<ComposeEpisode>>>()
+        var collectionUpdateCancelled = false
+        val toasts = mutableListOf<Throwable>()
+        val subjectRepository = FakeSubjectRepository(
+            deferredEpisodesBySubject = mapOf(505L to episodesDeferred),
+        )
+        val collectionRepository = RecordingCollectionRepository(
+            deferredCollectionResult = collectionDeferred,
+            onCollectionUpdateCancelled = { collectionUpdateCancelled = true },
+        )
+        val controller = ZenCollectionController(
+            subjectRepository = subjectRepository,
+            multiLevelCache = InMemoryMultiLevelCache(),
+            collectionRepository = collectionRepository,
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+            progressDebounceMs = 200L,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.WISH,
+                rawSnapshotItems = persistentListOf(wishAnime),
+                filteredItems = persistentListOf(wishAnime),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.WISH),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+            onShowToast = { toasts += it },
+        )
+
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnIncrementProgress(wishAnime, moveToDoing = true),
+        )
+        advanceTimeBy(200L)
+        runCurrent()
+
+        episodesDeferred.complete(Result.failure(IllegalStateException("episodes failed")))
+        advanceUntilIdle()
+
+        assertTrue(collectionUpdateCancelled)
+        assertTrue(collectionRepository.episodeCalls.isEmpty())
+        assertEquals(CollectionType.WISH, harness.state.rawSnapshotItems.first().interest.type)
+        assertEquals(0, harness.state.rawSnapshotItems.first().interest.epStatus)
+        assertEquals(1, toasts.size)
+        assertEquals("episodes failed", toasts.single().message)
+    }
+
     private class TestHostHarness(
         private val scope: TestScope,
         initialState: ComposeZenCollectionState = ComposeZenCollectionState(),
@@ -928,10 +1360,15 @@ class ZenCollectionControllerTest {
         private val responses: Map<Pair<Int, Int>, Result<ComposeCollectionSnapshot>> = emptyMap(),
         private val deferredResponses: Map<Pair<Int, Int>, CompletableDeferred<Result<ComposeCollectionSnapshot>>> = emptyMap(),
         private val episodesBySubject: Map<Long, Result<List<ComposeEpisode>>> = emptyMap(),
+        private val deferredEpisodesBySubject: Map<Long, CompletableDeferred<Result<List<ComposeEpisode>>>> = emptyMap(),
+        private val onEpisodeFetchStarted: ((Long) -> Unit)? = null,
+        private val onEpisodeFetchCancelled: ((Long) -> Unit)? = null,
     ) : StubSubjectRepository() {
         var myFetchCount: Int = 0
             private set
         var userFetchCount: Int = 0
+            private set
+        var episodeFetchCount: Int = 0
             private set
 
         override suspend fun fetchMyCollectionSnapshot(
@@ -961,6 +1398,16 @@ class ZenCollectionControllerTest {
             subjectId: Long,
             @EpisodeType type: Int?,
         ): Result<List<ComposeEpisode>> {
+            episodeFetchCount++
+            onEpisodeFetchStarted?.invoke(subjectId)
+            deferredEpisodesBySubject[subjectId]?.let { deferred ->
+                return try {
+                    deferred.await()
+                } catch (cancel: kotlin.coroutines.cancellation.CancellationException) {
+                    onEpisodeFetchCancelled?.invoke(subjectId)
+                    throw cancel
+                }
+            }
             return episodesBySubject[subjectId] ?: Result.success(emptyList())
         }
 
@@ -971,6 +1418,9 @@ class ZenCollectionControllerTest {
         private val episodeResult: Result<Unit> = Result.success(Unit),
         private val collectionResult: Result<Unit> = Result.success(Unit),
         private val progressResult: Result<Unit> = Result.success(Unit),
+        private val deferredCollectionResult: CompletableDeferred<Result<Unit>>? = null,
+        private val onCollectionUpdateStarted: ((Long) -> Unit)? = null,
+        private val onCollectionUpdateCancelled: ((Long) -> Unit)? = null,
     ) : StubCollectionRepository() {
         val callOrder = mutableListOf<String>()
         val episodeCalls = mutableListOf<Triple<Long, List<ComposeEpisode>, Int>>()
@@ -993,6 +1443,15 @@ class ZenCollectionControllerTest {
         ): Result<Unit> {
             callOrder += "collection"
             collectionCalls += subjectId to update
+            onCollectionUpdateStarted?.invoke(subjectId)
+            deferredCollectionResult?.let { deferred ->
+                return try {
+                    deferred.await()
+                } catch (cancel: kotlin.coroutines.cancellation.CancellationException) {
+                    onCollectionUpdateCancelled?.invoke(subjectId)
+                    throw cancel
+                }
+            }
             return collectionResult
         }
 
