@@ -124,7 +124,6 @@ private val ToolbarPillHeight = ZenControlDefaults.Height
 private val ToolbarHairlineBorderWidth = 0.5.dp
 private val ToolbarIconSize = 18.dp
 private val ToolbarBadgeSize = 14.dp
-private const val ToolbarActivePrimaryBorderAlpha = 0.35f
 private const val ToolbarPlaceholderAlpha = 0.78f
 
 /**
