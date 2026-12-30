@@ -55,6 +55,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_episode
 import top.xihale.bangumi.mini.core_resource.resources.global_no_summary
 import top.xihale.bangumi.mini.core_resource.resources.global_parade
 import top.xihale.bangumi.mini.core_resource.resources.global_preview
+import top.xihale.bangumi.mini.core_resource.resources.global_recommendation_subject
 import top.xihale.bangumi.mini.core_resource.resources.global_related_index
 import top.xihale.bangumi.mini.core_resource.resources.global_related_subject
 import top.xihale.bangumi.mini.core_resource.resources.global_score
@@ -67,6 +68,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_hint
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_ep
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_vol
+import top.xihale.bangumi.mini.core_resource.resources.subject_recommendation_count
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation
 import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviation_tip
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
@@ -90,7 +92,9 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.ui.component.chart.RatingBarChart
@@ -252,6 +256,16 @@ fun SubjectDetailMainScreen(
                 related = state.related,
                 onUiEvent = onUiEvent,
             )
+        }
+        // 相似推荐（无推荐或尚未加载时隐藏）
+        if (state.recommendations.isNotEmpty()) {
+            item(key = "recommendation", contentType = "recommendation") {
+                SubjectDetailRecommendation(
+                    id = state.id,
+                    recommendations = state.recommendations,
+                    onUiEvent = onUiEvent,
+                )
+            }
         }
         // 相关目录
         item(key = "index", contentType = "index") {
@@ -963,6 +977,77 @@ private fun SubjectDetailRelated(
                         enabled = it.subject.id > 0L && it.subject.id != id,
                     ),
                     display = it,
+                    maxLine = 1,
+                    onClick = {
+                        SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
+                        onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 条目详情概览页的相似推荐横向列表区块，点击卡片跳转对应条目详情，点击更多切换至推荐标签页。
+ *
+ * @param id 当前条目 ID，用于隔离共享元素来源标识。
+ * @param recommendations 推荐条目列表。
+ * @param onUiEvent 页面导航与切换标签页等 UI 事件回调。
+ */
+@Composable
+private fun SubjectDetailRecommendation(
+    id: Long,
+    recommendations: ImmutableList<ComposeSubjectRecommendation>,
+    onUiEvent: (SubjectDetailEvent.UI) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMargin),
+    ) {
+        ZenSectionHeader(
+            title = stringResource(Res.string.global_recommendation_subject),
+            actionText = stringResource(Res.string.subject_action_more),
+            onActionClick = {
+                onUiEvent(SubjectDetailEvent.UI.OnSelectedPageType(SubjectDetailTab.RECOMMENDATION))
+            },
+        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = ContentMargin),
+            horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+        ) {
+            items(recommendations, key = { it.subject.id }, contentType = { "Subject" }) {
+                val originTag = "subj_rec_$id"
+                val countLabel = if (it.count > 0) {
+                    stringResource(Res.string.subject_recommendation_count, it.count)
+                } else {
+                    ""
+                }
+                val display = remember(it.subject, countLabel) {
+                    ComposeSubjectRelation(
+                        subject = it.subject,
+                        order = it.count,
+                        relation = if (countLabel.isNotEmpty()) {
+                            ComposeRelation(cn = countLabel)
+                        } else {
+                            ComposeRelation.Empty
+                        },
+                    )
+                }
+                SubjectCardItem(
+                    modifier = Modifier
+                        .width(LayoutGridWidth)
+                        .sharedContainerBounds(
+                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
+                            shape = MaterialTheme.shapes.small,
+                            enabled = it.subject.id > 0L && it.subject.id != id,
+                        ),
+                    coverModifier = Modifier.sharedCoverElement(
+                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
+                        enabled = it.subject.id > 0L && it.subject.id != id,
+                    ),
+                    display = display,
                     maxLine = 1,
                     onClick = {
                         SharedTransitionOrigins.selectSubject(it.subject.id, originTag)

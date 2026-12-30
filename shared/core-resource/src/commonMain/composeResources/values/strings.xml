@@ -116,6 +116,7 @@
     <string name="global_detail">详情</string>
     <string name="global_score">评分</string>
     <string name="global_related_subject">关联条目</string>
+    <string name="global_recommendation_subject">相似推荐</string>
     <string name="global_related_index">关联目录</string>
     <string name="global_spit_out">吐槽</string>
     <string name="global_works">作品</string>
@@ -441,7 +442,9 @@
     <string name="subject_tab_person">制作人员</string>
     <string name="subject_tab_chart">透视</string>
     <string name="subject_tab_related">关联</string>
+    <string name="subject_tab_recommendation">推荐</string>
     <string name="subject_tab_index">目录</string>
+    <string name="subject_recommendation_count">%1$d人推荐</string>
 
     <string name="group_join">加入</string>
     <string name="group_joined">已加入</string>
@@ -1139,6 +1142,8 @@
     <string name="empty_subject_subtitle">当前列表还没有收录条目</string>
     <string name="empty_related_subject_title">暂无关联条目</string>
     <string name="empty_related_subject_subtitle">该条目暂时没有关联的其他作品</string>
+    <string name="empty_recommendation_subject_title">暂无相似推荐</string>
+    <string name="empty_recommendation_subject_subtitle">该条目暂时没有相似推荐的作品</string>
     <string name="empty_collection_title">暂无收藏条目</string>
     <string name="empty_collection_subtitle">当前分类下还没有收藏记录</string>
     <string name="empty_works_title">暂无参与作品</string>

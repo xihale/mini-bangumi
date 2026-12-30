@@ -47,7 +47,7 @@ data class ListSubjectParam(
     val personWork: SubjectPersonWorkBody = SubjectPersonWorkBody.Empty,
 
     /**
-     * [ListSubjectType.SUBJECT_RELATED] 条目相关联的条目
+     * [ListSubjectType.SUBJECT_RELATED] 与 [ListSubjectType.SUBJECT_RECOMMENDATION] 条目关联/推荐的请求参数
      */
     val related: SubjectRelatedBody = SubjectRelatedBody.Empty,
 ) {

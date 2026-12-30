@@ -19,6 +19,7 @@ import androidx.annotation.IntDef
     SubjectDetailTab.RELATED,
     SubjectDetailTab.INDEX,
     SubjectDetailTab.RANT,
+    SubjectDetailTab.RECOMMENDATION,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class SubjectDetailTab {
@@ -34,5 +35,6 @@ annotation class SubjectDetailTab {
         const val RELATED = 8
         const val INDEX = 9
         const val RANT = 10
+        const val RECOMMENDATION = 11
     }
 }

@@ -69,6 +69,7 @@ import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailMainScr
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailPersonScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailPreviewScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailRantScreen
+import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailRecommendationScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailRelatedScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.blog.SubjectDetailBlogScreen
 import top.xihale.bangumi.mini.features.subject.detail.page.topic.SubjectDetailTopicScreen
@@ -591,6 +592,12 @@ fun SubjectDetailScreenContent(
                 state = state,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent
+            )
+
+            SubjectDetailTab.RECOMMENDATION -> SubjectDetailRecommendationScreen(
+                state = state,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
             )
         }
     }

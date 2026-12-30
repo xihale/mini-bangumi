@@ -15,6 +15,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
@@ -75,6 +76,20 @@ interface SubjectRepository {
     ): Result<List<ComposeMonoDisplay>>
 
     suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>>
+
+    /**
+     * 获取条目的相似推荐列表。
+     *
+     * @param subjectId 条目 ID。
+     * @param offset 起始偏移量，默认为 `0`。
+     * @param limit 单页数量（接口上限为 10），默认为 `10`。
+     * @return 推荐条目列表结果。
+     */
+    suspend fun fetchSubjectRecommendations(
+        subjectId: Long,
+        offset: Int = 0,
+        limit: Int = 10,
+    ): Result<List<ComposeSubjectRecommendation>>
 
     suspend fun fetchSubjectList(param: ListSubjectParam, offset: Int, pageSize: Int): Result<List<ComposeSubjectRelation>>
 
