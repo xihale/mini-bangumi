@@ -53,9 +53,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll as awaitAllDeferred
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.orbitmvi.orbit.syntax.Syntax
@@ -89,6 +93,18 @@ class UserViewModel(
         tags = setOf("user:${args.username}"),
     )
     private var subjectUpdatesJob: Job? = null
+    private val _collectionState = MutableStateFlow(
+        ComposeZenCollectionState(
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.DONE,
+        )
+    )
+
+    /**
+     * 收藏页独立的不可变状态流，避免搜索、筛选与进度更新触发根部 [UserState] 重组。
+     */
+    val collectionState: StateFlow<ComposeZenCollectionState> = _collectionState.asStateFlow()
+
     internal var collectionController = ZenCollectionController(
         subjectRepository = subjectRepository,
         multiLevelCache = multiLevelCache,
@@ -138,15 +154,23 @@ class UserViewModel(
             transform = {
                 it.copy(
                     timeMachine = it.timeMachine.distinctBy { item -> item.key }.toPersistentList(),
-                    collection = it.collection.copy(
-                        subjectType = it.selectedSubjectType,
-                        collectionType = it.selectedCollectType,
-                    ),
                     canShowSocialActions = canUseSocialActions(
                         username = it.user.username.ifBlank { args.username },
                         userId = it.user.id,
                     ),
                 )
+            },
+            onApplied = { restored ->
+                _collectionState.update { current ->
+                    if (current.loadedKey.isBlank() && !current.isLoading) {
+                        current.copy(
+                            subjectType = restored.selectedSubjectType,
+                            collectionType = restored.selectedCollectType,
+                        )
+                    } else {
+                        current
+                    }
+                }
             },
         )
 
@@ -296,23 +320,23 @@ class UserViewModel(
         intent {
             val intentScope = object : ZenCollectionIntentScope {
                 override val collectionState: ComposeZenCollectionState
-                    get() = state.data.collection
+                    get() = _collectionState.value
 
                 override suspend fun reduceCollection(
                     transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
                 ) {
-                    reduceData { state.copy(collection = transform(state.collection)) }
+                    _collectionState.update(transform)
                 }
 
                 override suspend fun reduceSubjectTypeChange(
                     @SubjectType subjectType: Int,
                     transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
                 ) {
-                    reduceData {
-                        state.copy(
-                            selectedSubjectType = subjectType,
-                            collection = transform(state.collection),
-                        )
+                    _collectionState.update(transform)
+                    if (state.data.selectedSubjectType != subjectType) {
+                        reduceData {
+                            state.copy(selectedSubjectType = subjectType)
+                        }
                     }
                 }
 
@@ -320,11 +344,11 @@ class UserViewModel(
                     @CollectionType collectionType: Int,
                     transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
                 ) {
-                    reduceData {
-                        state.copy(
-                            selectedCollectType = collectionType,
-                            collection = transform(state.collection),
-                        )
+                    _collectionState.update(transform)
+                    if (state.data.selectedCollectType != collectionType) {
+                        reduceData {
+                            state.copy(selectedCollectType = collectionType)
+                        }
                     }
                 }
             }

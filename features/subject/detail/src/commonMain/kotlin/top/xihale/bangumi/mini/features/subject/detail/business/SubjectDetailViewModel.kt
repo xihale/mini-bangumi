@@ -40,10 +40,12 @@ import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -85,24 +87,19 @@ class SubjectDetailViewModel(
             transform = { it.copy(selectedTab = args.selectedTab) },
         )
 
-        // 条目更新：安全合并，避免外部事件携带空的 episodes/webInfo 覆盖本地已加载的数据
+        // 条目更新：安全合并，避免外部事件携带空的 episodes/webInfo 覆盖本地已加载的数据，并跳过无变化的自回显
         viewModelScope.launch {
             personalStateStore.onSubjectUpdated
                 .filter { it.id == args.subjectId }
                 .collect { event ->
                     intent {
+                        val incoming = event.data
+                        val current = state.data.subject
+                        val merged = mergeUpdatedSubject(current = current, incoming = incoming)
+                        if (merged == current) return@intent
                         reduceData {
-                            val incoming = event.data
-                            val current = state.subject
-                            val merged = if (current.id == incoming.id) {
-                                incoming.copy(
-                                    episodes = incoming.episodes.ifEmpty { current.episodes },
-                                    webInfo = if (incoming.webInfo == ComposeSubjectWebInfo.Empty) current.webInfo else incoming.webInfo,
-                                )
-                            } else {
-                                incoming
-                            }
-                            state.copy(subject = merged)
+                            val latestMerged = mergeUpdatedSubject(current = state.subject, incoming = incoming)
+                            if (latestMerged == state.subject) state else state.copy(subject = latestMerged)
                         }
                         saveCache()
                     }
@@ -202,24 +199,32 @@ class SubjectDetailViewModel(
             .onSuccess { detail ->
                 detailDeferred.complete(detail)
                 if (generation != refreshGeneration) return@onSuccess
-                reduceData {
-                    val isSameSubject = state.subject.id == detail.id
-                    state.copy(
-                        subject = detail.copy(
-                            episodes = if (isSameSubject) state.subject.episodes else detail.episodes,
-                            webInfo = if (isSameSubject) state.subject.webInfo else detail.webInfo,
-                        )
+                reduce {
+                    val canPreserveLoadedFields = state.data.subject.id == 0L || state.data.subject.id == detail.id
+                    val mergedSubject = detail.copy(
+                        episodes = if (canPreserveLoadedFields) {
+                            state.data.subject.episodes.ifEmpty { detail.episodes }
+                        } else {
+                            detail.episodes
+                        },
+                        webInfo = if (canPreserveLoadedFields && state.data.subject.webInfo != ComposeSubjectWebInfo.Empty) {
+                            state.data.subject.webInfo
+                        } else {
+                            detail.webInfo
+                        },
                     )
-                }
-                if (state.status == PageStatus.Loading) {
-                    reduceStatus { PageStatus.Idle }
+                    state.copy(
+                        data = state.data.copy(subject = mergedSubject),
+                        status = if (state.status == PageStatus.Loading) PageStatus.Idle else state.status,
+                    )
                 }
                 saveCache()
             }
     }
 
     /**
-     * 在独立协程中并发加载次要区块数据，并在全部结束后刷新缓存；不阻塞首屏主体与收藏信息渲染。
+     * 在独立协程中并发加载次要区块数据，并按独立请求与主体依赖请求分两批合并提交状态，
+     * 减少重组次数同时不阻塞首屏主体与收藏信息渲染。
      *
      * @param generation 本次刷新代次，用于丢弃过期响应。
      * @param detailDeferred 主体接口结果，供依赖条目类型与标题的巡礼/预览请求等待。
@@ -233,100 +238,110 @@ class SubjectDetailViewModel(
         secondaryJob = viewModelScope.launch(Dispatchers.IO) {
             intent {
                 if (generation != refreshGeneration) return@intent
-                reduceData { state.copy(previewLoading = LoadingState.Loading) }
+                if (state.data.previewLoading != LoadingState.Loading) {
+                    reduceData { state.copy(previewLoading = LoadingState.Loading) }
+                }
             }
 
             supervisorScope {
-                if (shouldFetchEpisodes) {
-                    launch {
-                        subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null)
-                            .onSuccess { episodes ->
-                                intent {
-                                    if (generation != refreshGeneration) return@intent
-                                    reduceData {
-                                        state.copy(subject = state.subject.copy(episodes = episodes.toPersistentList()))
-                                    }
-                                }
+                launch {
+                    val episodesDeferred = if (shouldFetchEpisodes) {
+                        async {
+                            runSecondaryRequest {
+                                subjectRepository.fetchSubjectAllEpisodes(args.subjectId, type = null)
                             }
+                        }
+                    } else {
+                        null
+                    }
+                    val webInfoDeferred = async {
+                        runSecondaryRequest {
+                            subjectRepository.fetchSubjectWebInfoAndTags(args.subjectId)
+                        }
+                    }
+                    val charactersDeferred = async {
+                        runSecondaryRequest {
+                            subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12)
+                        }
+                    }
+                    val relatedDeferred = async {
+                        runSecondaryRequest {
+                            subjectRepository.fetchSubjectRelated(args.subjectId)
+                        }
+                    }
+                    val recommendationsDeferred = async {
+                        runSecondaryRequest {
+                            subjectRepository.fetchSubjectRecommendations(args.subjectId)
+                        }
+                    }
+
+                    val episodes = episodesDeferred?.await()?.getOrNull()
+                    val webInfoAndTags = webInfoDeferred.await().getOrNull()
+                    val characters = charactersDeferred.await().getOrNull()
+                    val related = relatedDeferred.await().getOrNull()
+                    val recommendations = recommendationsDeferred.await().getOrNull()
+
+                    if (
+                        episodes == null &&
+                        webInfoAndTags == null &&
+                        characters == null &&
+                        related == null &&
+                        recommendations == null
+                    ) {
+                        return@launch
+                    }
+
+                    intent {
+                        if (generation != refreshGeneration) return@intent
+                        reduceData {
+                            val updatedSubject = state.subject.copy(
+                                episodes = episodes?.toPersistentList() ?: state.subject.episodes,
+                                webInfo = webInfoAndTags?.first ?: state.subject.webInfo,
+                            )
+                            state.copy(
+                                subject = updatedSubject,
+                                myTags = webInfoAndTags?.second?.toPersistentList() ?: state.myTags,
+                                characters = characters?.toPersistentList() ?: state.characters,
+                                related = related?.toPersistentList() ?: state.related,
+                                recommendations = recommendations?.toPersistentList() ?: state.recommendations,
+                            )
+                        }
                     }
                 }
-                launch {
-                    subjectRepository.fetchSubjectWebInfoAndTags(args.subjectId)
-                        .onSuccess { (webInfo, myTags) ->
-                            intent {
-                                if (generation != refreshGeneration) return@intent
-                                reduceData {
-                                    state.copy(
-                                        subject = state.subject.copy(webInfo = webInfo),
-                                        myTags = myTags.toPersistentList(),
-                                    )
-                                }
-                            }
-                        }
-                }
-                launch {
-                    subjectRepository.fetchSubjectCharacter(args.subjectId, limit = 12)
-                        .onSuccess { characters ->
-                            intent {
-                                if (generation != refreshGeneration) return@intent
-                                reduceData { state.copy(characters = characters.toPersistentList()) }
-                            }
-                        }
-                }
-                launch {
-                    subjectRepository.fetchSubjectRelated(args.subjectId)
-                        .onSuccess { related ->
-                            intent {
-                                if (generation != refreshGeneration) return@intent
-                                reduceData { state.copy(related = related.toPersistentList()) }
-                            }
-                        }
-                }
-                launch {
-                    subjectRepository.fetchSubjectRecommendations(args.subjectId)
-                        .onSuccess { recommendations ->
-                            intent {
-                                if (generation != refreshGeneration) return@intent
-                                reduceData { state.copy(recommendations = recommendations.toPersistentList()) }
-                            }
-                        }
-                }
-                launch {
-                    val detail = detailDeferred.await() ?: return@launch
-                    if (generation != refreshGeneration) return@launch
-                    if (detail.type != SubjectType.ANIME && detail.type != SubjectType.REAL) return@launch
-                    subjectRepository.fetchSubjectParade(args.subjectId)
-                        .onSuccess { parade ->
-                            intent {
-                                if (generation != refreshGeneration) return@intent
-                                reduceData { state.copy(parade = parade) }
-                            }
-                        }
-                }
+
                 launch {
                     val detail = detailDeferred.await()
                     if (generation != refreshGeneration) return@launch
                     if (detail == null || (detail.type != SubjectType.ANIME && detail.type != SubjectType.REAL)) {
                         intent {
                             if (generation != refreshGeneration) return@intent
-                            reduceData { state.copy(previewLoading = LoadingState.NotLoading) }
+                            if (state.data.previewLoading != LoadingState.NotLoading) {
+                                reduceData { state.copy(previewLoading = LoadingState.NotLoading) }
+                            }
                         }
                         return@launch
                     }
-                    val result = subjectRepository.fetchSubjectPreview(detail)
+
+                    val paradeDeferred = async {
+                        runSecondaryRequest { subjectRepository.fetchSubjectParade(args.subjectId) }
+                    }
+                    val previewDeferred = async {
+                        runSecondaryRequest { subjectRepository.fetchSubjectPreview(detail) }
+                    }
+                    val parade = paradeDeferred.await().getOrNull()
+                    val previewResult = previewDeferred.await()
+
                     intent {
                         if (generation != refreshGeneration) return@intent
-                        result.onSuccess { preview ->
-                            reduceData {
-                                state.copy(
-                                    photo = preview,
-                                    previewLoading = LoadingState.NotLoading,
-                                )
-                            }
-                        }.onFailure { error ->
-                            reduceData {
-                                state.copy(previewLoading = LoadingState.Error(error))
-                            }
+                        reduceData {
+                            state.copy(
+                                parade = parade ?: state.parade,
+                                photo = previewResult.getOrNull() ?: state.photo,
+                                previewLoading = previewResult.fold(
+                                    onSuccess = { LoadingState.NotLoading },
+                                    onFailure = { LoadingState.Error(it) },
+                                ),
+                            )
                         }
                     }
                 }
@@ -336,6 +351,28 @@ class SubjectDetailViewModel(
                 saveCache()
             }
         }
+    }
+
+    private fun mergeUpdatedSubject(
+        current: ComposeSubject,
+        incoming: ComposeSubject,
+    ): ComposeSubject = if (current.id == incoming.id) {
+        incoming.copy(
+            episodes = incoming.episodes.ifEmpty { current.episodes },
+            webInfo = if (incoming.webInfo == ComposeSubjectWebInfo.Empty) current.webInfo else incoming.webInfo,
+        )
+    } else {
+        incoming
+    }
+
+    private suspend inline fun <T> runSecondaryRequest(
+        crossinline block: suspend () -> Result<T>,
+    ): Result<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 
     override fun onCleared() {

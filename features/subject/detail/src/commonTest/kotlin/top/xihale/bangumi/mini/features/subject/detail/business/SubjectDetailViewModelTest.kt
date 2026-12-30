@@ -1,9 +1,12 @@
 package top.xihale.bangumi.mini.features.subject.detail.business
 
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -11,6 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.features.subject.detail.page.subjectDetailTagDestination
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
+import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
@@ -318,6 +322,168 @@ class SubjectDetailViewModelTest {
     }
 
     @Test
+    fun refreshBatchesSecondaryLoadsIntoAtMostThreeEmissionsWithoutBlockingPrimaryDetail() = runBlocking {
+        val detail = ComposeSubject(
+            id = 42L,
+            type = SubjectType.ANIME,
+            nameCn = "葬送的芙莉莲",
+        )
+        val primaryGate = CompletableDeferred<Unit>()
+        val secondaryGate = CompletableDeferred<Unit>()
+        val subjectRepository = RecordingSubjectRepository(
+            detail = detail,
+            episodesResult = Result.success(listOf(ComposeEpisode(id = 1001L, name = "EP 1"))),
+            webInfoAndTagsResult = Result.success(
+                ComposeSubjectWebInfo(shortInfo = "TV / 2023") to listOf(ComposeTag(name = "奇幻", count = 10)),
+            ),
+            charactersResult = Result.success(listOf(ComposeMonoDisplay(type = 1))),
+            relatedResult = Result.success(
+                listOf(ComposeSubjectRelation(subject = ComposeSubject(id = 3001L, nameCn = "原作漫画"))),
+            ),
+            recommendationsResult = Result.success(
+                listOf(
+                    ComposeSubjectRecommendation(
+                        subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "迷宫饭"),
+                        sim = 0.85,
+                        count = 42,
+                    ),
+                ),
+            ),
+            paradeResult = Result.success(
+                ComposeParade(
+                    litePoints = persistentListOf(ComposeParade.LitePoint(id = "p1", name = "地点 1")),
+                ),
+            ),
+            previewResult = Result.success(
+                ComposeDoubanPhoto(
+                    doubanMediaId = "db-42",
+                    doubanMediaType = "tv",
+                    photos = persistentListOf(ComposeDoubanPhoto.Photo()),
+                ),
+            ),
+            primaryGate = primaryGate,
+            secondaryGate = secondaryGate,
+        )
+        val viewModel = createViewModel(
+            subjectId = 42L,
+            subjectRepository = subjectRepository,
+            collectionRepository = RecordingCollectionRepository(),
+            personalStateStore = PersonalStateStore(),
+        )
+
+        val emissions = mutableListOf<UiState<SubjectDetailState>>()
+        val collectJob = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            viewModel.container.stateFlow.drop(1).collect { state ->
+                synchronized(emissions) { emissions += state }
+            }
+        }
+
+        // 放行主体接口，验证主体完成后立即退出 Loading，不等待次要接口
+        primaryGate.complete(Unit)
+
+        awaitCondition(timeoutMs = 3_000L) {
+            synchronized(emissions) {
+                emissions.any { it.status == PageStatus.Idle && it.data.subject.id == 42L }
+            }
+        }
+        assertEquals(1, synchronized(emissions) { emissions.size })
+
+        secondaryGate.complete(Unit)
+
+        awaitCondition(timeoutMs = 3_000L) {
+            val data = viewModel.container.stateFlow.value.data
+            data.previewLoading == LoadingState.NotLoading &&
+                data.subject.episodes.size == 1 &&
+                data.subject.webInfo.shortInfo == "TV / 2023" &&
+                data.myTags.size == 1 &&
+                data.characters.size == 1 &&
+                data.related.size == 1 &&
+                data.recommendations.size == 1 &&
+                data.parade.litePoints.size == 1 &&
+                data.photo.doubanMediaId == "db-42"
+        }
+        delay(80)
+
+        val totalEmissions = synchronized(emissions) { emissions.size }
+        assertTrue(
+            totalEmissions <= 3,
+            "Expected at most 3 state emissions during initial load (core + batched secondary), got $totalEmissions",
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun personalStateStoreSubjectUpdatedSkipsNoOpSelfEchoAndAppliesExternalChange() = runBlocking {
+        val detail = ComposeSubject(
+            id = 42L,
+            type = SubjectType.ANIME,
+            nameCn = "葬送的芙莉莲",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, rate = 8),
+        )
+        val subjectRepository = RecordingSubjectRepository(
+            detail = detail,
+            episodesResult = Result.success(listOf(ComposeEpisode(id = 1001L, name = "EP 1"))),
+            webInfoAndTagsResult = Result.success(
+                ComposeSubjectWebInfo(shortInfo = "TV / 2023") to listOf(ComposeTag(name = "奇幻", count = 10)),
+            ),
+        )
+        val personalStateStore = PersonalStateStore()
+        val viewModel = createViewModel(
+            subjectId = 42L,
+            subjectRepository = subjectRepository,
+            collectionRepository = RecordingCollectionRepository(),
+            personalStateStore = personalStateStore,
+        )
+
+        viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
+        awaitCondition(timeoutMs = 3_000L) {
+            val data = viewModel.container.stateFlow.value.data
+            data.subject.id == 42L &&
+                data.subject.episodes.size == 1 &&
+                data.subject.webInfo.shortInfo == "TV / 2023" &&
+                data.previewLoading == LoadingState.NotLoading
+        }
+        delay(50)
+
+        val emissionsAfterLoad = mutableListOf<UiState<SubjectDetailState>>()
+        val collectJob = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            viewModel.container.stateFlow.drop(1).collect { emissionsAfterLoad += it }
+        }
+
+        val settledSubject = viewModel.container.stateFlow.value.data.subject
+        // 完全相同的自回显与缺少 episodes/webInfo 但合并后等价的事件都不应触发状态发射
+        personalStateStore.emitSubjectUpdated(id = 42L, data = settledSubject, isMutation = true)
+        personalStateStore.emitSubjectUpdated(
+            id = 42L,
+            data = settledSubject.copy(
+                episodes = persistentListOf(),
+                webInfo = ComposeSubjectWebInfo.Empty,
+            ),
+            isMutation = true,
+        )
+        delay(100)
+        assertEquals(0, emissionsAfterLoad.size)
+
+        // 真正的外部收藏状态变更仍应正常合并并保留本地 episodes/webInfo
+        val externallyUpdated = settledSubject.copy(
+            interest = settledSubject.interest.copy(type = CollectionType.DONE, rate = 10),
+            episodes = persistentListOf(),
+            webInfo = ComposeSubjectWebInfo.Empty,
+        )
+        personalStateStore.emitSubjectUpdated(id = 42L, data = externallyUpdated, isMutation = true)
+        awaitCondition(timeoutMs = 3_000L) {
+            viewModel.container.stateFlow.value.data.subject.interest.type == CollectionType.DONE
+        }
+
+        val finalSubject = viewModel.container.stateFlow.value.data.subject
+        assertEquals(1, emissionsAfterLoad.size)
+        assertEquals(10, finalSubject.interest.rate)
+        assertEquals(1, finalSubject.episodes.size)
+        assertEquals("TV / 2023", finalSubject.webInfo.shortInfo)
+        collectJob.cancel()
+    }
+
+    @Test
     fun subjectDetailTagDestinationPreservesConcreteSubjectTypes() {
         val cases = listOf(
             SubjectType.BOOK to "轻小说",
@@ -429,41 +595,67 @@ class SubjectDetailViewModelTest {
 
     private class RecordingSubjectRepository(
         var detail: ComposeSubject,
+        var episodesResult: Result<List<ComposeEpisode>> = Result.success(emptyList()),
+        var webInfoAndTagsResult: Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> =
+            Result.success(ComposeSubjectWebInfo.Empty to emptyList()),
+        var charactersResult: Result<List<ComposeMonoDisplay>> = Result.success(emptyList()),
+        var relatedResult: Result<List<ComposeSubjectRelation>> = Result.success(emptyList()),
         var recommendationsResult: Result<List<ComposeSubjectRecommendation>> = Result.success(emptyList()),
+        var paradeResult: Result<ComposeParade> = Result.success(ComposeParade.Empty),
+        var previewResult: Result<ComposeDoubanPhoto> = Result.success(ComposeDoubanPhoto.Empty),
+        var primaryGate: CompletableDeferred<Unit>? = null,
+        var secondaryGate: CompletableDeferred<Unit>? = null,
     ) : StubSubjectRepository() {
         var fetchAllEpisodesCalls: Int = 0
             private set
         var fetchRecommendationsCalls: Int = 0
             private set
 
-        override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> = Result.success(detail)
-
-        override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> {
-            fetchAllEpisodesCalls += 1
-            return Result.success(emptyList())
+        override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> {
+            primaryGate?.await()
+            return Result.success(detail)
         }
 
-        override suspend fun fetchSubjectWebInfoAndTags(subjectId: Long): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> =
-            Result.success(ComposeSubjectWebInfo.Empty to emptyList())
+        override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> {
+            secondaryGate?.await()
+            fetchAllEpisodesCalls += 1
+            return episodesResult
+        }
 
-        override suspend fun fetchSubjectCharacter(subjectId: Long, type: Int?, offset: Int, limit: Int): Result<List<ComposeMonoDisplay>> =
-            Result.success(emptyList())
+        override suspend fun fetchSubjectWebInfoAndTags(subjectId: Long): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> {
+            secondaryGate?.await()
+            return webInfoAndTagsResult
+        }
 
-        override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> =
-            Result.success(emptyList())
+        override suspend fun fetchSubjectCharacter(subjectId: Long, type: Int?, offset: Int, limit: Int): Result<List<ComposeMonoDisplay>> {
+            secondaryGate?.await()
+            return charactersResult
+        }
+
+        override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> {
+            secondaryGate?.await()
+            return relatedResult
+        }
 
         override suspend fun fetchSubjectRecommendations(
             subjectId: Long,
             offset: Int,
             limit: Int,
         ): Result<List<ComposeSubjectRecommendation>> {
+            secondaryGate?.await()
             fetchRecommendationsCalls += 1
             return recommendationsResult
         }
 
-        override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> = Result.success(ComposeParade.Empty)
+        override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> {
+            secondaryGate?.await()
+            return paradeResult
+        }
 
-        override suspend fun fetchSubjectPreview(subject: ComposeSubject): Result<ComposeDoubanPhoto> = Result.success(ComposeDoubanPhoto.Empty)
+        override suspend fun fetchSubjectPreview(subject: ComposeSubject): Result<ComposeDoubanPhoto> {
+            secondaryGate?.await()
+            return previewResult
+        }
 
         override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> = flowOf(Result.success(ComposeDoubanSuggest.Empty))
     }

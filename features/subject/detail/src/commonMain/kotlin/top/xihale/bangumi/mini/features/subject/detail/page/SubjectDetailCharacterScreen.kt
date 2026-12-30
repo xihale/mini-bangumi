@@ -10,7 +10,6 @@ import top.xihale.bangumi.mini.core_resource.resources.empty_subject_character_t
 import top.xihale.bangumi.mini.core_resource.resources.ic_person
 import top.xihale.bangumi.mini.features.mono.page.MonoPageRoute
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
 import top.xihale.bangumi.mini.shared.data.model.request.list.mono.ListMonoParam
@@ -20,11 +19,16 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmChipHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.composition.TabTokens.subjectCharacterRoleFilters
 
+/**
+ * 条目详情角色标签页。
+ *
+ * @param subjectId 条目 ID。
+ * @param onUiEvent 页面导航等 UI 事件回调。
+ */
 @Composable
 fun SubjectDetailCharacterScreen(
-    state: SubjectDetailState,
+    subjectId: Long,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val emptySpec = remember {
         ZenEmptySpec(
@@ -34,25 +38,30 @@ fun SubjectDetailCharacterScreen(
             primaryAction = null,
         )
     }
+    val onNavScreen = remember(onUiEvent) {
+        { screen: top.xihale.bangumi.mini.shared.ui.component.navigation.Screen ->
+            onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen))
+        }
+    }
     BgmChipHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = subjectCharacterRoleFilters,
         initialPage = 1
     ) {
         MonoPageRoute(
-            param = remember {
+            param = remember(subjectId, it) {
                 ListMonoParam(
                     ui = PageUI(gridLayout = true),
                     type = ListMonoType.SUBJECT_CHARACTER,
                     subject = MonoSubjectBody(
-                        subjectId = state.id,
+                        subjectId = subjectId,
                         monoType = MonoType.CHARACTER,
                         monoVoiceType = subjectCharacterRoleFilters[it].type
                     )
                 )
             },
             emptySpec = emptySpec,
-            onNavScreen = { screen -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen)) },
+            onNavScreen = onNavScreen,
         )
     }
 }

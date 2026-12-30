@@ -790,6 +790,11 @@ class TrackingViewModelTest {
             private set
         val updatedCollections = mutableListOf<Pair<Long, Int?>>()
 
+        fun replaceActiveGames(games: List<ComposeSubject>) {
+            activeGames.clear()
+            activeGames.addAll(games)
+        }
+
         override suspend fun fetchMyDoingGameCollections(
             pageSize: Int,
             maxItems: Int,
@@ -797,6 +802,17 @@ class TrackingViewModelTest {
             fetchDoingGamesCalls += 1
             return Result.success(activeGames.toList())
         }
+
+        override suspend fun submitUpdateUserEpisode(
+            subjectId: Long,
+            episodes: List<ComposeEpisode>,
+            @CollectionEpisodeType type: Int,
+        ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun submitUpdateSubjectProgress(
+            subjectId: Long,
+            update: CollectionSubjectProgressParam,
+        ): Result<Unit> = Result.success(Unit)
 
         override suspend fun submitUpdateSubjectCollection(
             subjectId: Long,
@@ -1186,6 +1202,226 @@ class TrackingViewModelTest {
                     data.filteredAnime.map { it.subject.id } == listOf(701L, 702L) &&
                     data.filteredAll.size == 3
             }
+        } finally {
+            viewModel.viewModelScope.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+            delay(20L)
+        }
+    }
+
+    @Test
+    fun nonGameUpdatesReuseCachedDoingGamesWhileGameUpdatesAndFullRefreshesRefetch() = runBlocking {
+        val ep1 = ComposeEpisode(
+            id = 7001L,
+            subjectId = 101L,
+            sortOrder = 1.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+        )
+        val anime = ComposeSubject(
+            id = 101L,
+            type = SubjectType.ANIME,
+            nameCn = "测试动画",
+            eps = 12,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 0),
+        )
+        val book = ComposeSubject(
+            id = 201L,
+            type = SubjectType.BOOK,
+            nameCn = "测试书籍",
+            eps = 20,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 3),
+        )
+        val game = ComposeSubject(
+            id = 501L,
+            type = SubjectType.GAME,
+            nameCn = "测试游戏",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, rate = 8),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(
+                    progress = persistentListOf(
+                        ComposeHomeProgress(
+                            subject = anime,
+                            interest = anime.interest,
+                            eps = persistentListOf(ep1),
+                        ),
+                        ComposeHomeProgress(
+                            subject = book,
+                            interest = book.interest,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val collectionRepository = RecordingGameCollectionRepository(initialGames = listOf(game))
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id } == listOf(501L)
+            }
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+
+            // 1. 动画单集更新：刷新首页，不重新拉取在玩游戏
+            viewModel.onEvent(
+                TrackingEvent.Action.OnUpdateEpisode(
+                    subject = anime,
+                    eps = listOf(ep1),
+                    type = CollectionEpisodeType.DONE,
+                ),
+            )
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 2 }
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+            assertEquals(listOf(501L), viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id })
+
+            // 2. 书籍进度更新：刷新首页，不重新拉取在玩游戏
+            viewModel.onEvent(
+                TrackingEvent.Action.OnUpdateSubjectProgress(
+                    subject = book,
+                    param = CollectionSubjectProgressParam(epStatus = 4),
+                ),
+            )
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 3 }
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+            assertEquals(listOf(501L), viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id })
+
+            // 3. 动画收藏更新：刷新首页，不重新拉取在玩游戏
+            viewModel.onEvent(
+                TrackingEvent.Action.OnUpdateSubjectCollection(
+                    subject = anime,
+                    param = CollectionSubjectParam(type = CollectionType.DOING, rate = 9),
+                ),
+            )
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 4 }
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+            assertEquals(listOf(501L), viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id })
+
+            // 4. 延迟提交（动画剧集批次）：通过切换至书籍延迟提交触发立即落盘，同样跳过在玩游戏拉取
+            viewModel.onEvent(
+                TrackingEvent.Action.OnScheduleEpisodeProgress(
+                    subject = anime,
+                    episodes = listOf(ep1),
+                    targetLabel = "1",
+                ),
+            )
+            awaitCondition(pollMs = 20L) { viewModel.container.stateFlow.value.data.pendingUndo?.subjectId == 101L }
+            viewModel.onEvent(
+                TrackingEvent.Action.OnScheduleSubjectProgress(
+                    subject = book,
+                    param = CollectionSubjectProgressParam(epStatus = 5),
+                    targetLabel = "5",
+                    isVolume = false,
+                ),
+            )
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 5 }
+            val bookUndoId = viewModel.container.stateFlow.value.data.pendingUndo?.id
+            if (bookUndoId != null) {
+                viewModel.onEvent(TrackingEvent.Action.OnUndoPendingProgress(bookUndoId))
+                awaitCondition(pollMs = 20L) { viewModel.container.stateFlow.value.data.pendingUndo == null }
+            }
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+
+            // 5. 游戏收藏更新：必须重新拉取在玩游戏
+            viewModel.onEvent(
+                TrackingEvent.Action.OnUpdateSubjectCollection(
+                    subject = game,
+                    param = CollectionSubjectParam(type = CollectionType.DONE),
+                ),
+            )
+            awaitCondition(pollMs = 20L) {
+                userRepository.fetchHomeInfoCalls == 6 &&
+                    viewModel.container.stateFlow.value.data.progressGame.isEmpty()
+            }
+            assertEquals(2, collectionRepository.fetchDoingGamesCalls)
+
+            // 6. 下拉全量刷新：重新拉取在玩游戏
+            viewModel.onEvent(TrackingEvent.Action.OnRefresh(loading = false))
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 7 }
+            assertEquals(3, collectionRepository.fetchDoingGamesCalls)
+
+            // 7. 外部页面触发 updateTrackingSuccess：重新拉取在玩游戏
+            personalStateStore.emitUpdateTrackingSuccess(id = 501L, source = "detail_page")
+            awaitCondition(pollMs = 20L) { userRepository.fetchHomeInfoCalls == 8 }
+            assertEquals(4, collectionRepository.fetchDoingGamesCalls)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+            delay(20L)
+        }
+    }
+
+    @Test
+    fun logoutClearsCachedDoingGamesSoSubsequentLoginFetchesFreshGames() = runBlocking {
+        val anime = ComposeHomeProgress(
+            subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "新番A"),
+        )
+        val firstGame = ComposeSubject(
+            id = 501L,
+            type = SubjectType.GAME,
+            nameCn = "旧账号游戏",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING),
+        )
+        val secondGame = ComposeSubject(
+            id = 502L,
+            type = SubjectType.GAME,
+            nameCn = "新账号游戏",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(ComposeHome(progress = persistentListOf(anime))),
+        )
+        val collectionRepository = RecordingGameCollectionRepository(initialGames = listOf(firstGame))
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id } == listOf(501L)
+            }
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+
+            userManager.logout()
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressGame.isEmpty()
+            }
+
+            collectionRepository.replaceActiveGames(listOf(secondGame))
+            userManager.login(
+                userInfo = ComposeUser(id = 8L, username = "tester2", nickname = "Tester2"),
+                token = ComposeAuthToken(accessToken = "token2", refreshToken = "refresh2", expiresIn = 3600L),
+            )
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id } == listOf(502L)
+            }
+            assertEquals(2, collectionRepository.fetchDoingGamesCalls)
         } finally {
             viewModel.viewModelScope.cancel()
             viewModel.container.cancel()

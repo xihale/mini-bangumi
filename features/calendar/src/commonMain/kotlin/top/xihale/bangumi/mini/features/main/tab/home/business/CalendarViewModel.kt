@@ -274,6 +274,10 @@ class CalendarViewModel(
     }
 
     override suspend fun Syntax<UiState<CalendarState>, UiSideEffect<CalendarSideEffect>>.refreshSync() {
+        currentUserKey()?.let { expectedUserKey ->
+            launchCollectionSnapshotLoad(expectedUserKey = expectedUserKey)
+        }
+
         subjectRepository.fetchCalendar()
             .onFailure { reduceError { it } }
             .onSuccess {
@@ -281,10 +285,6 @@ class CalendarViewModel(
             }
 
         saveCache()
-
-        currentUserKey()?.let { expectedUserKey ->
-            fetchAndApplyCollectionSnapshot(expectedUserKey = expectedUserKey)
-        }
     }
 
     private fun onChangeLayoutMode() = intent {

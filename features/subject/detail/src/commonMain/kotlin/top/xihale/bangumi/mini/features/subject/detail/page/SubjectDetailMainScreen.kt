@@ -74,6 +74,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_standard_deviatio
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
+import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailOverviewSlice
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
@@ -136,23 +137,23 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyLi
 /**
  * 条目详情概览页，以无卡片边框的开放编辑风画布与充足纵向留白组织收藏、章节、简介、标签与关联内容。
  *
- * @param state 条目详情页面状态。
+ * @param overview 条目详情概览切片数据。
  * @param onUiEvent 页面导航与切换 Tab 等 UI 事件回调。
  * @param onActionEvent 收藏与进度变更等业务动作回调。
  */
 @Composable
 fun SubjectDetailMainScreen(
-    state: SubjectDetailState,
+    overview: SubjectDetailOverviewSlice,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val listState = rememberScrollUpLazyListState()
-    val hasBookProgressSection = state.subject.type == SubjectType.BOOK
-        && state.subject.interest.type != CollectionType.UNKNOWN
-    val hasEpisodeSection = state.subject.type == SubjectType.MUSIC
-        || state.subject.type == SubjectType.REAL
-        || state.subject.type == SubjectType.ANIME
-    val hasVisualMediaSection = state.subject.type == SubjectType.REAL || state.subject.type == SubjectType.ANIME
+    val hasBookProgressSection = overview.subject.type == SubjectType.BOOK
+        && overview.subject.interest.type != CollectionType.UNKNOWN
+    val hasEpisodeSection = overview.subject.type == SubjectType.MUSIC
+        || overview.subject.type == SubjectType.REAL
+        || overview.subject.type == SubjectType.ANIME
+    val hasVisualMediaSection = overview.subject.type == SubjectType.REAL || overview.subject.type == SubjectType.ANIME
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -163,9 +164,9 @@ fun SubjectDetailMainScreen(
         // 收藏
         item(key = "collection", contentType = "collection") {
             SubjectDetailCollection(
-                subject = state.subject,
-                myTags = state.myTags,
-                loading = state.loading,
+                subject = overview.subject,
+                myTags = overview.myTags,
+                loading = overview.loading,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent,
             )
@@ -175,17 +176,17 @@ fun SubjectDetailMainScreen(
         if (hasBookProgressSection) {
             item(key = "book_progress", contentType = "book_progress") {
                 SubjectDetailBookProgress(
-                    subject = state.subject,
+                    subject = overview.subject,
                     onActionEvent = onActionEvent,
                 )
             }
         }
 
         // 章节（未加载出章节时隐藏空标题）
-        if (hasEpisodeSection && state.subject.episodes.isNotEmpty()) {
+        if (hasEpisodeSection && overview.subject.episodes.isNotEmpty()) {
             item(key = "episode", contentType = "episode") {
                 SubjectDetailEpisode(
-                    episodes = state.subject.episodes,
+                    episodes = overview.subject.episodes,
                     onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                 )
@@ -195,32 +196,32 @@ fun SubjectDetailMainScreen(
         // 描述
         item(key = "summary", contentType = "summary") {
             SubjectDetailSummary(
-                summary = state.subject.summary,
+                summary = overview.subject.summary,
                 onUiEvent = onUiEvent,
             )
         }
         // 标签
         item(key = "tag", contentType = "tag") {
             SubjectDetailTag(
-                subject = state.subject,
+                subject = overview.subject,
                 onUiEvent = onUiEvent,
             )
         }
 
         // 图片预览 | 巡礼数据（按需组合，避免首屏抢占主线程与图片带宽）
-        if (hasVisualMediaSection && state.photo.photos.isNotEmpty()) {
+        if (hasVisualMediaSection && overview.photos.isNotEmpty()) {
             item(key = "preview", contentType = "preview") {
                 SubjectDetailPreview(
-                    photos = state.photo.photos,
+                    photos = overview.photos,
                     onUiEvent = onUiEvent,
                 )
             }
         }
-        if (hasVisualMediaSection && state.parade.litePoints.isNotEmpty()) {
+        if (hasVisualMediaSection && overview.paradePoints.isNotEmpty()) {
             item(key = "parade", contentType = "parade") {
                 SubjectDetailParade(
-                    paradeUrl = state.subject.paradeUrl,
-                    litePoints = state.parade.litePoints,
+                    paradeUrl = overview.subject.paradeUrl,
+                    litePoints = overview.paradePoints,
                     onUiEvent = onUiEvent,
                 )
             }
@@ -229,40 +230,40 @@ fun SubjectDetailMainScreen(
         // 详细信息
         item(key = "info", contentType = "info") {
             SubjectDetailInfo(
-                shortInfo = state.subject.webInfo.shortInfo,
-                info = state.subject.webInfo.info,
+                shortInfo = overview.subject.webInfo.shortInfo,
+                info = overview.subject.webInfo.info,
                 onUiEvent = onUiEvent,
             )
         }
         // 评分
         item(key = "score", contentType = "score") {
             SubjectDetailScore(
-                rating = state.subject.rating,
+                rating = overview.subject.rating,
                 onUiEvent = onUiEvent,
             )
         }
         // 相关人物
         item(key = "character", contentType = "character") {
             SubjectDetailCharacter(
-                id = state.id,
-                characters = state.characters,
+                id = overview.id,
+                characters = overview.characters,
                 onUiEvent = onUiEvent,
             )
         }
         // 相关条目
         item(key = "related", contentType = "related") {
             SubjectDetailRelated(
-                id = state.id,
-                related = state.related,
+                id = overview.id,
+                related = overview.related,
                 onUiEvent = onUiEvent,
             )
         }
         // 相似推荐（无推荐或尚未加载时隐藏）
-        if (state.recommendations.isNotEmpty()) {
+        if (overview.recommendations.isNotEmpty()) {
             item(key = "recommendation", contentType = "recommendation") {
                 SubjectDetailRecommendation(
-                    id = state.id,
-                    recommendations = state.recommendations,
+                    id = overview.id,
+                    recommendations = overview.recommendations,
                     onUiEvent = onUiEvent,
                 )
             }
@@ -270,8 +271,8 @@ fun SubjectDetailMainScreen(
         // 相关目录
         item(key = "index", contentType = "index") {
             SubjectDetailIndexList(
-                id = state.id,
-                indexList = state.subject.webInfo.indexList,
+                id = overview.id,
+                indexList = overview.subject.webInfo.indexList,
                 onUiEvent = onUiEvent,
             )
         }
@@ -1112,7 +1113,7 @@ private fun SubjectDetailIndexList(
 private fun SubjectDetailMainScreenPreview() {
     PreviewColumn {
         SubjectDetailMainScreen(
-            state = SubjectDetailState(
+            overview = SubjectDetailState(
                 id = 1,
                 subject = ComposeSubject(
                     id = 1,
@@ -1122,7 +1123,7 @@ private fun SubjectDetailMainScreenPreview() {
                     type = SubjectType.ANIME,
                     rating = ComposeRating(score = 8.5, total = 1000)
                 )
-            ),
+            ).toOverviewSlice(),
             onUiEvent = {},
             onActionEvent = {}
         )

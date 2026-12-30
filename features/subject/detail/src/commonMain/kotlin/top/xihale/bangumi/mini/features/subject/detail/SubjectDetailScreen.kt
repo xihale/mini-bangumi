@@ -59,6 +59,7 @@ import top.xihale.bangumi.mini.core_resource.resources.type_score_8
 import top.xihale.bangumi.mini.core_resource.resources.type_score_9
 import top.xihale.bangumi.mini.features.index.page.dialog.IndexDialog
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
+import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailHeaderSlice
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailViewModel
 import top.xihale.bangumi.mini.features.subject.detail.page.SubjectDetailCharacterScreen
@@ -120,6 +121,14 @@ import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
 
 
+internal val SubjectDetailHeaderScrim = BgmBlurredHeaderScrim.Adaptive(
+    stops = listOf(
+        0f to 0.28f,
+        0.6f to 0.44f,
+        1f to 0.56f,
+    ),
+)
+
 @Composable
 fun SubjectDetailRoute(
     viewModel: SubjectDetailViewModel,
@@ -131,16 +140,21 @@ fun SubjectDetailRoute(
     viewModel.collectBaseSideEffect {
     }
 
-    SubjectDetailScreen(
-        uiState = baseState,
-        onActionEvent = viewModel::onEvent,
-        onUiEvent = {
-            when (it) {
+    val onActionEvent = remember(viewModel) { viewModel::onEvent }
+    val onUiEvent = remember(onNavUp, onNavScreen) {
+        { event: SubjectDetailEvent.UI ->
+            when (event) {
                 is SubjectDetailEvent.UI.OnNavUp -> onNavUp()
-                is SubjectDetailEvent.UI.OnNavScreen -> onNavScreen(it.screen)
+                is SubjectDetailEvent.UI.OnNavScreen -> onNavScreen(event.screen)
                 else -> Unit
             }
         }
+    }
+
+    SubjectDetailScreen(
+        uiState = baseState,
+        onActionEvent = onActionEvent,
+        onUiEvent = onUiEvent,
     )
 }
 
@@ -235,19 +249,16 @@ private fun SubjectDetailScreen(
             )
         },
         collapse = {
-            uiState.data.run {
-                SubjectDetailScreenHeader(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(292.dp)
-                        .background(MaterialTheme.colorScheme.surface),
-                    insets = it,
-                    state = this,
-                    imageColorState = imageColorState,
-                    onUiEvent = onUiEvent,
-                    onActionEvent = onActionEvent
-                )
-            }
+            SubjectDetailScreenHeader(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(292.dp)
+                    .background(MaterialTheme.colorScheme.surface),
+                insets = it,
+                header = uiState.data.toHeaderSlice(),
+                imageColorState = imageColorState,
+                onUiEvent = onUiEvent,
+            )
         },
         content = { _ ->
             StateLayout(
@@ -268,27 +279,25 @@ private fun SubjectDetailScreen(
 }
 
 @Composable
-private fun SubjectDetailScreenHeader(
+internal fun SubjectDetailScreenHeader(
     modifier: Modifier,
     insets: PaddingValues,
-    state: SubjectDetailState,
+    header: SubjectDetailHeaderSlice,
     imageColorState: ImageColorState,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    val previewSeed = rememberSubjectPreviewSeed(state.id)
-    val isSkeleton = state.subject == ComposeSubject.Empty
+    val previewSeed = rememberSubjectPreviewSeed(header.subjectId)
+    val isSkeleton = header.isSkeleton
     val seedCacheKey = previewSeed?.coverUrl?.takeIf { it.isNotBlank() }
     val coverModel = if (isSkeleton) {
         previewSeed?.coverUrl.orEmpty()
     } else {
-        state.subject.images.displayMediumImage.ifBlank { previewSeed?.coverUrl.orEmpty() }
+        header.coverUrl.ifBlank { previewSeed?.coverUrl.orEmpty() }
     }
-    val previewOriginalUrl = state.subject.images.displayOriginalUrl
-        .ifBlank { state.subject.images.displayLargeImage }
+    val previewOriginalUrl = header.previewOriginalUrl
         .ifBlank { previewSeed?.coverUrl.orEmpty() }
-    val displayTitle = state.subject.displayName.ifBlank { previewSeed?.title.orEmpty() }
-    val displayRank = if (state.subject.rating.rank > 0) state.subject.rating.rank else previewSeed?.rank ?: 0
+    val displayTitle = header.displayName.ifBlank { previewSeed?.title.orEmpty() }
+    val displayRank = if (header.rank > 0) header.rank else previewSeed?.rank ?: 0
     val coverShape = MaterialTheme.shapes.medium
     val starColor = MaterialTheme.semanticColors.starGold
 
@@ -297,13 +306,7 @@ private fun SubjectDetailScreenHeader(
         model = coverModel,
         contentDescription = displayTitle,
         imageColorState = imageColorState,
-        scrim = BgmBlurredHeaderScrim.Adaptive(
-            stops = listOf(
-                0f to 0.28f,
-                0.6f to 0.44f,
-                1f to 0.56f,
-            ),
-        ),
+        scrim = SubjectDetailHeaderScrim,
         contentScale = ContentScale.FillBounds,
         filterQuality = FilterQuality.Low,
         androidSampling = 2f,
@@ -326,9 +329,9 @@ private fun SubjectDetailScreenHeader(
                         .fillMaxHeight()
                         .aspectRatio(3 / 4f)
                         .sharedCoverElement(
-                            key = SharedTransitionKeys.subjectCover(state.id, rememberSubjectOriginTag(state.id)),
+                            key = SharedTransitionKeys.subjectCover(header.subjectId, rememberSubjectOriginTag(header.subjectId)),
                             shape = coverShape,
-                            enabled = state.id > 0L,
+                            enabled = header.subjectId > 0L,
                         )
                         .clickable(enabled = previewOriginalUrl.isNotBlank()) {
                             onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.PreviewMain(previewOriginalUrl)))
@@ -369,7 +372,7 @@ private fun SubjectDetailScreenHeader(
                     }
 
                     // 锁定
-                    if (state.subject.locked) Text(
+                    if (header.locked) Text(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
@@ -422,11 +425,11 @@ private fun SubjectDetailScreenHeader(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (!isSkeleton && state.subject.name.isNotBlank()
-                            && state.subject.displayName != state.subject.name
+                        if (!isSkeleton && header.originalName.isNotBlank()
+                            && header.displayName != header.originalName
                         ) Text(
                             modifier = Modifier.basicMarquee(),
-                            text = state.subject.name,
+                            text = header.originalName,
                             style = MaterialTheme.typography.bodyMedium,
                             color = LocalContentColor.current.copy(alpha = 0.72f),
                             maxLines = 1,
@@ -434,7 +437,7 @@ private fun SubjectDetailScreenHeader(
                         if (isSkeleton) {
                             Spacer(modifier = Modifier.height(16.dp))
                         } else {
-                            val metaBase = state.subject.rememberDisplayDateAndType()
+                            val metaBase = header.rememberDisplayDateAndType()
                             if (metaBase.isNotBlank()) {
                                 Text(
                                     text = metaBase,
@@ -448,9 +451,9 @@ private fun SubjectDetailScreenHeader(
                         Spacer(modifier = Modifier.weight(1f))
 
                         // 评分：醒目暖金等宽大字号数字配合轻量评级文案
-                        if (!isSkeleton && state.subject.rating.score > 0) {
-                            val scoreValueText = state.subject.rating.score.toFixed(1).toString()
-                            val scoreLabelRes = when (round(state.subject.rating.score).toInt()) {
+                        if (!isSkeleton && header.score > 0) {
+                            val scoreValueText = header.score.toFixed(1).toString()
+                            val scoreLabelRes = when (round(header.score).toInt()) {
                                 1 -> Res.string.type_score_1
                                 2 -> Res.string.type_score_2
                                 3 -> Res.string.type_score_3
@@ -524,7 +527,7 @@ fun SubjectDetailScreenContent(
     ) {
         when (tabs[it].type) {
             SubjectDetailTab.OVERVIEW -> SubjectDetailMainScreen(
-                state = state,
+                overview = state.toOverviewSlice(),
                 onUiEvent = rememberInterceptEvent(onUiEvent) { event ->
                     if (event is SubjectDetailEvent.UI.OnSelectedPageType) {
                         val targetIndex = tabs.indexOfFirst { tab -> tab.type == event.tab }
@@ -538,9 +541,10 @@ fun SubjectDetailScreenContent(
             )
 
             SubjectDetailTab.PREVIEW -> SubjectDetailPreviewScreen(
-                state = state,
+                previewLoading = state.previewLoading,
+                doubanMediaId = state.photo.doubanMediaId,
+                doubanMediaType = state.photo.doubanMediaType,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.RANT -> SubjectDetailRantScreen(
@@ -561,43 +565,39 @@ fun SubjectDetailScreenContent(
             )
 
             SubjectDetailTab.EPISODE -> SubjectDetailEpisodeScreen(
-                state = state,
+                episodes = state.subject.episodes,
+                subjectType = state.subject.type,
                 onUiEvent = onUiEvent,
                 onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.CHARACTER -> SubjectDetailCharacterScreen(
-                state = state,
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.PERSON -> SubjectDetailPersonScreen(
-                state = state,
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.CHART -> SubjectDetailChartScreen(
-                state = state
+                subjectId = state.subject.id,
             )
 
             SubjectDetailTab.INDEX -> SubjectDetailIndexScreen(
-                state = state,
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.RELATED -> SubjectDetailRelatedScreen(
-                state = state,
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent
             )
 
             SubjectDetailTab.RECOMMENDATION -> SubjectDetailRecommendationScreen(
-                state = state,
+                subjectId = state.id,
                 onUiEvent = onUiEvent,
-                onActionEvent = onActionEvent,
             )
         }
     }

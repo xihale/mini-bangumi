@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import top.xihale.bangumi.mini.features.preivew.album.PreviewAlbumRoute
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.list.ListAlbumType
 import top.xihale.bangumi.mini.shared.data.model.request.list.album.ListAlbumParam
@@ -22,29 +21,33 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 
 /**
- * [SubjectDetailTopicScreen]
+ * 条目详情预览图标签页。
  *
- * @since 2025/5/11
+ * @param previewLoading 预览图加载状态。
+ * @param doubanMediaId 豆瓣媒体 ID。
+ * @param doubanMediaType 豆瓣媒体类型。
+ * @param onUiEvent 页面导航等 UI 事件回调。
  */
 @Composable
 fun SubjectDetailPreviewScreen(
-    state: SubjectDetailState,
+    previewLoading: LoadingState,
+    doubanMediaId: String,
+    doubanMediaType: String,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    if (state.previewLoading == LoadingState.Loading && state.photo.doubanMediaId.isBlank()) {
+    if (previewLoading == LoadingState.Loading && doubanMediaId.isBlank()) {
         SubjectDetailPreviewSkeleton()
     } else {
         PreviewAlbumRoute(
-            param = remember(state.photo.doubanMediaId, state.photo.doubanMediaType) {
+            param = remember(doubanMediaId, doubanMediaType) {
                 ListAlbumParam(
                     type = ListAlbumType.SUBJECT_PREVIEW,
-                    doubanId = state.photo.doubanMediaId,
-                    doubanType = state.photo.doubanMediaType
+                    doubanId = doubanMediaId,
+                    doubanType = doubanMediaType
                 )
             },
-            onNavScreen = {
-                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(it))
+            onNavScreen = remember(onUiEvent) {
+                { screen -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen)) }
             }
         )
     }

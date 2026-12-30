@@ -1,17 +1,16 @@
 package top.xihale.bangumi.mini.features.subject.detail.page
 
 import androidx.compose.runtime.Composable
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.features.subject.detail.page.chart.SubjectDetailChartRoute
 
 
 /**
- * [SubjectDetailTopicScreen]
+ * 条目详情评分统计图表标签页。
  *
- * @since 2025/5/11
+ * @param subjectId 条目 ID。
  */
 @Composable
-fun SubjectDetailChartScreen(state: SubjectDetailState) {
-    SubjectDetailChartRoute(state.subject.id)
+fun SubjectDetailChartScreen(subjectId: Long) {
+    SubjectDetailChartRoute(subjectId)
 }
 
