@@ -18,6 +18,9 @@ kotlin {
             implementation(libs.sqldelight.android.driver)
             implementation(libs.tinypinyin.android)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+        }
         commonMain.dependencies {
             implementation(libs.bundles.ktor.common)
             implementation(libs.bundles.file.kit)
