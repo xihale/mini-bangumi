@@ -395,6 +395,69 @@ class TrackingViewModelTest {
         }
     }
 
+    @Test
+    fun rapidSortAndPinChangesPreserveConcurrentFilterMutationsAndConvergeToLatestOrder() = runBlocking {
+        val animeItems = listOf(
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 1L, type = SubjectType.ANIME, name = "Charlie", nameCn = "Charlie", rating = ComposeRating(score = 7.0)),
+                interest = ComposeSubjectInterest(updatedAt = 100L),
+                percent = 0.2,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 2L, type = SubjectType.ANIME, name = "Alpha", nameCn = "Alpha", rating = ComposeRating(score = 9.0)),
+                interest = ComposeSubjectInterest(updatedAt = 300L),
+                percent = 0.8,
+            ),
+            ComposeHomeProgress(
+                subject = ComposeSubject(id = 3L, type = SubjectType.ANIME, name = "Bravo", nameCn = "Bravo", rating = ComposeRating(score = 8.0)),
+                interest = ComposeSubjectInterest(updatedAt = 200L),
+                percent = 0.5,
+            ),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(ComposeHome(progress = persistentListOf(*animeItems.toTypedArray()))),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = createUserManager(
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+            initialUser = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+        )
+        val subjectRepository = object : StubSubjectRepository() {
+            override fun fetchSearchSuggestion(query: String): Flow<Result<ComposeDoubanSuggest>> =
+                flowOf(Result.success(ComposeDoubanSuggest.Empty))
+        }
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = StubCollectionRepository(),
+            subjectRepository = subjectRepository,
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition {
+                viewModel.container.stateFlow.value.data.progressAnime.size == 3
+            }
+
+            // Fire rapid back-to-back sort mode, filter query, and pin events without awaiting intermediate states.
+            viewModel.onEvent(TrackingEvent.Action.OnSelectSortMode(SettingTrackingSortMode.RATING))
+            viewModel.onEvent(TrackingEvent.Action.OnFilterQueryChange("Alpha"))
+            viewModel.onEvent(TrackingEvent.Action.OnSelectSortMode(SettingTrackingSortMode.TITLE))
+            viewModel.onEvent(TrackingEvent.Action.OnTogglePinSubject(1L))
+
+            awaitCondition {
+                val data = viewModel.container.stateFlow.value.data
+                data.sortMode == SettingTrackingSortMode.TITLE &&
+                    data.pinnedSubjectIds == listOf(1L) &&
+                    data.filterQuery == "Alpha" &&
+                    data.progressAnime.map { it.subject.id } == listOf(1L, 2L, 3L)
+            }
+        } finally {
+            userManager.cancel()
+        }
+    }
+
     private suspend fun awaitCondition(
         timeoutMs: Long = 2_000L,
         predicate: () -> Boolean,
