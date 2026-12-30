@@ -31,7 +31,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -66,9 +68,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_message
+import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_title
 import top.xihale.bangumi.mini.core_resource.resources.global_private
 import top.xihale.bangumi.mini.core_resource.resources.global_public
 import top.xihale.bangumi.mini.core_resource.resources.global_update
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_delete
 import top.xihale.bangumi.mini.core_resource.resources.ic_add
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_decrease_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_decrease_vol_cd
@@ -101,6 +106,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.ui.component.bar.RatingSeekBar
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberUnsavedChangesDismissGuard
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
@@ -370,6 +377,7 @@ internal fun hasUnsavedCollectionChanges(
  * @param myTagsLoading 我的标签是否正在加载
  * @param onRequestCommonTags 用户点击「常用标签」时触发的懒加载回调
  * @param onRequestMyTags 用户点击「我的标签」时触发的懒加载回调
+ * @param onCollectionDelete 删除收藏回调，为空时不展示删除按钮
  * @param onCollectionUpdate 保存收藏修改回调，第二参数为可选的书籍阅读进度更新参数
  */
 @Composable
@@ -382,6 +390,7 @@ fun SubjectCollectionDialog(
     myTagsLoading: Boolean = false,
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
+    onCollectionDelete: (() -> Unit)? = null,
     onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -419,6 +428,7 @@ fun SubjectCollectionDialog(
             onRequestCommonTags = onRequestCommonTags,
             onRequestMyTags = onRequestMyTags,
             onUnsavedChangesChanged = { hasUnsavedChanges = it },
+            onCollectionDelete = onCollectionDelete,
             onCollectionUpdate = onCollectionUpdate
         )
     }
@@ -444,8 +454,22 @@ fun SubjectCollectionDialogContent(
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
     onUnsavedChangesChanged: (Boolean) -> Unit = {},
+    onCollectionDelete: (() -> Unit)? = null,
     onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
+    val canDeleteCollection = onCollectionDelete != null && subject.interest.type != CollectionType.UNKNOWN
+    val deleteConfirmDialogState = rememberAlertDialogState()
+    if (canDeleteCollection) {
+        BgmAlertDialog(
+            state = deleteConfirmDialogState,
+            title = stringResource(Res.string.collect_cancel_title),
+            text = stringResource(Res.string.collect_cancel_message),
+            onConfirm = {
+                onCollectionDelete()
+            },
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -776,8 +800,30 @@ fun SubjectCollectionDialogContent(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = ContentMargin),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin)
+            horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (canDeleteCollection) {
+                FilledTonalIconButton(
+                    modifier = Modifier.size(44.dp),
+                    shape = MaterialTheme.shapes.small,
+                    enabled = loadState != LoadingState.Loading,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        deleteConfirmDialogState.show()
+                    },
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_action_delete),
+                        contentDescription = stringResource(Res.string.collect_cancel_title),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             FilledTonalButton(
                 modifier = Modifier
                     .weight(1f)

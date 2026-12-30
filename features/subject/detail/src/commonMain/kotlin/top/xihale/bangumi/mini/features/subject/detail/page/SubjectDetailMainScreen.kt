@@ -333,6 +333,10 @@ private fun SubjectDetailCollection(
         loadState = loading,
         subject = subject,
         myTags = myTags,
+        onCollectionDelete = {
+            collectionDialogState.dismiss()
+            onActionEvent(SubjectDetailEvent.Action.DeleteCollection)
+        },
         onCollectionUpdate = { collectionParam, progressParam ->
             onActionEvent(
                 SubjectDetailEvent.Action.OnUpdateSubjectCollection(

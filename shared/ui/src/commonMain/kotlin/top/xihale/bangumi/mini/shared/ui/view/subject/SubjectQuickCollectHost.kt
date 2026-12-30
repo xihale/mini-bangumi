@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.collect_cancel_success
 import top.xihale.bangumi.mini.core_resource.resources.collect_success
 import top.xihale.bangumi.mini.shared.core.mvi.SingleFlightMutationGuard
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
@@ -32,6 +33,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.currentKoinScope
 
@@ -72,6 +74,7 @@ class SubjectQuickCollectController(
     private val collectionRepository: CollectionRepository get() = collectionRepositoryProvider()
     private val personalStateStore: PersonalStateStore get() = personalStateStoreProvider()
     private val submitGuard = SingleFlightMutationGuard()
+    internal var stringResolver: suspend (StringResource) -> String = { getString(it) }
     var editingSubject by mutableStateOf(ComposeSubject.Empty)
         private set
 
@@ -223,15 +226,58 @@ class SubjectQuickCollectController(
                                         interest = updatedSubject.interest.updateFrom(progressParam),
                                     )
                                     editingSubject = updatedSubject
-                                    tipState.showToast(getString(Res.string.collect_success))
+                                    tipState.showToast(stringResolver(Res.string.collect_success))
                                 }
                                 .onFailure { progressError ->
                                     tipState.showToast(progressError.toUiError().resolve())
                                 }
                         } else {
-                            tipState.showToast(getString(Res.string.collect_success))
+                            tipState.showToast(stringResolver(Res.string.collect_success))
                         }
 
+                        collectionLoading = LoadingState.NotLoading
+                        personalStateStore.emitSubjectUpdated(
+                            id = subject.id,
+                            data = updatedSubject,
+                            isMutation = true,
+                        )
+                        personalStateStore.emitUpdateTrackingSuccess(subject.id)
+                    }
+            } finally {
+                if (collectionLoading == LoadingState.Loading) {
+                    collectionLoading = LoadingState.NotLoading
+                }
+                submitGuard.release()
+            }
+        }
+    }
+
+    /**
+     * 删除当前弹窗中条目的收藏状态并广播全局同步事件。
+     *
+     * 当条目为空、尚未收藏或已有收藏变更请求在途时直接忽略；失败时保留弹窗并上报错误以便重试。
+     */
+    fun remove() {
+        val subject = editingSubject
+        if (subject == ComposeSubject.Empty || subject.id <= 0L) return
+        if (subject.interest.type == CollectionType.UNKNOWN) return
+        if (collectionLoading == LoadingState.Loading || !scope.isActive) return
+        if (!submitGuard.tryAcquire()) return
+
+        collectionLoading = LoadingState.Loading
+        scope.launch {
+            try {
+                collectionRepository.submitRemoveSubjectCollection(subject.id)
+                    .onFailure {
+                        tipState.showToast(it.toUiError().resolve())
+                        collectionLoading = LoadingState.Error(it)
+                    }
+                    .onSuccess {
+                        val updatedSubject = subject.copy(
+                            interest = subject.interest.copy(type = CollectionType.UNKNOWN),
+                        )
+                        editingSubject = updatedSubject
+                        tipState.showToast(stringResolver(Res.string.collect_cancel_success))
                         collectionLoading = LoadingState.NotLoading
                         personalStateStore.emitSubjectUpdated(
                             id = subject.id,
@@ -296,6 +342,7 @@ fun SubjectQuickCollectHost(controller: SubjectQuickCollectController) {
             myTagsLoading = controller.myTagsLoading,
             onRequestCommonTags = controller::loadCommonTags,
             onRequestMyTags = controller::loadMyTags,
+            onCollectionDelete = controller::remove,
             onCollectionUpdate = controller::submit,
         )
     }
