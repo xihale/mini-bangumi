@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -81,6 +83,7 @@ import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileFriendScree
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileGroupScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileIndexScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
+import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
@@ -137,6 +140,7 @@ fun ProfileRoute(
 
     ProfileScreen(
         uiState = baseState,
+        collectionStateFlow = viewModel.collectionState,
         onActionEvent = viewModel::onEvent,
         onUiEvent = {
             when (it) {
@@ -151,12 +155,14 @@ fun ProfileRoute(
  * 个人中心主界面，采用紧凑 [ZenProfileHeroHeader] 折叠头部与统一胶囊标签分页容器。
  *
  * @param uiState 页面状态包装器。
+ * @param collectionStateFlow 个人收藏 Tab 独立状态流，仅透传至收藏页本地订阅。
  * @param onUiEvent UI 导航事件回调。
  * @param onActionEvent 业务动作事件回调。
  */
 @Composable
 private fun ProfileScreen(
     uiState: UiState<ProfileState>,
+    collectionStateFlow: StateFlow<ComposeZenCollectionState>,
     onUiEvent: (ProfileEvent.UI) -> Unit,
     onActionEvent: (ProfileEvent.Action) -> Unit,
 ) {
@@ -270,7 +276,13 @@ private fun ProfileScreen(
             },
         ) { state ->
             val scope = rememberCoroutineScope()
-            ProfileScreenContent(state, pagerState, onUiEvent, onActionEvent) {
+            ProfileScreenContent(
+                state = state,
+                collectionStateFlow = collectionStateFlow,
+                pagerState = pagerState,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
+            ) {
                 scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
             }
         }
@@ -491,6 +503,7 @@ private fun ProfileScreenHeader(
  * 个人中心登录守卫与分页主体容器。
  *
  * @param state 当前个人中心状态。
+ * @param collectionStateFlow 个人收藏 Tab 独立状态流，仅由 [ProfileCollectionScreen] 本地订阅。
  * @param pagerState 标签页分页状态。
  * @param onUiEvent UI 导航事件回调。
  * @param onActionEvent 业务动作事件回调。
@@ -499,6 +512,7 @@ private fun ProfileScreenHeader(
 @Composable
 private fun ProfileScreenContent(
     state: ProfileState,
+    collectionStateFlow: StateFlow<ComposeZenCollectionState>,
     pagerState: PagerState,
     onUiEvent: (ProfileEvent.UI) -> Unit,
     onActionEvent: (ProfileEvent.Action) -> Unit,
@@ -516,12 +530,12 @@ private fun ProfileScreenContent(
             collapseTabBar = true,
         ) {
             when (state.tabs[it].type) {
-                ProfileTab.COLLECTION -> ProfileCollectionScreen(state, onUiEvent, onActionEvent)
+                ProfileTab.COLLECTION -> ProfileCollectionScreen(collectionStateFlow, onUiEvent, onActionEvent)
                 ProfileTab.MONO -> ProfileMonoScreen(state, onUiEvent, onActionEvent)
                 ProfileTab.INDEX -> ProfileIndexScreen(state, onUiEvent, onActionEvent)
-                ProfileTab.GROUP -> ProfileGroupScreen(state, onUiEvent, onActionEvent)
-                ProfileTab.BLOG -> ProfileBlogScreen(state, onUiEvent, onActionEvent)
-                ProfileTab.FRIEND -> ProfileFriendScreen(state, onUiEvent, onActionEvent)
+                ProfileTab.GROUP -> ProfileGroupScreen(onUiEvent, onActionEvent)
+                ProfileTab.BLOG -> ProfileBlogScreen(onUiEvent, onActionEvent)
+                ProfileTab.FRIEND -> ProfileFriendScreen(onUiEvent, onActionEvent)
             }
         }
     }
@@ -566,6 +580,7 @@ private fun PreviewProfileScreen() {
             uiState = UiState(
                 ProfileState()
             ),
+            collectionStateFlow = remember { MutableStateFlow(ComposeZenCollectionState()) },
             onUiEvent = {},
             onActionEvent = {}
         )

@@ -16,7 +16,6 @@ import top.xihale.bangumi.mini.core_resource.resources.global_timeline
 import top.xihale.bangumi.mini.core_resource.resources.profile_bio
 import top.xihale.bangumi.mini.core_resource.resources.profile_state
 import top.xihale.bangumi.mini.core_resource.resources.profile_time_machine
-import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -64,7 +63,6 @@ sealed interface RelationshipStatus {
  * @param timeMachine 时光机分组展示条目。
  * @param selectedCollectType 持久化的默认收藏状态维度，取值见 [CollectionType]。
  * @param selectedSubjectType 持久化的默认条目类型维度，取值见 [SubjectType]。
- * @param collection 瞬态 Zen 收藏视图状态（快照与展示偏好由各自独立缓存管理，避免重复落盘）。
  * @param canShowSocialActions 当前会话是否允许展示他人主页社交操作（好友、私信、绝交）。
  * @param relationshipStatus 目标用户的社交关系加载状态机（加载中、已加载、失败）。
  * @param isRelationshipBusy 是否正在执行好友或绝交关系变更请求。
@@ -80,10 +78,6 @@ data class UserState(
     @SerialName("selectedCollectType") val selectedCollectType: Int = CollectionType.DONE,
     @field:SubjectType
     @SerialName("selectedSubjectType") val selectedSubjectType: Int = SubjectType.ANIME,
-    @Transient val collection: ComposeZenCollectionState = ComposeZenCollectionState(
-        subjectType = selectedSubjectType,
-        collectionType = selectedCollectType,
-    ),
     @Transient val canShowSocialActions: Boolean = false,
     @Transient val relationshipStatus: RelationshipStatus = RelationshipStatus.Loading,
     @Transient val isRelationshipBusy: Boolean = false,

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import kotlinx.collections.immutable.persistentListOf
-import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.list.ListIndexType
 import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
@@ -20,7 +19,6 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
  *
  * @param tabs 主标签页列表。
  * @param topBarMenu 顶部菜单项列表。
- * @param collection 个人收藏 Zen 视图状态。
  * @param monoTypeFilters 人物 Tab 筛选选项。
  * @param indexFilters 目录 Tab 筛选选项。
  */
@@ -28,7 +26,6 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 data class ProfileState(
     val tabs: SerializeList<ComposeTextTab<String>> = persistentListOf(),
     val topBarMenu: SerializeList<ComposeTextTab<Int>> = persistentListOf(),
-    val collection: ComposeZenCollectionState = ComposeZenCollectionState(),
     val monoTypeFilters: SerializeList<ComposeTextTab<Int>> = persistentListOf(),
     val indexFilters: SerializeList<ComposeTextTab<Int>> = persistentListOf(),
 ) {
