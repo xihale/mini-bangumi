@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
 import top.xihale.bangumi.mini.shared.data.manager.app.AppEvent
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionFacets
+import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionQuery
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionTagFacet
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
@@ -516,6 +517,84 @@ class ZenCollectionControllerTest {
         assertFalse(harness.state.isRefreshing)
         assertEquals(UiError.Resource(Res.string.error_unknown), harness.state.uiError)
         assertEquals("", harness.state.loadedKey)
+    }
+
+    @Test
+    fun visibilityFilterAppliesRemovesAndClearsProperly() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val privateSubject = subjectB.copy(
+            interest = subjectB.interest.copy(isPrivate = true),
+        )
+        val controller = ZenCollectionController(
+            subjectRepository = FakeSubjectRepository(),
+            multiLevelCache = InMemoryMultiLevelCache(),
+            computeDispatcher = dispatcher,
+            keywordDebounceMs = 0L,
+            ioDispatcher = dispatcher,
+        )
+        val harness = TestHostHarness(
+            scope = this,
+            initialState = ComposeZenCollectionState(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+                rawSnapshotItems = persistentListOf(subjectA, privateSubject),
+                filteredItems = persistentListOf(subjectA, privateSubject),
+                loadedKey = ComposeZenCollectionState.snapshotKey("alice", SubjectType.ANIME, CollectionType.DONE),
+            ),
+            resolveUsername = { it ?: "alice" },
+            isMyCollection = { true },
+        )
+
+        // 应用“仅私密”筛选
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnApplySheetFilters(
+                query = harness.state.query.copy(isPrivate = true),
+                viewMode = harness.state.viewMode,
+                showRank = harness.state.showRank,
+                showComment = harness.state.showComment,
+                showTags = harness.state.showTags,
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(true, harness.state.query.isPrivate)
+        assertEquals(listOf(privateSubject.id), harness.state.filteredItems.map { it.id })
+
+        // 移除可见性活跃筛选胶囊应重置 isPrivate 与 includePrivate
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnRemoveActiveFilter(ZenCollectionFilterKeys.VISIBILITY),
+        )
+        advanceUntilIdle()
+        assertNull(harness.state.query.isPrivate)
+        assertTrue(harness.state.query.includePrivate)
+        assertEquals(listOf(privateSubject.id, subjectA.id), harness.state.filteredItems.map { it.id })
+
+        // 应用“仅公开” + 遗留 includePrivate = false 后执行一键清除全部筛选
+        controller.handleAction(
+            harness.host,
+            ZenCollectionAction.OnApplySheetFilters(
+                query = ComposeCollectionQuery(
+                    isPrivate = false,
+                    includePrivate = false,
+                    hasComment = true,
+                ),
+                viewMode = harness.state.viewMode,
+                showRank = harness.state.showRank,
+                showComment = harness.state.showComment,
+                showTags = harness.state.showTags,
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(false, harness.state.query.isPrivate)
+        assertEquals(listOf(subjectA.id), harness.state.filteredItems.map { it.id })
+
+        controller.handleAction(harness.host, ZenCollectionAction.OnClearAllFilters)
+        advanceUntilIdle()
+        assertNull(harness.state.query.isPrivate)
+        assertTrue(harness.state.query.includePrivate)
+        assertNull(harness.state.query.hasComment)
+        assertEquals(listOf(privateSubject.id, subjectA.id), harness.state.filteredItems.map { it.id })
     }
 
     private class TestHostHarness(

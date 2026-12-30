@@ -178,6 +178,80 @@ class CollectionFilterEngineTest {
     }
 
     @Test
+    fun filtersByThreeStateVisibilityAndLegacyIncludePrivate() {
+        // 默认不限：公开与私密条目全部保留
+        assertEquals(
+            listOf(frieren.id, unratedOva.id, cowboyBebop.id),
+            CollectionFilterEngine.query(allItems, ComposeCollectionQuery()).map { it.id },
+        )
+
+        // isPrivate = true：仅保留私密条目
+        assertEquals(
+            listOf(unratedOva.id),
+            CollectionFilterEngine.query(allItems, ComposeCollectionQuery(isPrivate = true)).map { it.id },
+        )
+
+        // isPrivate = false：仅保留公开条目
+        assertEquals(
+            listOf(frieren.id, cowboyBebop.id),
+            CollectionFilterEngine.query(allItems, ComposeCollectionQuery(isPrivate = false)).map { it.id },
+        )
+
+        // 历史兼容：isPrivate = null 且 includePrivate = false 等同仅公开
+        assertEquals(
+            listOf(frieren.id, cowboyBebop.id),
+            CollectionFilterEngine.query(allItems, ComposeCollectionQuery(includePrivate = false)).map { it.id },
+        )
+
+        // 显式 isPrivate = true 优先于遗留 includePrivate = false
+        assertEquals(
+            listOf(unratedOva.id),
+            CollectionFilterEngine.query(
+                allItems,
+                ComposeCollectionQuery(includePrivate = false, isPrivate = true),
+            ).map { it.id },
+        )
+    }
+
+    @Test
+    fun visibilityQueryActiveFilterCountAndSerializationCompatibility() {
+        val defaultQuery = ComposeCollectionQuery()
+        assertFalse(defaultQuery.hasActiveFilters)
+        assertEquals(0, defaultQuery.activeFilterCount)
+
+        val privateOnly = ComposeCollectionQuery(isPrivate = true)
+        assertTrue(privateOnly.hasActiveFilters)
+        assertEquals(1, privateOnly.activeFilterCount)
+
+        val publicOnly = ComposeCollectionQuery(isPrivate = false)
+        assertTrue(publicOnly.hasActiveFilters)
+        assertEquals(1, publicOnly.activeFilterCount)
+
+        val legacyExcludePrivate = ComposeCollectionQuery(includePrivate = false)
+        assertTrue(legacyExcludePrivate.hasActiveFilters)
+        assertEquals(1, legacyExcludePrivate.activeFilterCount)
+
+        // 同时设置 isPrivate = false 与 includePrivate = false 不应重复计数
+        val combinedPublicOnly = ComposeCollectionQuery(includePrivate = false, isPrivate = false)
+        assertTrue(combinedPublicOnly.hasActiveFilters)
+        assertEquals(1, combinedPublicOnly.activeFilterCount)
+
+        // 旧版缓存 JSON（不含 isPrivate 字段）应能安全反序列化
+        val legacyPayload = """{"includePrivate":false}"""
+        val decoded = defaultJson.decodeFromString<ComposeCollectionQuery>(legacyPayload)
+        assertNull(decoded.isPrivate)
+        assertFalse(decoded.includePrivate)
+        assertTrue(decoded.hasActiveFilters)
+        assertEquals(1, decoded.activeFilterCount)
+
+        // 新版字段往返序列化保持一致
+        val roundTripped = defaultJson.decodeFromString<ComposeCollectionQuery>(
+            defaultJson.encodeToString(privateOnly),
+        )
+        assertEquals(true, roundTripped.isPrivate)
+    }
+
+    @Test
     fun sortsAllFieldsAscAndDescWithMissingValuesLast() {
         // UPDATED
         assertEquals(

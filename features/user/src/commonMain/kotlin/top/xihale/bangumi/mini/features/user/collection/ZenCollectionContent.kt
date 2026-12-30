@@ -81,6 +81,9 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_rating_gte
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_comment
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_rank
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_show_tags
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_visibility
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_visibility_private
+import top.xihale.bangumi.mini.core_resource.resources.zen_filter_visibility_public
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_year
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_year_all
 import top.xihale.bangumi.mini.core_resource.resources.zen_has_comment
@@ -152,6 +155,7 @@ private const val DetailedSkeletonCount = 5
  * @param onAction 分发 [ZenCollectionAction] 交互动作回调。
  * @param onNavScreen 跳转目标页面回调。
  * @param modifier 外部修饰符。
+ * @param isMyCollection 是否为当前登录用户自身收藏（仅本人收藏展示可见性筛选）。
  */
 @Composable
 fun ZenCollectionContent(
@@ -160,6 +164,7 @@ fun ZenCollectionContent(
     onAction: (ZenCollectionAction) -> Unit,
     onNavScreen: (Screen) -> Unit,
     modifier: Modifier = Modifier,
+    isMyCollection: Boolean = false,
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
     val headerChromeState = rememberZenChromeState(enabled = true)
@@ -284,6 +289,7 @@ fun ZenCollectionContent(
     if (showFilterSheet) {
         ZenCollectionFilterSheet(
             state = state,
+            isMyCollection = isMyCollection,
             onAction = onAction,
             onDismiss = { showFilterSheet = false },
         )
@@ -750,12 +756,14 @@ private fun ZenCollectionErrorState(
  * 收藏多维筛选与排序底部面板，所有选项均直接作用于本地快照实时生效。
  *
  * @param state 当前收藏状态。
+ * @param isMyCollection 是否为当前登录用户自身收藏（控制是否展示可见性筛选）。
  * @param onAction 分发 [ZenCollectionAction] 回调。
  * @param onDismiss 关闭面板回调。
  */
 @Composable
 private fun ZenCollectionFilterSheet(
     state: ComposeZenCollectionState,
+    isMyCollection: Boolean = false,
     onAction: (ZenCollectionAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -781,6 +789,18 @@ private fun ZenCollectionFilterSheet(
     }
     val selectedTagSet = remember(draftQuery.selectedTags) { draftQuery.selectedTags.toSet() }
 
+    val visibilityAllLabel = stringResource(Res.string.global_all)
+    val visibilityPublicLabel = stringResource(Res.string.zen_filter_visibility_public)
+    val visibilityPrivateLabel = stringResource(Res.string.zen_filter_visibility_private)
+    val visibilityOptions = remember(visibilityAllLabel, visibilityPublicLabel, visibilityPrivateLabel) {
+        persistentListOf(
+            ComposeZenOption<Boolean?>(null, visibilityAllLabel),
+            ComposeZenOption<Boolean?>(false, visibilityPublicLabel),
+            ComposeZenOption<Boolean?>(true, visibilityPrivateLabel),
+        )
+    }
+    val selectedVisibility: Boolean? = draftQuery.isPrivate ?: if (!draftQuery.includePrivate) false else null
+
     ZenFilterSheet(
         onDismissRequest = onDismiss,
         activeCount = draftQuery.activeFilterCount,
@@ -799,6 +819,8 @@ private fun ZenCollectionFilterSheet(
                 yearStart = null,
                 yearEnd = null,
                 decade = null,
+                isPrivate = null,
+                includePrivate = true,
             )
             draftViewMode = defaultDisplay.viewMode
             draftShowRank = defaultDisplay.showRank
@@ -910,6 +932,21 @@ private fun ZenCollectionFilterSheet(
             )
         }
 
+        if (isMyCollection) {
+            ZenFilterSection(title = stringResource(Res.string.zen_filter_visibility)) {
+                ZenFilterScrollChipRow(
+                    options = visibilityOptions,
+                    selected = selectedVisibility,
+                    onSelect = { visibility ->
+                        draftQuery = draftQuery.copy(
+                            isPrivate = visibility,
+                            includePrivate = true,
+                        )
+                    },
+                )
+            }
+        }
+
         ZenFilterViewModeSection(
             viewMode = draftViewMode,
             onViewModeChange = { draftViewMode = it },
@@ -945,6 +982,13 @@ private fun rememberActiveFilters(
     val unratedLabel = stringResource(Res.string.zen_unrated)
     val hasCommentLabel = stringResource(Res.string.zen_has_comment)
     val globalScorePrefix = stringResource(Res.string.zen_filter_global_score)
+    val visibilityPublicLabel = stringResource(Res.string.zen_filter_visibility_public)
+    val visibilityPrivateLabel = stringResource(Res.string.zen_filter_visibility_private)
+    val visibilityLabel = when {
+        q.isPrivate == true -> visibilityPrivateLabel
+        q.isPrivate == false || !q.includePrivate -> visibilityPublicLabel
+        else -> null
+    }
     val ratingLabel = when {
         q.unratedOnly -> unratedLabel
         q.minRating != null && q.maxRating != null && q.minRating == q.maxRating ->
@@ -992,6 +1036,7 @@ private fun rememberActiveFilters(
         globalScoreLabel,
         q.hasComment,
         yearLabel,
+        visibilityLabel,
         q.selectedTags,
         hasCommentLabel,
     ) {
@@ -1010,6 +1055,9 @@ private fun rememberActiveFilters(
             }
             if (yearLabel != null) {
                 add(ComposeZenActiveFilter(ZenCollectionFilterKeys.YEAR, yearLabel))
+            }
+            if (visibilityLabel != null) {
+                add(ComposeZenActiveFilter(ZenCollectionFilterKeys.VISIBILITY, visibilityLabel))
             }
             q.selectedTags.forEach { tag ->
                 add(ComposeZenActiveFilter("${ZenCollectionFilterKeys.TAG_PREFIX}$tag", "#$tag"))

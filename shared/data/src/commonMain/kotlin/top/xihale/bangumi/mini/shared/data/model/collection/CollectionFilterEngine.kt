@@ -629,7 +629,11 @@ object CollectionFilterEngine {
         if (query.subjectType != SubjectType.UNKNOWN && item.type != query.subjectType) return false
         if (query.collectionType != CollectionType.UNKNOWN && item.interest.type != query.collectionType) return false
         if (!query.includeNsfw && item.nsfw) return false
-        if (!query.includePrivate && item.interest.isPrivate) return false
+        when (query.isPrivate) {
+            true -> if (!item.interest.isPrivate) return false
+            false -> if (item.interest.isPrivate) return false
+            null -> if (!query.includePrivate && item.interest.isPrivate) return false
+        }
 
         val rate = item.interest.rate
         if (query.unratedOnly && rate > 0) return false

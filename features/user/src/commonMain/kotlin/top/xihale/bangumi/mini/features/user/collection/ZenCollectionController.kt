@@ -47,6 +47,7 @@ object ZenCollectionFilterKeys {
     const val GLOBAL_SCORE = "global_score"
     const val HAS_COMMENT = "has_comment"
     const val YEAR = "year"
+    const val VISIBILITY = "visibility"
     const val TAG_PREFIX = "tag:"
 }
 
@@ -1055,6 +1056,10 @@ class ZenCollectionController(
                         yearEnd = null,
                         decade = null,
                     )
+                    action.key == ZenCollectionFilterKeys.VISIBILITY -> state.query.copy(
+                        isPrivate = null,
+                        includePrivate = true,
+                    )
                     action.key.startsWith(ZenCollectionFilterKeys.TAG_PREFIX) -> {
                         val tag = action.key.removePrefix(ZenCollectionFilterKeys.TAG_PREFIX)
                         state.query.copy(
@@ -1086,6 +1091,8 @@ class ZenCollectionController(
                     yearStart = null,
                     yearEnd = null,
                     decade = null,
+                    isPrivate = null,
+                    includePrivate = true,
                     sortField = if (state.query.sortField == CollectionSortField.MATCH) {
                         CollectionSortField.UPDATED
                     } else {

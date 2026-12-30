@@ -890,6 +890,9 @@
     <string name="zen_filter_tags">标签</string>
     <string name="zen_filter_tags_more">展开更多</string>
     <string name="zen_filter_tags_less">收起</string>
+    <string name="zen_filter_visibility">可见性</string>
+    <string name="zen_filter_visibility_public">仅公开</string>
+    <string name="zen_filter_visibility_private">仅私密</string>
     <string name="zen_filter_display">显示项</string>
     <string name="zen_filter_show_rank">显示排名</string>
     <string name="zen_filter_show_comment">显示吐槽</string>

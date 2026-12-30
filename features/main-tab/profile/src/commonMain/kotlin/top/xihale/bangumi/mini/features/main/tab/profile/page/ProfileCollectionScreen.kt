@@ -39,5 +39,6 @@ fun ProfileCollectionScreen(
         username = currentUser.username,
         onAction = onCollectionAction,
         onNavScreen = onNavScreen,
+        isMyCollection = true,
     )
 }
