@@ -16,6 +16,7 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
+import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.time.Clock
 
 /**
  * [TrackingViewModel]
@@ -67,10 +69,22 @@ class TrackingViewModel(
     private var activeOptimisticItem: ComposeHomeProgress? = null
     private var pendingCommitJob: Job? = null
     private var undoIdSeed: Long = 0L
+    private var sortRevision: Long = 0L
+    private var latestSortMode: Int = userManager.settings.ui.trackingSortMode
+    private var latestSortDesc: Boolean = userManager.settings.ui.trackingDesc
     private var rawAnimeOrderIds: List<Long> = emptyList()
     private var rawBookOrderIds: List<Long> = emptyList()
     private var rawRealOrderIds: List<Long> = emptyList()
     private var wasLoggedIn: Boolean = userManager.isLogin
+
+    private data class SortedTrackingTabs(
+        val anime: ImmutableList<ComposeHomeProgress>,
+        val book: ImmutableList<ComposeHomeProgress>,
+        val real: ImmutableList<ComposeHomeProgress>,
+        val animeOrder: ImmutableList<Long>,
+        val bookOrder: ImmutableList<Long>,
+        val realOrder: ImmutableList<Long>,
+    )
 
     private sealed class PendingCommit {
         abstract val id: Long
@@ -116,9 +130,11 @@ class TrackingViewModel(
                 val persistedSortMode = userManager.settings.ui.trackingSortMode
                 val persistedSortDesc = userManager.settings.ui.trackingDesc
                 intent {
-                    val sortChanged = state.data.sortMode != persistedSortMode ||
-                        state.data.sortDesc != persistedSortDesc
+                    val sortChanged = latestSortMode != persistedSortMode ||
+                        latestSortDesc != persistedSortDesc
                     if (sortChanged) {
+                        latestSortMode = persistedSortMode
+                        latestSortDesc = persistedSortDesc
                         applySortChange(
                             sortMode = persistedSortMode,
                             sortDesc = persistedSortDesc,
@@ -256,8 +272,17 @@ class TrackingViewModel(
      */
     private fun onSelectSortMode(@SettingTrackingSortMode sortMode: Int) = intent {
         val currentDesc = userManager.settings.ui.trackingDesc
-        if (state.data.sortMode == sortMode && userManager.settings.ui.trackingSortMode == sortMode) {
+        if (latestSortMode == sortMode && state.data.sortMode == sortMode && userManager.settings.ui.trackingSortMode == sortMode) {
             return@intent
+        }
+        latestSortMode = sortMode
+        latestSortDesc = currentDesc
+        userManager.updateSettings { current ->
+            current.copy(
+                ui = current.ui.copy(
+                    trackingSortMode = sortMode,
+                ),
+            )
         }
         val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
         val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
@@ -267,13 +292,6 @@ class TrackingViewModel(
             pinnedIds = persistedPins,
             hintDismissed = persistedHintDismissed,
         )
-        userManager.updateSettings { current ->
-            current.copy(
-                ui = current.ui.copy(
-                    trackingSortMode = sortMode,
-                ),
-            )
-        }
     }
 
     /**
@@ -282,6 +300,15 @@ class TrackingViewModel(
     private fun onToggleSortDirection() = intent {
         val currentSortMode = userManager.settings.ui.trackingSortMode
         val nextDesc = !userManager.settings.ui.trackingDesc
+        latestSortMode = currentSortMode
+        latestSortDesc = nextDesc
+        userManager.updateSettings { current ->
+            current.copy(
+                ui = current.ui.copy(
+                    trackingDesc = nextDesc,
+                ),
+            )
+        }
         val persistedPins = userManager.settings.ui.pinnedTrackingSubjectIds
         val persistedHintDismissed = userManager.settings.ui.trackingSlideHintDismissed
         applySortChange(
@@ -290,13 +317,6 @@ class TrackingViewModel(
             pinnedIds = persistedPins,
             hintDismissed = persistedHintDismissed,
         )
-        userManager.updateSettings { current ->
-            current.copy(
-                ui = current.ui.copy(
-                    trackingDesc = nextDesc,
-                ),
-            )
-        }
     }
 
     /**
@@ -313,42 +333,93 @@ class TrackingViewModel(
         pinnedIds: SerializeList<Long>,
         hintDismissed: Boolean,
     ) {
-        reduceData(forceRefresh = true) {
-            val rawAnime = reorderByRawIds(state.progressAnime, rawAnimeOrderIds)
-            val rawBook = reorderByRawIds(state.progressBook, rawBookOrderIds)
-            val rawReal = reorderByRawIds(state.progressReal, rawRealOrderIds)
+        val revision = ++sortRevision
+        while (revision == sortRevision) {
+            val snapshot = state.data
+            val snapshotAnime = snapshot.progressAnime
+            val snapshotBook = snapshot.progressBook
+            val snapshotReal = snapshot.progressReal
+            val snapshotRawAnimeIds = rawAnimeOrderIds
+            val snapshotRawBookIds = rawBookOrderIds
+            val snapshotRawRealIds = rawRealOrderIds
 
-            val anime = sortTrackingProgress(
-                rawProgresses = rawAnime,
-                pinnedIds = pinnedIds,
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            )
-            val book = sortTrackingProgress(
-                rawProgresses = rawBook,
-                pinnedIds = pinnedIds,
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            )
-            val real = sortTrackingProgress(
-                rawProgresses = rawReal,
-                pinnedIds = pinnedIds,
-                trackingDesc = sortDesc,
-                sortMode = sortMode,
-            )
+            val sortedTabs = withContext(Dispatchers.Default) {
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                val todayWeekday = isoWeekdayOf(nowMillis)
 
-            state.copy(
-                progressAnime = anime,
-                progressBook = book,
-                progressReal = real,
-                animeOrder = anime.map { it.subject.id }.toImmutableList(),
-                bookOrder = book.map { it.subject.id }.toImmutableList(),
-                realOrder = real.map { it.subject.id }.toImmutableList(),
-                pinnedSubjectIds = pinnedIds,
-                sortMode = sortMode,
-                sortDesc = sortDesc,
-                trackingSlideHintDismissed = hintDismissed,
-            )
+                val rawAnime = reorderByRawIds(snapshotAnime, snapshotRawAnimeIds)
+                val rawBook = reorderByRawIds(snapshotBook, snapshotRawBookIds)
+                val rawReal = reorderByRawIds(snapshotReal, snapshotRawRealIds)
+
+                val anime = sortTrackingProgress(
+                    rawProgresses = rawAnime,
+                    pinnedIds = pinnedIds,
+                    trackingDesc = sortDesc,
+                    sortMode = sortMode,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                val book = sortTrackingProgress(
+                    rawProgresses = rawBook,
+                    pinnedIds = pinnedIds,
+                    trackingDesc = sortDesc,
+                    sortMode = sortMode,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                val real = sortTrackingProgress(
+                    rawProgresses = rawReal,
+                    pinnedIds = pinnedIds,
+                    trackingDesc = sortDesc,
+                    sortMode = sortMode,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                SortedTrackingTabs(
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    animeOrder = anime.map { it.subject.id }.toImmutableList(),
+                    bookOrder = book.map { it.subject.id }.toImmutableList(),
+                    realOrder = real.map { it.subject.id }.toImmutableList(),
+                )
+            }
+
+            var done = false
+            reduceData(forceRefresh = true) {
+                if (revision != sortRevision) {
+                    done = true
+                    state
+                } else if (
+                    state.progressAnime !== snapshotAnime ||
+                    state.progressBook !== snapshotBook ||
+                    state.progressReal !== snapshotReal ||
+                    rawAnimeOrderIds !== snapshotRawAnimeIds ||
+                    rawBookOrderIds !== snapshotRawBookIds ||
+                    rawRealOrderIds !== snapshotRawRealIds
+                ) {
+                    state
+                } else {
+                    done = true
+                    state.copy(
+                        progressAnime = sortedTabs.anime,
+                        progressBook = sortedTabs.book,
+                        progressReal = sortedTabs.real,
+                        animeOrder = sortedTabs.animeOrder,
+                        bookOrder = sortedTabs.bookOrder,
+                        realOrder = sortedTabs.realOrder,
+                        pinnedSubjectIds = pinnedIds,
+                        sortMode = sortMode,
+                        sortDesc = sortDesc,
+                        trackingSlideHintDismissed = hintDismissed,
+                    )
+                }
+            }
+            if (done) break
         }
     }
 
@@ -379,6 +450,7 @@ class TrackingViewModel(
         )
         val sortMode = userManager.settings.ui.trackingSortMode
         val sortDesc = userManager.settings.ui.trackingDesc
+        val revision = ++sortRevision
         userManager.updateSettings { current ->
             current.copy(
                 ui = current.ui.copy(
@@ -386,37 +458,90 @@ class TrackingViewModel(
                 ),
             )
         }
-        reduceData(forceRefresh = true) {
-            val (anime, animeOrder) = resortTrackingItemsForPinChange(
-                items = state.progressAnime,
-                pinnedIds = updatedPins,
-                baseOrderIds = rawAnimeOrderIds,
-                sortMode = sortMode,
-                trackingDesc = sortDesc,
-            )
-            val (book, bookOrder) = resortTrackingItemsForPinChange(
-                items = state.progressBook,
-                pinnedIds = updatedPins,
-                baseOrderIds = rawBookOrderIds,
-                sortMode = sortMode,
-                trackingDesc = sortDesc,
-            )
-            val (real, realOrder) = resortTrackingItemsForPinChange(
-                items = state.progressReal,
-                pinnedIds = updatedPins,
-                baseOrderIds = rawRealOrderIds,
-                sortMode = sortMode,
-                trackingDesc = sortDesc,
-            )
-            state.copy(
-                progressAnime = anime,
-                progressBook = book,
-                progressReal = real,
-                animeOrder = animeOrder,
-                bookOrder = bookOrder,
-                realOrder = realOrder,
-                pinnedSubjectIds = updatedPins,
-            )
+        while (revision == sortRevision) {
+            val snapshot = state.data
+            val snapshotAnime = snapshot.progressAnime
+            val snapshotBook = snapshot.progressBook
+            val snapshotReal = snapshot.progressReal
+            val snapshotRawAnimeIds = rawAnimeOrderIds
+            val snapshotRawBookIds = rawBookOrderIds
+            val snapshotRawRealIds = rawRealOrderIds
+
+            val sortedTabs = withContext(Dispatchers.Default) {
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                val todayWeekday = isoWeekdayOf(nowMillis)
+
+                val (anime, animeOrder) = resortTrackingItemsForPinChange(
+                    items = snapshotAnime,
+                    pinnedIds = updatedPins,
+                    baseOrderIds = snapshotRawAnimeIds,
+                    sortMode = sortMode,
+                    trackingDesc = sortDesc,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                val (book, bookOrder) = resortTrackingItemsForPinChange(
+                    items = snapshotBook,
+                    pinnedIds = updatedPins,
+                    baseOrderIds = snapshotRawBookIds,
+                    sortMode = sortMode,
+                    trackingDesc = sortDesc,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                val (real, realOrder) = resortTrackingItemsForPinChange(
+                    items = snapshotReal,
+                    pinnedIds = updatedPins,
+                    baseOrderIds = snapshotRawRealIds,
+                    sortMode = sortMode,
+                    trackingDesc = sortDesc,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = todayWeekday,
+                )
+                SortedTrackingTabs(
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    animeOrder = animeOrder,
+                    bookOrder = bookOrder,
+                    realOrder = realOrder,
+                )
+            }
+
+            var done = false
+            reduceData(forceRefresh = true) {
+                if (revision != sortRevision) {
+                    done = true
+                    state
+                } else if (
+                    state.progressAnime !== snapshotAnime ||
+                    state.progressBook !== snapshotBook ||
+                    state.progressReal !== snapshotReal ||
+                    rawAnimeOrderIds !== snapshotRawAnimeIds ||
+                    rawBookOrderIds !== snapshotRawBookIds ||
+                    rawRealOrderIds !== snapshotRawRealIds
+                ) {
+                    state
+                } else {
+                    done = true
+                    state.copy(
+                        progressAnime = sortedTabs.anime,
+                        progressBook = sortedTabs.book,
+                        progressReal = sortedTabs.real,
+                        animeOrder = sortedTabs.animeOrder,
+                        bookOrder = sortedTabs.bookOrder,
+                        realOrder = sortedTabs.realOrder,
+                        pinnedSubjectIds = updatedPins,
+                        sortMode = sortMode,
+                        sortDesc = sortDesc,
+                    )
+                }
+            }
+            if (done) break
         }
     }
 

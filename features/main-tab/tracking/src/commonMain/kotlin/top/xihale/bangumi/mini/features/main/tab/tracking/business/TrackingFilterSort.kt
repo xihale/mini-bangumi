@@ -213,10 +213,18 @@ internal fun countUnwatchedAiredMainEpisodes(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Int {
-    if (item.eps.isEmpty()) return 0
-    return selectMainEpisodes(item.eps).count { ep ->
-        ep.collection.status != CollectionEpisodeType.DONE && isEpisodeAired(ep, nowMillis, todayPrefix)
+    val eps = item.eps
+    if (eps.isEmpty()) return 0
+    val hasMainEps = eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+    var count = 0
+    for (i in eps.indices) {
+        val ep = eps[i]
+        if (hasMainEps && ep.episodeType != EpisodeType.TYPE_MAIN) continue
+        if (ep.collection.status != CollectionEpisodeType.DONE && isEpisodeAired(ep, nowMillis, todayPrefix)) {
+            count++
+        }
     }
+    return count
 }
 
 /**
@@ -256,87 +264,222 @@ internal fun isoWeekdayOf(nowMillis: Long): Int {
 }
 
 /**
- * 构建未置顶条目的排序比较器，所有排序键均直接取自本地 [ComposeHomeProgress] 字段。
+ * 排序阶段使用的装饰条目，在排序前一次性预计算当前模式所需的排序键，避免比较器内重复扫描剧集、解析日期或分配字符串。
+ *
+ * @param item 原始追番进度条目。
+ * @param subjectId 条目 ID。
+ * @param pinIndex 置顶顺序索引，未置顶时为 [Int.MAX_VALUE]。
+ * @param baseIndex 基准顺序索引，缺失时按排序模式取兜底极值。
+ * @param intKey1 整型主键（`ON_AIR` 模式的今日放送优先级，或 `PROGRESS` 模式的未看已播正片数）。
+ * @param intKey2 整型次键（`ON_AIR` 模式的放送星期距离）。
+ * @param longKey 长整型主键（`RECENTLY_UPDATED` 模式的 `interest.updatedAt`）。
+ * @param doubleKey1 浮点主键（`PROGRESS` 模式的 `percent`，或 `RATING` 模式的有效评分）。
+ * @param doubleKey2 浮点次键（`RATING` 模式的条目社区均分）。
+ * @param stringKey 字符串主键（`TITLE` 模式的小写展示标题）。
+ */
+private class TrackingSortEntry(
+    val item: ComposeHomeProgress,
+    val subjectId: Long,
+    val pinIndex: Int,
+    val baseIndex: Int,
+    val intKey1: Int = 0,
+    val intKey2: Int = 0,
+    val longKey: Long = 0L,
+    val doubleKey1: Double = 0.0,
+    val doubleKey2: Double = 0.0,
+    val stringKey: String = "",
+)
+
+/**
+ * 比较两个装饰条目的基准顺序与条目 ID（升序）。
+ *
+ * @param a 左侧装饰条目。
+ * @param b 右侧装饰条目。
+ */
+private fun compareBaseOrderAsc(a: TrackingSortEntry, b: TrackingSortEntry): Int {
+    val baseCmp = a.baseIndex.compareTo(b.baseIndex)
+    return if (baseCmp != 0) baseCmp else a.subjectId.compareTo(b.subjectId)
+}
+
+/**
+ * 构建仅读取 [TrackingSortEntry] 预计算字段的比较器，不在比较阶段执行任何剧集扫描、日期解析或字符串分配。
  *
  * @param sortMode 排序模式，取值见 [SettingTrackingSortMode]。
  * @param trackingDesc 是否反转未置顶条目的排序方向。
- * @param baseIndexMap 条目基准顺序索引映射（用于 `ON_AIR` 兜底及各模式平局决胜）。
+ */
+private fun buildTrackingEntryComparator(
+    @SettingTrackingSortMode sortMode: Int,
+    trackingDesc: Boolean,
+): Comparator<TrackingSortEntry> = when (sortMode) {
+    SettingTrackingSortMode.RECENTLY_UPDATED -> Comparator { a, b ->
+        val pinCmp = a.pinIndex.compareTo(b.pinIndex)
+        if (pinCmp != 0) return@Comparator pinCmp
+        val keyCmp = if (trackingDesc) a.longKey.compareTo(b.longKey) else b.longKey.compareTo(a.longKey)
+        if (keyCmp != 0) keyCmp else compareBaseOrderAsc(a, b)
+    }
+
+    SettingTrackingSortMode.PROGRESS -> Comparator { a, b ->
+        val pinCmp = a.pinIndex.compareTo(b.pinIndex)
+        if (pinCmp != 0) return@Comparator pinCmp
+        val percentCmp = if (trackingDesc) {
+            a.doubleKey1.compareTo(b.doubleKey1)
+        } else {
+            b.doubleKey1.compareTo(a.doubleKey1)
+        }
+        if (percentCmp != 0) return@Comparator percentCmp
+        val unwatchedCmp = if (trackingDesc) {
+            a.intKey1.compareTo(b.intKey1)
+        } else {
+            b.intKey1.compareTo(a.intKey1)
+        }
+        if (unwatchedCmp != 0) unwatchedCmp else compareBaseOrderAsc(a, b)
+    }
+
+    SettingTrackingSortMode.RATING -> Comparator { a, b ->
+        val pinCmp = a.pinIndex.compareTo(b.pinIndex)
+        if (pinCmp != 0) return@Comparator pinCmp
+        val effectiveCmp = if (trackingDesc) {
+            a.doubleKey1.compareTo(b.doubleKey1)
+        } else {
+            b.doubleKey1.compareTo(a.doubleKey1)
+        }
+        if (effectiveCmp != 0) return@Comparator effectiveCmp
+        val scoreCmp = if (trackingDesc) {
+            a.doubleKey2.compareTo(b.doubleKey2)
+        } else {
+            b.doubleKey2.compareTo(a.doubleKey2)
+        }
+        if (scoreCmp != 0) scoreCmp else compareBaseOrderAsc(a, b)
+    }
+
+    SettingTrackingSortMode.TITLE -> Comparator { a, b ->
+        val pinCmp = a.pinIndex.compareTo(b.pinIndex)
+        if (pinCmp != 0) return@Comparator pinCmp
+        val titleCmp = if (trackingDesc) {
+            b.stringKey.compareTo(a.stringKey)
+        } else {
+            a.stringKey.compareTo(b.stringKey)
+        }
+        if (titleCmp != 0) titleCmp else compareBaseOrderAsc(a, b)
+    }
+
+    else -> Comparator { a, b ->
+        val pinCmp = a.pinIndex.compareTo(b.pinIndex)
+        if (pinCmp != 0) return@Comparator pinCmp
+        if (trackingDesc) {
+            val priorityCmp = b.intKey1.compareTo(a.intKey1)
+            if (priorityCmp != 0) return@Comparator priorityCmp
+            val weekdayCmp = b.intKey2.compareTo(a.intKey2)
+            if (weekdayCmp != 0) return@Comparator weekdayCmp
+            val baseCmp = b.baseIndex.compareTo(a.baseIndex)
+            if (baseCmp != 0) baseCmp else b.subjectId.compareTo(a.subjectId)
+        } else {
+            val priorityCmp = a.intKey1.compareTo(b.intKey1)
+            if (priorityCmp != 0) return@Comparator priorityCmp
+            val weekdayCmp = a.intKey2.compareTo(b.intKey2)
+            if (weekdayCmp != 0) weekdayCmp else compareBaseOrderAsc(a, b)
+        }
+    }
+}
+
+/**
+ * 使用 Schwartzian transform（装饰 -> 排序 -> 解包）对追番进度列表执行排序，
+ * 仅计算当前 [sortMode] 所需的排序键且每个条目最多计算一次。
+ *
+ * @param items 待排序的追番进度列表。
+ * @param pinnedIds 已置顶条目 ID 列表（按置顶顺序排列）。
+ * @param baseIndexMap 基准顺序索引映射。
+ * @param sortMode 排序模式，取值见 [SettingTrackingSortMode]。
+ * @param trackingDesc 是否启用进度追踪倒序。
  * @param nowMillis 当前时间戳（毫秒）。
  * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
  * @param todayWeekday 今日星期（1-7）。
  */
-private fun buildUnpinnedTrackingComparator(
+private fun sortTrackingEntries(
+    items: List<ComposeHomeProgress>,
+    pinnedIds: List<Long>,
+    baseIndexMap: Map<Long, Int>,
     @SettingTrackingSortMode sortMode: Int,
     trackingDesc: Boolean,
-    baseIndexMap: Map<Long, Int>,
     nowMillis: Long,
     todayPrefix: String,
     todayWeekday: Int,
-): Comparator<ComposeHomeProgress> {
-    val baseComparator = compareBy<ComposeHomeProgress>(
-        { baseIndexMap[it.subject.id] ?: Int.MAX_VALUE },
-        { it.subject.id },
-    )
+): ImmutableList<ComposeHomeProgress> {
+    if (items.size <= 1) return items.toImmutableList()
 
-    return when (sortMode) {
-        SettingTrackingSortMode.RECENTLY_UPDATED -> {
-            val primary = if (trackingDesc) {
-                compareBy<ComposeHomeProgress> { it.interest.updatedAt }
-            } else {
-                compareByDescending<ComposeHomeProgress> { it.interest.updatedAt }
-            }
-            primary.then(baseComparator)
+    val pinIndexMap = pinnedIds.withIndex().associate { it.value to it.index }
+    val isOnAirDesc = sortMode != SettingTrackingSortMode.RECENTLY_UPDATED &&
+        sortMode != SettingTrackingSortMode.PROGRESS &&
+        sortMode != SettingTrackingSortMode.RATING &&
+        sortMode != SettingTrackingSortMode.TITLE &&
+        trackingDesc
+    val missingBaseIndex = if (isOnAirDesc) Int.MIN_VALUE else Int.MAX_VALUE
+
+    val entries = when (sortMode) {
+        SettingTrackingSortMode.RECENTLY_UPDATED -> items.map { item ->
+            val id = item.subject.id
+            TrackingSortEntry(
+                item = item,
+                subjectId = id,
+                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                longKey = item.interest.updatedAt,
+            )
         }
 
-        SettingTrackingSortMode.PROGRESS -> {
-            val primary = if (trackingDesc) {
-                compareBy<ComposeHomeProgress>(
-                    { it.percent },
-                    { countUnwatchedAiredMainEpisodes(it, nowMillis, todayPrefix) },
-                )
-            } else {
-                compareByDescending<ComposeHomeProgress> { it.percent }
-                    .thenByDescending { countUnwatchedAiredMainEpisodes(it, nowMillis, todayPrefix) }
-            }
-            primary.then(baseComparator)
+        SettingTrackingSortMode.PROGRESS -> items.map { item ->
+            val id = item.subject.id
+            TrackingSortEntry(
+                item = item,
+                subjectId = id,
+                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                intKey1 = countUnwatchedAiredMainEpisodes(item, nowMillis, todayPrefix),
+                doubleKey1 = item.percent,
+            )
         }
 
-        SettingTrackingSortMode.RATING -> {
-            val primary = if (trackingDesc) {
-                compareBy<ComposeHomeProgress>(
-                    { effectiveTrackingRating(it) },
-                    { it.subject.rating.score },
-                )
-            } else {
-                compareByDescending<ComposeHomeProgress> { effectiveTrackingRating(it) }
-                    .thenByDescending { it.subject.rating.score }
-            }
-            primary.then(baseComparator)
+        SettingTrackingSortMode.RATING -> items.map { item ->
+            val id = item.subject.id
+            TrackingSortEntry(
+                item = item,
+                subjectId = id,
+                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                doubleKey1 = effectiveTrackingRating(item),
+                doubleKey2 = item.subject.rating.score,
+            )
         }
 
-        SettingTrackingSortMode.TITLE -> {
-            val primary = if (trackingDesc) {
-                compareByDescending<ComposeHomeProgress> { it.subject.displayName.lowercase() }
-            } else {
-                compareBy<ComposeHomeProgress> { it.subject.displayName.lowercase() }
-            }
-            primary.then(baseComparator)
+        SettingTrackingSortMode.TITLE -> items.map { item ->
+            val id = item.subject.id
+            TrackingSortEntry(
+                item = item,
+                subjectId = id,
+                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                stringKey = item.subject.displayName.lowercase(),
+            )
         }
 
-        else -> {
-            if (trackingDesc) {
-                compareByDescending<ComposeHomeProgress> { airingTodaySortPriority(it, todayPrefix) }
-                    .thenByDescending { weekdayProximity(it.subject.weekday, todayWeekday) }
-                    .thenByDescending { baseIndexMap[it.subject.id] ?: Int.MIN_VALUE }
-                    .thenByDescending { it.subject.id }
-            } else {
-                compareBy<ComposeHomeProgress>(
-                    { airingTodaySortPriority(it, todayPrefix) },
-                    { weekdayProximity(it.subject.weekday, todayWeekday) },
-                ).then(baseComparator)
-            }
+        else -> items.map { item ->
+            val id = item.subject.id
+            TrackingSortEntry(
+                item = item,
+                subjectId = id,
+                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                intKey1 = airingTodaySortPriority(item, todayPrefix),
+                intKey2 = weekdayProximity(item.subject.weekday, todayWeekday),
+            )
         }
     }
+
+    val comparator = buildTrackingEntryComparator(
+        sortMode = sortMode,
+        trackingDesc = trackingDesc,
+    )
+    return entries.sortedWith(comparator).map { it.item }.toImmutableList()
 }
 
 /**
@@ -362,20 +505,18 @@ internal fun sortTrackingProgress(
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
     todayWeekday: Int = isoWeekdayOf(nowMillis),
 ): ImmutableList<ComposeHomeProgress> {
-    val pinIndexMap = pinnedIds.withIndex().associate { it.value to it.index }
+    if (rawProgresses.size <= 1) return rawProgresses.toImmutableList()
     val baseIndexMap = rawProgresses.withIndex().associate { it.value.subject.id to it.index }
-    val unpinnedComparator = buildUnpinnedTrackingComparator(
+    return sortTrackingEntries(
+        items = rawProgresses,
+        pinnedIds = pinnedIds,
+        baseIndexMap = baseIndexMap,
         sortMode = sortMode,
         trackingDesc = trackingDesc,
-        baseIndexMap = baseIndexMap,
         nowMillis = nowMillis,
         todayPrefix = todayPrefix,
         todayWeekday = todayWeekday,
     )
-    return rawProgresses.sortedWith(
-        compareBy<ComposeHomeProgress> { pinIndexMap[it.subject.id] ?: Int.MAX_VALUE }
-            .then(unpinnedComparator)
-    ).toImmutableList()
 }
 
 /**
@@ -401,24 +542,25 @@ internal fun resortTrackingItemsForPinChange(
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
     todayWeekday: Int = isoWeekdayOf(nowMillis),
 ): Pair<SerializeList<ComposeHomeProgress>, SerializeList<Long>> {
-    val pinIndexMap = pinnedIds.withIndex().associate { it.value to it.index }
+    if (items.size <= 1) {
+        val sorted = items.toImmutableList()
+        return sorted to sorted.map { it.subject.id }.toImmutableList()
+    }
     val baseIndexMap = if (baseOrderIds.isNotEmpty()) {
         baseOrderIds.withIndex().associate { it.value to it.index }
     } else {
         items.withIndex().associate { it.value.subject.id to it.index }
     }
-    val unpinnedComparator = buildUnpinnedTrackingComparator(
+    val sorted = sortTrackingEntries(
+        items = items,
+        pinnedIds = pinnedIds,
+        baseIndexMap = baseIndexMap,
         sortMode = sortMode,
         trackingDesc = trackingDesc,
-        baseIndexMap = baseIndexMap,
         nowMillis = nowMillis,
         todayPrefix = todayPrefix,
         todayWeekday = todayWeekday,
     )
-    val sorted = items.sortedWith(
-        compareBy<ComposeHomeProgress> { pinIndexMap[it.subject.id] ?: Int.MAX_VALUE }
-            .then(unpinnedComparator)
-    ).toImmutableList()
     val newOrder = sorted.map { it.subject.id }.toImmutableList()
     return sorted to newOrder
 }
