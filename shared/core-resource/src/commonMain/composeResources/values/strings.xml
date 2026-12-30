@@ -299,7 +299,6 @@
     <string name="settings_feedback_desc">建议或反馈</string>
     <string name="settings_source">开源地址</string>
     <string name="settings_source_desc">xihale/mini-bangumi</string>
-    <string name="settings_about">关于</string>
     <string name="settings_updates_and_about">更新与关于</string>
     <string name="settings_about_author">原作者 xiaoyvyv</string>
     <string name="settings_about_author_desc">感谢原作者开发 Bangumi Multiplatform</string>
@@ -883,11 +882,8 @@
     <string name="zen_filter_clear_all">清除全部</string>
     <string name="zen_filter_type">类型</string>
     <string name="zen_filter_sort">排序</string>
-    <string name="zen_filter_sort_direction">排序方向</string>
     <string name="zen_filter_sort_asc">升序</string>
     <string name="zen_filter_sort_desc">降序</string>
-    <string name="zen_filter_rating">评分</string>
-    <string name="zen_filter_rating_all">全部</string>
     <string name="zen_filter_rating_unrated">未评分</string>
     <string name="zen_filter_rating_gte">≥%1$d 分</string>
     <string name="zen_filter_has_comment">仅看有吐槽</string>
@@ -919,12 +915,10 @@
     <string name="zen_date_sort_note">含标签筛选时按匹配度排序</string>
     <string name="zen_filter_series">仅看系列</string>
     <string name="zen_filter_apply_count">应用 · %1$d</string>
-    <string name="zen_filter_advanced">高级与显示</string>
     <string name="zen_filter_advanced_expr">高级表达式</string>
     <string name="zen_filter_reset_filters">重置筛选</string>
     <string name="zen_display_settings">显示设置</string>
     <string name="zen_display_reset">恢复默认</string>
-    <string name="zen_filter_custom_date">自选年月…</string>
     <string name="zen_filter_tag_add_hint">输入标签，空格或回车添加</string>
     <string name="zen_filter_tag_add">添加</string>
     <string name="zen_filter_tag_presets">快捷标签</string>

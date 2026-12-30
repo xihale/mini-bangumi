@@ -477,36 +477,6 @@ fun ZenFilterSection(
 }
 
 /**
- * 无边框柔和色调的流式单选胶囊组。
- *
- * @param options 可选项列表。
- * @param selected 当前选中的值。
- * @param onSelect 点击选中回调。
- * @param modifier 外部修饰符。
- */
-@Composable
-fun <T> ZenFilterChipGroup(
-    options: SerializeList<ComposeZenOption<T>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-    ) {
-        options.fastForEach { option ->
-            ZenSheetOptionPill(
-                label = option.label,
-                selected = option.value == selected,
-                onClick = { onSelect(option.value) },
-            )
-        }
-    }
-}
-
-/**
  * 视图模式选择分组，直接包装 [ZenViewModeSegmentedPicker]。
  *
  * @param viewMode 当前视图模式值，见 [ZenViewMode]。
