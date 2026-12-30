@@ -5,6 +5,10 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_blog
@@ -29,7 +33,6 @@ import top.xihale.bangumi.mini.features.user.collection.ZenCollectionIntentScope
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
-import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
@@ -60,6 +63,13 @@ class ProfileViewModel(
 ) : BaseViewModel<ProfileState, ProfileSideEffect, ProfileEvent.Action>() {
 
     private var subjectUpdatesJob: Job? = null
+    private val _collectionState = MutableStateFlow(ComposeZenCollectionState())
+
+    /**
+     * 个人收藏 Tab 独立的不可变状态流，避免搜索、筛选与进度更新触发根部 [ProfileState] 重组。
+     */
+    val collectionState: StateFlow<ComposeZenCollectionState> = _collectionState.asStateFlow()
+
     internal var collectionController = ZenCollectionController(
         subjectRepository = subjectRepository,
         multiLevelCache = multiLevelCache,
@@ -158,12 +168,12 @@ class ProfileViewModel(
         intent {
             val intentScope = object : ZenCollectionIntentScope {
                 override val collectionState: ComposeZenCollectionState
-                    get() = state.data.collection
+                    get() = _collectionState.value
 
                 override suspend fun reduceCollection(
                     transform: (ComposeZenCollectionState) -> ComposeZenCollectionState,
                 ) {
-                    reduceData { state.copy(collection = transform(state.collection)) }
+                    _collectionState.update(transform)
                 }
             }
             intentScope.block()

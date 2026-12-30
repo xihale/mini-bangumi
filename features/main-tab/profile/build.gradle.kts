@@ -6,6 +6,9 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.main.tab.profile"
+        withHostTest {
+            isReturnDefaultValues = true
+        }
     }
 
     sourceSets {
@@ -19,6 +22,11 @@ kotlin {
             implementation(projects.features.friend)
             implementation(projects.features.user)
             implementation(projects.features.community)
+        }
+        commonTest.dependencies {
+            implementation(projects.shared.testFixtures)
+            implementation(libs.androidx.datastore.preferences.core)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }
 }

@@ -6,7 +6,9 @@ plugins {
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.features.user"
-        withHostTest {}
+        withHostTest {
+            isReturnDefaultValues = true
+        }
     }
 
     sourceSets {
