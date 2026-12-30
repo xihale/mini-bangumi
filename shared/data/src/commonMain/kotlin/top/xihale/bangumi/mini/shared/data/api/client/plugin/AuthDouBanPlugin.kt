@@ -12,7 +12,6 @@ import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
 import io.ktor.http.encodeURLQueryComponent
 import io.ktor.utils.io.KtorDsl
-import io.ktor.utils.io.core.toByteArray
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -68,7 +67,7 @@ private fun HttpRequestBuilder.addDouBanHeaders(config: DouBanConfig): HttpReque
  * - 签名: paramString -> GET&%2Fapi%2Fv2%2Fsearch%2Fsuggestion&1747492232
  * - 签名: sign -> eeEaxLAmJC/MpQZSVmDYeXjnuOI=
  */
-private fun generateSign(
+internal fun generateSign(
     requestUrl: String,
     method: String,
     key: String,
@@ -89,7 +88,7 @@ private fun generateSign(
 
     val paramString = builder.toString()
     val bytes = Algorithm.SHA_1
-        .createHmac(key.toByteArray())
+        .createHmac(key.encodeToByteArray())
         .digest(paramString.encodeToByteArray())
     return Pair(Base64.Mime.encode(bytes), currentSeconds.toString())
 }
