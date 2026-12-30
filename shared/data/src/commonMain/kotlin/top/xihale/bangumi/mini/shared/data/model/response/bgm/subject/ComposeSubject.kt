@@ -225,6 +225,24 @@ data class ComposeSubject(
         )
     }
 
+    /**
+     * 收藏快照专用的轻量级规范化方法。
+     *
+     * 跳过 `summary.bbcodeToHtml()` 转换，且仅在 `airtime.date` 为空且 `info` 非空时
+     * 调用 [Airtime.fromInfo] 解析日期，避免在大规模收藏同步中产生不必要的 CPU 与磁盘开销。
+     * 注意：收藏快照的消费方不应假设快照内 [summary] 已转换为 HTML。
+     */
+    fun normalizedForSnapshot(): ComposeSubject {
+        if (airtime.date.isNotBlank() || info.isBlank()) {
+            return this
+        }
+        val parsedAirtime = Airtime.fromInfo(info)
+        if (parsedAirtime.date.isBlank()) {
+            return this
+        }
+        return copy(airtime = airtime.copy(date = parsedAirtime.date))
+    }
+
     companion object {
         val Empty = ComposeSubject()
     }

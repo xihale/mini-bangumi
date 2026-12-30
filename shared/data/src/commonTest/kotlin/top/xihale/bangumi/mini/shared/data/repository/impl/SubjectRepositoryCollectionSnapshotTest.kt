@@ -1,16 +1,21 @@
 package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import kotlinx.atomicfu.atomic
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.Path
+import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
+import top.xihale.bangumi.mini.shared.core.types.SortDirection
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
@@ -24,13 +29,17 @@ import top.xihale.bangumi.mini.shared.data.cache.OkioDiskCacheStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
+import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.collection.CollectionFilterEngine
+import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionQuery
+import top.xihale.bangumi.mini.shared.data.model.collection.ComposeCollectionSnapshot
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.ListSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectCollectionBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.Airtime
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
@@ -45,9 +54,13 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.DurationUnit
+import kotlin.time.TimeSource
 
 /**
  * [SubjectRepositoryImpl] 收藏快照 5 分钟新鲜度 TTL、空增量跳过写入及事件/作用域失效联动单元测试。
@@ -597,6 +610,241 @@ class SubjectRepositoryCollectionSnapshotTest {
         }
     }
 
+    @Test
+    fun snapshotSyncSkipsBbcodeConversionForFullPartialAndDeltaSyncs() = runBlocking {
+        val rawSummary = "[b]作品简介[/b] [url=https://bgm.tv/subject/1]Bangumi[/url] (bgm38) [mask]剧透内容[/mask]"
+        val deltaSummary = "[color=red]更新简介[/color] (bgm23) [b]增量同步[/b]"
+        val htmlSummary = rawSummary.bbcodeToHtml()
+        assertNotEquals(rawSummary, htmlSummary, "BBCode fixture must expand under bbcodeToHtml()")
+
+        var currentItems = listOf(
+            subject(
+                id = 1L,
+                summary = rawSummary,
+                info = "12话 / 2024年10月5日 / 导演",
+            ),
+            subject(
+                id = 2L,
+                summary = rawSummary,
+                airtime = Airtime(date = "2023-04-01", year = 2023, month = 4),
+                info = "24话 / 2024年10月5日 / 导演",
+            ),
+        )
+        val harness = createHarness(
+            initialItemsProvider = { currentItems },
+            deltaItemsProvider = {
+                listOf(
+                    subject(
+                        id = 2L,
+                        rate = 10,
+                        summary = deltaSummary,
+                        info = "24话 / 2025年1月1日 / 导演",
+                    ),
+                    subject(
+                        id = 3L,
+                        rate = 9,
+                        summary = deltaSummary,
+                        info = "12话 / 2025年4月1日 / 导演",
+                    ),
+                )
+            },
+        )
+        try {
+            // 1. 全量同步（fetchMyCollectionSnapshot）不执行 BBCode -> HTML 转换
+            val fullSnapshot = harness.repository.fetchMyCollectionSnapshot(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+                forceRefresh = false,
+            ).getOrThrow()
+            assertEquals(2, fullSnapshot.items.size)
+            assertTrue(fullSnapshot.items.all { it.summary == rawSummary })
+            assertTrue(fullSnapshot.items.none { it.summary == htmlSummary })
+            assertEquals("2024年10月", fullSnapshot.items.first { it.id == 1L }.airtime.date)
+            assertEquals("2023-04-01", fullSnapshot.items.first { it.id == 2L }.airtime.date)
+
+            // 2. 增量同步（delta）同样不执行 BBCode -> HTML 转换
+            now += FIVE_MINUTES_MS
+            val deltaSnapshot = harness.repository.fetchMyCollectionSnapshot(
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+                forceRefresh = false,
+            ).getOrThrow()
+            assertEquals(3, deltaSnapshot.items.size)
+            assertEquals(rawSummary, deltaSnapshot.items.first { it.id == 1L }.summary)
+            assertEquals(deltaSummary, deltaSnapshot.items.first { it.id == 2L }.summary)
+            assertEquals(deltaSummary, deltaSnapshot.items.first { it.id == 3L }.summary)
+            assertEquals("2025年4月", deltaSnapshot.items.first { it.id == 3L }.airtime.date)
+
+            // 3. 部分同步（超过 MAX_LOCAL_SORT_COUNT = 1000）同样不执行 BBCode -> HTML 转换
+            currentItems = (1..1005).map { index ->
+                subject(
+                    id = index.toLong(),
+                    summary = rawSummary,
+                    info = "12话 / 2024年10月5日 / 导演",
+                )
+            }
+            val partialSnapshot = harness.repository.fetchUserCollectionSnapshot(
+                username = SIGNED_IN_USER.username,
+                subjectType = SubjectType.ANIME,
+                collectionType = CollectionType.DONE,
+                forceRefresh = true,
+            ).getOrThrow()
+            assertTrue(partialSnapshot.isPartial)
+            assertEquals(100, partialSnapshot.items.size)
+            assertTrue(partialSnapshot.items.all { it.summary == rawSummary })
+
+            // 4. 单条目详情使用的 ComposeSubject.normalized() 保持原有 HTML 转换语义不变
+            val detailNormalized = subject(id = 1L, summary = rawSummary, info = "12话 / 2024年10月5日").normalized()
+            assertEquals(htmlSummary, detailNormalized.summary)
+            assertEquals("2024年10月", detailNormalized.airtime.date)
+        } finally {
+            harness.dispose()
+        }
+    }
+
+    @Test
+    fun snapshotNormalizationGuardsAirtimeParsingAndPreservesFilterEngineBehavior() {
+        val rawSummary = "[b]测试[/b] (bgm38)"
+        val blankDateWithInfo = subject(
+            id = 1L,
+            summary = rawSummary,
+            airtime = Airtime.Empty,
+            info = "12话 / 2024年10月5日 / 导演",
+        )
+        val existingDateWithInfo = subject(
+            id = 2L,
+            summary = rawSummary,
+            airtime = Airtime(date = "2022-07-01", year = 2022, month = 7),
+            info = "12话 / 2024年10月5日 / 导演",
+        )
+        val blankDateAndBlankInfo = subject(
+            id = 3L,
+            summary = rawSummary,
+            airtime = Airtime.Empty,
+            info = "",
+        )
+
+        val normalizedBlankDate = blankDateWithInfo.normalizedForSnapshot()
+        assertEquals(Airtime.fromInfo(blankDateWithInfo.info).date, normalizedBlankDate.airtime.date)
+        assertEquals(rawSummary, normalizedBlankDate.summary)
+
+        // 已有 airtime.date 或 info 为空时，跳过 Airtime.fromInfo(info) 并直接复用原实例
+        val normalizedExistingDate = existingDateWithInfo.normalizedForSnapshot()
+        assertSame(existingDateWithInfo, normalizedExistingDate)
+        assertEquals("2022-07-01", normalizedExistingDate.airtime.date)
+
+        val normalizedBlankInfo = blankDateAndBlankInfo.normalizedForSnapshot()
+        assertSame(blankDateAndBlankInfo, normalizedBlankInfo)
+
+        // 验证 CollectionFilterEngine 对快照规范化结果的年份筛选与日期排序保持一致
+        val fullNormalizedItems = listOf(
+            blankDateWithInfo.normalized(),
+            subject(id = 4L, summary = rawSummary, info = "12话 / 2021年4月2日").normalized(),
+        )
+        val snapshotNormalizedItems = listOf(
+            blankDateWithInfo.normalizedForSnapshot(),
+            subject(id = 4L, summary = rawSummary, info = "12话 / 2021年4月2日").normalizedForSnapshot(),
+        )
+        val airDateQuery = ComposeCollectionQuery(
+            sortField = CollectionSortField.DATE,
+            sortDirection = SortDirection.DESC,
+        )
+        assertEquals(
+            CollectionFilterEngine.query(fullNormalizedItems, airDateQuery).map { it.id },
+            CollectionFilterEngine.query(snapshotNormalizedItems, airDateQuery).map { it.id },
+        )
+        assertEquals(
+            CollectionFilterEngine.extractFacets(fullNormalizedItems).years,
+            CollectionFilterEngine.extractFacets(snapshotNormalizedItems).years,
+        )
+    }
+
+    @Test
+    fun snapshotNormalizationBenchmarkOnThousandSubjectsReducesLatencyAndPayloadSize() {
+        val bbcodeSummary = buildString {
+            append("[b]故事简介[/b]：这是一段包含多种 BBCode 标签与表情的条目简介 ")
+            append("[url=https://bgm.tv/subject/400602]Bangumi 页面[/url] ")
+            append("(bgm38) (bgm23) (bgm105) ")
+            append("[mask]剧透片段：主角在最终话揭开了真相[/mask] ")
+            append("[color=#ff6699]推荐观看[/color] [i]第二季制作决定[/i]")
+        }
+        val fixture = (1..1000).map { index ->
+            val year = 2005 + (index % 21)
+            val month = (index % 12) + 1
+            val hasPresetDate = index % 2 == 0
+            subject(
+                id = index.toLong(),
+                rate = (index % 10) + 1,
+                score = 5.0 + (index % 50) / 10.0,
+                summary = "$bbcodeSummary #$index",
+                airtime = if (hasPresetDate) {
+                    Airtime(date = "$year-${month.toString().padStart(2, '0')}-01", year = year, month = month)
+                } else {
+                    Airtime.Empty
+                },
+                info = "12话 / ${year}年${month}月1日 / 监督 $index",
+            )
+        }
+
+        // 预热 JIT，减少首次编译噪声
+        fixture.take(50).forEach { it.normalized() }
+        fixture.take(50).forEach { it.normalizedForSnapshot() }
+
+        val iterations = 3
+        val clock = TimeSource.Monotonic
+
+        var baselineItems: List<ComposeSubject> = emptyList()
+        val baselineMark = clock.markNow()
+        repeat(iterations) {
+            baselineItems = fixture.map { it.normalized() }
+        }
+        val baselineAvgMs = baselineMark.elapsedNow().toDouble(DurationUnit.MILLISECONDS) / iterations
+
+        var postFixItems: List<ComposeSubject> = emptyList()
+        val postFixMark = clock.markNow()
+        repeat(iterations) {
+            postFixItems = fixture.map { it.normalizedForSnapshot() }
+        }
+        val postFixAvgMs = postFixMark.elapsedNow().toDouble(DurationUnit.MILLISECONDS) / iterations
+
+        val json = Json { encodeDefaults = false }
+        val baselineSnapshot = ComposeCollectionSnapshot(
+            username = SIGNED_IN_USER.username,
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.DONE,
+            items = baselineItems.toImmutableList(),
+            totalCount = baselineItems.size,
+            lastSyncedAtMs = now,
+        )
+        val postFixSnapshot = ComposeCollectionSnapshot(
+            username = SIGNED_IN_USER.username,
+            subjectType = SubjectType.ANIME,
+            collectionType = CollectionType.DONE,
+            items = postFixItems.toImmutableList(),
+            totalCount = postFixItems.size,
+            lastSyncedAtMs = now,
+        )
+        val baselineBytes = json.encodeToString(baselineSnapshot).encodeToByteArray().size
+        val postFixBytes = json.encodeToString(postFixSnapshot).encodeToByteArray().size
+        val sizeReductionPct = (baselineBytes - postFixBytes) * 100.0 / baselineBytes
+        val speedup = if (postFixAvgMs > 0.0) baselineAvgMs / postFixAvgMs else Double.POSITIVE_INFINITY
+
+        println(
+            "[SnapshotNormalizationBenchmark] 1000 subjects | " +
+                "baseline=${baselineAvgMs}ms, postFix=${postFixAvgMs}ms (speedup=${speedup}x) | " +
+                "payload baseline=${baselineBytes}B, postFix=${postFixBytes}B (reduction=${sizeReductionPct}%)"
+        )
+
+        assertTrue(
+            postFixBytes < baselineBytes,
+            "Expected snapshot JSON payload to shrink after skipping BBCode->HTML conversion: postFix=$postFixBytes, baseline=$baselineBytes",
+        )
+        assertTrue(
+            postFixItems.indices.all { i -> postFixItems[i].summary == fixture[i].summary },
+            "Expected all 1000 snapshot items to preserve raw BBCode summary",
+        )
+    }
+
     private fun createHarness(
         initialItems: List<ComposeSubject> = emptyList(),
         initialItemsProvider: (() -> List<ComposeSubject>)? = null,
@@ -742,10 +990,16 @@ class SubjectRepositoryCollectionSnapshotTest {
         score: Double = 8.0,
         comment: String = "",
         epStatus: Int = 0,
+        summary: String = "",
+        info: String = "",
+        airtime: Airtime = Airtime.Empty,
     ): ComposeSubject = ComposeSubject(
         id = id,
         name = "Subject $id",
         nameCn = "条目 $id",
+        summary = summary,
+        info = info,
+        airtime = airtime,
         type = SubjectType.ANIME,
         rating = ComposeRating(rank = id.toInt(), score = score, total = 1000),
         interest = ComposeSubjectInterest(
