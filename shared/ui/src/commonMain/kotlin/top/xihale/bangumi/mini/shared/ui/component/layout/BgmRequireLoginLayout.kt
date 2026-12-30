@@ -17,7 +17,7 @@ import top.xihale.bangumi.mini.core_resource.resources.login_first
 import top.xihale.bangumi.mini.core_resource.resources.login_need_refresh
 import top.xihale.bangumi.mini.core_resource.resources.login_session_expired
 import top.xihale.bangumi.mini.core_resource.resources.login_sign_in_again
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
@@ -30,7 +30,7 @@ inline fun BgmRequireLogin(
     enable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    if (LocalSharedState.current.isLogin || !enable) {
+    if (currentIsLogin() || !enable) {
         content()
     } else {
         BgmRequireLoginLayout(modifier)
@@ -55,14 +55,14 @@ fun BgmRequireLoginLayout(
         verticalArrangement = Arrangement.spacedBy(ContentMargin, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val sharedState = LocalSharedState.current
-        val shouldSignIn = authExpired || !sharedState.isLogin
+        val isLogin = currentIsLogin()
+        val shouldSignIn = authExpired || !isLogin
 
         Text(
             text = stringResource(
                 when {
                     authExpired -> Res.string.login_session_expired
-                    sharedState.isLogin -> Res.string.login_need_refresh
+                    isLogin -> Res.string.login_need_refresh
                     else -> Res.string.login_first
                 }
             ),
@@ -85,7 +85,7 @@ fun BgmRequireLoginLayout(
                 text = stringResource(
                     when {
                         authExpired -> Res.string.login_sign_in_again
-                        sharedState.isLogin -> Res.string.global_refresh
+                        isLogin -> Res.string.global_refresh
                         else -> Res.string.global_login
                     }
                 )

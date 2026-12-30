@@ -65,7 +65,7 @@ import top.xihale.bangumi.mini.shared.core.types.IndexCatWebTabType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexRelatedParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
@@ -173,7 +173,7 @@ private fun IndexDetailScreen(
     val pagerState = rememberPagerState { uiState.data.tabs.size }
     val commentDialogState = rememberAlertDialogState()
     val deleteDialogState = rememberAlertDialogState()
-    val sharedState = LocalSharedState.current
+    val isLogin = currentIsLogin()
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
 
     val currentTabType = uiState.data.tabs.getOrNull(pagerState.currentPage)?.type
@@ -320,7 +320,7 @@ private fun IndexDetailScreen(
                     onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                     onReplyClick = { reply ->
-                        if (sharedState.isLogin) {
+                        if (isLogin) {
                             replyTarget = reply
                             commentDialogState.show()
                         } else {
@@ -341,7 +341,7 @@ private fun IndexDetailScreen(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 onClick = {
-                    if (sharedState.isLogin) {
+                    if (isLogin) {
                         replyTarget = ComposeReply.Empty
                         commentDialogState.show()
                     } else {

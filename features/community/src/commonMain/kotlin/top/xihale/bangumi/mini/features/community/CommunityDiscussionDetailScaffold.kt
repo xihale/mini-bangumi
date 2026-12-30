@@ -31,7 +31,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_action_post_add
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_share
 import top.xihale.bangumi.mini.core_resource.resources.reply_comment
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
@@ -88,7 +88,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
     ) -> Unit,
 ) {
     val actionHandler = LocalActionHandler.current
-    val sharedState = LocalSharedState.current
+    val isLogin = currentIsLogin()
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
     var pendingDeleteCommentId by remember { mutableStateOf(0L) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -168,7 +168,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {
-                    if (sharedState.isLogin) {
+                    if (isLogin) {
                         replyTarget = ComposeReply.Empty
                         commentDialogState.show()
                     } else {
@@ -196,7 +196,7 @@ internal fun <T> CommunityDiscussionDetailScaffold(
                 content(
                     state,
                     { reply ->
-                        if (sharedState.isLogin) {
+                        if (isLogin) {
                             replyTarget = reply
                             commentDialogState.show()
                         } else {

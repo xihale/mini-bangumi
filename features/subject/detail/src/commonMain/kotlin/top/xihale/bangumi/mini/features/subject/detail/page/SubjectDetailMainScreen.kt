@@ -81,7 +81,7 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -368,7 +368,7 @@ private fun SubjectDetailCollection(
                 .padding(horizontal = ContentMargin),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf + 2.dp),
         ) {
-            val sharedState = LocalSharedState.current
+            val isLogin = currentIsLogin()
 
             TextButton(
                 modifier = Modifier
@@ -377,7 +377,7 @@ private fun SubjectDetailCollection(
                 colors = subjectCollectionButtonColors(subject.interest.type),
                 shape = MaterialTheme.shapes.medium,
                 onClick = {
-                    if (sharedState.isLogin) collectionDialogState.show() else {
+                    if (isLogin) collectionDialogState.show() else {
                         onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SignIn))
                     }
                 },

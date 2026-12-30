@@ -43,7 +43,7 @@ import top.xihale.bangumi.mini.features.settings.account.business.SettingsAccoun
 import top.xihale.bangumi.mini.features.settings.account.business.SettingsAccountViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.EditInfoType
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.button.LoadingIconButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertInputDialog
@@ -125,7 +125,7 @@ private fun SettingsAccountScreen(
                 title = stringResource(Res.string.settings_account_info),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    if (LocalSharedState.current.isLogin) {
+                    if (currentIsLogin()) {
                         uiState.data.run {
                             LoadingIconButton(
                                 loading = loading,

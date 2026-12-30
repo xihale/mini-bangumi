@@ -140,7 +140,8 @@ import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingUpdateChannel
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentAppReleaseState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.libnative.AppVersion
@@ -251,8 +252,8 @@ private fun SettingsMainScreenContent(
 ) {
     val actionHandler = LocalActionHandler.current
     val platformContext = LocalPlatformContext.current
-    val sharedState = LocalSharedState.current
-    val isCheckingAppRelease = sharedState.isCheckingAppRelease
+    val isCheckingAppRelease = currentAppReleaseState().isCheckingAppRelease
+    val isLogin = currentIsLogin()
     val settings = currentSettings()
     val coroutineScope = rememberCoroutineScope()
     var showCacheSheet by remember { mutableStateOf(false) }
@@ -313,7 +314,7 @@ private fun SettingsMainScreenContent(
     }
 
     Column(modifier = Modifier.padding(vertical = 16.dp)) {
-        if (sharedState.isLogin) {
+        if (isLogin) {
             SettingContainer(label = { Text(text = stringResource(Res.string.settings_account)) }) {
                 SettingItem(
                     title = stringResource(Res.string.settings_account_info),
@@ -495,7 +496,7 @@ private fun SettingsMainScreenContent(
             )
         }
 
-        if (sharedState.isLogin) {
+        if (isLogin) {
             val confirmLogoutDialog = rememberAlertDialogState()
             BgmAlertDialog(
                 state = confirmLogoutDialog,

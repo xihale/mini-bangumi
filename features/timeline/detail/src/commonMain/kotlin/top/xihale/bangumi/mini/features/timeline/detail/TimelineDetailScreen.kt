@@ -37,7 +37,7 @@ import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailS
 import top.xihale.bangumi.mini.features.timeline.detail.business.TimelineDetailViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
@@ -112,7 +112,7 @@ private fun TimelineDetailScreen(
     onUiEvent: (TimelineDetailEvent.UI) -> Unit,
     onActionEvent: (TimelineDetailEvent.Action) -> Unit
 ) {
-    val sharedState = LocalSharedState.current
+    val isLogin = currentIsLogin()
     var replyTarget by remember { mutableStateOf(ComposeReply.Empty) }
     val commentDialogState = rememberAlertDialogState()
 
@@ -154,7 +154,7 @@ private fun TimelineDetailScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {
-                    if (sharedState.isLogin) {
+                    if (isLogin) {
                         replyTarget = ComposeReply.Empty
                         commentDialogState.show()
                     } else {
@@ -183,7 +183,7 @@ private fun TimelineDetailScreen(
                     onUiEvent = onUiEvent,
                     onActionEvent = onActionEvent,
                     onReplyClick = { reply ->
-                        if (sharedState.isLogin) {
+                        if (isLogin) {
                             replyTarget = reply
                             commentDialogState.show()
                         } else {
