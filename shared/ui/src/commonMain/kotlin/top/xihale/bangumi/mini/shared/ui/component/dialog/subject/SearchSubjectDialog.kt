@@ -1,11 +1,9 @@
 package top.xihale.bangumi.mini.shared.ui.component.dialog.subject
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,16 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,19 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_clear
 import top.xihale.bangumi.mini.core_resource.resources.global_load_error
 import top.xihale.bangumi.mini.core_resource.resources.global_loading
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.publish_add_subject_hint
 import top.xihale.bangumi.mini.core_resource.resources.publish_search_subject_empty_desc
@@ -55,12 +43,12 @@ import top.xihale.bangumi.mini.core_resource.resources.publish_search_subject_id
 import top.xihale.bangumi.mini.core_resource.resources.publish_search_subject_idle_title
 import top.xihale.bangumi.mini.core_resource.resources.publish_search_subject_retry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.ui.component.bar.BgmSearchBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenErrorState
-import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -133,15 +121,16 @@ fun SearchSubjectDialogContent(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        SearchSubjectInputBar(
+        BgmSearchBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
             query = state.query,
-            focusRequester = focusRequester,
+            placeholder = stringResource(Res.string.publish_add_subject_hint),
             onQueryChange = onQueryChange,
             onSearch = onSearch,
             onClear = onClear,
+            focusRequester = focusRequester,
         )
 
         if (state.status is SearchSubjectDialogStatus.Loading) {
@@ -170,84 +159,6 @@ fun SearchSubjectDialogContent(
 
         LaunchedEffect(Unit) {
             if (state.query.text.isBlank()) focusRequester.requestFocus()
-        }
-    }
-}
-
-/**
- * 弹窗顶部的圆角搜索输入框，支持键盘搜索动作与清空按钮。
- *
- * @param query 当前输入文本与光标状态
- * @param focusRequester 焦点控制器
- * @param onQueryChange 文本变化回调
- * @param onSearch 键盘搜索提交回调
- * @param onClear 清空输入回调
- * @param modifier 外部修饰符
- */
-@Composable
-private fun SearchSubjectInputBar(
-    query: TextFieldValue,
-    focusRequester: FocusRequester,
-    onQueryChange: (TextFieldValue) -> Unit,
-    onSearch: () -> Unit,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .height(44.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            modifier = Modifier
-                .padding(start = ContentMarginHalf + 4.dp)
-                .size(18.dp),
-            imageVector = vectorResource(Res.drawable.ic_action_search),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        BmgTextField(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = ContentMarginHalf, vertical = 10.dp),
-            value = query,
-            onValueChange = onQueryChange,
-            focusRequester = focusRequester,
-            shape = MaterialTheme.shapes.medium,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            placeholder = {
-                Text(
-                    text = stringResource(Res.string.publish_add_subject_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium,
-        )
-        if (query.text.isNotEmpty()) {
-            IconButton(
-                modifier = Modifier.size(36.dp),
-                onClick = onClear,
-            ) {
-                Icon(
-                    modifier = Modifier.size(16.dp),
-                    imageVector = vectorResource(Res.drawable.ic_action_close),
-                    contentDescription = stringResource(Res.string.global_clear),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

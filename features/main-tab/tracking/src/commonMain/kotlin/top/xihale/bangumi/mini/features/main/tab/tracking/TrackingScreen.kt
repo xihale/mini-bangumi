@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,7 +11,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,16 +22,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,13 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -68,7 +55,6 @@ import org.orbitmvi.orbit.compose.collectAsState
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.episode_action_remove
 import top.xihale.bangumi.mini.core_resource.resources.global_search
-import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_undo
 import top.xihale.bangumi.mini.core_resource.resources.ic_arrow_down
@@ -115,6 +101,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenInlineSearchField
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
 
 /**
@@ -446,7 +433,6 @@ private fun TrackingScreenContent(
  * @param onClearFilters 清空全部筛选条件回调。
  * @param modifier 外部修饰符。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TrackingInlineFilterBar(
     query: String,
@@ -464,20 +450,6 @@ private fun TrackingInlineFilterBar(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-    var isFocused by remember { mutableStateOf(false) }
-    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
-    val borderColor by animateColorAsState(
-        targetValue = if (isFocused || query.isNotBlank()) {
-            ZenControlDefaults.activeBorderColor()
-        } else {
-            ZenControlDefaults.borderColor()
-        },
-        animationSpec = effectsSpec,
-        label = "TrackingFilterBorder",
-    )
-    val controlShape = ZenControlDefaults.shape()
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -489,77 +461,15 @@ private fun TrackingInlineFilterBar(
             ),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ZenControlDefaults.Height)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow, controlShape)
-                .border(
-                    width = ZenControlDefaults.BorderWidth,
-                    color = borderColor,
-                    shape = controlShape,
-                )
-                .padding(
-                    start = ContentMarginHalf + 2.dp,
-                    end = if (query.isNotEmpty()) 0.dp else ContentMarginHalf,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                modifier = Modifier.size(16.dp),
-                imageVector = vectorResource(Res.drawable.ic_action_search),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.tracking_filter_placeholder),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { isFocused = it.isFocused },
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { keyboardController?.hide() },
-                    ),
-                )
-            }
-            if (query.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .width(48.dp)
-                        .requiredHeight(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = { onQueryChange("") }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(14.dp),
-                        imageVector = vectorResource(Res.drawable.ic_action_close),
-                        contentDescription = stringResource(Res.string.tracking_filter_clear_cd),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        ZenInlineSearchField(
+            query = query,
+            placeholder = stringResource(Res.string.tracking_filter_placeholder),
+            onQueryChange = onQueryChange,
+            onClear = { onQueryChange("") },
+            modifier = Modifier.fillMaxWidth(),
+            clearContentDescription = stringResource(Res.string.tracking_filter_clear_cd),
+            borderAnimationLabel = "TrackingFilterBorder",
+        )
 
         Row(
             modifier = Modifier
