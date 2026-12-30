@@ -6,15 +6,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.trackingEmptyStateDestination
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
+import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
@@ -115,6 +118,15 @@ class TrackingViewModelTest {
 
     @Test
     fun emptyStateDestinationsMatchCategoryRoutes() {
+        assertEquals(
+            Screen.SubjectBrowser(
+                body = SubjectBrowserBody(
+                    subjectType = SubjectType.UNKNOWN,
+                    sort = SubjectSortBrowserType.TRENDS,
+                ),
+            ),
+            trackingEmptyStateDestination(SubjectType.UNKNOWN),
+        )
         assertEquals(Screen.Calendar(true), trackingEmptyStateDestination(SubjectType.ANIME))
         assertEquals(
             Screen.SubjectBrowser(
@@ -133,6 +145,15 @@ class TrackingViewModelTest {
                 ),
             ),
             trackingEmptyStateDestination(SubjectType.REAL),
+        )
+        assertEquals(
+            Screen.SubjectBrowser(
+                body = SubjectBrowserBody(
+                    subjectType = SubjectType.GAME,
+                    sort = SubjectSortBrowserType.TRENDS,
+                ),
+            ),
+            trackingEmptyStateDestination(SubjectType.GAME),
         )
     }
 
@@ -515,6 +536,275 @@ class TrackingViewModelTest {
         } finally {
             viewModel.container.cancel()
             userManager.cancel()
+        }
+    }
+
+    @Test
+    fun fiveTabsPopulateAllAndGameAndRespectShowGameInAllSetting() = runBlocking {
+        val anime = ComposeHomeProgress(
+            subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "新番A"),
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, updatedAt = 200L),
+        )
+        val book = ComposeHomeProgress(
+            subject = ComposeSubject(id = 201L, type = SubjectType.BOOK, nameCn = "漫画B"),
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, updatedAt = 100L),
+        )
+        val real = ComposeHomeProgress(
+            subject = ComposeSubject(id = 301L, type = SubjectType.REAL, nameCn = "日剧C"),
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, updatedAt = 150L),
+        )
+        val music = ComposeHomeProgress(
+            subject = ComposeSubject(id = 401L, type = SubjectType.MUSIC, nameCn = "专辑M"),
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, updatedAt = 50L),
+        )
+        val game = ComposeSubject(
+            id = 501L,
+            type = SubjectType.GAME,
+            nameCn = "艾尔登法环",
+            rating = ComposeRating(score = 9.2),
+            interest = ComposeSubjectInterest(
+                type = CollectionType.DOING,
+                rate = 9,
+                comment = "神作",
+                updatedAt = 300L,
+            ),
+        )
+
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(progress = persistentListOf(anime, book, real, music)),
+            ),
+        )
+        val collectionRepository = RecordingGameCollectionRepository(
+            initialGames = listOf(game),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.progressGame.size == 1 && data.progressAll.size == 4
+            }
+            val initial = viewModel.container.stateFlow.value.data
+            assertEquals(
+                listOf(
+                    SubjectType.UNKNOWN,
+                    SubjectType.ANIME,
+                    SubjectType.BOOK,
+                    SubjectType.REAL,
+                    SubjectType.GAME,
+                ),
+                initial.tabs.map { it.type },
+            )
+            assertEquals(listOf(101L), initial.progressAnime.map { it.subject.id })
+            assertEquals(listOf(201L), initial.progressBook.map { it.subject.id })
+            assertEquals(listOf(301L), initial.progressReal.map { it.subject.id })
+            assertEquals(listOf(501L), initial.progressGame.map { it.subject.id })
+            assertEquals(9, initial.progressGame.first().interest.rate)
+            assertEquals("神作", initial.progressGame.first().interest.comment)
+            assertTrue(initial.progressGame.first().eps.isEmpty())
+            assertEquals(listOf(101L, 201L, 301L, 501L), initial.progressAll.map { it.subject.id })
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+
+            // 置顶游戏应同步排在 All 与 Game 列表首位
+            viewModel.onEvent(TrackingEvent.Action.OnTogglePinSubject(501L))
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.pinnedSubjectIds == listOf(501L) &&
+                    data.progressAll.firstOrNull()?.subject?.id == 501L &&
+                    data.progressGame.firstOrNull()?.subject?.id == 501L
+            }
+
+            // 关闭「全部页包含游戏」应在本地即时从 All 移除游戏，保留 Game 分页且不额外请求网络
+            userManager.updateSettings { current ->
+                current.copy(ui = current.ui.copy(trackingShowGameInAll = false))
+            }
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                !data.showGameInAll &&
+                    data.progressAll.map { it.subject.id } == listOf(101L, 201L, 301L) &&
+                    data.progressGame.map { it.subject.id } == listOf(501L)
+            }
+            assertEquals(1, userRepository.fetchHomeInfoCalls)
+            assertEquals(1, collectionRepository.fetchDoingGamesCalls)
+
+            // 重新开启后游戏恢复出现在 All 分页（且仍保持置顶首位）
+            userManager.updateSettings { current ->
+                current.copy(ui = current.ui.copy(trackingShowGameInAll = true))
+            }
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.showGameInAll &&
+                    data.progressAll.map { it.subject.id } == listOf(501L, 101L, 201L, 301L)
+            }
+
+            // 退出登录后清空全部五个列表与顺序缓存
+            userManager.logout()
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.progressAll.isEmpty() &&
+                    data.progressGame.isEmpty() &&
+                    data.allOrder.isEmpty() &&
+                    data.gameOrder.isEmpty()
+            }
+        } finally {
+            viewModel.container.cancel()
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun gameCollectionFetchFailureDoesNotBlockHomeProgress() = runBlocking {
+        val anime = ComposeHomeProgress(
+            subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "新番A"),
+        )
+        val book = ComposeHomeProgress(
+            subject = ComposeSubject(id = 201L, type = SubjectType.BOOK, nameCn = "漫画B"),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(progress = persistentListOf(anime, book)),
+            ),
+        )
+        val failingCollectionRepository = object : StubCollectionRepository() {
+            override suspend fun fetchMyDoingGameCollections(
+                pageSize: Int,
+                maxItems: Int,
+            ): Result<List<ComposeSubject>> = Result.failure(IllegalStateException("game api down"))
+        }
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = failingCollectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.status == PageStatus.Idle &&
+                    viewModel.container.stateFlow.value.data.progressAnime.size == 1
+            }
+            val data = viewModel.container.stateFlow.value.data
+            assertEquals(listOf(101L), data.progressAnime.map { it.subject.id })
+            assertEquals(listOf(201L), data.progressBook.map { it.subject.id })
+            assertTrue(data.progressGame.isEmpty())
+            assertEquals(listOf(101L, 201L), data.progressAll.map { it.subject.id })
+        } finally {
+            viewModel.container.cancel()
+            userManager.cancel()
+        }
+    }
+
+    @Test
+    fun markingGameAsPlayedUpdatesGameAndAllTabsAndEmitsPersonalState() = runBlocking {
+        val anime = ComposeHomeProgress(
+            subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "新番A"),
+        )
+        val game = ComposeSubject(
+            id = 501L,
+            type = SubjectType.GAME,
+            nameCn = "塞尔达传说",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, rate = 10),
+        )
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(ComposeHome(progress = persistentListOf(anime))),
+        )
+        val collectionRepository = RecordingGameCollectionRepository(initialGames = listOf(game))
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val emittedSubjectUpdates = mutableListOf<Pair<Long, Int>>()
+        val collectorJob = launch {
+            personalStateStore.onSubjectUpdated.collect { event ->
+                emittedSubjectUpdates += event.id to event.data.interest.type
+            }
+        }
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = collectionRepository,
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id } == listOf(501L)
+            }
+
+            viewModel.onEvent(
+                TrackingEvent.Action.OnUpdateSubjectCollection(
+                    subject = game,
+                    param = CollectionSubjectParam(type = CollectionType.DONE),
+                ),
+            )
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.progressGame.isEmpty() &&
+                    data.progressAll.map { it.subject.id } == listOf(101L) &&
+                    emittedSubjectUpdates.any { it == (501L to CollectionType.DONE) }
+            }
+            assertEquals(listOf<Pair<Long, Int?>>(501L to CollectionType.DONE), collectionRepository.updatedCollections)
+        } finally {
+            collectorJob.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+        }
+    }
+
+    private class RecordingGameCollectionRepository(
+        initialGames: List<ComposeSubject>,
+    ) : StubCollectionRepository() {
+        private val activeGames = initialGames.toMutableList()
+        var fetchDoingGamesCalls: Int = 0
+            private set
+        val updatedCollections = mutableListOf<Pair<Long, Int?>>()
+
+        override suspend fun fetchMyDoingGameCollections(
+            pageSize: Int,
+            maxItems: Int,
+        ): Result<List<ComposeSubject>> {
+            fetchDoingGamesCalls += 1
+            return Result.success(activeGames.toList())
+        }
+
+        override suspend fun submitUpdateSubjectCollection(
+            subjectId: Long,
+            update: CollectionSubjectParam,
+        ): Result<Unit> {
+            updatedCollections += subjectId to update.type
+            if (update.type != null && update.type != CollectionType.DOING) {
+                activeGames.removeAll { it.id == subjectId }
+            } else {
+                val index = activeGames.indexOfFirst { it.id == subjectId }
+                if (index >= 0) {
+                    val current = activeGames[index]
+                    activeGames[index] = current.copy(interest = current.interest.updateFrom(update))
+                }
+            }
+            return Result.success(Unit)
         }
     }
 

@@ -18,10 +18,16 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 data class TrackingState(
     val tabs: SerializeList<ComposeTextTab<Int>> = persistentListOf(),
+    val progressAll: SerializeList<ComposeHomeProgress> = persistentListOf(),
     val progressAnime: SerializeList<ComposeHomeProgress> = persistentListOf(),
     val progressBook: SerializeList<ComposeHomeProgress> = persistentListOf(),
     val progressReal: SerializeList<ComposeHomeProgress> = persistentListOf(),
+    val progressGame: SerializeList<ComposeHomeProgress> = persistentListOf(),
 
+    /**
+     * 用于固定条目显示位置的 ID 顺序列表 (All)
+     */
+    val allOrder: SerializeList<Long> = persistentListOf(),
     /**
      * 用于固定条目显示位置的 ID 顺序列表 (Anime)
      */
@@ -34,6 +40,10 @@ data class TrackingState(
      * 用于固定条目显示位置的 ID 顺序列表 (Real)
      */
     val realOrder: SerializeList<Long> = persistentListOf(),
+    /**
+     * 用于固定条目显示位置的 ID 顺序列表 (Game)
+     */
+    val gameOrder: SerializeList<Long> = persistentListOf(),
     val collectionLoading: LoadingState = LoadingState.NotLoading,
     val editingSubjectId: Long = 0L,
     val editingCommonTags: SerializeList<ComposeTag> = persistentListOf(),
@@ -67,6 +77,10 @@ data class TrackingState(
      * 当前是否启用倒序排列。
      */
     val sortDesc: Boolean = false,
+    /**
+     * 「全部」分页中是否合并展示「在玩」游戏条目。
+     */
+    val showGameInAll: Boolean = true,
     /**
      * 是否已关闭追番进度 `+` 按钮长按滑动批量跳转提示。
      */
