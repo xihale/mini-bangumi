@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.community
 
+import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -212,6 +213,7 @@ class CommunityLoginGuardViewModelTest {
             assertEquals(0, groupRepo.submitJoinOrExitCalls)
         } finally {
             collector.cancel()
+            viewModel.viewModelScope.cancel()
             viewModel.container.cancel()
             userManager.cancel()
         }
