@@ -53,11 +53,6 @@ class AppActionHandler(val actionHandler: ActionHandler) {
 
     fun openImage(url: String) = onNavScreen.invoke(Screen.PreviewMain(url))
 
-    fun openImages(urls: List<String>, index: Int = 0) = onNavScreen.invoke(Screen.PreviewMain(index, urls))
-
-    fun openVideo(url: String, headers: Map<String, String> = emptyMap()) =
-        actionHandler.openInBrowser(url)
-
     /**
      * 处理 Bangumi 链接路由：原生支持的目标直接导航，仅网页承载的目标按 [jumpWeb] 决定新开 [Screen.Web] 或留给当前 WebView 加载。
      *

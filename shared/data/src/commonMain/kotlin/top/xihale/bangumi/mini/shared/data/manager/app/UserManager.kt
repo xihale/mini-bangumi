@@ -97,10 +97,6 @@ class UserManager(
         notificationChanged()
     }
 
-    fun setToken(token: ComposeAuthToken) {
-        preferenceStore.userToken = token
-    }
-
     /**
      * 注销登录
      */

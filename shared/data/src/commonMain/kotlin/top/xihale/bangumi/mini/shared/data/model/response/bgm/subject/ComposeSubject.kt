@@ -2,31 +2,13 @@
 
 package top.xihale.bangumi.mini.shared.data.model.response.bgm.subject
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.TextUnit
 import top.xihale.bangumi.mini.core_resource.resources.Res
-import top.xihale.bangumi.mini.core_resource.resources.global_empty
 import top.xihale.bangumi.mini.core_resource.resources.global_loading
 import top.xihale.bangumi.mini.core_resource.resources.media_save_tip
 import top.xihale.bangumi.mini.core_resource.resources.subject_collection_this
-import top.xihale.bangumi.mini.core_resource.resources.type_score_1
-import top.xihale.bangumi.mini.core_resource.resources.type_score_10
-import top.xihale.bangumi.mini.core_resource.resources.type_score_2
-import top.xihale.bangumi.mini.core_resource.resources.type_score_3
-import top.xihale.bangumi.mini.core_resource.resources.type_score_4
-import top.xihale.bangumi.mini.core_resource.resources.type_score_5
-import top.xihale.bangumi.mini.core_resource.resources.type_score_6
-import top.xihale.bangumi.mini.core_resource.resources.type_score_7
-import top.xihale.bangumi.mini.core_resource.resources.type_score_8
-import top.xihale.bangumi.mini.core_resource.resources.type_score_9
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -35,7 +17,6 @@ import top.xihale.bangumi.mini.shared.core.utils.groupValue
 import top.xihale.bangumi.mini.shared.core.utils.infoMonthDayRegex
 import top.xihale.bangumi.mini.shared.core.utils.infoYearMonthRegex
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
-import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.bbcodeToHtml
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeCollectionInfo
@@ -53,7 +34,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.round
 
 /**
  * 条目的播出或发售时间。
@@ -169,42 +149,6 @@ data class ComposeSubject(
                 if (airtime != Airtime.Empty) {
                     append(" - ")
                     append(airtime.date)
-                }
-            }
-        }
-    }
-
-
-    /**
-     * 平均评分的展示文案
-     */
-    @Composable
-    fun rememberDisplayScoreText(
-        startColor: Color,
-        fontSize: TextUnit = MaterialTheme.typography.bodyMedium.fontSize,
-    ): AnnotatedString {
-        val displayScoreType = when (round(rating.score).toInt()) {
-            1 -> Res.string.type_score_1
-            2 -> Res.string.type_score_2
-            3 -> Res.string.type_score_3
-            4 -> Res.string.type_score_4
-            5 -> Res.string.type_score_5
-            6 -> Res.string.type_score_6
-            7 -> Res.string.type_score_7
-            8 -> Res.string.type_score_8
-            9 -> Res.string.type_score_9
-            10 -> Res.string.type_score_10
-            else -> Res.string.global_empty
-        }
-        val displayScoreTypeText = stringResource(displayScoreType)
-        return remember(rating.score, startColor, fontSize, displayScoreTypeText) {
-            buildAnnotatedString {
-                append(rating.score.toFixed(1).toString())
-                if (displayScoreType != Res.string.global_empty) {
-                    append(" ")
-                    withStyle(SpanStyle(color = startColor, fontSize = fontSize)) {
-                        append(displayScoreTypeText)
-                    }
                 }
             }
         }

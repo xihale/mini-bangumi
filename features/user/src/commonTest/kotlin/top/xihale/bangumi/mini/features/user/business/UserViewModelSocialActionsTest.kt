@@ -14,8 +14,6 @@ import top.xihale.bangumi.mini.core_resource.resources.user_pm_form_hash_missing
 import top.xihale.bangumi.mini.shared.core.exception.ApiException
 import top.xihale.bangumi.mini.shared.core.exception.UiMessageException
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
-import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.UiError
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -489,12 +487,6 @@ class UserViewModelSocialActionsTest {
         multiLevelCache = NoOpMultiLevelCache(),
         userRepository = userRepository,
         subjectRepository = object : StubSubjectRepository() {
-            override suspend fun invalidateCollectionSnapshot(
-                username: String,
-                @SubjectType subjectType: Int,
-                @CollectionType collectionType: Int,
-            ) = Unit
-
             override suspend fun removeItemFromCollectionSnapshots(username: String, subjectId: Long) = Unit
         },
         personalStateStore = PersonalStateStore(),

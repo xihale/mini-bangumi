@@ -47,8 +47,6 @@ interface SubjectRepository {
 
     suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject>
 
-    suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo>
-
     /**
      * 单次拉取条目 Web 详情页并同时解析详情信息与当前用户标签，避免重复抓取 HTML。
      *
@@ -59,13 +57,6 @@ interface SubjectRepository {
     suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade>
 
     suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode>
-
-    suspend fun fetchSubjectEpisodes(
-        subjectId: Long,
-        @EpisodeType type: Int? = null,
-        offset: Int = 0,
-        limit: Int
-    ): Result<List<ComposeEpisode>>
 
     suspend fun fetchSubjectAllEpisodes(
         subjectId: Long,
@@ -79,14 +70,6 @@ interface SubjectRepository {
     suspend fun fetchSubjectCharacter(
         subjectId: Long,
         type: Int? = null,
-        offset: Int = 0,
-        limit: Int = 20,
-    ): Result<List<ComposeMonoDisplay>>
-
-
-    suspend fun fetchSubjectPerson(
-        subjectId: Long,
-        position: Int? = null,
         offset: Int = 0,
         limit: Int = 20,
     ): Result<List<ComposeMonoDisplay>>
@@ -124,19 +107,6 @@ interface SubjectRepository {
         @CollectionType collectionType: Int = CollectionType.UNKNOWN,
         forceRefresh: Boolean = false,
     ): Result<ComposeCollectionSnapshot>
-
-    /**
-     * 使指定用户（及可选类型/状态维度）的收藏快照缓存失效。
-     *
-     * @param username 目标用户名。
-     * @param subjectType 条目类型；传 [SubjectType.UNKNOWN] 表示清理该用户全部类型快照。
-     * @param collectionType 收藏状态；传 [CollectionType.UNKNOWN] 表示清理对应类型下全部状态快照。
-     */
-    suspend fun invalidateCollectionSnapshot(
-        username: String,
-        @SubjectType subjectType: Int = SubjectType.UNKNOWN,
-        @CollectionType collectionType: Int = CollectionType.UNKNOWN,
-    )
 
     /**
      * 从本地收藏快照缓存中乐观移除指定条目（用于取消收藏后即时生效，无需整库重拉）。

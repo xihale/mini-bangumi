@@ -17,8 +17,6 @@ interface BlogRepository {
 
     suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>>
 
-    suspend fun submitBlogReaction(commentId: Long, value: String?): Result<Unit>
-
     suspend fun submitBlogComment(
         blogId: Long,
         content: String,

@@ -8,10 +8,8 @@ import top.xihale.bangumi.mini.shared.core.utils.firsTextNode
 import top.xihale.bangumi.mini.shared.core.utils.hrefId
 import top.xihale.bangumi.mini.shared.core.utils.hrefLongId
 import top.xihale.bangumi.mini.shared.core.utils.sanitizeImageUrl
-import top.xihale.bangumi.mini.shared.data.constant.userImage
 import top.xihale.bangumi.mini.shared.data.marker.AppParserDsl
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePrivacy
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmConversation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.pm.ComposePmMessageDetail
@@ -210,25 +208,6 @@ class UserParser : BaseParser() {
             music = infos[3],
             game = infos[4],
             real = infos[4],
-        )
-    }
-
-    suspend fun Element.fetchUserPrivacyConverted(): ComposePrivacy {
-        requireNoError()
-        val blocklist = select("table.settings")
-            .first { it.select("h2").text().contains("绝交") }
-            .select("tbody > tr")
-            .mapNotNull {
-                val a = it.select("a").first()
-                if (a == null) null else ComposeUser(
-                    username = a.hrefId(),
-                    nickname = a.text(),
-                    avatar = ComposeImages.fromUrl(userImage(a.hrefId()))
-                )
-            }
-            .toPersistentList()
-        return ComposePrivacy(
-            blocklist = blocklist
         )
     }
 

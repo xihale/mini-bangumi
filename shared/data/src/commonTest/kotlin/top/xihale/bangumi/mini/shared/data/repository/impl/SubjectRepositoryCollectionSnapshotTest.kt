@@ -592,21 +592,6 @@ class SubjectRepositoryCollectionSnapshotTest {
             ).getOrThrow()
             assertEquals(4, harness.sortCount)
             assertTrue(afterDeltaPage1.any { it.subject.id == 999L })
-
-            // 显式失效快照后，排序缓存同步清理
-            currentItems = (201..248).map { index -> subject(id = index.toLong(), rate = 9) }
-            harness.repository.invalidateCollectionSnapshot(
-                username = SIGNED_IN_USER.username,
-                subjectType = SubjectType.ANIME,
-                collectionType = CollectionType.DONE,
-            )
-            val afterInvalidatePage1 = harness.repository.fetchSubjectList(
-                param = rateParam,
-                offset = 0,
-                pageSize = 24,
-            ).getOrThrow()
-            assertEquals(5, harness.sortCount)
-            assertTrue(afterInvalidatePage1.all { it.subject.id in 201L..248L })
         } finally {
             harness.dispose()
         }

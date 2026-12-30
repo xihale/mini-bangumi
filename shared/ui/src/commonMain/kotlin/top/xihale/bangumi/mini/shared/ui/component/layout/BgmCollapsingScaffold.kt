@@ -98,12 +98,6 @@ class BgmCollapsingScaffoldState(
         }
     }
 
-    fun collapseSnap() {
-        if (offsetLimit < 0) {
-            currentOffset = offsetLimit.toFloat()
-        }
-    }
-
     fun expandSnap() {
         currentOffset = 0f
     }

@@ -44,11 +44,7 @@ open class InMemoryDatabaseRepository(
 
     override suspend fun getLong(key: String, default: Long): Long = longs[key] ?: default
 
-    override suspend fun getShort(key: String, default: Short): Short = shorts[key] ?: default
-
     override suspend fun getInt(key: String, default: Int): Int = ints[key] ?: default
-
-    override suspend fun getFloat(key: String, default: Float): Float = floats[key] ?: default
 
     override suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T = default
 

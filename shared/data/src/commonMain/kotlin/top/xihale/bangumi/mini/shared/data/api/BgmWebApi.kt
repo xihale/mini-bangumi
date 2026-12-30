@@ -8,7 +8,6 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionWebSortType
 import top.xihale.bangumi.mini.shared.core.types.SubjectWebPath
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.marker.AppWebApiDsl
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUploadImage
 import de.jensklingenberg.ktorfit.http.Body
 import de.jensklingenberg.ktorfit.http.Field
@@ -129,12 +128,6 @@ interface BgmWebApi {
     suspend fun fetchPersonWorkPosition(@Path("monoId") monoId: Long): Document
 
     /**
-     * 我的朋友列表
-     */
-    @GET("ajax/buddy_search")
-    suspend fun fetchMyFriends(): List<ComposeFriend>
-
-    /**
      * 获取用户条目收藏列表（Web 端，支持排序）
      *
      * @param subjectType 条目类型路径
@@ -217,17 +210,6 @@ interface BgmWebApi {
     @FormUrlEncoded
     @POST("pm/create.chii")
     suspend fun submitCreateChii(@FieldMap param: Map<String, String>): Document
-
-    /**
-     * 删除短信
-     */
-    @FormUrlEncoded
-    @POST("pm/erase/batch")
-    suspend fun submitDeleteChii(
-        @Field("folder") folder: String,
-        @Field("erase_pm[]") ids: List<Long>,
-        @Query("gh") formhash: String,
-    ): Document
 
     /**
      * 加入小组

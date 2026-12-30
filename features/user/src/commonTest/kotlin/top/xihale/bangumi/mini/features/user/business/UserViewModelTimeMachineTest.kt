@@ -410,12 +410,6 @@ class UserViewModelTimeMachineTest {
         multiLevelCache = multiLevelCache,
         userRepository = userRepository,
         subjectRepository = object : StubSubjectRepository() {
-            override suspend fun invalidateCollectionSnapshot(
-                username: String,
-                @SubjectType subjectType: Int,
-                @CollectionType collectionType: Int,
-            ) = Unit
-
             override suspend fun removeItemFromCollectionSnapshots(username: String, subjectId: Long) = Unit
         },
         personalStateStore = PersonalStateStore(),

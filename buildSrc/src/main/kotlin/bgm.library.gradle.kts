@@ -83,9 +83,7 @@ kotlin {
 
         all {
             languageSettings {
-                optIn("kotlin.io.encoding.ExperimentalEncodingApi")
                 optIn("org.koin.core.annotation.KoinExperimentalAPI")
-                optIn("kotlin.time.ExperimentalTime")
                 optIn("kotlinx.coroutines.FlowPreview")
                 optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
                 optIn("androidx.compose.material3.ExperimentalMaterial3Api")

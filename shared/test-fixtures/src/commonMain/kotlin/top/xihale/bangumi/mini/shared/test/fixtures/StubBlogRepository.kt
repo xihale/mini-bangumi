@@ -22,8 +22,6 @@ open class StubBlogRepository : BlogRepository {
 
     override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> = error("Unused")
 
-    override suspend fun submitBlogReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
-
     override suspend fun submitBlogComment(
         blogId: Long,
         content: String,
