@@ -52,7 +52,7 @@ class DatabaseRepositoryImpl(
                     // 存在则更新
                     database.appUserInfoQueries.checkIdExists(composeUser.id).executeAsOne() -> database.appUserInfoQueries.updateUser(
                         id = composeUser.id,
-                        avatar = composeUser.avatar.displayMediumImage,
+                        avatar = composeUser.avatar.displaySmallImage,
                         username = composeUser.username,
                         nickname = composeUser.nickname,
                         sign = composeUser.sign,
@@ -66,7 +66,7 @@ class DatabaseRepositoryImpl(
                     // 不存在则插入
                     else -> database.appUserInfoQueries.insertUser(
                         id = composeUser.id,
-                        avatar = composeUser.avatar.displayMediumImage,
+                        avatar = composeUser.avatar.displaySmallImage,
                         username = composeUser.username,
                         nickname = composeUser.nickname,
                         sign = composeUser.sign,

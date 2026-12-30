@@ -36,9 +36,9 @@ import top.xihale.bangumi.mini.features.community.CommunityEmptyCommentTip
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
 import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
-import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentIndex
+import top.xihale.bangumi.mini.features.community.common.projectCommunityComments
 import top.xihale.bangumi.mini.features.community.common.rememberCommunityFloorJumpController
-import top.xihale.bangumi.mini.features.community.countAllReplies
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailEvent
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailSideEffect
 import top.xihale.bangumi.mini.features.community.blog.business.BlogDetailState
@@ -169,22 +169,27 @@ private fun BlogDetailContent(
     val headerItemCount = remember(state.relatedSubjects.size) {
         3 + if (state.relatedSubjects.isNotEmpty()) 1 + state.relatedSubjects.size else 0
     }
-    val totalReplyCount = remember(state.blog.replies, state.replies) {
-        state.blog.replies.coerceAtLeast(state.replies.countAllReplies())
-    }
-    val projection = remember(
+    val commentIndex = remember(
         state.replies,
-        controlState,
         state.blog.user.username,
         state.currentUsername,
-        headerItemCount,
     ) {
-        buildCommunityCommentProjection(
+        buildCommunityCommentIndex(
             comments = state.replies,
-            state = controlState,
             authorUsername = state.blog.user.username,
             currentUsername = state.currentUsername,
             supportsReactions = false,
+        )
+    }
+    val totalReplyCount = state.blog.replies.coerceAtLeast(commentIndex.totalReplyCount)
+    val projection = remember(
+        commentIndex,
+        controlState,
+        headerItemCount,
+    ) {
+        projectCommunityComments(
+            index = commentIndex,
+            state = controlState,
             headerItemCount = headerItemCount,
         )
     }

@@ -114,7 +114,7 @@ private fun TimelineMonoTile(
                     key = SharedTransitionKeys.monoAvatar(mono.id, monoType.toString(), originTag),
                     enabled = mono.id > 0L,
                 ),
-            model = mono.images.displayMediumImage,
+            model = mono.images.displaySmallImage,
             contentDescription = mono.displayName,
             aspectRatio = 1f,
             shape = MaterialTheme.shapes.medium,

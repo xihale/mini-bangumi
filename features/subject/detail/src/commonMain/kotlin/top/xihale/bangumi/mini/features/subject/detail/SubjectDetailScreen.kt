@@ -77,7 +77,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.rememberInterceptEvent
 import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.IndexCatType
 import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
@@ -181,7 +181,7 @@ private fun SubjectDetailScreen(
                 actions = {
                     uiState.data.run {
                         val sheetDialogState = rememberSheetDialogState()
-                        val sharedState = LocalSharedState.current
+                        val isLogin = currentIsLogin()
                         val actionHandler = LocalActionHandler.current
 
                         IndexDialog(
@@ -197,7 +197,7 @@ private fun SubjectDetailScreen(
 
                         IconButton(
                             onClick = {
-                                if (sharedState.isLogin) sheetDialogState.show() else {
+                                if (isLogin) sheetDialogState.show() else {
                                     onUiEvent(SubjectDetailEvent.UI.OnNavScreen(Screen.SignIn))
                                 }
                             }

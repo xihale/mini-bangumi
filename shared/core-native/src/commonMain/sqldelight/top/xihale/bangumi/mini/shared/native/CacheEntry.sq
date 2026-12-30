@@ -18,6 +18,15 @@ CREATE INDEX idx_cache_entry_scope ON CacheEntry(scope);
 CREATE INDEX idx_cache_entry_expires_at ON CacheEntry(expiresAt);
 CREATE INDEX idx_cache_entry_last_access_at ON CacheEntry(lastAccessAt);
 
+-- 归一化缓存标签关联表，加速按标签精确查询与清理
+CREATE TABLE CacheEntryTag (
+    tag TEXT NOT NULL,
+    cacheKey TEXT NOT NULL,
+    PRIMARY KEY (tag, cacheKey)
+);
+
+CREATE INDEX idx_cache_entry_tag_cache_key ON CacheEntryTag(cacheKey);
+
 upsert:
 INSERT OR REPLACE INTO CacheEntry(
     cacheKey,
@@ -36,11 +45,17 @@ INSERT OR REPLACE INTO CacheEntry(
 selectByKey:
 SELECT * FROM CacheEntry WHERE cacheKey = ?;
 
+selectByKeys:
+SELECT * FROM CacheEntry WHERE cacheKey IN :keys;
+
 touchAccess:
 UPDATE CacheEntry SET lastAccessAt = ? WHERE cacheKey = ?;
 
 deleteByKey:
 DELETE FROM CacheEntry WHERE cacheKey = ?;
+
+deleteByKeys:
+DELETE FROM CacheEntry WHERE cacheKey IN :keys;
 
 deleteByNamespace:
 DELETE FROM CacheEntry WHERE namespace = ?;
@@ -55,10 +70,31 @@ selectByScope:
 SELECT * FROM CacheEntry WHERE scope = ?;
 
 selectByPrefix:
-SELECT * FROM CacheEntry WHERE cacheKey LIKE :prefix || '%';
+SELECT * FROM CacheEntry
+WHERE cacheKey >= :prefix AND cacheKey < :prefixEnd;
+
+selectByPrefixUnbounded:
+SELECT * FROM CacheEntry
+WHERE cacheKey >= :prefix;
 
 selectByTag:
-SELECT * FROM CacheEntry WHERE tags LIKE '%|' || :tag || '|%';
+SELECT CacheEntry.*
+FROM CacheEntry
+INNER JOIN CacheEntryTag ON CacheEntry.cacheKey = CacheEntryTag.cacheKey
+WHERE CacheEntryTag.tag = :tag;
+
+insertTag:
+INSERT OR IGNORE INTO CacheEntryTag(tag, cacheKey)
+VALUES (:tag, :cacheKey);
+
+deleteTagsByKey:
+DELETE FROM CacheEntryTag WHERE cacheKey = :cacheKey;
+
+deleteTagsByKeys:
+DELETE FROM CacheEntryTag WHERE cacheKey IN :keys;
+
+deleteAllTags:
+DELETE FROM CacheEntryTag;
 
 selectExpired:
 SELECT * FROM CacheEntry WHERE expiresAt <= ?;

@@ -46,7 +46,7 @@ import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.HomeTab
 import top.xihale.bangumi.mini.shared.core.utils.clickWithoutRipped
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentAppReleaseState
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
@@ -109,7 +109,6 @@ private fun HomeScreen(
     onUiEvent: (HomeEvent.UI) -> Unit,
     onActionEvent: (HomeEvent.Action) -> Unit,
 ) {
-    val sharedState = LocalSharedState.current
     val zenScope = rememberEffectiveZenChromeState(enabled = currentSettings().ui.zenMode)
 
     CompositionLocalProvider(LocalZenChromeState provides zenScope.state) {
@@ -124,7 +123,7 @@ private fun HomeScreen(
                             titleContent = {
                                 BadgedBox(
                                     badge = {
-                                        if (sharedState.appRelease != ComposeAppRelease.Empty) {
+                                        if (currentAppReleaseState().appRelease != ComposeAppRelease.Empty) {
                                             Badge { Text(text = stringResource(Res.string.update_badge_new)) }
                                         }
                                     }

@@ -35,5 +35,5 @@ object WebConstant {
     const val CLOUDFLARE_BEST_IP_ENDPOINT = "https://ipdb.api.030101.xyz/?type=bestcf"
 }
 
-fun userImage(username: String, type: String = "large") = "https://api.bgm.tv/v0/users/$username/avatar?type=$type"
+fun userImage(username: String, type: String = "medium") = "https://api.bgm.tv/v0/users/$username/avatar?type=$type"
 fun blogCover(id: Long) = WebConstant.URL_BGM_PROXY + "p1/blogs/$id/cover"

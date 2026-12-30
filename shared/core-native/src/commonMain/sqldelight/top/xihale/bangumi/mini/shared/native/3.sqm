@@ -1,0 +1,30 @@
+-- 新增归一化缓存标签表、索引及 SqlSerializable 过期清理索引，并回填历史标签数据
+CREATE TABLE IF NOT EXISTS CacheEntryTag (
+    tag TEXT NOT NULL,
+    cacheKey TEXT NOT NULL,
+    PRIMARY KEY (tag, cacheKey)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cache_entry_tag_cache_key ON CacheEntryTag(cacheKey);
+
+CREATE INDEX IF NOT EXISTS idx_sql_serializable_created_at ON SqlSerializable(createdAt);
+
+WITH RECURSIVE split_tags(cacheKey, tag, rest) AS (
+    SELECT
+        cacheKey,
+        '',
+        TRIM(tags, '|') || '|'
+    FROM CacheEntry
+    WHERE TRIM(tags, '|') != ''
+    UNION ALL
+    SELECT
+        cacheKey,
+        TRIM(SUBSTR(rest, 1, INSTR(rest, '|') - 1)),
+        SUBSTR(rest, INSTR(rest, '|') + 1)
+    FROM split_tags
+    WHERE rest != '' AND INSTR(rest, '|') > 0
+)
+INSERT OR IGNORE INTO CacheEntryTag(tag, cacheKey)
+SELECT tag, cacheKey
+FROM split_tags
+WHERE tag != '';

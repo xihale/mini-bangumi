@@ -20,7 +20,7 @@ import top.xihale.bangumi.mini.shared.core.types.cache.CachePolicy
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListSubjectType
 import top.xihale.bangumi.mini.shared.core.types.list.ListTagType
-import top.xihale.bangumi.mini.shared.core.utils.fetchAllPages
+import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
@@ -46,6 +46,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.transform
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
@@ -117,6 +118,12 @@ class SubjectRepositoryImpl(
     },
     private val subjectWebDetailFetcher: (suspend (subjectId: Long) -> Result<Document>)? = null,
     private val mySubjectTagsCacheMaxEntries: Int = MAX_MY_SUBJECT_TAGS_CACHE_ENTRIES,
+    private val subjectEpisodesPageFetcher: (suspend (
+        subjectId: Long,
+        type: Int?,
+        offset: Int,
+        limit: Int,
+    ) -> ComposePage<ComposeEpisode>)? = null,
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
@@ -321,17 +328,34 @@ class SubjectRepositoryImpl(
 
     override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> =
         singleFlight.execute("subject_all_episodes:$subjectId:$type") {
-            client.requestNextSubjectApi {
-                fetchAllPages(1000) { offset, limit ->
-                    getSubjectEpisodes(
-                        subjectID = subjectId,
+            runResult {
+                loadAllData(1000) { offset, limit ->
+                    fetchSubjectEpisodesPage(
+                        subjectId = subjectId,
                         type = type,
                         offset = offset,
-                        limit = limit
-                    ).result
+                        limit = limit,
+                    )
                 }
-            }
+            }.onFailure { debugLog { it } }
         }
+
+    private suspend fun fetchSubjectEpisodesPage(
+        subjectId: Long,
+        @EpisodeType type: Int?,
+        offset: Int,
+        limit: Int,
+    ): ComposePage<ComposeEpisode> {
+        subjectEpisodesPageFetcher?.let { fetcher ->
+            return fetcher(subjectId, type, offset, limit)
+        }
+        return client.nextSubjectApi.getSubjectEpisodes(
+            subjectID = subjectId,
+            type = type,
+            offset = offset,
+            limit = limit,
+        )
+    }
 
     override suspend fun fetchSubjectEpisodeComments(episodeId: Long): Result<List<ComposeReply>> =
         singleFlight.execute("subject_episode_comments:$episodeId") {

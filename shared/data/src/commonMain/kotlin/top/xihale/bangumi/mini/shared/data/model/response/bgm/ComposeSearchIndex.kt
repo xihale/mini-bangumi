@@ -39,7 +39,7 @@ data class ComposeSearchIndex(
             creator = ComposeUser(
                 username = username,
                 nickname = nickname,
-                avatar = ComposeImages.fromUrl(userImage(username))
+                avatar = ComposeImages.fromUrl(userImage(username, type = "small"))
             )
         )
     }

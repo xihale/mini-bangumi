@@ -91,15 +91,13 @@ class ImagePriorityGateInterceptor(
         }
         if (request.diskCachePolicy.readEnabled) {
             val diskKey = request.diskCacheKey?.takeIf { it.isNotBlank() } ?: data
-            val diskCache = diskCacheProvider()
-            if (diskCache != null) {
-                val hit = withContext(Dispatchers.IO) {
-                    runCatching {
-                        diskCache.openSnapshot(diskKey)?.use { true } ?: false
-                    }.getOrDefault(false)
-                }
-                if (hit) return true
+            val hit = withContext(Dispatchers.IO) {
+                runCatching {
+                    val diskCache = diskCacheProvider() ?: return@runCatching false
+                    diskCache.openSnapshot(diskKey)?.use { true } ?: false
+                }.getOrDefault(false)
             }
+            if (hit) return true
         }
         return false
     }

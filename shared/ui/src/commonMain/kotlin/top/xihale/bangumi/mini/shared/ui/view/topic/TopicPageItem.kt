@@ -344,7 +344,7 @@ private fun TopicPageItemAvatar(
                         else if (item.creator != ComposeUser.Empty) onClickUser(item.creator)
                     },
                 shape = MaterialTheme.shapes.small,
-                model = item.creator.avatar.displayMediumImage
+                model = item.creator.avatar.displaySmallImage
             )
         }
 
@@ -354,7 +354,7 @@ private fun TopicPageItemAvatar(
                     .size(44.dp)
                     .clickWithoutRipped { onClickUser(item.creator) },
                 shape = MaterialTheme.shapes.small,
-                model = item.creator.avatar.displayMediumImage
+                model = item.creator.avatar.displaySmallImage
             )
         }
 
@@ -364,7 +364,7 @@ private fun TopicPageItemAvatar(
                     .size(44.dp)
                     .clickWithoutRipped { onClickUser(item.creator) },
                 shape = MaterialTheme.shapes.small,
-                model = item.creator.avatar.displayMediumImage
+                model = item.creator.avatar.displaySmallImage
             )
         }
 
@@ -375,7 +375,7 @@ private fun TopicPageItemAvatar(
                     .aspectRatio(3 / 4f)
                     .clickWithoutRipped { onClickSubject(item.subject) },
                 shape = MaterialTheme.shapes.small,
-                model = item.subject.images.displayMediumImage
+                model = item.subject.images.displaySmallImage
             )
         }
 
@@ -388,7 +388,7 @@ private fun TopicPageItemAvatar(
                     .aspectRatio(3 / 4f)
                     .clickWithoutRipped { onClickMono(item.mono) },
                 shape = MaterialTheme.shapes.small,
-                model = item.mono.mono.images.displayMediumImage,
+                model = item.mono.mono.images.displaySmallImage,
                 alignment = Alignment.TopCenter
             )
         }

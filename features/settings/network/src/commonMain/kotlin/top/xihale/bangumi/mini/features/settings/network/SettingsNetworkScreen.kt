@@ -47,7 +47,7 @@ import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetwor
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkState
 import top.xihale.bangumi.mini.features.settings.network.business.SettingsNetworkViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
@@ -140,7 +140,7 @@ private fun SettingsNetworkScreenContent(
         )
     ) {
         SettingContainer(label = { Text(text = stringResource(Res.string.global_domain)) }) {
-            val sharedState = LocalSharedState.current
+            val isLogin = currentIsLogin()
             val changeBgmHostDialog = rememberAlertDialogState()
             var pendingBgmHost by remember { mutableStateOf("") }
 
@@ -161,7 +161,7 @@ private fun SettingsNetworkScreenContent(
                 onClick = {
                     pendingBgmHost = it
 
-                    if (it != settings.network.bgmHost && sharedState.isLogin) {
+                    if (it != settings.network.bgmHost && isLogin) {
                         changeBgmHostDialog.show()
                     } else {
                         onActionEvent(SettingsNetworkEvent.Action.OnUpdateBgmHost(it))

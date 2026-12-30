@@ -183,9 +183,12 @@ fun TrackingPageScreen(
             contentType = { _, _ -> CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
         ) { index, item ->
             val isPinned = item.subject.id in pinnedSubjectIds
-            val onClickSubject = remember(item.subject.id, onUiEvent) {
+            val onClickSubject = remember(item.subject, onUiEvent) {
                 {
-                    SharedTransitionOrigins.selectSubject(item.subject.id)
+                    SharedTransitionOrigins.selectSubject(
+                        subject = item.subject,
+                        coverUrl = item.subject.images.displaySmallImage,
+                    )
                     onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
                 }
             }
@@ -427,7 +430,7 @@ private fun TrackingPageItem(
                         onClick = onClickSubject,
                         onLongClick = onLongClickSubject,
                     ),
-                model = subject.images.displayMediumImage,
+                model = subject.images.displaySmallImage,
                 contentDescription = subject.displayName,
             )
 

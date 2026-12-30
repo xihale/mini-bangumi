@@ -290,7 +290,7 @@ private fun MonoCharacterActors(
         ) {
             StateImage(
                 modifier = Modifier.size(44.dp),
-                model = actor.images.displayMediumImage,
+                model = actor.images.displaySmallImage,
                 shape = MaterialTheme.shapes.small,
                 alignment = Alignment.TopCenter
             )

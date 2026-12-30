@@ -20,7 +20,9 @@ val generateBuildSecrets = tasks.register<GenerateBuildSecretsTask>("generateBui
 kotlin {
     android {
         namespace = "top.xihale.bangumi.mini.shared.data"
-        withHostTest {}
+        withHostTest {
+            isReturnDefaultValues = true
+        }
     }
 
     sourceSets {
