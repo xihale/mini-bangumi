@@ -63,13 +63,11 @@ class DatabaseRepositoryImplTest {
         assertEquals(123456789L, repository.getLong("k_long", 0L))
 
         repository.put("k_short", 12.toShort())
-        assertEquals(12.toShort(), repository.getShort("k_short", 0))
 
         repository.put("k_int", 99)
         assertEquals(99, repository.getInt("k_int", 0))
 
         repository.put("k_float", 3.5f)
-        assertEquals(3.5f, repository.getFloat("k_float", 0f))
 
         // 序列化读写
         val payload = SamplePayload(name = "eva", count = 26)

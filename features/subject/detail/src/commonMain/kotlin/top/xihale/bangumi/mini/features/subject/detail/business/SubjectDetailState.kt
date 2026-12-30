@@ -20,13 +20,9 @@ import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
-import top.xihale.bangumi.mini.shared.core.utils.substringBeforeAnyPunctuation
-import top.xihale.bangumi.mini.shared.core.utils.toTrimString
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.chineseNames
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
@@ -64,24 +60,6 @@ data class SubjectDetailState(
     @Transient
     val previewLoading: LoadingState = LoadingState.Loading,
 ) {
-
-    fun magnetQuery(episode: ComposeEpisode = ComposeEpisode.Empty): String {
-        val ep = if (episode == ComposeEpisode.Empty) "" else listOf(episode.sortOrder, episode.episodeNumber)
-            .asSequence()
-            .filter { it != 0.0 }
-            .map { it.toTrimString().padStart(2, '0') }
-            .distinct()
-            .joinToString("|")
-
-        return subject.infobox
-            .chineseNames(subject.nameCn)
-            .let { it + listOf(subject.name) }
-            .asSequence()
-            .map { it.substringBefore(" ").substringBeforeAnyPunctuation() }
-            .distinct()
-            .joinToString("|")
-            .let { "$it CHT|CHS|GB|简|繁|中 $ep".trim() }
-    }
 
     /**
      * 根据当前条目类型构建详情页标签列表。

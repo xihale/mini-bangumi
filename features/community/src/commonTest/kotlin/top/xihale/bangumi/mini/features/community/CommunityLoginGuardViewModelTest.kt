@@ -24,7 +24,6 @@ import top.xihale.bangumi.mini.shared.core.types.TopicType
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
-import top.xihale.bangumi.mini.shared.data.model.request.list.group.ListGroupParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -320,9 +319,6 @@ class CommunityLoginGuardViewModelTest {
         private val detailResult: Result<ComposeGroup>,
     ) : GroupRepository {
         var submitJoinOrExitCalls = 0
-
-        override fun fetchGroupPager(param: ListGroupParam): MemoryPagingController<ComposeGroup, String> =
-            emptyPagingController()
 
         override suspend fun fetchGroupDetail(name: String): Result<ComposeGroup> = detailResult
 

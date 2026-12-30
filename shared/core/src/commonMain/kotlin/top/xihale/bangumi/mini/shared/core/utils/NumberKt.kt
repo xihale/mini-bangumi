@@ -35,10 +35,6 @@ fun Long.formatFileSize(): String {
     }
 }
 
-fun String?.toLongValue(default: Long = 0): Long {
-    return orEmpty().toLongOrNull() ?: default
-}
-
 fun Int.formatShort(decimals: Int): String {
     return toLong().formatShort(decimals)
 }

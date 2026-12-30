@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.shared.data.repository.impl
 import androidx.paging.PagingConfig
 import top.xihale.bangumi.mini.shared.core.types.list.ListBlogType
 import top.xihale.bangumi.mini.shared.core.utils.awaitAll
-import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.manager.app.UserManager
@@ -99,13 +98,6 @@ class BlogRepositoryImpl(
                 getBlogRelatedSubjects(blogId)
             }
         }
-
-    override suspend fun submitBlogReaction(
-        commentId: Long,
-        value: String?
-    ): Result<Unit> = runResult {
-        TODO("Not yet implemented")
-    }
 
     override suspend fun submitBlogComment(
         blogId: Long,

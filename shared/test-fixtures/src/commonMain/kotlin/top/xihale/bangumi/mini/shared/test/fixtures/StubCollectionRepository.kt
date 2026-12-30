@@ -1,26 +1,16 @@
 package top.xihale.bangumi.mini.shared.test.fixtures
 
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
-import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.MonoType
-import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
-import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 
 /**
  * [CollectionRepository] 开放桩基类，所有未覆写方法均抛出 `error("Unused")`。
  */
 open class StubCollectionRepository : CollectionRepository {
-    override fun fetchMyCollectionSubjectPager(
-        @SubjectType subjectType: Int,
-        @CollectionType type: Int,
-        fetchEpisode: Boolean,
-    ): MemoryPagingController<ComposeSubject, Long> = error("Unused")
-
     override suspend fun submitBookmarkOrCancelMono(
         monoId: Long,
         @MonoType type: Int,

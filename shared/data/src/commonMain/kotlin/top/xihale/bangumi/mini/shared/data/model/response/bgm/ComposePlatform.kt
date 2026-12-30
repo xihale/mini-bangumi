@@ -32,14 +32,6 @@ data class ComposePlatform(
     @SerialName("sortKeys") val sortKeys: List<String> = emptyList(),
 ) {
     companion object {
-        fun fromString(platform: String): ComposePlatform {
-            return ComposePlatform(
-                typeCN = platform,
-                type = platform,
-                alias = platform,
-            )
-        }
-
         val Empty = ComposePlatform()
     }
 }

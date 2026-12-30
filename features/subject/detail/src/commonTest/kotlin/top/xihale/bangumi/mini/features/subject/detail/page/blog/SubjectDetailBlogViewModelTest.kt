@@ -116,8 +116,6 @@ class SubjectDetailBlogViewModelTest {
 
         override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> = error("unused")
 
-        override suspend fun submitBlogReaction(commentId: Long, value: String?): Result<Unit> = error("unused")
-
         override suspend fun submitBlogComment(
             blogId: Long,
             content: String,
