@@ -32,7 +32,7 @@ import top.xihale.bangumi.mini.features.main.business.MainEvent
 import top.xihale.bangumi.mini.features.main.business.MainState
 import top.xihale.bangumi.mini.features.main.business.MainViewModel
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalHideNavIcon
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentUnread
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.ui.component.navigation.PagerNavHost
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -99,8 +99,7 @@ fun MainScreen(
     val backStack = rememberNavBackStack(stateConfiguration, startDestination.first)
     val isWideScreen = isWideScreen
     val zenChromeState = rememberZenChromeState(enabled = currentSettings().ui.zenMode)
-    val appState = LocalSharedState.current
-    val unreadCnt = appState.unread.total
+    val unreadCnt = currentUnread().total
 
     LaunchedEffect(backStack.current) {
         zenChromeState.expand()

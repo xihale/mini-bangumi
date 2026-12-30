@@ -15,7 +15,7 @@ import top.xihale.bangumi.mini.features.settings.block.business.SettingsBlockSta
 import top.xihale.bangumi.mini.features.settings.block.business.SettingsBlockViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.list.ListUserType
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
@@ -83,7 +83,7 @@ private fun SettingsBlockScreenContent(
     onUiEvent: (SettingsBlockEvent.UI) -> Unit,
     onActionEvent: (SettingsBlockEvent.Action) -> Unit,
 ) {
-    val isLogin = LocalSharedState.current.isLogin
+    val isLogin = currentIsLogin()
     val user = currentUser()
     if (!isLogin || user.username.isBlank()) {
         BgmRequireLoginLayout(modifier = Modifier.fillMaxSize())

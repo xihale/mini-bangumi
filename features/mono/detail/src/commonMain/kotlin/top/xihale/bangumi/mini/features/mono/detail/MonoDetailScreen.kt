@@ -53,7 +53,7 @@ import top.xihale.bangumi.mini.shared.core.types.IndexCatType
 import top.xihale.bangumi.mini.shared.core.types.MonoDetailTab
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
@@ -153,7 +153,7 @@ private fun MonoDetailScreen(
                 actions = {
                     uiState.data.run {
                         val actionHandler = LocalActionHandler.current
-                        val sharedState = LocalSharedState.current
+                        val isLogin = currentIsLogin()
                         val sheetDialogState = rememberSheetDialogState()
 
                         IndexDialog(
@@ -204,7 +204,7 @@ private fun MonoDetailScreen(
                         ) { item ->
                             when (item.type) {
                                 ButtonType.AddToIndex -> {
-                                    if (sharedState.isLogin) sheetDialogState.show() else {
+                                    if (isLogin) sheetDialogState.show() else {
                                         onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.SignIn))
                                     }
                                 }

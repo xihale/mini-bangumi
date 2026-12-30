@@ -79,7 +79,8 @@ import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentUnread
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.ui.component.divider.BgmHorizontalDivider
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
@@ -148,7 +149,7 @@ private fun ProfileScreen(
 ) {
     val scrollState = rememberScrollState()
     val user = currentUser()
-    val sharedState = LocalSharedState.current
+    val isLogin = currentIsLogin()
     val collapsingState = rememberCollapsingScaffoldState()
     val pagerState = rememberPagerState { uiState.data.tabs.size }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -170,9 +171,9 @@ private fun ProfileScreen(
                 navigationIcon = {
                     ProfileTopMenuButton(
                         menuItems = uiState.data.topBarMenu,
-                        isLogin = sharedState.isLogin,
+                        isLogin = isLogin,
                         onSelectUserSpace = { menuType ->
-                            val target = if (sharedState.isLogin) {
+                            val target = if (isLogin) {
                                 Screen.UserDetail(user.username, tab = menuType)
                             } else {
                                 Screen.SignIn
@@ -185,11 +186,12 @@ private fun ProfileScreen(
                     )
                 },
                 actions = {
-                    if (sharedState.isLogin) {
+                    if (isLogin) {
+                        val unread = currentUnread()
                         BadgedBox(
                             badge = {
-                                if (sharedState.unread.notifyCount > 0) {
-                                    Badge { Text(text = sharedState.unread.notifyCount.toString()) }
+                                if (unread.notifyCount > 0) {
+                                    Badge { Text(text = unread.notifyCount.toString()) }
                                 }
                             },
                             content = {
@@ -203,8 +205,8 @@ private fun ProfileScreen(
                         )
                         BadgedBox(
                             badge = {
-                                if (sharedState.unread.pmCount > 0) {
-                                    Badge { Text(text = sharedState.unread.pmCount.toString()) }
+                                if (unread.pmCount > 0) {
+                                    Badge { Text(text = unread.pmCount.toString()) }
                                 }
                             },
                             content = {
@@ -418,7 +420,7 @@ private fun ProfileScreenHeader(
     onUiEvent: (ProfileEvent.UI) -> Unit,
 ) {
     val currentUser = currentUser()
-    val isLogin = LocalSharedState.current.isLogin
+    val isLogin = currentIsLogin()
     val avatar = currentUser.avatar.displayMediumImage
     val defaultUsername = stringResource(Res.string.profile_default_username)
 
