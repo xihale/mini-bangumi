@@ -140,6 +140,112 @@ class TrackingFilterSortTest {
     }
 
     @Test
+    fun `supportsBroadcastFilters enables All Anime Real and disables Book Game`() {
+        assertTrue(supportsBroadcastFilters(SubjectType.UNKNOWN))
+        assertTrue(supportsBroadcastFilters(SubjectType.ANIME))
+        assertTrue(supportsBroadcastFilters(SubjectType.REAL))
+        assertFalse(supportsBroadcastFilters(SubjectType.BOOK))
+        assertFalse(supportsBroadcastFilters(SubjectType.GAME))
+    }
+
+    @Test
+    fun `filterTrackingItems on All tab applies broadcast filters by item type and keeps Game tab unaffected`() {
+        val mixed = listOf(
+            progress(
+                id = 1L,
+                type = SubjectType.ANIME,
+                name = "Frieren",
+                nameCn = "葬送的芙莉莲",
+                todayOnAir = true,
+                eps = listOf(episode(id = 11L, airdate = todayPrefix, status = CollectionEpisodeType.UNKNOWN)),
+            ),
+            progress(
+                id = 2L,
+                type = SubjectType.REAL,
+                name = "Drama Today",
+                nameCn = "今日日剧",
+                todayOnAir = true,
+                eps = listOf(episode(id = 21L, airdate = todayPrefix, status = CollectionEpisodeType.DONE)),
+            ),
+            progress(
+                id = 3L,
+                type = SubjectType.BOOK,
+                name = "Dungeon Meshi",
+                nameCn = "迷宫饭",
+                todayOnAir = true,
+            ),
+            progress(
+                id = 4L,
+                type = SubjectType.GAME,
+                name = "Elden Ring",
+                nameCn = "艾尔登法环",
+                todayOnAir = true,
+            ),
+        )
+
+        // All tab with title query matches games and books too
+        val queryOnAll = filterTrackingItems(
+            items = mixed,
+            subjectType = SubjectType.UNKNOWN,
+            query = "elden",
+            airingTodayOnly = false,
+            hasUnwatchedAiredOnly = false,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+        )
+        assertEquals(listOf(4L), queryOnAll.map { it.subject.id })
+
+        // All tab with airingTodayOnly keeps only episodic (Anime/Real) items airing today
+        val airingOnAll = filterTrackingItems(
+            items = mixed,
+            subjectType = SubjectType.UNKNOWN,
+            query = "",
+            airingTodayOnly = true,
+            hasUnwatchedAiredOnly = false,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+        )
+        assertEquals(listOf(1L, 2L), airingOnAll.map { it.subject.id })
+
+        // All tab with hasUnwatchedAiredOnly keeps only episodic items with unwatched aired eps
+        val unwatchedOnAll = filterTrackingItems(
+            items = mixed,
+            subjectType = SubjectType.UNKNOWN,
+            query = "",
+            airingTodayOnly = false,
+            hasUnwatchedAiredOnly = true,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+        )
+        assertEquals(listOf(1L), unwatchedOnAll.map { it.subject.id })
+
+        // Game tab ignores broadcast filter flags so games are never hidden by air chips
+        val gameOnly = listOf(mixed.last())
+        val filteredGames = filterTrackingItems(
+            items = gameOnly,
+            subjectType = SubjectType.GAME,
+            query = "",
+            airingTodayOnly = true,
+            hasUnwatchedAiredOnly = true,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+        )
+        assertEquals(listOf(4L), filteredGames.map { it.subject.id })
+
+        // Game tab still applies title search
+        val queryOnGame = filterTrackingItems(
+            items = gameOnly,
+            subjectType = SubjectType.GAME,
+            query = "法环",
+            airingTodayOnly = true,
+            hasUnwatchedAiredOnly = true,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+        )
+        assertEquals(listOf(4L), queryOnGame.map { it.subject.id })
+    }
+
+    @Test
     fun `togglePinnedSubjectId appends on pin and removes on unpin`() {
         val afterPin1 = togglePinnedSubjectId(emptyList(), 100L)
         val afterPin2 = togglePinnedSubjectId(afterPin1, 200L)

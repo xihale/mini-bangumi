@@ -31,6 +31,46 @@ class CollectionRepositoryImpl(
 
     private val episodeSingleFlight = SingleFlight()
 
+    override suspend fun fetchMyDoingGameCollections(
+        pageSize: Int,
+        maxItems: Int,
+    ): Result<List<ComposeSubject>> {
+        val safePageSize = pageSize.coerceIn(1, MAX_COLLECTION_PAGE_LIMIT)
+        val safeMaxItems = maxItems.coerceAtLeast(1)
+        val maxPages = (safeMaxItems + safePageSize - 1) / safePageSize
+        val collected = mutableListOf<ComposeSubject>()
+        val seenIds = HashSet<Long>()
+        var offset = 0
+        var pagesFetched = 0
+
+        while (collected.size < safeMaxItems && pagesFetched < maxPages) {
+            val requestLimit = minOf(safePageSize, safeMaxItems - collected.size)
+            val pageResult = fetchMyCollectionSubject(
+                subjectType = SubjectType.GAME,
+                type = CollectionType.DOING,
+                offset = offset,
+                limit = requestLimit,
+                fetchEpisode = false,
+            )
+            val page = pageResult.getOrElse { return Result.failure(it) }
+            pagesFetched++
+            if (page.result.isEmpty()) break
+
+            for (subject in page.result) {
+                if (subject.id <= 0L || seenIds.add(subject.id)) {
+                    collected.add(subject)
+                    if (collected.size >= safeMaxItems) break
+                }
+            }
+
+            offset += page.result.size
+            if ((page.total > 0 && offset >= page.total) || page.result.size < requestLimit) {
+                break
+            }
+        }
+        return Result.success(collected)
+    }
+
     override suspend fun submitBookmarkOrCancelMono(
         monoId: Long,
         @MonoType type: Int,
@@ -142,5 +182,6 @@ class CollectionRepositoryImpl(
     private companion object {
         const val MAX_CONCURRENT_EPISODE_PREFETCH = 3
         const val EPISODE_PREFETCH_LIMIT = 40
+        const val MAX_COLLECTION_PAGE_LIMIT = 100
     }
 }

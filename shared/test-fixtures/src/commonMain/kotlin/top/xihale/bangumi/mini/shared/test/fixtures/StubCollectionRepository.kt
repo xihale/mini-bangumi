@@ -5,12 +5,18 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 
 /**
  * [CollectionRepository] 开放桩基类，所有未覆写方法均抛出 `error("Unused")`。
  */
 open class StubCollectionRepository : CollectionRepository {
+    override suspend fun fetchMyDoingGameCollections(
+        pageSize: Int,
+        maxItems: Int,
+    ): Result<List<ComposeSubject>> = Result.success(emptyList())
+
     override suspend fun submitBookmarkOrCancelMono(
         monoId: Long,
         @MonoType type: Int,
