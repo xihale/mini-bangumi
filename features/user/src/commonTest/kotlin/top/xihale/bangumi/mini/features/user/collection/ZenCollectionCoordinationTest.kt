@@ -20,6 +20,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
+import top.xihale.bangumi.mini.shared.test.fixtures.StubCollectionRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
@@ -118,6 +119,7 @@ class ZenCollectionCoordinationTest {
                 multiLevelCache = multiLevelCache,
                 userRepository = createStubUserRepository(),
                 subjectRepository = subjectRepository,
+                collectionRepository = StubCollectionRepository(),
                 personalStateStore = personalStateStore,
                 userManager = userManager,
             )
@@ -197,6 +199,7 @@ class ZenCollectionCoordinationTest {
                 multiLevelCache = multiLevelCache,
                 userRepository = createStubUserRepository(),
                 subjectRepository = subjectRepository,
+                collectionRepository = StubCollectionRepository(),
                 personalStateStore = personalStateStore,
                 userManager = userManager,
             )
@@ -281,6 +284,7 @@ class ZenCollectionCoordinationTest {
                 multiLevelCache = multiLevelCache,
                 userRepository = createStubUserRepository(),
                 subjectRepository = subjectRepository,
+                collectionRepository = StubCollectionRepository(),
                 personalStateStore = personalStateStore,
                 userManager = userManager,
             )

@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.ui.view.zen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -39,6 +47,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_content_unavailab
 import top.xihale.bangumi.mini.core_resource.resources.zen_collected_at
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_ep
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_ep_open
+import top.xihale.bangumi.mini.core_resource.resources.zen_progress_increment_cd
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_vol
 import top.xihale.bangumi.mini.core_resource.resources.zen_progress_vol_open
 import top.xihale.bangumi.mini.core_resource.resources.zen_rank_inline
@@ -119,6 +128,7 @@ data class ComposeZenSubjectDisplayOptions(
  * @param displayOptions 元数据展示开关配置。
  * @param onCoverClick 可选的封面独立点击回调；为 null 时跟随整行 [onClick]。
  * @param onLongClick 可选的长按回调；为 null 时默认唤起快捷收藏弹窗。
+ * @param onIncrementProgress 可选的行内进度 `+1` 回调；仅在本人收藏且条目可推进进度时展示。
  */
 @Composable
 fun ZenSubjectMinimalItem(
@@ -133,8 +143,10 @@ fun ZenSubjectMinimalItem(
     displayOptions: ComposeZenSubjectDisplayOptions = ComposeZenSubjectDisplayOptions.CollectionDefault,
     onCoverClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onIncrementProgress: (() -> Unit)? = null,
 ) {
     val resolvedLongClick = rememberResolvedLongClick(subject, onLongClick)
+    val showIncrementButton = onIncrementProgress != null && canIncrementSubjectProgress(subject)
 
     if (subject == ComposeSubject.Empty) {
         ZenUnavailableRow(
@@ -231,6 +243,12 @@ fun ZenSubjectMinimalItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+
+                if (showIncrementButton) {
+                    ZenInlineProgressIncrementButton(
+                        onClick = onIncrementProgress,
+                    )
+                }
             }
 
             if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f && progressInfo.fraction < 1f) {
@@ -258,6 +276,7 @@ fun ZenSubjectMinimalItem(
  * @param trailingMetaOverride 可选尾部元数据覆写文本（如推荐人数），当不存在收藏状态标签时优先展示。
  * @param onCoverClick 可选的封面独立点击回调；为 null 时跟随卡片 [onClick]。
  * @param onLongClick 可选的长按回调；为 null 时默认唤起快捷收藏弹窗。
+ * @param onIncrementProgress 可选的行内进度 `+1` 回调；仅在本人收藏且条目可推进进度时展示。
  */
 @Composable
 fun ZenSubjectGridCard(
@@ -269,8 +288,10 @@ fun ZenSubjectGridCard(
     trailingMetaOverride: String = "",
     onCoverClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onIncrementProgress: (() -> Unit)? = null,
 ) {
     val resolvedLongClick = rememberResolvedLongClick(subject, onLongClick)
+    val showIncrementButton = onIncrementProgress != null && canIncrementSubjectProgress(subject)
     val scoreText = resolveQuietScoreText(subject, displayOptions)
     val progressInfo = resolveProgressInfo(subject)
     val yearText = resolveYearText(subject)
@@ -367,6 +388,27 @@ fun ZenSubjectGridCard(
                 )
             }
         }
+
+        if (showIncrementButton) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (displayOptions.showProgress && progressInfo != null && progressInfo.total > 0) {
+                    ZenHairlineProgress(
+                        fraction = progressInfo.fraction,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                ZenInlineProgressIncrementButton(
+                    onClick = onIncrementProgress,
+                    compact = true,
+                )
+            }
+        }
     }
 }
 
@@ -384,6 +426,7 @@ fun ZenSubjectGridCard(
  * @param displayOptions 元数据展示开关配置。
  * @param onCoverClick 可选的封面独立点击回调；为 null 时跟随卡片 [onClick]。
  * @param onLongClick 可选的长按回调；为 null 时默认唤起快捷收藏弹窗。
+ * @param onIncrementProgress 可选的行内进度 `+1` 回调；仅在本人收藏且条目可推进进度时展示。
  */
 @Composable
 fun ZenSubjectDetailedItem(
@@ -395,8 +438,10 @@ fun ZenSubjectDetailedItem(
     displayOptions: ComposeZenSubjectDisplayOptions = ComposeZenSubjectDisplayOptions.CollectionDefault,
     onCoverClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onIncrementProgress: (() -> Unit)? = null,
 ) {
     val resolvedLongClick = rememberResolvedLongClick(subject, onLongClick)
+    val showIncrementButton = onIncrementProgress != null && canIncrementSubjectProgress(subject)
 
     if (subject == ComposeSubject.Empty) {
         ZenUnavailableRow(
@@ -490,14 +535,35 @@ fun ZenSubjectDetailedItem(
                 SubjectQuickCollectButton(subject = subject)
             }
 
-            if (metaLine.isNotEmpty()) {
-                Text(
-                    text = metaLine,
-                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val showHairlineProgress = displayOptions.showProgress &&
+                progressInfo != null &&
+                progressInfo.fraction > 0f &&
+                progressInfo.fraction < 1f
+
+            if (metaLine.isNotEmpty() || (showIncrementButton && !showHairlineProgress)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (metaLine.isNotEmpty()) {
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = metaLine,
+                            style = MaterialTheme.typography.labelMedium.tabularNums(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    if (showIncrementButton && !showHairlineProgress) {
+                        ZenInlineProgressIncrementButton(
+                            onClick = onIncrementProgress,
+                        )
+                    }
+                }
             }
 
             if ((displayOptions.showScore && scoreText != null) || dateLabel.isNotEmpty()) {
@@ -521,11 +587,26 @@ fun ZenSubjectDetailedItem(
                 }
             }
 
-            if (displayOptions.showProgress && progressInfo != null && progressInfo.fraction > 0f && progressInfo.fraction < 1f) {
-                ZenHairlineProgress(
-                    fraction = progressInfo.fraction,
-                    modifier = Modifier.fillMaxWidth(0.72f),
-                )
+            if (showHairlineProgress) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ZenHairlineProgress(
+                        fraction = progressInfo.fraction,
+                        modifier = if (showIncrementButton) {
+                            Modifier.weight(1f)
+                        } else {
+                            Modifier.fillMaxWidth(0.72f)
+                        },
+                    )
+                    if (showIncrementButton) {
+                        ZenInlineProgressIncrementButton(
+                            onClick = onIncrementProgress,
+                        )
+                    }
+                }
             }
 
             if (previewComment.isNotEmpty()) {
@@ -768,6 +849,104 @@ private fun ZenUnavailableRow(
     }
 }
 
+@Composable
+private fun ZenInlineProgressIncrementButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val haptic = LocalHapticFeedback.current
+    val contentDesc = stringResource(Res.string.zen_progress_increment_cd)
+    Box(
+        modifier = modifier
+            .defaultMinSize(
+                minWidth = if (compact) 34.dp else 38.dp,
+                minHeight = if (compact) 24.dp else 28.dp,
+            )
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .semantics { contentDescription = contentDesc }
+            .clickable(
+                role = Role.Button,
+                onClickLabel = contentDesc,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
+            .padding(
+                horizontal = if (compact) 8.dp else 10.dp,
+                vertical = if (compact) 2.dp else 4.dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "+1",
+            style = MaterialTheme.typography.labelSmall.tabularNums(),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * 判断条目是否支持在本人收藏卡片上展示行内 `+1` 进度按钮。
+ *
+ * 仅对动画、三次元与书籍类型生效，且排除未收藏、已看过/读过以及无剩余可推进进度的条目。
+ *
+ * @param subject 条目数据。
+ */
+fun canIncrementSubjectProgress(subject: ComposeSubject): Boolean {
+    if (subject == ComposeSubject.Empty || subject.id <= 0L) return false
+    val isTrackableType = subject.type == SubjectType.ANIME ||
+        subject.type == SubjectType.REAL ||
+        subject.type == SubjectType.BOOK
+    if (!isTrackableType) return false
+    if (subject.interest.type == CollectionType.DONE || subject.interest.type == CollectionType.UNKNOWN) {
+        return false
+    }
+    val metrics = resolveSubjectProgressMetrics(subject) ?: return false
+    return if (metrics.total > 0) {
+        metrics.current < metrics.total
+    } else {
+        metrics.current > 0
+    }
+}
+
+internal data class ZenSubjectProgressMetrics(
+    val current: Int,
+    val total: Int,
+    val isVolumeTracked: Boolean,
+)
+
+internal fun resolveSubjectProgressMetrics(subject: ComposeSubject): ZenSubjectProgressMetrics? {
+    if (subject == ComposeSubject.Empty || subject.id <= 0L) return null
+    if (subject.type == SubjectType.BOOK) {
+        return when {
+            subject.volumes > 0 || subject.interest.volStatus > 0 -> ZenSubjectProgressMetrics(
+                current = subject.interest.volStatus,
+                total = subject.volumes,
+                isVolumeTracked = true,
+            )
+            subject.eps > 0 || subject.interest.epStatus > 0 -> ZenSubjectProgressMetrics(
+                current = subject.interest.epStatus,
+                total = subject.eps,
+                isVolumeTracked = false,
+            )
+            else -> null
+        }
+    }
+    val current = subject.interest.epStatus
+    val total = subject.eps
+    if (current <= 0 && total <= 0) return null
+    return ZenSubjectProgressMetrics(
+        current = current,
+        total = total,
+        isVolumeTracked = false,
+    )
+}
+
 @Immutable
 private data class ZenProgressInfo(
     val current: Int,
@@ -778,19 +957,28 @@ private data class ZenProgressInfo(
 
 @Composable
 private fun resolveProgressInfo(subject: ComposeSubject): ZenProgressInfo? {
-    val isBook = subject.type == SubjectType.BOOK
-    val current = if (isBook) subject.interest.volStatus else subject.interest.epStatus
-    val total = if (isBook) subject.volumes else subject.eps
-    if (current <= 0 && total <= 0) return null
-
+    val metrics = resolveSubjectProgressMetrics(subject) ?: return null
     val text = when {
-        isBook && total > 0 -> stringResource(Res.string.zen_progress_vol, current, total)
-        isBook -> stringResource(Res.string.zen_progress_vol_open, current)
-        total > 0 -> stringResource(Res.string.zen_progress_ep, current, total)
-        else -> stringResource(Res.string.zen_progress_ep_open, current)
+        metrics.isVolumeTracked && metrics.total > 0 -> stringResource(
+            Res.string.zen_progress_vol,
+            metrics.current,
+            metrics.total,
+        )
+        metrics.isVolumeTracked -> stringResource(Res.string.zen_progress_vol_open, metrics.current)
+        metrics.total > 0 -> stringResource(Res.string.zen_progress_ep, metrics.current, metrics.total)
+        else -> stringResource(Res.string.zen_progress_ep_open, metrics.current)
     }
-    val fraction = if (total > 0 && current > 0) (current.toFloat() / total.toFloat()) else 0f
-    return ZenProgressInfo(current = current, total = total, text = text, fraction = fraction)
+    val fraction = if (metrics.total > 0 && metrics.current > 0) {
+        (metrics.current.toFloat() / metrics.total.toFloat())
+    } else {
+        0f
+    }
+    return ZenProgressInfo(
+        current = metrics.current,
+        total = metrics.total,
+        text = text,
+        fraction = fraction,
+    )
 }
 
 @Composable

@@ -64,6 +64,7 @@ import top.xihale.bangumi.mini.features.user.collection.ZenCollectionAction
 import top.xihale.bangumi.mini.features.user.collection.ZenCollectionController
 import top.xihale.bangumi.mini.features.user.collection.ZenCollectionHost
 import top.xihale.bangumi.mini.features.user.collection.ZenCollectionIntentScope
+import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 
 /**
@@ -77,6 +78,7 @@ class UserViewModel(
     private val multiLevelCache: MultiLevelCache,
     private val userRepository: UserRepository,
     private val subjectRepository: SubjectRepository,
+    private val collectionRepository: CollectionRepository,
     private val personalStateStore: PersonalStateStore,
     private val userManager: UserManager,
 ) : BaseViewModel<UserState, UserSideEffect, UserEvent.Action>() {
@@ -90,6 +92,8 @@ class UserViewModel(
     internal var collectionController = ZenCollectionController(
         subjectRepository = subjectRepository,
         multiLevelCache = multiLevelCache,
+        collectionRepository = collectionRepository,
+        personalStateStore = personalStateStore,
     )
         set(value) {
             field.resetWorkers()
@@ -117,6 +121,12 @@ class UserViewModel(
         isMyCollection = { username -> isViewingSelf(username) },
         shouldHandleSubjectUpdate = { isViewingSelf() },
         onDimensionChanged = { saveCache() },
+        onShowToast = { error ->
+            intent { postToast { error.toUiError().resolve() } }
+        },
+        onPromptCompletion = { subject ->
+            intent { postEffect { UserSideEffect.OpenCompletionDialog(subject) } }
+        },
     )
 
     init {

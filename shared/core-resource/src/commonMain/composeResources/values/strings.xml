@@ -1173,4 +1173,9 @@
     <string name="empty_rant_subtitle">还没有人留下简评，下拉刷新看看</string>
     <string name="empty_tag_title">暂无标签</string>
     <string name="empty_tag_subtitle">暂时没有可展示的标签内容</string>
+    <!-- 收藏列表内联进度推进与状态确认 -->
+    <string name="zen_progress_increment_cd">进度加一</string>
+    <string name="collection_move_to_doing_title">移至%1$s？</string>
+    <string name="collection_move_to_doing_message">「%1$s」当前为%2$s状态，是否移至%3$s并将进度加一？</string>
+    <string name="collection_no_unwatched_episode">没有可推进的未看剧集</string>
 </resources>

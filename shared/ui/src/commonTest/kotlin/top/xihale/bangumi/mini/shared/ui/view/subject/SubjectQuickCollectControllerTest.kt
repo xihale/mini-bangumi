@@ -106,6 +106,24 @@ class SubjectQuickCollectControllerTest {
         assertEquals(0, signInRequests)
         assertTrue(controller.dialogState.showing)
         assertEquals(subject, controller.editingSubject)
+        assertEquals(null, controller.initialCollectionTypeOverride)
+    }
+
+    @Test
+    fun openWithInitialTypeOverrideStoresAndClearsOverrideAcrossOpens() {
+        val controller = createController(isLogin = true)
+        val subject = ComposeSubject(
+            id = 54321L,
+            name = "Finishing Anime",
+            interest = ComposeSubjectInterest(type = CollectionType.DOING),
+        )
+
+        controller.open(subject, initialTypeOverride = CollectionType.DONE)
+        assertTrue(controller.dialogState.showing)
+        assertEquals(CollectionType.DONE, controller.initialCollectionTypeOverride)
+
+        controller.open(subject)
+        assertEquals(null, controller.initialCollectionTypeOverride)
     }
 
     @Test

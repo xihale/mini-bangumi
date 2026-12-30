@@ -8,11 +8,13 @@ import top.xihale.bangumi.mini.core_resource.resources.global_real
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.mvi.postEffect
 import top.xihale.bangumi.mini.shared.core.mvi.postToast
 import top.xihale.bangumi.mini.shared.core.mvi.reduceData
 import top.xihale.bangumi.mini.shared.core.mvi.reduceError
 import top.xihale.bangumi.mini.shared.core.mvi.withActionLoading
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
@@ -68,6 +70,7 @@ class TrackingViewModel(
     private var pendingCommit: PendingCommit? = null
     private var activeOptimisticItem: ComposeHomeProgress? = null
     private var pendingCommitJob: Job? = null
+    private var suppressCompletionDialogSubjectId: Long? = null
     private var undoIdSeed: Long = 0L
     private var sortRevision: Long = 0L
     private var latestSortMode: Int = userManager.settings.ui.trackingSortMode
@@ -209,6 +212,7 @@ class TrackingViewModel(
             is TrackingEvent.Action.OnToggleSortDirection -> onToggleSortDirection()
             is TrackingEvent.Action.OnTogglePinSubject -> onTogglePinSubject(event.subjectId)
             is TrackingEvent.Action.OnDismissTrackingSlideHint -> onDismissTrackingSlideHint()
+            is TrackingEvent.Action.OnRequestMarkSubjectDone -> onRequestMarkSubjectDone(event.subject)
         }
     }
 
@@ -610,6 +614,7 @@ class TrackingViewModel(
         pendingCommitJob = null
         pendingCommit = null
         activeOptimisticItem = null
+        suppressCompletionDialogSubjectId = null
         rawAnimeOrderIds = emptyList()
         rawBookOrderIds = emptyList()
         rawRealOrderIds = emptyList()
@@ -655,8 +660,31 @@ class TrackingViewModel(
         }
     }
 
+    /**
+     * 响应追番卡片上的“标记看完/读完”操作：先落盘该条目可能存在的待提交进度，再唤起预选为“看过/读过”的收藏弹窗。
+     *
+     * @param subject 目标条目数据。
+     */
+    private fun onRequestMarkSubjectDone(subject: ComposeSubject) = intent {
+        if (pendingCommit?.subject?.id == subject.id) {
+            suppressCompletionDialogSubjectId = subject.id
+            flushPendingNow()
+        }
+        val currentItem = findProgressItem(state.data, subject.id)
+        val resolvedSubject = if (currentItem != null) {
+            currentItem.subject.copy(
+                interest = currentItem.interest,
+                episodes = currentItem.eps,
+            )
+        } else {
+            subject
+        }
+        postEffect { TrackingSideEffect.OpenCompletionDialog(resolvedSubject) }
+    }
+
     private fun onUpdateSubjectProgress(subject: ComposeSubject, param: CollectionSubjectProgressParam) = intent {
         flushPendingNow()
+        val previousItem = findProgressItem(state.data, subject.id)
         withActionLoading {
             collectionRepository.submitUpdateSubjectProgress(subject.id, param)
                 .mapCatching { queryTrackingData().getOrThrow() }
@@ -666,12 +694,16 @@ class TrackingViewModel(
                 ?: subject.copy(interest = subject.interest.updateFrom(param))
             personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
             personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
+            if (shouldPromptCompletionAfterSubjectProgress(updatedSubject, previousItem, param)) {
+                postEffect { TrackingSideEffect.OpenCompletionDialog(updatedSubject) }
+            }
         }
     }
 
 
     private fun onUpdateEpisode(subject: ComposeSubject, episodes: List<ComposeEpisode>, type: Int) = intent {
         flushPendingNow()
+        val previousItem = findProgressItem(state.data, subject.id)
         withActionLoading {
             collectionRepository.submitUpdateUserEpisode(subject.id, episodes, type)
                 .mapCatching { queryTrackingData().getOrThrow() }
@@ -680,6 +712,11 @@ class TrackingViewModel(
             val updatedSubject = findUpdatedSubject(data, subject) ?: subject
             personalStateStore.emitSubjectUpdated(subject.id, updatedSubject, isMutation = true)
             personalStateStore.emitUpdateTrackingSuccess(subject.id, source = TRACKING_EVENT_SOURCE)
+            if (type == CollectionEpisodeType.DONE &&
+                shouldPromptCompletionAfterEpisodeCommit(updatedSubject, previousItem)
+            ) {
+                postEffect { TrackingSideEffect.OpenCompletionDialog(updatedSubject) }
+            }
         }
     }
 
@@ -863,13 +900,32 @@ class TrackingViewModel(
                     intent {
                         updateTrackingState(data)
                         val updatedSubject = findUpdatedSubject(data, commit.subject)
-                            ?: if (commit is PendingCommit.SubjectProgress) {
-                                commit.subject.copy(interest = commit.subject.interest.updateFrom(commit.param))
-                            } else {
-                                commit.subject
+                            ?: when (commit) {
+                                is PendingCommit.SubjectProgress -> {
+                                    val optimistic = applySubjectProgressOptimistic(commit.previousItem, commit.param)
+                                    optimistic.subject.copy(
+                                        interest = optimistic.interest,
+                                        episodes = optimistic.eps,
+                                    )
+                                }
+                                is PendingCommit.EpisodeBatch -> {
+                                    val optimistic = applyEpisodeOptimistic(commit.previousItem, commit.episodes)
+                                    optimistic.subject.copy(
+                                        interest = optimistic.interest,
+                                        episodes = optimistic.eps,
+                                    )
+                                }
                             }
                         personalStateStore.emitSubjectUpdated(commit.subject.id, updatedSubject, isMutation = true)
                         personalStateStore.emitUpdateTrackingSuccess(commit.subject.id, source = TRACKING_EVENT_SOURCE)
+
+                        val suppressed = suppressCompletionDialogSubjectId == commit.subject.id
+                        if (suppressed) {
+                            suppressCompletionDialogSubjectId = null
+                        }
+                        if (!suppressed && shouldPromptCompletionAfterPendingCommit(commit, updatedSubject)) {
+                            postEffect { TrackingSideEffect.OpenCompletionDialog(updatedSubject) }
+                        }
                     }
                 }
             }
@@ -992,6 +1048,61 @@ class TrackingViewModel(
             ),
             percent = newPercent,
         )
+    }
+
+    private fun shouldPromptCompletionAfterPendingCommit(
+        commit: PendingCommit,
+        updatedSubject: ComposeSubject,
+    ): Boolean = when (commit) {
+        is PendingCommit.EpisodeBatch -> shouldPromptCompletionAfterEpisodeCommit(
+            updatedSubject = updatedSubject,
+            previousItem = commit.previousItem,
+        )
+        is PendingCommit.SubjectProgress -> shouldPromptCompletionAfterSubjectProgress(
+            updatedSubject = updatedSubject,
+            previousItem = commit.previousItem,
+            param = commit.param,
+        )
+    }
+
+    private fun shouldPromptCompletionAfterEpisodeCommit(
+        updatedSubject: ComposeSubject,
+        previousItem: ComposeHomeProgress?,
+    ): Boolean {
+        if (updatedSubject.interest.type == CollectionType.DONE) return false
+        val mainEps = updatedSubject.episodes.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+        if (mainEps.isNotEmpty()) {
+            val allMainDone = mainEps.all { it.collection.status == CollectionEpisodeType.DONE }
+            val hadUnwatchedBefore = previousItem?.eps
+                ?.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+                ?.any { it.collection.status != CollectionEpisodeType.DONE }
+                ?: true
+            if (allMainDone && hadUnwatchedBefore) return true
+        }
+        val totalEps = updatedSubject.eps
+        if (totalEps > 0) {
+            val reachedTotal = updatedSubject.interest.epStatus >= totalEps
+            val wasBelowTotal = previousItem == null || previousItem.interest.epStatus < totalEps
+            return reachedTotal && wasBelowTotal
+        }
+        return false
+    }
+
+    private fun shouldPromptCompletionAfterSubjectProgress(
+        updatedSubject: ComposeSubject,
+        previousItem: ComposeHomeProgress?,
+        param: CollectionSubjectProgressParam,
+    ): Boolean {
+        if (updatedSubject.interest.type == CollectionType.DONE) return false
+        val completedChapters = param.epStatus != null &&
+            updatedSubject.eps > 0 &&
+            updatedSubject.interest.epStatus >= updatedSubject.eps &&
+            (previousItem == null || previousItem.interest.epStatus < updatedSubject.eps)
+        val completedVolumes = param.volStatus != null &&
+            updatedSubject.volumes > 0 &&
+            updatedSubject.interest.volStatus >= updatedSubject.volumes &&
+            (previousItem == null || previousItem.interest.volStatus < updatedSubject.volumes)
+        return completedChapters || completedVolumes
     }
 
     private fun findUpdatedSubject(
