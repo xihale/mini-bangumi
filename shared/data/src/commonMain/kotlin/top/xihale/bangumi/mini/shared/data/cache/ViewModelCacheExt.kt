@@ -76,6 +76,7 @@ inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.writeMultiLeve
  * @param enable 是否启用缓存读取。
  * @param canApply 判断当前 [UiState] 是否允许被缓存覆盖的函数，默认仅在 [PageStatus.Loading] 时覆盖。
  * @param transform 命中缓存后的状态转换函数。
+ * @param onApplied 缓存成功写入当前状态后的回调（仅在 [canApply] 为真并完成状态归约后触发）。
  */
 inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.loadMultiLevelCacheIntoState(
     multiLevelCache: MultiLevelCache,
@@ -84,6 +85,7 @@ inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.loadMultiLevel
     enable: Boolean = true,
     crossinline canApply: (UiState<T>) -> Boolean = { it.status == PageStatus.Loading },
     crossinline transform: (T) -> T = { it },
+    crossinline onApplied: (T) -> Unit = {},
 ) {
     if (!enable) return
     viewModelScope.launch {
@@ -105,6 +107,7 @@ inline fun <reified T : Any> BaseViewModelWithUiState<T, *, *, *>.loadMultiLevel
                         status = PageStatus.Idle,
                     )
                 }
+                onApplied(cached.data)
             }
         }
     }

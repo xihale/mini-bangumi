@@ -55,6 +55,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -91,6 +93,7 @@ import top.xihale.bangumi.mini.features.user.business.UserEvent
 import top.xihale.bangumi.mini.features.user.business.UserSideEffect
 import top.xihale.bangumi.mini.features.user.business.UserState
 import top.xihale.bangumi.mini.features.user.business.UserViewModel
+import top.xihale.bangumi.mini.features.user.collection.ComposeZenCollectionState
 import top.xihale.bangumi.mini.features.user.page.UserBioScreen
 import top.xihale.bangumi.mini.features.user.page.UserBlogScreen
 import top.xihale.bangumi.mini.features.user.page.UserCollectionScreen
@@ -165,6 +168,7 @@ fun UserRoute(
 
     UserScreen(
         uiState = baseState,
+        collectionStateFlow = viewModel.collectionState,
         initialTab = args.tab,
         pmSheetState = pmSheetState,
         onActionEvent = viewModel::onEvent,
@@ -182,6 +186,7 @@ fun UserRoute(
  * 与统一胶囊标签分页容器 [BgmTabHorizontalPager]。
  *
  * @param uiState 页面状态包装器。
+ * @param collectionStateFlow 收藏 Tab 独立状态流，仅透传至收藏页本地订阅。
  * @param initialTab 初始打开的用户空间标签类型，见 [ProfileMenu]。
  * @param onUiEvent UI 导航事件回调。
  * @param onActionEvent 业务动作事件回调。
@@ -189,6 +194,7 @@ fun UserRoute(
 @Composable
 private fun UserScreen(
     uiState: UiState<UserState>,
+    collectionStateFlow: StateFlow<ComposeZenCollectionState>,
     @ProfileMenu initialTab: Int,
     pmSheetState: BottomSheetDialogState = rememberSheetDialogState(),
     onUiEvent: (UserEvent.UI) -> Unit,
@@ -304,7 +310,14 @@ private fun UserScreen(
             uiState = uiState,
             loadingContent = { UserScreenBodySkeleton() },
         ) { state ->
-            UserScreenContent(state, initialTab, pagerState, onUiEvent, onActionEvent)
+            UserScreenContent(
+                state = state,
+                collectionStateFlow = collectionStateFlow,
+                initialTab = initialTab,
+                pagerState = pagerState,
+                onUiEvent = onUiEvent,
+                onActionEvent = onActionEvent,
+            )
         }
     }
 
@@ -771,6 +784,7 @@ private fun UserPmComposeSheet(
  * 用户空间分页主体容器，统一使用 [BgmTabHorizontalPager] 渲染无裁切胶囊标签栏。
  *
  * @param state 当前用户主页状态。
+ * @param collectionStateFlow 收藏 Tab 独立状态流，仅由 [UserCollectionScreen] 本地订阅。
  * @param initialTab 初始页签类型。
  * @param pagerState 分页控制器状态。
  * @param onUiEvent UI 导航事件回调。
@@ -779,6 +793,7 @@ private fun UserPmComposeSheet(
 @Composable
 private fun UserScreenContent(
     state: UserState,
+    collectionStateFlow: StateFlow<ComposeZenCollectionState>,
     @ProfileMenu initialTab: Int,
     pagerState: PagerState,
     onUiEvent: (UserEvent.UI) -> Unit,
@@ -821,7 +836,7 @@ private fun UserScreenContent(
             ProfileMenu.TIMELINE -> UserTimelineScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.GROUP -> UserGroupScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.BLOG -> UserBlogScreen(state, onUiEvent, onActionEvent)
-            ProfileMenu.COLLECTION -> UserCollectionScreen(state, onUiEvent, onActionEvent)
+            ProfileMenu.COLLECTION -> UserCollectionScreen(state, collectionStateFlow, onUiEvent, onActionEvent)
             ProfileMenu.STATE -> UserStateScreen(state, onUiEvent, onActionEvent)
             ProfileMenu.FRIEND -> UserFriendScreen(state, onUiEvent, onActionEvent)
             else -> Unit
@@ -907,6 +922,7 @@ private fun PreviewUserScreen() {
     PreviewColumn(modifier = Modifier.fillMaxSize()) {
         UserScreen(
             uiState = UiState(UserState()),
+            collectionStateFlow = remember { MutableStateFlow(ComposeZenCollectionState()) },
             initialTab = ProfileMenu.TIME_MACHINE,
             onUiEvent = {},
             onActionEvent = {}
