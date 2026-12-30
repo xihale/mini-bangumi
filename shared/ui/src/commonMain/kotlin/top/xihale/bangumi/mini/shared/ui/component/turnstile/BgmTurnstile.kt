@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,7 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -118,6 +123,57 @@ internal fun reduceTurnstileTokenReceived(
 }
 
 /**
+ * 判断当前是否应当组合并加载 [TurnstileWebView]。
+ *
+ * 仅在代理初始化完成（或已安全降级直连）且未处于错误状态时放行 WebView 挂载。
+ *
+ * @param loadState 当前页面加载状态
+ * @param isProxyReady 代理启动或降级流程是否已结束
+ */
+internal fun shouldComposeTurnstileWebView(
+    loadState: TurnstileLoadState,
+    isProxyReady: Boolean,
+): Boolean {
+    return isProxyReady && loadState !is TurnstileLoadState.Error
+}
+
+/**
+ * 在协程生命周期内启动 Turnstile 反 SNI 代理、放行 WebView 加载，并在退出时于非主线程释放资源。
+ *
+ * 当代理启动失败（例如设备不支持 `PROXY_OVERRIDE`）时，会记录异常并照常调用 [onProxyReady]
+ * 放行 WebView 尝试直连；当协程被取消时，始终在 `NonCancellable + closeDispatcher` 中关闭代理。
+ *
+ * @param startProxy 挂起启动代理的函数
+ * @param closeProxy 关闭代理的函数
+ * @param onProxyReady 代理启动结束（成功或降级）后触发的就绪回调
+ * @param onError 代理启动抛出非取消异常时的回调
+ * @param closeDispatcher 关闭代理所用的调度器，默认 [Dispatchers.IO]
+ */
+internal suspend fun runTurnstileProxySession(
+    startProxy: suspend () -> Int,
+    closeProxy: () -> Unit,
+    onProxyReady: () -> Unit,
+    onError: (Throwable) -> Unit,
+    closeDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    try {
+        try {
+            startProxy()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            onError(error)
+        }
+        onProxyReady()
+        awaitCancellation()
+    } finally {
+        withContext(NonCancellable + closeDispatcher) {
+            closeProxy()
+        }
+    }
+}
+
+/**
  * 原生平台 Turnstile 人机验证 WebView。
  *
  * @param url 验证页面地址
@@ -155,19 +211,28 @@ fun BgmTurnstile(
     callback: String = "bangumi://"
 ) = HideInPreview {
     val settings = currentSettings()
+    val proxyHosts = settings.network.hosts
+    val proxySniHosts = settings.network.sniHosts
+    var isProxyReady by remember(proxyHosts, proxySniHosts) { mutableStateOf(false) }
 
-    DisposableEffect(settings) {
+    LaunchedEffect(proxyHosts, proxySniHosts) {
         val proxy = AntiSniWebProxy(
-            settings.network.configHosts,
-            settings.network.tlsFragmentationDomains,
+            initialHosts = settings.network.configHosts,
+            tlsFragmentationDomains = settings.network.tlsFragmentationDomains,
             connectTimeoutMillis = 10000,
             headerTimeoutMillis = 10000,
             errorHandler = {
                 debugLog { it.stackTraceToString() }
             }
         )
-        proxy.start()
-        onDispose { proxy.close() }
+        runTurnstileProxySession(
+            startProxy = { proxy.startAsync() },
+            closeProxy = { proxy.close() },
+            onProxyReady = { isProxyReady = true },
+            onError = { error ->
+                debugLog { error.stackTraceToString() }
+            },
+        )
     }
 
     var retryCount by remember(refreshKey) { mutableIntStateOf(0) }
@@ -235,21 +300,23 @@ fun BgmTurnstile(
                             BgmProgressIndicator()
                         }
 
-                        TurnstileWebView(
-                            url = url,
-                            callback = callback,
-                            onToken = { token ->
-                                loadState = reduceTurnstileTokenReceived(loadState, token)
-                                onToken(token)
-                            },
-                            onPageFinished = {
-                                loadState = reduceTurnstilePageFinished(loadState)
-                            },
-                            onError = { detail ->
-                                loadState = reduceTurnstileError(detail)
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        if (shouldComposeTurnstileWebView(loadState, isProxyReady)) {
+                            TurnstileWebView(
+                                url = url,
+                                callback = callback,
+                                onToken = { token ->
+                                    loadState = reduceTurnstileTokenReceived(loadState, token)
+                                    onToken(token)
+                                },
+                                onPageFinished = {
+                                    loadState = reduceTurnstilePageFinished(loadState)
+                                },
+                                onError = { detail ->
+                                    loadState = reduceTurnstileError(detail)
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
