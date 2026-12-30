@@ -116,5 +116,12 @@ sealed class TrackingEvent {
          * 关闭并持久化隐藏追番进度 `+` 按钮长按滑动提示。
          */
         data object OnDismissTrackingSlideHint : Action()
+
+        /**
+         * 请求打开预选为“看过/读过”的收藏完成确认弹窗。
+         *
+         * @param subject 目标条目数据。
+         */
+        data class OnRequestMarkSubjectDone(val subject: ComposeSubject) : Action()
     }
 }

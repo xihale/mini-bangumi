@@ -24,6 +24,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
+import top.xihale.bangumi.mini.shared.test.fixtures.StubCollectionRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
@@ -489,6 +490,7 @@ class UserViewModelSocialActionsTest {
         subjectRepository = object : StubSubjectRepository() {
             override suspend fun removeItemFromCollectionSnapshots(username: String, subjectId: Long) = Unit
         },
+        collectionRepository = StubCollectionRepository(),
         personalStateStore = PersonalStateStore(),
         userManager = userManager,
     ).apply {

@@ -44,6 +44,12 @@ data class ComposeSetting(
         @SerialName("trackingDesc") val trackingDesc: Boolean = false,
 
         /**
+         * 追番进度「全部」分页中是否包含「在玩」游戏条目。
+         */
+        @SerialName("trackingShowGameInAll")
+        val trackingShowGameInAll: Boolean = true,
+
+        /**
          * 追番进度页置顶条目的 ID 列表（按置顶顺序排列）。
          */
         @SerialName("pinnedTrackingSubjectIds")

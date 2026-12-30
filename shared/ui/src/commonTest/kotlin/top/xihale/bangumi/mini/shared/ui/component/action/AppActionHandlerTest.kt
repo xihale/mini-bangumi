@@ -226,6 +226,46 @@ class AppActionHandlerTest {
     }
 
     @Test
+    fun deepLinkHostsRouteSupportedPathsToNativeAndUnsupportedPathsToWeb() {
+        val nativeCases = listOf(
+            "http://bgm.tv/subject/12345" to Screen.SubjectDetail(12345L),
+            "https://bangumi.tv/user/sai" to Screen.UserDetail("sai"),
+            "http://chii.in/character/678" to Screen.MonoDetail(678L, MonoType.CHARACTER),
+        )
+        val unsupportedBangumiPaths = listOf(
+            "https://bgm.tv",
+            "https://bgm.tv/",
+            "http://bangumi.tv/",
+            "https://chii.in/unknown/path",
+        )
+
+        nativeCases.forEach { (url, expectedScreen) ->
+            assertEquals(BgmLinkRouteResult.Native(expectedScreen), BgmLinkRouter.resolve(url))
+        }
+        unsupportedBangumiPaths.forEach { url ->
+            val resolved = BgmLinkRouter.resolve(url)
+            assertTrue(
+                resolved is BgmLinkRouteResult.Web,
+                "Expected unsupported Bangumi path $url to resolve to Web, got $resolved",
+            )
+        }
+
+        val (handler, navigated) = createHandler()
+        nativeCases.forEach { (url, _) ->
+            assertTrue(handler.openBgmLink(url, jumpWeb = true))
+        }
+        unsupportedBangumiPaths.forEach { url ->
+            assertTrue(handler.openBgmLink(url, jumpWeb = true))
+        }
+
+        val expectedScreens = nativeCases.map { it.second } + unsupportedBangumiPaths.map { url ->
+            val webResult = BgmLinkRouter.resolve(url) as BgmLinkRouteResult.Web
+            Screen.Web(webResult.url)
+        }
+        assertEquals(expectedScreens, navigated)
+    }
+
+    @Test
     fun emptyAndMalformedUrlsReturnFalseWithoutThrowing() {
         val malformedLinks = listOf(
             "",

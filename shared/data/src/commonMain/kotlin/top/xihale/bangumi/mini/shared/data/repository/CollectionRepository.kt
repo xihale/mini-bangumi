@@ -5,8 +5,20 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectProgressParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 
 interface CollectionRepository {
+
+    /**
+     * 获取当前用户处于「在玩」（DOING）状态的游戏条目收藏列表。
+     *
+     * @param pageSize 单页请求条数（上限 100）。
+     * @param maxItems 分页拉取的安全上限条数。
+     */
+    suspend fun fetchMyDoingGameCollections(
+        pageSize: Int = DEFAULT_DOING_GAME_PAGE_SIZE,
+        maxItems: Int = DEFAULT_DOING_GAME_MAX_ITEMS,
+    ): Result<List<ComposeSubject>>
 
     /**
      * 收藏或取消收藏 人物或角色
@@ -44,4 +56,9 @@ interface CollectionRepository {
     ): Result<Unit>
 
     suspend fun submitRemoveSubjectCollection(subjectId: Long): Result<Unit>
+
+    companion object {
+        const val DEFAULT_DOING_GAME_PAGE_SIZE = 100
+        const val DEFAULT_DOING_GAME_MAX_ITEMS = 500
+    }
 }

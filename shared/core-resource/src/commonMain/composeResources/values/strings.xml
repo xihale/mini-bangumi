@@ -336,6 +336,8 @@
     <string name="settings_tracking_sort_title">标题</string>
     <string name="settings_tracking_desc">进度追踪倒序</string>
     <string name="settings_tracking_desc_desc">开启后，首次加载进度追踪列表，会按修改时间倒序排列，不会影响今日放送中的条目置顶</string>
+    <string name="settings_tracking_show_game">「全部」页包含在玩游戏</string>
+    <string name="settings_tracking_show_game_desc">开启后，追番进度的「全部」分页会合并展示当前在玩的游戏条目</string>
     <string name="settings_navigation_animation">导航动画</string>
     <string name="settings_navigation_animation_none">关闭</string>
     <string name="settings_navigation_animation_fade">渐入渐出</string>
@@ -761,6 +763,7 @@
 
     <!-- 追番进度 / 进度管理 -->
     <string name="tracking_doing_count">%1$d人在看</string>
+    <string name="tracking_playing_count">%1$d人在玩</string>
     <string name="tracking_marked_ep_to">已标记至第 %1$s 话</string>
     <string name="tracking_marked_vol_to">已标记至第 %1$s 卷</string>
     <string name="tracking_increase_ep_cd">推进一话，长按选择话数</string>
@@ -777,9 +780,15 @@
     <string name="tracking_action_pin">置顶</string>
     <string name="tracking_action_unpin">取消置顶</string>
     <string name="tracking_action_quick_collect">修改收藏</string>
+    <string name="tracking_action_mark_played">标记玩过</string>
+    <string name="tracking_game_user_rating">我的评分 ★ %1$d</string>
+    <string name="tracking_game_unrated">未评分</string>
     <string name="tracking_airing_today">今日放送</string>
     <string name="tracking_pinned_cd">已置顶</string>
     <string name="tracking_aired_ep_count">已播 %1$d 话</string>
+    <string name="tracking_empty_all_title">暂无进行中条目</string>
+    <string name="tracking_empty_all_subtitle">去条目浏览挑几部动画、书籍、剧集或游戏加入在看/在玩，就能在这里统一追踪进度。</string>
+    <string name="tracking_empty_all_action">浏览条目</string>
     <string name="tracking_empty_anime_title">暂无在看动画</string>
     <string name="tracking_empty_anime_subtitle">去每日放送挑几部新番加入在看，就能在这里追踪进度。</string>
     <string name="tracking_empty_anime_action">浏览每日放送</string>
@@ -789,6 +798,9 @@
     <string name="tracking_empty_real_title">暂无在看三次元</string>
     <string name="tracking_empty_real_subtitle">去条目浏览发现剧集或电影，加入在看即可追踪观看进度。</string>
     <string name="tracking_empty_real_action">浏览三次元</string>
+    <string name="tracking_empty_game_title">暂无在玩游戏</string>
+    <string name="tracking_empty_game_subtitle">去条目浏览发现感兴趣的游戏，加入在玩即可在这里管理评分与状态。</string>
+    <string name="tracking_empty_game_action">浏览游戏</string>
 
     <!-- 人物 / 角色 / 浏览与详情 -->
     <string name="mono_sort">排序</string>
@@ -1173,6 +1185,11 @@
     <string name="empty_rant_subtitle">还没有人留下简评，下拉刷新看看</string>
     <string name="empty_tag_title">暂无标签</string>
     <string name="empty_tag_subtitle">暂时没有可展示的标签内容</string>
+    <!-- 收藏列表内联进度推进与状态确认 -->
+    <string name="zen_progress_increment_cd">进度加一</string>
+    <string name="collection_move_to_doing_title">移至%1$s？</string>
+    <string name="collection_move_to_doing_message">「%1$s」当前为%2$s状态，是否移至%3$s并将进度加一？</string>
+    <string name="collection_no_unwatched_episode">没有可推进的未看剧集</string>
     <string name="type_feature_rakuen">超展开</string>
     <string name="rakuen_title">超展开</string>
     <string name="rakuen_open_groups_cd">小组目录</string>

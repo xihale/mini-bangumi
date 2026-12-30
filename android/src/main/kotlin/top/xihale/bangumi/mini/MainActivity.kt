@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini
 
+import android.content.Intent
 import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -14,8 +15,13 @@ import top.xihale.bangumi.mini.shared.libnative.component.isStatusBarHidden
 import top.xihale.bangumi.mini.shared.libnative.component.loadCachedHideStatusBar
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkHolder = PendingDeepLinkHolder()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            deepLinkHolder.enqueue(extractDeepLinkUrl(intent))
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { splashScreenView ->
                 splashScreenView.remove()
@@ -29,8 +35,17 @@ class MainActivity : ComponentActivity() {
         applyStatusBarPolicy(window, isStatusBarHidden)
         requestHighestRefreshRate()
         setContent {
-            App()
+            App(
+                pendingDeepLink = deepLinkHolder.pending,
+                onDeepLinkConsumed = deepLinkHolder::consume,
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinkHolder.enqueue(extractDeepLinkUrl(intent))
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

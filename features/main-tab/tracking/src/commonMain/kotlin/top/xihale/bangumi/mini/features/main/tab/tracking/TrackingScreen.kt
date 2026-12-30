@@ -70,11 +70,14 @@ import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_asc
 import top.xihale.bangumi.mini.core_resource.resources.zen_filter_sort_desc
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.ComposePendingProgressUndo
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingSideEffect
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingState
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingViewModel
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.filterTrackingItems
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.supportsBroadcastFilters
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.TrackingPageScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
@@ -100,6 +103,7 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenInlineSearchField
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSelectablePill
@@ -118,9 +122,14 @@ fun TrackingRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val uiState by viewModel.collectAsState()
+    val quickCollectWithType = LocalSubjectQuickCollectWithType.current
 
-    viewModel.collectBaseSideEffect {
-
+    viewModel.collectBaseSideEffect { sideEffect ->
+        when (sideEffect) {
+            is TrackingSideEffect.OpenCompletionDialog -> {
+                quickCollectWithType(sideEffect.subject, CollectionType.DONE)
+            }
+        }
     }
 
     TrackingScreen(
@@ -182,7 +191,7 @@ private fun TrackingScreen(
                         onRefresh = { loading -> onActionEvent(TrackingEvent.Action.OnRefresh(loading)) },
                         uiState = uiState,
                         loadingContent = {
-                            TrackingScreenSkeleton(tabCount = uiState.data.tabs.size.coerceAtLeast(3))
+                            TrackingScreenSkeleton(tabCount = uiState.data.tabs.size.coerceAtLeast(5))
                         },
                     ) { state ->
                         TrackingScreenContent(
@@ -341,8 +350,8 @@ private fun TrackingScreenContent(
         initialPage = 0,
         pageCount = { state.tabs.size },
     )
-    val activeSubjectType = state.tabs.getOrNull(pagerState.currentPage)?.type ?: SubjectType.ANIME
-    val showAirFilters = activeSubjectType == SubjectType.ANIME || activeSubjectType == SubjectType.REAL
+    val activeSubjectType = state.tabs.getOrNull(pagerState.currentPage)?.type ?: SubjectType.UNKNOWN
+    val showAirFilters = supportsBroadcastFilters(activeSubjectType)
     val pinnedSubjectIdSet = remember(state.pinnedSubjectIds) {
         state.pinnedSubjectIds.toHashSet()
     }
@@ -373,9 +382,11 @@ private fun TrackingScreenContent(
     ) { pageIndex ->
         val pageSubjectType = state.tabs[pageIndex].type
         val rawItems = when (pageSubjectType) {
+            SubjectType.UNKNOWN -> state.progressAll
             SubjectType.ANIME -> state.progressAnime
             SubjectType.REAL -> state.progressReal
             SubjectType.BOOK -> state.progressBook
+            SubjectType.GAME -> state.progressGame
             else -> persistentListOf()
         }
         val filteredItems = remember(
@@ -394,7 +405,7 @@ private fun TrackingScreenContent(
             )
         }
         val hasActiveFiltersForTab = state.filterQuery.isNotBlank() ||
-            ((pageSubjectType == SubjectType.ANIME || pageSubjectType == SubjectType.REAL) &&
+            (supportsBroadcastFilters(pageSubjectType) &&
                 (state.filterAiringToday || state.filterHasUnwatchedAired))
 
         TrackingPageScreen(

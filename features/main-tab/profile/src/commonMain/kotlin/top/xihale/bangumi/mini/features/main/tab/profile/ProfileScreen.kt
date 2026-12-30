@@ -72,6 +72,7 @@ import top.xihale.bangumi.mini.core_resource.resources.settings_logout
 import top.xihale.bangumi.mini.core_resource.resources.settings_logout_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileEvent
+import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileSideEffect
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileState
 import top.xihale.bangumi.mini.features.main.tab.profile.business.ProfileViewModel
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileBlogScreen
@@ -81,6 +82,7 @@ import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileGroupScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileIndexScreen
 import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
+import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
 import top.xihale.bangumi.mini.shared.core.types.PublishPostType
@@ -106,6 +108,7 @@ import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
+import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenProfileHeroHeader
 
 /**
@@ -122,9 +125,14 @@ fun ProfileRoute(
     onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
+    val quickCollectWithType = LocalSubjectQuickCollectWithType.current
 
-    viewModel.collectBaseSideEffect {
-
+    viewModel.collectBaseSideEffect { sideEffect ->
+        when (sideEffect) {
+            is ProfileSideEffect.OpenCompletionDialog -> {
+                quickCollectWithType(sideEffect.subject, CollectionType.DONE)
+            }
+        }
     }
 
     ProfileScreen(

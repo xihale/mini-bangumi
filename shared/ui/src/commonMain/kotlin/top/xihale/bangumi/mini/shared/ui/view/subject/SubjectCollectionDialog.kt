@@ -318,6 +318,7 @@ internal fun buildCollectionBookProgressParam(
  * @param isPrivate 当前是否仅自己可见。
  * @param epInput 当前章节进度输入文本。
  * @param volInput 当前卷数进度输入文本。
+ * @param initialCollectionTypeOverride 可选初始收藏状态覆写（如完成流程预选 [CollectionType.DONE]），用于避免未编辑直接关闭时误触发放弃提示。
  * @return 若任一字段相对初始值发生变化则返回 `true`，否则返回 `false`。
  */
 internal fun hasUnsavedCollectionChanges(
@@ -332,8 +333,9 @@ internal fun hasUnsavedCollectionChanges(
     isPrivate: Boolean,
     epInput: String,
     volInput: String,
+    @CollectionType initialCollectionTypeOverride: Int? = null,
 ): Boolean {
-    val initialType = initialInterest.type
+    val initialType = initialCollectionTypeOverride ?: initialInterest.type
     if (type != initialType) return true
 
     val initialRate = if (initialType == CollectionType.WISH || initialType == CollectionType.UNKNOWN) {
@@ -378,6 +380,7 @@ internal fun hasUnsavedCollectionChanges(
  * @param onRequestCommonTags 用户点击「常用标签」时触发的懒加载回调
  * @param onRequestMyTags 用户点击「我的标签」时触发的懒加载回调
  * @param onCollectionDelete 删除收藏回调，为空时不展示删除按钮
+ * @param initialCollectionTypeOverride 可选初始收藏状态覆写（如完成流程预选 [CollectionType.DONE]）
  * @param onCollectionUpdate 保存收藏修改回调，第二参数为可选的书籍阅读进度更新参数
  */
 @Composable
@@ -391,12 +394,13 @@ fun SubjectCollectionDialog(
     onRequestCommonTags: (() -> Unit)? = null,
     onRequestMyTags: (() -> Unit)? = null,
     onCollectionDelete: (() -> Unit)? = null,
+    @CollectionType initialCollectionTypeOverride: Int? = null,
     onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val atTop by remember { derivedStateOf { scrollState.value == 0 } }
     var previousLoadState by remember(state.showing) { mutableStateOf(loadState) }
-    var hasUnsavedChanges by remember(state.showing, subject.id, subject.interest) { mutableStateOf(false) }
+    var hasUnsavedChanges by remember(state.showing, subject.id, subject.interest, initialCollectionTypeOverride) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val requestDismiss = rememberUnsavedChangesDismissGuard(
         hasUnsavedChanges = hasUnsavedChanges,
@@ -429,6 +433,7 @@ fun SubjectCollectionDialog(
             onRequestMyTags = onRequestMyTags,
             onUnsavedChangesChanged = { hasUnsavedChanges = it },
             onCollectionDelete = onCollectionDelete,
+            initialCollectionTypeOverride = initialCollectionTypeOverride,
             onCollectionUpdate = onCollectionUpdate
         )
     }
@@ -455,6 +460,7 @@ fun SubjectCollectionDialogContent(
     onRequestMyTags: (() -> Unit)? = null,
     onUnsavedChangesChanged: (Boolean) -> Unit = {},
     onCollectionDelete: (() -> Unit)? = null,
+    @CollectionType initialCollectionTypeOverride: Int? = null,
     onCollectionUpdate: (CollectionSubjectParam, CollectionSubjectProgressParam?) -> Unit,
 ) {
     val canDeleteCollection = onCollectionDelete != null && subject.interest.type != CollectionType.UNKNOWN
@@ -499,12 +505,13 @@ fun SubjectCollectionDialogContent(
         var tagPanelIndex by remember(subject.id) { mutableStateOf(if (subject.tags.isNotEmpty() || onRequestCommonTags == null) 0 else -1) }
         var commonTagsRequested by remember(subject.id) { mutableStateOf(subject.tags.isNotEmpty()) }
         var myTagsRequested by remember(subject.id) { mutableStateOf(myTags.isNotEmpty()) }
+        val effectiveInitialType = initialCollectionTypeOverride ?: (value.type ?: CollectionType.UNKNOWN)
         var tagInput by remember(subject.id, subject.interest) { mutableStateOf(value.tags.orEmpty().joinToString(" ").asTextFieldValue()) }
         var commentInput by remember(subject.id, subject.interest) { mutableStateOf(value.comment.orEmpty().asTextFieldValue()) }
-        var type by remember(subject.id, subject.interest) { mutableStateOf(value.type ?: CollectionType.UNKNOWN) }
-        var rate by remember(subject.id, subject.interest) {
+        var type by remember(subject.id, subject.interest, initialCollectionTypeOverride) { mutableStateOf(effectiveInitialType) }
+        var rate by remember(subject.id, subject.interest, initialCollectionTypeOverride) {
             mutableStateOf(
-                if (value.type == CollectionType.WISH) ScoreStarType.TYPE_0 else (value.rate ?: ScoreStarType.TYPE_0)
+                if (effectiveInitialType == CollectionType.WISH) ScoreStarType.TYPE_0 else (value.rate ?: ScoreStarType.TYPE_0)
             )
         }
         var private by remember(subject.id, subject.interest) { mutableStateOf(value.isPrivate ?: false) }
@@ -527,6 +534,7 @@ fun SubjectCollectionDialogContent(
             isPrivate = private,
             epInput = epInput,
             volInput = volInput,
+            initialCollectionTypeOverride = initialCollectionTypeOverride,
         )
         LaunchedEffect(hasUnsavedChanges) {
             onUnsavedChangesChanged(hasUnsavedChanges)

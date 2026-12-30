@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_close
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_more_vert
 import top.xihale.bangumi.mini.core_resource.resources.ic_align_top
 import top.xihale.bangumi.mini.core_resource.resources.ic_collect_to
@@ -57,26 +61,36 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_schedule
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_ep
 import top.xihale.bangumi.mini.core_resource.resources.subject_book_progress_unit_vol
+import top.xihale.bangumi.mini.core_resource.resources.tracking_action_mark_played
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_pin
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_quick_collect
 import top.xihale.bangumi.mini.core_resource.resources.tracking_action_unpin
 import top.xihale.bangumi.mini.core_resource.resources.tracking_airing_today
 import top.xihale.bangumi.mini.core_resource.resources.tracking_doing_count
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_all_action
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_all_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_all_title
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_action
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_anime_title
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_action
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_book_title
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_game_action
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_game_subtitle
+import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_game_title
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_action
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_subtitle
 import top.xihale.bangumi.mini.core_resource.resources.tracking_empty_real_title
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_empty
 import top.xihale.bangumi.mini.core_resource.resources.tracking_filter_reset
+import top.xihale.bangumi.mini.core_resource.resources.tracking_game_unrated
+import top.xihale.bangumi.mini.core_resource.resources.tracking_game_user_rating
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_ep_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_increase_vol_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_more_actions_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_pinned_cd
+import top.xihale.bangumi.mini.core_resource.resources.tracking_playing_count
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_book
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_dismiss_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_ep
@@ -116,6 +130,7 @@ import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickTrackingBar
 import top.xihale.bangumi.mini.shared.ui.view.subject.buildBookSlideOptions
 import top.xihale.bangumi.mini.shared.ui.view.subject.clampBookProgress
+import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 private const val CONTENT_TYPE_PROGRESS_SUBJECT_ITEM = "CONTENT_TYPE_PROGRESS_SUBJECT_ITEM"
@@ -164,6 +179,10 @@ fun TrackingPageScreen(
                 onUiEvent(TrackingEvent.UI.OnNavScreen(destination))
             }
         }
+    }
+
+    val slideHintIndex = remember(items) {
+        items.indexOfFirst { it.subject.type != SubjectType.GAME }
     }
 
     LazyColumn(
@@ -229,21 +248,22 @@ fun TrackingPageScreen(
                     onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
                 }
             }
-            val onMarkSubjectDone = remember(item.subject, onActionEvent) {
+            val onMarkSubjectDone = remember(item, onActionEvent) {
                 {
                     onActionEvent(
-                        TrackingEvent.Action.OnUpdateSubjectCollection(
-                            subject = item.subject,
-                            param = CollectionSubjectParam(type = CollectionType.DONE),
+                        TrackingEvent.Action.OnRequestMarkSubjectDone(
+                            subject = item.subject.copy(
+                                interest = item.interest,
+                                episodes = item.eps,
+                            ),
                         )
                     )
                 }
             }
             TrackingPageItem(
                 item = item,
-                subjectType = subjectType,
                 isPinned = isPinned,
-                showSlideHint = showSlideHint && index == 0,
+                showSlideHint = showSlideHint && slideHintIndex >= 0 && index == slideHintIndex,
                 onDismissSlideHint = onDismissSlideHint,
                 onTogglePin = onTogglePin,
                 onClickSubject = onClickSubject,
@@ -259,7 +279,7 @@ fun TrackingPageScreen(
 }
 
 /**
- * 根据追番进度分类解析空态 CTA 的目标页面：动画跳转每日放送，书籍与三次元跳转对应分类的条目浏览。
+ * 根据追番进度分类解析空态 CTA 的目标页面：动画跳转每日放送，全部、书籍、三次元与游戏跳转对应分类的条目浏览。
  */
 internal fun trackingEmptyStateDestination(@SubjectType subjectType: Int): Screen = when (subjectType) {
     SubjectType.ANIME -> Screen.Calendar(true)
@@ -300,6 +320,12 @@ private fun TrackingCategoryEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val copy = when (subjectType) {
+        SubjectType.UNKNOWN -> TrackingEmptyCopy(
+            title = Res.string.tracking_empty_all_title,
+            subtitle = Res.string.tracking_empty_all_subtitle,
+            action = Res.string.tracking_empty_all_action,
+            icon = Res.drawable.ic_nav_browse,
+        )
         SubjectType.BOOK -> TrackingEmptyCopy(
             title = Res.string.tracking_empty_book_title,
             subtitle = Res.string.tracking_empty_book_subtitle,
@@ -310,6 +336,12 @@ private fun TrackingCategoryEmptyState(
             title = Res.string.tracking_empty_real_title,
             subtitle = Res.string.tracking_empty_real_subtitle,
             action = Res.string.tracking_empty_real_action,
+            icon = Res.drawable.ic_nav_browse,
+        )
+        SubjectType.GAME -> TrackingEmptyCopy(
+            title = Res.string.tracking_empty_game_title,
+            subtitle = Res.string.tracking_empty_game_subtitle,
+            action = Res.string.tracking_empty_game_action,
             icon = Res.drawable.ic_nav_browse,
         )
         else -> TrackingEmptyCopy(
@@ -400,9 +432,9 @@ private fun TrackingPageItem(
     onScheduleEpisodeProgress: (List<ComposeEpisode>, String) -> Unit = { _, _ -> },
     onScheduleSubjectProgress: (CollectionSubjectProgressParam, String, Boolean) -> Unit = { _, _, _ -> },
     onMarkSubjectDone: () -> Unit = {},
-    subjectType: Int,
 ) {
     val subject = item.subject
+    val isEpisodic = subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL
 
     Column(
         modifier = Modifier
@@ -461,11 +493,11 @@ private fun TrackingPageItem(
                             overflow = TextOverflow.Ellipsis,
                         )
                         TrackingMetadataLine(
+                            subjectType = subject.type,
                             score = subject.rating.score,
                             rank = subject.rating.rank,
                             doingCount = subject.doing,
-                            todayOnAir = item.todayOnAir &&
-                                (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL),
+                            todayOnAir = item.todayOnAir && isEpisodic,
                             isPinned = isPinned,
                         )
                     }
@@ -476,147 +508,159 @@ private fun TrackingPageItem(
                     )
                 }
 
-                if (subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL) {
-                    val unwatchedEps = remember(item.eps) {
-                        val hasMainEps = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
-                        val candidateEps = if (hasMainEps) {
-                            item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN }
-                        } else {
-                            item.eps
+                when (subject.type) {
+                    SubjectType.ANIME, SubjectType.REAL -> {
+                        val unwatchedEps = remember(item.eps) {
+                            val hasMainEps = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+                            val candidateEps = if (hasMainEps) {
+                                item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN }
+                            } else {
+                                item.eps
+                            }
+                            candidateEps
+                                .filter { it.collection.status != CollectionEpisodeType.DONE }
+                                .sortedBy { it.sortOrder }
                         }
-                        candidateEps
-                            .filter { it.collection.status != CollectionEpisodeType.DONE }
-                            .sortedBy { it.sortOrder }
+                        val airedCount = remember(item.eps) {
+                            countAiredMainEpisodes(item.eps)
+                        }
+                        val slideOptions = remember(unwatchedEps) {
+                            unwatchedEps
+                                .take(MAX_SLIDE_EPISODES)
+                                .mapIndexed { index, ep ->
+                                    ComposeTrackingStepOption(
+                                        value = index + 1,
+                                        label = ep.sortOrder.toTrimString(),
+                                    )
+                                }
+                                .reversed()
+                                .toImmutableList()
+                        }
+                        val canIncrease = unwatchedEps.isNotEmpty()
+                        SubjectQuickTrackingBar(
+                            modifier = Modifier.fillMaxWidth(),
+                            status = item.interest.epStatus,
+                            total = subject.eps,
+                            airedCount = airedCount,
+                            slideOptions = slideOptions,
+                            canIncrease = canIncrease,
+                            onClickComplete = onMarkSubjectDone,
+                            increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
+                            onClickIncrease = {
+                                val firstEp = unwatchedEps.firstOrNull()
+                                if (firstEp != null) {
+                                    onScheduleEpisodeProgress(listOf(firstEp), firstEp.sortOrder.toTrimString())
+                                }
+                            },
+                            onSelectOption = { option ->
+                                val selectedEps = unwatchedEps.take(option.value)
+                                if (selectedEps.isNotEmpty()) {
+                                    onDismissSlideHint()
+                                    onScheduleEpisodeProgress(selectedEps, option.label)
+                                }
+                            },
+                        )
                     }
-                    val airedCount = remember(item.eps) {
-                        countAiredMainEpisodes(item.eps)
+
+                    SubjectType.GAME -> {
+                        TrackingGameCardActions(
+                            interest = item.interest,
+                            onQuickCollect = onLongClickSubject,
+                            onMarkPlayed = onMarkSubjectDone,
+                        )
                     }
-                    val slideOptions = remember(unwatchedEps) {
-                        unwatchedEps
-                            .take(MAX_SLIDE_EPISODES)
-                            .mapIndexed { index, ep ->
-                                ComposeTrackingStepOption(
-                                    value = index + 1,
-                                    label = ep.sortOrder.toTrimString(),
-                                )
-                            }
-                            .reversed()
-                            .toImmutableList()
-                    }
-                    val canIncrease = unwatchedEps.isNotEmpty()
-                    SubjectQuickTrackingBar(
-                        modifier = Modifier.fillMaxWidth(),
-                        status = item.interest.epStatus,
-                        total = subject.eps,
-                        airedCount = airedCount,
-                        slideOptions = slideOptions,
-                        canIncrease = canIncrease,
-                        onClickComplete = onMarkSubjectDone,
-                        increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
-                        onClickIncrease = {
-                            val firstEp = unwatchedEps.firstOrNull()
-                            if (firstEp != null) {
-                                onScheduleEpisodeProgress(listOf(firstEp), firstEp.sortOrder.toTrimString())
-                            }
-                        },
-                        onSelectOption = { option ->
-                            val selectedEps = unwatchedEps.take(option.value)
-                            if (selectedEps.isNotEmpty()) {
-                                onDismissSlideHint()
-                                onScheduleEpisodeProgress(selectedEps, option.label)
-                            }
-                        },
-                    )
-                } else {
-                    val epStatus = item.interest.epStatus
-                    val nextEp = epStatus + 1
-                    val epSlideOptions = remember(epStatus, subject.eps) {
-                        buildBookSlideOptions(status = epStatus, total = subject.eps)
-                    }
-                    val canIncreaseEp = subject.eps == 0 || epStatus < subject.eps
-                    SubjectQuickTrackingBar(
-                        modifier = Modifier.fillMaxWidth(),
-                        status = epStatus,
-                        total = subject.eps,
-                        slideOptions = epSlideOptions,
-                        canIncrease = canIncreaseEp,
-                        onClickComplete = onMarkSubjectDone,
-                        prefixLabel = stringResource(Res.string.subject_book_progress_unit_ep),
-                        increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
-                        onInputChangeConfirm = { target ->
-                            val safeTarget = clampBookProgress(target = target, total = subject.eps)
-                            onScheduleSubjectProgress(
-                                CollectionSubjectProgressParam(epStatus = safeTarget),
-                                safeTarget.toString(),
-                                false,
-                            )
-                        },
-                        onClickIncrease = {
-                            if (canIncreaseEp) {
+
+                    else -> {
+                        val epStatus = item.interest.epStatus
+                        val nextEp = epStatus + 1
+                        val epSlideOptions = remember(epStatus, subject.eps) {
+                            buildBookSlideOptions(status = epStatus, total = subject.eps)
+                        }
+                        val canIncreaseEp = subject.eps == 0 || epStatus < subject.eps
+                        SubjectQuickTrackingBar(
+                            modifier = Modifier.fillMaxWidth(),
+                            status = epStatus,
+                            total = subject.eps,
+                            slideOptions = epSlideOptions,
+                            canIncrease = canIncreaseEp,
+                            onClickComplete = onMarkSubjectDone,
+                            prefixLabel = stringResource(Res.string.subject_book_progress_unit_ep),
+                            increaseContentDescription = stringResource(Res.string.tracking_increase_ep_cd),
+                            onInputChangeConfirm = { target ->
+                                val safeTarget = clampBookProgress(target = target, total = subject.eps)
                                 onScheduleSubjectProgress(
-                                    CollectionSubjectProgressParam(epStatus = nextEp),
-                                    nextEp.toString(),
+                                    CollectionSubjectProgressParam(epStatus = safeTarget),
+                                    safeTarget.toString(),
                                     false,
                                 )
-                            }
-                        },
-                        onSelectOption = { option ->
-                            onDismissSlideHint()
-                            onScheduleSubjectProgress(
-                                CollectionSubjectProgressParam(epStatus = option.value),
-                                option.label,
-                                false,
-                            )
-                        },
-                    )
-
-                    val volStatus = item.interest.volStatus
-                    val nextVol = volStatus + 1
-                    val volSlideOptions = remember(volStatus, subject.volumes) {
-                        buildBookSlideOptions(status = volStatus, total = subject.volumes)
-                    }
-                    val canIncreaseVol = subject.volumes == 0 || volStatus < subject.volumes
-                    SubjectQuickTrackingBar(
-                        modifier = Modifier.fillMaxWidth(),
-                        status = volStatus,
-                        total = subject.volumes,
-                        slideOptions = volSlideOptions,
-                        canIncrease = canIncreaseVol,
-                        onClickComplete = onMarkSubjectDone,
-                        prefixLabel = stringResource(Res.string.subject_book_progress_unit_vol),
-                        increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
-                        onInputChangeConfirm = { target ->
-                            val safeTarget = clampBookProgress(target = target, total = subject.volumes)
-                            onScheduleSubjectProgress(
-                                CollectionSubjectProgressParam(volStatus = safeTarget),
-                                safeTarget.toString(),
-                                true,
-                            )
-                        },
-                        onClickIncrease = {
-                            if (canIncreaseVol) {
+                            },
+                            onClickIncrease = {
+                                if (canIncreaseEp) {
+                                    onScheduleSubjectProgress(
+                                        CollectionSubjectProgressParam(epStatus = nextEp),
+                                        nextEp.toString(),
+                                        false,
+                                    )
+                                }
+                            },
+                            onSelectOption = { option ->
+                                onDismissSlideHint()
                                 onScheduleSubjectProgress(
-                                    CollectionSubjectProgressParam(volStatus = nextVol),
-                                    nextVol.toString(),
+                                    CollectionSubjectProgressParam(epStatus = option.value),
+                                    option.label,
+                                    false,
+                                )
+                            },
+                        )
+
+                        val volStatus = item.interest.volStatus
+                        val nextVol = volStatus + 1
+                        val volSlideOptions = remember(volStatus, subject.volumes) {
+                            buildBookSlideOptions(status = volStatus, total = subject.volumes)
+                        }
+                        val canIncreaseVol = subject.volumes == 0 || volStatus < subject.volumes
+                        SubjectQuickTrackingBar(
+                            modifier = Modifier.fillMaxWidth(),
+                            status = volStatus,
+                            total = subject.volumes,
+                            slideOptions = volSlideOptions,
+                            canIncrease = canIncreaseVol,
+                            onClickComplete = onMarkSubjectDone,
+                            prefixLabel = stringResource(Res.string.subject_book_progress_unit_vol),
+                            increaseContentDescription = stringResource(Res.string.tracking_increase_vol_cd),
+                            onInputChangeConfirm = { target ->
+                                val safeTarget = clampBookProgress(target = target, total = subject.volumes)
+                                onScheduleSubjectProgress(
+                                    CollectionSubjectProgressParam(volStatus = safeTarget),
+                                    safeTarget.toString(),
                                     true,
                                 )
-                            }
-                        },
-                        onSelectOption = { option ->
-                            onDismissSlideHint()
-                            onScheduleSubjectProgress(
-                                CollectionSubjectProgressParam(volStatus = option.value),
-                                option.label,
-                                true,
-                            )
-                        },
-                    )
+                            },
+                            onClickIncrease = {
+                                if (canIncreaseVol) {
+                                    onScheduleSubjectProgress(
+                                        CollectionSubjectProgressParam(volStatus = nextVol),
+                                        nextVol.toString(),
+                                        true,
+                                    )
+                                }
+                            },
+                            onSelectOption = { option ->
+                                onDismissSlideHint()
+                                onScheduleSubjectProgress(
+                                    CollectionSubjectProgressParam(volStatus = option.value),
+                                    option.label,
+                                    true,
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
 
         AnimatedVisibility(
-            visible = showSlideHint,
+            visible = showSlideHint && subject.type != SubjectType.GAME,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -626,7 +670,7 @@ private fun TrackingPageItem(
             )
         }
 
-        if (subjectType != SubjectType.BOOK && item.eps.isNotEmpty()) {
+        if (isEpisodic && item.eps.isNotEmpty()) {
             EpisodeGrid(
                 episodes = item.eps,
                 minItemSize = TrackingEpisodeMinSize,
@@ -638,6 +682,134 @@ private fun TrackingPageItem(
                 onClickEpisode = onClickEpisode,
                 contentPadding = PaddingValues(top = 2.dp),
             )
+        }
+    }
+}
+
+/**
+ * 非分集游戏条目的专属摘要与快捷操作区：展示个人评分或游玩状态、可选短评摘要，
+ * 以及「修改收藏」与「标记玩过」两个 Zen 风格轻量操作按钮。
+ *
+ * @param interest 当前用户的游戏收藏状态。
+ * @param onQuickCollect 打开快捷修改收藏弹窗的回调。
+ * @param onMarkPlayed 将游戏直接标记为「玩过」（[CollectionType.DONE]）的回调。
+ * @param modifier 外部修饰符。
+ */
+@Composable
+private fun TrackingGameCardActions(
+    interest: ComposeSubjectInterest,
+    onQuickCollect: () -> Unit,
+    onMarkPlayed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val statusType = interest.type.takeIf { it != CollectionType.UNKNOWN } ?: CollectionType.DOING
+    val statusLabel = CollectionType.string(SubjectType.GAME, statusType)
+    val ratingLabel = if (interest.rate > 0) {
+        stringResource(Res.string.tracking_game_user_rating, interest.rate)
+    } else {
+        stringResource(Res.string.tracking_game_unrated)
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+            Text(
+                text = ratingLabel,
+                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                color = if (interest.rate > 0) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        val trimmedComment = interest.comment.trim()
+        if (trimmedComment.isNotEmpty()) {
+            Text(
+                text = trimmedComment,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                onClick = onQuickCollect,
+                shape = ZenControlDefaults.shape(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                border = BorderStroke(ZenControlDefaults.BorderWidth, ZenControlDefaults.borderColor()),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(ZenControlDefaults.Height)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_collect_to),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.tracking_action_quick_collect),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onMarkPlayed,
+                shape = ZenControlDefaults.shape(),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                border = BorderStroke(ZenControlDefaults.BorderWidth, ZenControlDefaults.activeBorderColor()),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(ZenControlDefaults.Height)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = vectorResource(Res.drawable.ic_action_done),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.tracking_action_mark_played),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -794,13 +966,18 @@ private fun TrackingCardOverflowButton(
  */
 @Composable
 private fun TrackingMetadataLine(
+    @SubjectType subjectType: Int,
     score: Double,
     rank: Int,
     doingCount: Int,
     todayOnAir: Boolean = false,
     isPinned: Boolean = false,
 ) {
-    val doingText = stringResource(Res.string.tracking_doing_count, doingCount)
+    val doingText = if (subjectType == SubjectType.GAME) {
+        if (doingCount > 0) stringResource(Res.string.tracking_playing_count, doingCount) else ""
+    } else {
+        stringResource(Res.string.tracking_doing_count, doingCount)
+    }
     val primaryTextColor = MaterialTheme.colorScheme.onSurface
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val metaText = remember(score, rank, doingText, primaryTextColor, mutedColor) {
@@ -819,10 +996,12 @@ private fun TrackingMetadataLine(
                 withStyle(SpanStyle(color = mutedColor)) { append("#$rank") }
                 hasSegment = true
             }
-            if (hasSegment) {
-                withStyle(SpanStyle(color = mutedColor)) { append(" · ") }
+            if (doingText.isNotEmpty()) {
+                if (hasSegment) {
+                    withStyle(SpanStyle(color = mutedColor)) { append(" · ") }
+                }
+                withStyle(SpanStyle(color = mutedColor)) { append(doingText) }
             }
-            withStyle(SpanStyle(color = mutedColor)) { append(doingText) }
         }
     }
     Row(

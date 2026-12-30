@@ -11,6 +11,7 @@ import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.test.fixtures.NoOpMultiLevelCache
+import top.xihale.bangumi.mini.shared.test.fixtures.StubCollectionRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubSubjectRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.StubUserRepository
 import top.xihale.bangumi.mini.shared.test.fixtures.TestUserManagerFactory
@@ -69,6 +70,7 @@ class UserViewModelLazyRatingStatsTest {
             multiLevelCache = NoOpMultiLevelCache(),
             userRepository = repository,
             subjectRepository = StubSubjectRepository(),
+            collectionRepository = StubCollectionRepository(),
             personalStateStore = PersonalStateStore(),
             userManager = userManager,
         )
@@ -136,6 +138,7 @@ class UserViewModelLazyRatingStatsTest {
             multiLevelCache = NoOpMultiLevelCache(),
             userRepository = repository,
             subjectRepository = StubSubjectRepository(),
+            collectionRepository = StubCollectionRepository(),
             personalStateStore = PersonalStateStore(),
             userManager = userManager,
         )
