@@ -28,8 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
-import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -41,14 +40,13 @@ import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeDropMenu
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.vectorResource
 
 private const val CONTENT_TYPE_EPISODE_HEADER = "CONTENT_TYPE_EPISODE_HEADER"
 private const val CONTENT_TYPE_EPISODE_ITEM = "CONTENT_TYPE_EPISODE_ITEM"
@@ -56,20 +54,22 @@ private const val CONTENT_TYPE_EPISODE_ITEM = "CONTENT_TYPE_EPISODE_ITEM"
 /**
  * 条目详情章节列表页，使用无边框 tonal 卡片和底部胶囊滑块替代分割线堆叠。
  *
- * @param state 条目详情页面状态。
+ * @param episodes 条目章节不可变列表。
+ * @param subjectType 条目类型，取值为 [SubjectType] 常量。
  * @param onUiEvent 页面导航等 UI 事件回调。
  * @param onActionEvent 章节标记变更等业务动作回调。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SubjectDetailEpisodeScreen(
-    state: SubjectDetailState,
+    episodes: ImmutableList<ComposeEpisode>,
+    @SubjectType subjectType: Int,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
     onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
-    val items by produceState(persistentListOf(), state.subject.episodes) {
+    val items by produceState(persistentListOf(), episodes) {
         value = withContext(Dispatchers.Default) {
-            state.subject.episodes.grouped().toPersistentList()
+            episodes.grouped().toPersistentList()
         }
     }
 
@@ -119,7 +119,7 @@ fun SubjectDetailEpisodeScreen(
 
                                 EpisodeItem(
                                     modifier = Modifier.fillMaxWidth(),
-                                    subjectType = state.subject.type,
+                                    subjectType = subjectType,
                                     item = episode,
                                     contentPadding = PaddingValues(horizontal = ContentMargin, vertical = 12.dp),
                                     onClick = { expanded = true }

@@ -35,6 +35,88 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import org.jetbrains.compose.resources.stringResource
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePlatform
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.Airtime
+
+/**
+ * 条目详情头部区域所需的最小不可变数据切片，避免次要区块或收藏状态更新触发头部重组。
+ *
+ * @param subjectId 条目 ID。
+ * @param isSkeleton 是否仍处于条目主体未就绪的骨架状态。
+ * @param displayName 头部展示标题（优先中文名）。
+ * @param originalName 条目原名。
+ * @param coverUrl 头部封面展示图地址。
+ * @param previewOriginalUrl 点击封面进入大图预览时的原图地址。
+ * @param rank 站内排名。
+ * @param score 站内评分。
+ * @param locked 条目是否已锁定。
+ * @param date 放送或发售日期文案。
+ * @param type 条目类型，取值为 [SubjectType] 常量。
+ * @param platform 条目平台中文名。
+ */
+@Immutable
+data class SubjectDetailHeaderSlice(
+    val subjectId: Long,
+    val isSkeleton: Boolean,
+    val displayName: String,
+    val originalName: String,
+    val coverUrl: String,
+    val previewOriginalUrl: String,
+    val rank: Int,
+    val score: Double,
+    val locked: Boolean,
+    val date: String,
+    @SubjectType val type: Int,
+    val platform: String,
+) {
+    /**
+     * 组合条目类型、平台与日期的头部元信息文案，与 [ComposeSubject.rememberDisplayDateAndType] 输出保持一致。
+     */
+    @Composable
+    fun rememberDisplayDateAndType(): String {
+        val typeText = stringResource(SubjectType.string(type))
+        return remember(typeText, platform, date) {
+            buildString {
+                append(typeText)
+                if (platform.isNotBlank()) {
+                    append(" - ")
+                    append(platform)
+                }
+                if (date.isNotBlank()) {
+                    append(" - ")
+                    append(date)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 条目详情概览标签页所需的不可变数据切片，隔离预览加载态与标签页切换等无关字段。
+ *
+ * @param id 条目 ID。
+ * @param subject 条目主体数据。
+ * @param photos 豆瓣预览图列表。
+ * @param paradePoints 圣地巡礼地标列表。
+ * @param characters 角色列表。
+ * @param related 关联条目列表。
+ * @param recommendations 相似推荐条目列表。
+ * @param myTags 当前用户的个人标签列表。
+ * @param loading 收藏操作加载状态。
+ */
+@Immutable
+data class SubjectDetailOverviewSlice(
+    val id: Long,
+    val subject: ComposeSubject,
+    val photos: ImmutableList<ComposeDoubanPhoto.Photo>,
+    val paradePoints: ImmutableList<ComposeParade.LitePoint>,
+    val characters: ImmutableList<ComposeMonoDisplay>,
+    val related: ImmutableList<ComposeSubjectRelation>,
+    val recommendations: ImmutableList<ComposeSubjectRecommendation>,
+    val myTags: ImmutableList<ComposeTag>,
+    val loading: LoadingState,
+)
 
 /**
  * [SubjectDetailState]
@@ -63,6 +145,43 @@ data class SubjectDetailState(
     @Transient
     val previewLoading: LoadingState = LoadingState.Loading,
 ) {
+
+    /**
+     * 提取头部展示所需的最小不可变切片。
+     */
+    fun toHeaderSlice(): SubjectDetailHeaderSlice {
+        val isSkeleton = subject == ComposeSubject.Empty
+        return SubjectDetailHeaderSlice(
+            subjectId = id,
+            isSkeleton = isSkeleton,
+            displayName = subject.displayName,
+            originalName = subject.name,
+            coverUrl = subject.images.displayMediumImage,
+            previewOriginalUrl = subject.images.displayOriginalUrl
+                .ifBlank { subject.images.displayLargeImage },
+            rank = subject.rating.rank,
+            score = subject.rating.score,
+            locked = subject.locked,
+            date = if (subject.airtime != Airtime.Empty) subject.airtime.date else "",
+            type = subject.type,
+            platform = if (subject.platform != ComposePlatform.Empty) subject.platform.typeCN else "",
+        )
+    }
+
+    /**
+     * 提取概览标签页所需的不可变切片。
+     */
+    fun toOverviewSlice(): SubjectDetailOverviewSlice = SubjectDetailOverviewSlice(
+        id = id,
+        subject = subject,
+        photos = photo.photos,
+        paradePoints = parade.litePoints,
+        characters = characters,
+        related = related,
+        recommendations = recommendations,
+        myTags = myTags,
+        loading = loading,
+    )
 
     /**
      * 根据当前条目类型构建详情页标签列表。

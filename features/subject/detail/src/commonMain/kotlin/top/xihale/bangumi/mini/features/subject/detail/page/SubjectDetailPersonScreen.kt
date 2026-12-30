@@ -8,7 +8,6 @@ import top.xihale.bangumi.mini.core_resource.resources.empty_subject_person_titl
 import top.xihale.bangumi.mini.core_resource.resources.ic_person
 import top.xihale.bangumi.mini.features.mono.page.MonoPageRoute
 import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailEvent
-import top.xihale.bangumi.mini.features.subject.detail.business.SubjectDetailState
 import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.core.types.PersonType
 import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
@@ -17,11 +16,16 @@ import top.xihale.bangumi.mini.shared.data.model.request.list.mono.MonoSubjectBo
 import top.xihale.bangumi.mini.shared.data.model.ui.PageUI
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 
+/**
+ * 条目详情制作人员标签页。
+ *
+ * @param subjectId 条目 ID。
+ * @param onUiEvent 页面导航等 UI 事件回调。
+ */
 @Composable
 fun SubjectDetailPersonScreen(
-    state: SubjectDetailState,
+    subjectId: Long,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
-    onActionEvent: (SubjectDetailEvent.Action) -> Unit,
 ) {
     val emptySpec = remember {
         ZenEmptySpec(
@@ -32,18 +36,20 @@ fun SubjectDetailPersonScreen(
         )
     }
     MonoPageRoute(
-        param = remember {
+        param = remember(subjectId) {
             ListMonoParam(
                 ui = PageUI(gridLayout = true),
                 type = ListMonoType.SUBJECT_PERSON,
                 subject = MonoSubjectBody(
-                    subjectId = state.id,
+                    subjectId = subjectId,
                     monoType = MonoType.PERSON,
                     personPosition = PersonType.UNKNOWN
                 )
             )
         },
         emptySpec = emptySpec,
-        onNavScreen = { screen -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen)) },
+        onNavScreen = remember(onUiEvent) {
+            { screen -> onUiEvent(SubjectDetailEvent.UI.OnNavScreen(screen)) }
+        },
     )
 }
