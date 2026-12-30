@@ -35,7 +35,7 @@ class SearchResultUserLookupTest {
     }
 
     @Test
-    fun initialStateExposesSixTabsAndRemainsIdleWithoutUserApiCalls() = runBlocking {
+    fun initialStateExposesSevenTabsAndRemainsIdleWithoutUserApiCalls() = runBlocking {
         val repository = RecordingUserRepository { Result.success(sampleUser(it)) }
         val viewModel = SearchResultViewModel(
             args = Screen.SearchResult(query = "sai"),
@@ -49,6 +49,7 @@ class SearchResultUserLookupTest {
                 SearchType.CHARACTER,
                 SearchType.PERSON,
                 SearchType.INDEX,
+                SearchType.TOPIC,
                 SearchType.TAG,
                 SearchType.USER,
             ),

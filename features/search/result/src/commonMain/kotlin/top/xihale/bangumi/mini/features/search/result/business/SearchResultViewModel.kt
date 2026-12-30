@@ -14,6 +14,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_sort_rank
 import top.xihale.bangumi.mini.core_resource.resources.global_sort_rating
 import top.xihale.bangumi.mini.core_resource.resources.global_subject
 import top.xihale.bangumi.mini.core_resource.resources.global_tag
+import top.xihale.bangumi.mini.core_resource.resources.global_topic
 import top.xihale.bangumi.mini.core_resource.resources.global_user
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
@@ -99,6 +100,7 @@ class SearchResultViewModel(
             ComposeTextTab(SearchType.CHARACTER, Res.string.global_character),
             ComposeTextTab(SearchType.PERSON, Res.string.global_person),
             ComposeTextTab(SearchType.INDEX, Res.string.global_index),
+            ComposeTextTab(SearchType.TOPIC, Res.string.global_topic),
             ComposeTextTab(SearchType.TAG, Res.string.global_tag),
             ComposeTextTab(SearchType.USER, Res.string.global_user),
         ),
