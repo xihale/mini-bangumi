@@ -1009,7 +1009,7 @@ class SubjectRepositoryImpl(
         if (abortWhenTotalExceeds != null && firstPage.total > abortWhenTotalExceeds) {
             return Result.success(
                 FetchedCollectionResult(
-                    items = firstPage.result.map { it.normalized() },
+                    items = firstPage.result.map { it.normalizedForSnapshot() },
                     total = firstPage.total,
                     isPartial = true,
                 )
@@ -1047,7 +1047,7 @@ class SubjectRepositoryImpl(
 
         return Result.success(
             FetchedCollectionResult(
-                items = allSubjects.map { it.normalized() },
+                items = allSubjects.map { it.normalizedForSnapshot() },
                 total = firstPage.total.coerceAtLeast(allSubjects.size),
                 isPartial = false,
             )
