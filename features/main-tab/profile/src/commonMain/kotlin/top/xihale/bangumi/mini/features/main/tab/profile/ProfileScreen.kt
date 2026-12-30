@@ -53,6 +53,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_message
 import top.xihale.bangumi.mini.core_resource.resources.global_more
 import top.xihale.bangumi.mini.core_resource.resources.global_notification
 import top.xihale.bangumi.mini.core_resource.resources.global_settings
+import top.xihale.bangumi.mini.core_resource.resources.ic_action_create
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_manage_accounts
 import top.xihale.bangumi.mini.core_resource.resources.ic_history
 import top.xihale.bangumi.mini.core_resource.resources.ic_person
@@ -66,6 +67,7 @@ import top.xihale.bangumi.mini.core_resource.resources.ic_section_settings
 import top.xihale.bangumi.mini.core_resource.resources.ic_time
 import top.xihale.bangumi.mini.core_resource.resources.login_first_tip
 import top.xihale.bangumi.mini.core_resource.resources.profile_default_username
+import top.xihale.bangumi.mini.core_resource.resources.publish_title_blog
 import top.xihale.bangumi.mini.core_resource.resources.settings_logout
 import top.xihale.bangumi.mini.core_resource.resources.settings_logout_desc
 import top.xihale.bangumi.mini.core_resource.resources.settings_theme
@@ -79,6 +81,7 @@ import top.xihale.bangumi.mini.features.main.tab.profile.page.ProfileMonoScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.types.ProfileTab
+import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUnread
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
@@ -188,6 +191,20 @@ private fun ProfileScreen(
                 actions = {
                     if (isLogin) {
                         val unread = currentUnread()
+                        IconButton(
+                            onClick = {
+                                onUiEvent(
+                                    ProfileEvent.UI.OnNavScreen(
+                                        Screen.PublishMain(type = PublishPostType.BLOG)
+                                    )
+                                )
+                            }
+                        ) {
+                            Icon(
+                                imageVector = vectorResource(Res.drawable.ic_action_create),
+                                contentDescription = stringResource(Res.string.publish_title_blog)
+                            )
+                        }
                         BadgedBox(
                             badge = {
                                 if (unread.notifyCount > 0) {

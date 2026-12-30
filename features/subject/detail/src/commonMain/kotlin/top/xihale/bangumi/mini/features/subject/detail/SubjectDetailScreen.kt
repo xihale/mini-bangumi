@@ -555,6 +555,7 @@ fun SubjectDetailScreenContent(
 
             SubjectDetailTab.BLOG -> SubjectDetailBlogScreen(
                 subjectId = state.id,
+                subject = state.subject,
                 onUiEvent = onUiEvent,
             )
 

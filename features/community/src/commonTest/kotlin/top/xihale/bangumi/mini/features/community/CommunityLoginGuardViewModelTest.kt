@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.features.community.topic.business.TopicDetailView
 import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.mvi.UiSideEffect
 import top.xihale.bangumi.mini.shared.core.types.TopicType
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.request.list.topic.ListTopicParam
 import top.xihale.bangumi.mini.shared.data.model.response.base.ComposeId
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
@@ -199,6 +200,7 @@ class CommunityLoginGuardViewModelTest {
             groupRepository = groupRepo,
             topicRepository = topicRepo,
             userManager = userManager,
+            personalStateStore = PersonalStateStore(),
         )
         val effects = mutableListOf<UiSideEffect<*>>()
         val collector = launch { viewModel.container.sideEffectFlow.collect { effects.add(it) } }

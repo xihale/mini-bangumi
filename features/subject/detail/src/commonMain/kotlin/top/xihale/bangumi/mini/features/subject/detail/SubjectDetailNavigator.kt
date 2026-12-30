@@ -21,10 +21,18 @@ val subjectDetailModule = module {
         SubjectDetailChartViewModel(subjectId = subjectId, subjectRepository = get())
     }
     viewModel { (subjectId: Long) ->
-        SubjectDetailTopicViewModel(subjectId = subjectId, topicRepository = get())
+        SubjectDetailTopicViewModel(
+            subjectId = subjectId,
+            topicRepository = get(),
+            personalStateStore = get(),
+        )
     }
     viewModel { (subjectId: Long) ->
-        SubjectDetailBlogViewModel(subjectId = subjectId, blogRepository = get())
+        SubjectDetailBlogViewModel(
+            subjectId = subjectId,
+            blogRepository = get(),
+            personalStateStore = get(),
+        )
     }
     viewModel { (subjectId: Long, collectType: Int) ->
         SubjectDetailRantViewModel(

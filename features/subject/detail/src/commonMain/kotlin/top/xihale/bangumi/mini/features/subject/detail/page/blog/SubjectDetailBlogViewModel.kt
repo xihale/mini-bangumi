@@ -3,10 +3,14 @@ package top.xihale.bangumi.mini.features.subject.detail.page.blog
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
+import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.list.ListBlogType
+import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
 import top.xihale.bangumi.mini.shared.data.model.request.list.blog.ListBlogParam
 import top.xihale.bangumi.mini.shared.data.repository.BlogRepository
 
@@ -28,10 +32,12 @@ fun koinSubjectDetailBlogViewModel(subjectId: Long): SubjectDetailBlogViewModel 
  *
  * @param subjectId 条目 ID。
  * @param blogRepository 日志数据仓库。
+ * @param personalStateStore 全局个人状态事件存储，用于监听日志发布成功事件。
  */
 class SubjectDetailBlogViewModel(
-    subjectId: Long,
+    private val subjectId: Long,
     blogRepository: BlogRepository,
+    private val personalStateStore: PersonalStateStore,
 ) : BaseViewModel<Any, Any, Any>() {
 
     private val blogController = blogRepository.fetchBlogPager(
@@ -42,6 +48,19 @@ class SubjectDetailBlogViewModel(
     )
 
     internal val blogs = blogController.flow.cachedIn(viewModelScope)
+
+    init {
+        viewModelScope.launch {
+            personalStateStore.publishSuccess
+                .filter {
+                    it.type == PublishPostType.BLOG &&
+                        it.publishAttachId.toLongOrNull() == subjectId
+                }
+                .collect {
+                    blogController.refresh()
+                }
+        }
+    }
 
     override fun createInitialState() = Unit
 
