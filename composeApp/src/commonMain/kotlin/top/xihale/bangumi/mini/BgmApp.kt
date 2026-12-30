@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -132,9 +135,26 @@ fun ensureKoinStarted() {
     }
 }
 
+/**
+ * 待处理的外部深度链接事件。
+ *
+ * 通过单调递增的 [id] 区分不同次唤起，即使连续打开相同 [url] 也能再次触发路由分发。
+ *
+ * @param id 单调递增的事件编号。
+ * @param url 待路由的 Bangumi 完整链接。
+ */
+@Immutable
+data class PendingDeepLink(
+    val id: Long,
+    val url: String,
+)
+
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun App() = KoinApplication(configuration = appKoinConfiguration) {
+fun App(
+    pendingDeepLink: PendingDeepLink? = null,
+    onDeepLinkConsumed: (Long) -> Unit = {},
+) = KoinApplication(configuration = appKoinConfiguration) {
     val koin = getKoin()
 
     LaunchedEffect(koin) {
@@ -191,6 +211,13 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
     val popupLoadingState = rememberPopupLoadingState()
     val actionHandler = rememberAppActionHandler {
         navigator.navigate(it)
+    }
+    val currentOnDeepLinkConsumed by rememberUpdatedState(onDeepLinkConsumed)
+
+    LaunchedEffect(pendingDeepLink?.id, actionHandler) {
+        val deepLink = pendingDeepLink ?: return@LaunchedEffect
+        actionHandler.openBgmLink(deepLink.url, jumpWeb = true)
+        currentOnDeepLinkConsumed(deepLink.id)
     }
 
     // 全局状态
