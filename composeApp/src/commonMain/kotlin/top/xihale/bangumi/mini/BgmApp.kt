@@ -9,7 +9,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,16 +30,18 @@ import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheInvalidationCoordinator
 import top.xihale.bangumi.mini.shared.data.cache.MemoryLruCache
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedModelStoreOwner
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedViewModel
-import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.data.manager.shared.SharedEvent
+import top.xihale.bangumi.mini.shared.data.manager.shared.SharedStateProvider
 import top.xihale.bangumi.mini.shared.data.manager.shared.SharedViewModel
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentAppReleaseState
+import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeAppRelease
 import top.xihale.bangumi.mini.shared.libnative.System
 import top.xihale.bangumi.mini.shared.libnative.cache.CacheStoragePaths
 import top.xihale.bangumi.mini.shared.libnative.gif.addPlatformGifSupport
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.action.rememberAppActionHandler
+import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.image.ImagePriorityGateInterceptor
@@ -74,7 +75,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.startKoin
 import org.koin.dsl.koinConfiguration
 import org.koin.mp.KoinPlatform
-import org.orbitmvi.orbit.compose.collectAsState
 import org.orbitmvi.orbit.compose.collectSideEffect
 
 /**
@@ -155,7 +155,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
             .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(6))
             .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
             .components {
-                add(KtorNetworkFetcherFactory(apiClient.imageHttpClient))
+                add(KtorNetworkFetcherFactory(httpClient = { apiClient.imageHttpClient }))
                 add(ImageInterceptor { apiClient.config.douBanUA })
                 add(
                     ImagePriorityGateInterceptor(
@@ -196,7 +196,6 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
     // 全局状态
     val sharedViewModelStoreOwner = LocalViewModelStoreOwner.current
     val sharedViewModel = koinViewModel<SharedViewModel>(viewModelStoreOwner = requireNotNull(sharedViewModelStoreOwner))
-    val sharedState by sharedViewModel.collectAsState()
     val appUpdatePopupState = rememberAlertDialogState()
 
     sharedViewModel.collectSideEffect { event ->
@@ -216,7 +215,6 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
         LocalPopupLoadingState provides popupLoadingState,
         LocalSharedViewModel provides sharedViewModel,
         LocalSharedModelStoreOwner provides sharedViewModelStoreOwner,
-        LocalSharedState provides sharedState,
         LocalActionHandler provides actionHandler,
         LocalScrollUpState provides scrollUpState,
     ) {
@@ -226,34 +224,54 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
         CompositionLocalProvider(
             LocalSubjectQuickCollect provides quickCollectController::open,
         ) {
-            BgmAppTheme(modifier = Modifier.fillMaxSize()) {
-                BgmScreenNavGraph(navigator = navigator)
+            SharedStateProvider(stateFlow = sharedViewModel.container.stateFlow) {
+                BgmAppTheme(modifier = Modifier.fillMaxSize()) {
+                    BgmScreenNavGraph(navigator = navigator)
 
-                // Quick collect dialog
-                SubjectQuickCollectHost(controller = quickCollectController)
+                    // Quick collect dialog
+                    SubjectQuickCollectHost(controller = quickCollectController)
 
-                // Update（按需组合，避免首帧创建对话框状态机）
-                if (appUpdatePopupState.showing && sharedState.appRelease != ComposeAppRelease.Empty) {
-                    PopupUpdateDialog(
-                        release = sharedState.appRelease,
+                    // Update（按需组合，避免首帧创建对话框状态机）
+                    AppUpdateDialogHost(
                         state = appUpdatePopupState,
                         onDownload = { actionHandler.openInBrowser(it.htmlUrl) },
                     )
+
+                    // Loading
+                    PopupLoadingScreen(popupLoadingState)
+
+                    // Toast
+                    SnackbarHost(
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(bottom = 92.dp)
+                            .align(Alignment.BottomCenter),
+                        hostState = popupTipState.state,
+                        snackbar = { PopupTipContent(it) }
+                    )
                 }
-
-                // Loading
-                PopupLoadingScreen(popupLoadingState)
-
-                // Toast
-                SnackbarHost(
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = 92.dp)
-                        .align(Alignment.BottomCenter),
-                    hostState = popupTipState.state,
-                    snackbar = { PopupTipContent(it) }
-                )
             }
         }
+    }
+}
+
+/**
+ * 应用更新弹窗叶子宿主，仅订阅版本更新状态切片以避免更新检查引发根容器重组。
+ *
+ * @param state 更新弹窗状态控制器。
+ * @param onDownload 点击下载更新时的回调。
+ */
+@Composable
+private fun AppUpdateDialogHost(
+    state: AlertDialogState,
+    onDownload: (ComposeAppRelease) -> Unit,
+) {
+    val appRelease = currentAppReleaseState().appRelease
+    if (state.showing && appRelease != ComposeAppRelease.Empty) {
+        PopupUpdateDialog(
+            release = appRelease,
+            state = state,
+            onDownload = onDownload,
+        )
     }
 }

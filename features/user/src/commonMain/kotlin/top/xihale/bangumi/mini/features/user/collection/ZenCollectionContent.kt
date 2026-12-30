@@ -264,7 +264,14 @@ fun ZenCollectionContent(
                 ZenCollectionBody(
                     state = state,
                     onNavSubject = { subject ->
-                        SharedTransitionOrigins.selectSubject(subject = subject)
+                        SharedTransitionOrigins.selectSubject(
+                            subject = subject,
+                            coverUrl = if (state.viewMode == CollectionViewMode.MINIMAL) {
+                                subject.images.displaySmallImage
+                            } else {
+                                subject.images.displayMediumImage
+                            },
+                        )
                         onNavScreen(Screen.SubjectDetail(subject.id))
                     },
                     onClearFilters = { onAction(ZenCollectionAction.OnClearAllFilters) },

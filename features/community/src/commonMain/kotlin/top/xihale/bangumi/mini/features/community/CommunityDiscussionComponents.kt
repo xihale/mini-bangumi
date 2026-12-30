@@ -26,7 +26,8 @@ import top.xihale.bangumi.mini.core_resource.resources.community_comment_empty
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlState
 import top.xihale.bangumi.mini.features.community.common.CommunityCommentControlsBar
 import top.xihale.bangumi.mini.features.community.common.CommunityFilteredEmptyCommentTip
-import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentProjection
+import top.xihale.bangumi.mini.features.community.common.buildCommunityCommentIndex
+import top.xihale.bangumi.mini.features.community.common.projectCommunityComments
 import top.xihale.bangumi.mini.features.community.common.rememberCommunityFloorJumpController
 import top.xihale.bangumi.mini.shared.core.utils.nodesIndexed
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
@@ -80,23 +81,31 @@ internal fun CommunityDiscussionCommentList(
     supportsReactions: Boolean = true,
     headerContent: @Composable () -> Unit,
 ) {
-    val totalReplyCount = remember(comments) { comments.countAllReplies() }
     var controlState by remember { mutableStateOf(CommunityCommentControlState()) }
     val listState = rememberScrollUpLazyListState()
 
-    val projection = remember(
+    val commentIndex = remember(
         comments,
-        controlState,
         authorUsername,
         currentUsername,
         supportsReactions,
     ) {
-        buildCommunityCommentProjection(
+        buildCommunityCommentIndex(
             comments = comments,
-            state = controlState,
             authorUsername = authorUsername,
             currentUsername = currentUsername,
             supportsReactions = supportsReactions,
+        )
+    }
+    val totalReplyCount = commentIndex.totalReplyCount
+    val projection = remember(
+        commentIndex,
+        controlState,
+        DISCUSSION_HEADER_ITEM_COUNT,
+    ) {
+        projectCommunityComments(
+            index = commentIndex,
+            state = controlState,
             headerItemCount = DISCUSSION_HEADER_ITEM_COUNT,
         )
     }

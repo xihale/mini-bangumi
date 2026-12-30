@@ -43,7 +43,7 @@ data class ComposeSearchTopic(
             creator = ComposeUser(
                 username = uid,
                 nickname = userName,
-                avatar = ComposeImages.fromUrl(userAvatar.ifBlank { userImage(userName) }),
+                avatar = ComposeImages.fromUrl(userAvatar.ifBlank { userImage(userName, type = "medium") }),
             )
         )
     }

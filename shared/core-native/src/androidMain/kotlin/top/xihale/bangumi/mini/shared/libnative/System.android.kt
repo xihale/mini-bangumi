@@ -276,10 +276,37 @@ actual object System {
         }
     }
 
+    @Volatile
+    internal var connectionPoolEvictor: (ConnectionPool) -> Unit = { it.evictAll() }
+
+    /**
+     * 异步驱逐当前所有已注册连接池中的空闲连接。
+     *
+     * OkHttp 的 [ConnectionPool.evictAll] 在关闭 TLS socket 时可能触发同步写出，
+     * 不能在主线程执行，因此统一切换到后台线程池中逐个驱逐。
+     */
+    private fun evictConnectionPoolsAsync() {
+        val pools = connectionPools.values.toList()
+        if (pools.isEmpty()) return
+        try {
+            sharedHttpExecutor.execute {
+                pools.forEach { pool ->
+                    try {
+                        connectionPoolEvictor(pool)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "evictAll failed for connection pool", e)
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to schedule connection pool eviction", e)
+        }
+    }
+
     actual fun updateSniHosts(hosts: Map<String, List<String>>) {
         sharedAntiSniDns.updateHosts(hosts)
-        // 清理所有连接池的空闲连接，确保新优选的 IP 立即生效而不继续复用旧节点长连接
-        connectionPools.values.forEach { it.evictAll() }
+        // 异步清理所有连接池的空闲连接，确保新优选的 IP 立即生效且不在调用线程触发 TLS socket 关闭 I/O
+        evictConnectionPoolsAsync()
     }
 
     /**
@@ -289,23 +316,12 @@ actual object System {
      * 不能在主线程执行，因此统一切换到后台线程池中逐个驱逐。
      */
     actual fun evictIdleConnections() {
-        val pools = connectionPools.values.toList()
-        if (pools.isNotEmpty()) {
-            try {
-                sharedHttpExecutor.execute {
-                    pools.forEach { pool ->
-                        try {
-                            pool.evictAll()
-                        } catch (e: Throwable) {
-                            Log.w(TAG, "evictAll failed for connection pool", e)
-                        }
-                    }
-                }
-            } catch (e: Throwable) {
-                Log.w(TAG, "Failed to schedule connection pool eviction", e)
-            }
-        }
+        evictConnectionPoolsAsync()
         sharedAntiSniDns.clearSystemDnsCache()
+    }
+
+    actual fun warmupTlsEngine() {
+        antiSniTlsEngine
     }
 
     actual suspend fun probeCloudflareIps(

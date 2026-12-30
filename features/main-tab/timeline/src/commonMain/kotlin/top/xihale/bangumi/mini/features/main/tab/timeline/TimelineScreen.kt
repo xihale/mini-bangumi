@@ -39,7 +39,7 @@ import top.xihale.bangumi.mini.shared.core.types.PublishPostType
 import top.xihale.bangumi.mini.shared.core.types.TimelineTab
 import top.xihale.bangumi.mini.shared.core.types.TimelineTarget
 import top.xihale.bangumi.mini.shared.core.types.list.ListTimelineType
-import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
+import top.xihale.bangumi.mini.shared.data.manager.shared.currentIsLogin
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentUser
 import top.xihale.bangumi.mini.shared.data.model.request.list.timeline.ListTimelineParam
@@ -146,7 +146,7 @@ private fun TimelineScreen(
                     },
                     floatingActionButton = {
                         // 未登录态隐藏发表吐槽悬浮按钮，避免弱化空态登录引导层级
-                        if (LocalSharedState.current.isLogin) {
+                        if (currentIsLogin()) {
                             // 仅保留底部胶囊悬浮按钮作为单一发表吐槽入口，随滚动自动隐藏
                             val fabBottomPadding = zenContentBottomPadding(extra = ContentMarginHalf)
                             ExtendedFloatingActionButton(

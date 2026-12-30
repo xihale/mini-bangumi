@@ -133,6 +133,13 @@ expect object System {
     fun evictIdleConnections()
 
     /**
+     * 预热自定义抗 SNI 阻断所需的 TLS 引擎（加载 Conscrypt 与系统信任库）。
+     *
+     * 该操作幂等，建议在应用启动阶段于后台 IO 线程调用，避免首次网络请求阻塞。
+     */
+    fun warmupTlsEngine()
+
+    /**
      * 复用 TLS 分片策略并发探测指定 Cloudflare 候选 IP 的真实业务请求耗时。
      *
      * @param host 用于 SNI 与 `Host` 校验的目标域名。

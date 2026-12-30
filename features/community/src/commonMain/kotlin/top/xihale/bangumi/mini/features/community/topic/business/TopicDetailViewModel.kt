@@ -4,7 +4,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.orbitmvi.orbit.syntax.Syntax
 import top.xihale.bangumi.mini.features.community.applyReactionToggle
-import top.xihale.bangumi.mini.features.community.findCommentReactions
 import top.xihale.bangumi.mini.features.community.restoreCommentReactions
 import top.xihale.bangumi.mini.shared.core.mvi.BaseViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.KeyedMutationGuard
@@ -116,15 +115,14 @@ class TopicDetailViewModel(
                     apiValue = nextValue
                     state.copy(originalPost = currentOriginalPost.copy(reactions = nextReactions))
                 } else {
-                    val prev = state.comments.findCommentReactions(commentId) ?: return@reduceData state
                     val toggled = state.comments.applyReactionToggle(
                         commentId = commentId,
                         reaction = reaction,
                         selfUser = selfUser,
                     ) ?: return@reduceData state
-                    previousReactions = prev
-                    apiValue = toggled.second
-                    state.copy(comments = toggled.first)
+                    previousReactions = toggled.previousReactions
+                    apiValue = toggled.apiValue
+                    state.copy(comments = toggled.comments)
                 }
             }
 

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_create
 import top.xihale.bangumi.mini.core_resource.resources.img_background
@@ -123,6 +124,13 @@ fun MessageChatRoute(
 
     viewModel.collectBaseSideEffect {
 
+    }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.setPollingActive(true)
+        onPauseOrDispose {
+            viewModel.setPollingActive(false)
+        }
     }
 
     MessageChatScreen(
@@ -477,7 +485,7 @@ private fun MessageChatAvatar(
         modifier = Modifier
             .size(MessageChatAvatarSize)
             .clickable(onClick = onClick),
-        model = item.user.avatar.displayMediumImage,
+        model = item.user.avatar.displaySmallImage,
         shape = MaterialTheme.shapes.medium,
     )
 }

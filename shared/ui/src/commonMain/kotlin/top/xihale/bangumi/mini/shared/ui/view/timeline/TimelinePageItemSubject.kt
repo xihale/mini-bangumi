@@ -83,7 +83,7 @@ internal fun TimelinePageItemSubject(
                                     enabled = entry.subject.id > 0L,
                                 )
                                 .clickable { onClick(entry.subject, originTag) },
-                            model = entry.subject.images.displayMediumImage,
+                            model = entry.subject.images.displaySmallImage,
                             contentDescription = entry.subject.displayName,
                         )
                     }
@@ -125,7 +125,7 @@ internal fun TimelinePageItemSubjectItem(
                         key = SharedTransitionKeys.subjectCover(subject.id, originTag),
                         enabled = subject.id > 0L,
                     ),
-                model = subject.images.displayMediumImage,
+                model = subject.images.displaySmallImage,
                 contentDescription = subject.displayName,
             )
             Column(

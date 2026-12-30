@@ -175,7 +175,7 @@ private fun SearchResultUserCard(
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
         ) {
             SearchResultUserAvatar(
-                url = user.avatar.displayMediumImage.ifBlank { userImage(user.username) },
+                url = user.avatar.displaySmallImage.ifBlank { userImage(user.username, type = "medium") },
             )
             Column(
                 modifier = Modifier.weight(1f),

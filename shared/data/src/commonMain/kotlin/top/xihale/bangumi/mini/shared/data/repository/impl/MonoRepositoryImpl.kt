@@ -7,7 +7,8 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheNamespace
 import top.xihale.bangumi.mini.shared.core.types.cache.CacheScope
 import top.xihale.bangumi.mini.shared.core.types.list.ListMonoType
-import top.xihale.bangumi.mini.shared.core.utils.fetchAllPages
+import top.xihale.bangumi.mini.shared.core.utils.debugLog
+import top.xihale.bangumi.mini.shared.core.utils.runResult
 import top.xihale.bangumi.mini.shared.core.utils.toApiPage
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.CacheKey
@@ -28,8 +29,10 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoInfo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoWebInfo
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePersonPosition
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.parser.bgm.MonoParser
@@ -50,6 +53,11 @@ class MonoRepositoryImpl(
     private val monoParser: MonoParser,
     private val userManager: UserManager,
     private val multiLevelCache: MultiLevelCache,
+    private val characterCastsPageFetcher: (suspend (
+        characterId: Long,
+        offset: Int,
+        limit: Int,
+    ) -> ComposePage<ComposeMonoInfo>)? = null,
 ) : MonoRepository {
 
     private val singleFlight = SingleFlight()
@@ -117,16 +125,31 @@ class MonoRepositoryImpl(
 
     override suspend fun fetchCharacterCasts(monoId: Long): Result<List<ComposeMonoInfo>> =
         singleFlight.execute("character_casts:$monoId") {
-            client.requestNextCharacterApi {
-                fetchAllPages(100) { offset, limit ->
-                    getCharacterCasts(
-                        characterID = monoId,
+            runResult {
+                loadAllData(100) { offset, limit ->
+                    fetchCharacterCastsPage(
+                        characterId = monoId,
                         offset = offset,
-                        limit = limit
-                    ).result
+                        limit = limit,
+                    )
                 }
-            }
+            }.onFailure { debugLog { it } }
         }
+
+    private suspend fun fetchCharacterCastsPage(
+        characterId: Long,
+        offset: Int,
+        limit: Int,
+    ): ComposePage<ComposeMonoInfo> {
+        characterCastsPageFetcher?.let { fetcher ->
+            return fetcher(characterId, offset, limit)
+        }
+        return client.nextCharacterApi.getCharacterCasts(
+            characterID = characterId,
+            offset = offset,
+            limit = limit,
+        )
+    }
 
     override suspend fun fetchPersonCast(
         monoId: Long,
