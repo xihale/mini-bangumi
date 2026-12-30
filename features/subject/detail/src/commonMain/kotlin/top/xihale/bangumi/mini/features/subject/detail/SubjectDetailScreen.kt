@@ -1,7 +1,5 @@
 package top.xihale.bangumi.mini.features.subject.detail
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -24,22 +22,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,8 +36,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.round
-import top.xihale.bangumi.mini.shared.libnative.component.StatusBarIconAppearanceEffect
-import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -94,13 +81,17 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.IndexCreateParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
-import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageColorState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.image.rememberImageColorState
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmBlurredHeaderBox
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmBlurredHeaderScrim
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.layout.CollapseOnNonInitialPageEffect
+import top.xihale.bangumi.mini.shared.ui.component.layout.CollapsingHeaderStatusBarEffect
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
@@ -118,11 +109,9 @@ import top.xihale.bangumi.mini.shared.ui.component.pager.rememberPagerState
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfRed
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
-import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -168,28 +157,14 @@ private fun SubjectDetailScreen(
     }
     val pagerState = rememberPagerState(initialPage) { tabs.size }
 
-    LaunchedEffect(pagerState, collapsingState) {
-        snapshotFlow { pagerState.currentPage }
-            .drop(1)
-            .collect { page ->
-                if (page != 0) {
-                    collapsingState.collapse()
-                }
-            }
-    }
+    CollapseOnNonInitialPageEffect(
+        pagerState = pagerState,
+        collapsingState = collapsingState,
+    )
 
-    val appDarkTheme = currentInDarkTheme()
-    val isHeaderCollapsed by remember(collapsingState) {
-        derivedStateOf { collapsingState.progress > 0.5f }
-    }
-    val useLightStatusBarIcons = if (isHeaderCollapsed) {
-        appDarkTheme
-    } else {
-        imageColorState.contentColor == Color.White
-    }
-    StatusBarIconAppearanceEffect(
-        useLightIcons = useLightStatusBarIcons,
-        restoreUseLightIcons = appDarkTheme,
+    CollapsingHeaderStatusBarEffect(
+        collapsingState = collapsingState,
+        imageColorState = imageColorState,
     )
 
     BgmCollapsingScaffold(
@@ -198,37 +173,11 @@ private fun SubjectDetailScreen(
             .background(MaterialTheme.colorScheme.surface),
         collapsingState = collapsingState,
         topBar = { progressProvider ->
-            val surfaceColor = MaterialTheme.colorScheme.surface
-            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            val isCollapsed by remember(progressProvider) {
-                derivedStateOf { progressProvider() > 0.5f }
-            }
-            val iconColor = if (isCollapsed) onSurfaceColor else imageColorState.contentColor
-            BgmTopAppBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        val alpha = progressProvider().coerceIn(0f, 1f)
-                        if (alpha > 0f) {
-                            drawRect(color = surfaceColor, alpha = alpha)
-                        }
-                    },
-                titleContent = {
-                    Text(
-                        modifier = Modifier.graphicsLayer {
-                            alpha = progressProvider().coerceIn(0f, 1f)
-                        },
-                        text = uiState.data.subject.displayName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = onSurfaceColor,
-                    navigationIconContentColor = iconColor,
-                    actionIconContentColor = iconColor.copy(alpha = 0.75f)
-                ),
+            BgmCollapsingTopAppBar(
+                modifier = Modifier.fillMaxWidth(),
+                title = uiState.data.subject.displayName,
+                progressProvider = progressProvider,
+                imageColorState = imageColorState,
                 actions = {
                     uiState.data.run {
                         val sheetDialogState = rememberSheetDialogState()
@@ -342,67 +291,29 @@ private fun SubjectDetailScreenHeader(
     val coverShape = MaterialTheme.shapes.medium
     val starColor = MaterialTheme.semanticColors.starGold
 
-    Box(modifier = modifier) {
-        BlurImage(
-            modifier = Modifier.matchParentSize(),
-            model = coverModel,
-            contentScale = ContentScale.FillBounds,
-            filterQuality = FilterQuality.Low,
-            contentDescription = displayTitle,
-            androidSampling = 2f,
-            placeholderMemoryCacheKey = seedCacheKey,
-            onState = imageColorState.onImageState
-        )
-
-        val surfaceColor = MaterialTheme.colorScheme.surface
-        val hasCover = coverModel.isNotBlank()
-        val targetScrimColor = if (imageColorState.contentColor == Color.White) {
-            Color.Black
-        } else {
-            Color.White
-        }
-        val headerScrimColor by animateColorAsState(
-            targetValue = if (hasCover) targetScrimColor else surfaceColor,
-            animationSpec = tween(durationMillis = 220),
-            label = "SubjectHeaderScrim",
-        )
-        val headerContentColor by animateColorAsState(
-            targetValue = imageColorState.contentColor,
-            animationSpec = tween(durationMillis = 220),
-            label = "SubjectHeaderContentColor",
-        )
-        Box(
+    BgmBlurredHeaderBox(
+        modifier = modifier,
+        model = coverModel,
+        contentDescription = displayTitle,
+        imageColorState = imageColorState,
+        scrim = BgmBlurredHeaderScrim.Adaptive(
+            stops = listOf(
+                0f to 0.28f,
+                0.6f to 0.44f,
+                1f to 0.56f,
+            ),
+        ),
+        contentScale = ContentScale.FillBounds,
+        filterQuality = FilterQuality.Low,
+        androidSampling = 2f,
+        placeholderMemoryCacheKey = seedCacheKey,
+        bottomSurfaceFadeHeight = 64.dp,
+    ) {
+        Row(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to headerScrimColor.copy(alpha = if (hasCover) 0.28f else 0f),
-                        0.6f to headerScrimColor.copy(alpha = if (hasCover) 0.44f else 0f),
-                        1f to headerScrimColor.copy(alpha = if (hasCover) 0.56f else 0f),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            surfaceColor,
-                        ),
-                    ),
-                ),
-        )
-
-        CompositionLocalProvider(LocalContentColor provides headerContentColor) {
-            Row(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(insets)
-            ) {
+                .padding(insets)
+        ) {
                 Box(
                     modifier = Modifier
                         .padding(
@@ -593,7 +504,6 @@ private fun SubjectDetailScreenHeader(
                 }
             }
         }
-    }
 }
 
 @Composable

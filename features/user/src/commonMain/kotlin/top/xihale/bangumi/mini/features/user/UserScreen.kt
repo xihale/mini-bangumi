@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,21 +42,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -106,7 +101,6 @@ import top.xihale.bangumi.mini.shared.core.types.ButtonType
 import top.xihale.bangumi.mini.shared.core.types.ProfileMenu
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
-import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
@@ -114,6 +108,8 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialo
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.BottomSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.sheet.rememberSheetDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.layout.CollapseOnNonInitialPageEffect
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonChipRow
@@ -205,47 +201,19 @@ private fun UserScreen(
         pageCount = { tabs.size }
     )
 
-    LaunchedEffect(pagerState, collapsingState) {
-        snapshotFlow { pagerState.currentPage }
-            .drop(1)
-            .collect { page ->
-                if (page != 0) {
-                    collapsingState.collapse()
-                }
-            }
-    }
+    CollapseOnNonInitialPageEffect(
+        pagerState = pagerState,
+        collapsingState = collapsingState,
+    )
 
     BgmCollapsingScaffold(
         modifier = Modifier.fillMaxSize(),
         state = scrollState,
         collapsingState = collapsingState,
         topBar = { progressProvider ->
-            val surfaceColor = MaterialTheme.colorScheme.surface
-            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            BgmTopAppBar(
-                modifier = Modifier.drawBehind {
-                    val scrimAlpha = ((progressProvider() - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                    if (scrimAlpha > 0f) {
-                        drawRect(color = surfaceColor, alpha = scrimAlpha)
-                    }
-                },
-                titleContent = {
-                    Text(
-                        modifier = Modifier.graphicsLayer {
-                            // 仅在头部滚出后再淡入顶栏昵称，避免与头部昵称叠影
-                            alpha = ((progressProvider() - 0.65f) / 0.35f).coerceIn(0f, 1f)
-                        },
-                        text = uiState.data.user.nickname,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = onSurfaceColor,
-                    navigationIconContentColor = onSurfaceColor,
-                    actionIconContentColor = onSurfaceColor.copy(alpha = 0.8f),
-                ),
+            BgmCollapsingTopAppBar(
+                title = uiState.data.user.nickname,
+                progressProvider = progressProvider,
                 actions = {
                     uiState.data.run {
                         val actionHandler = LocalActionHandler.current
