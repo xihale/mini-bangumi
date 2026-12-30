@@ -32,7 +32,8 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
  * @param yearEnd 发行/播出结束年份（含），为空表示不限上界。
  * @param decade 年代筛选（例如 `2020` 匹配 `2020..2029`），为空表示不限。
  * @param includeNsfw 是否包含成人内容。
- * @param includePrivate 是否包含私密收藏条目。
+ * @param includePrivate 是否包含私密收藏条目（历史兼容字段，当 [isPrivate] 为 `null` 且本字段为 `false` 时等同仅公开）。
+ * @param isPrivate 可见性筛选：为 `true` 仅保留私密收藏条目，为 `false` 仅保留公开收藏条目，`null` 表示不限。
  * @param sortField 排序字段，取值见 [CollectionSortField]。
  * @param sortDirection 排序方向，取值见 [SortDirection]。
  */
@@ -56,6 +57,7 @@ data class ComposeCollectionQuery(
     @SerialName("decade") val decade: Int? = null,
     @SerialName("includeNsfw") val includeNsfw: Boolean = true,
     @SerialName("includePrivate") val includePrivate: Boolean = true,
+    @SerialName("isPrivate") val isPrivate: Boolean? = null,
     @SerialName("sortField") @field:CollectionSortField val sortField: String = CollectionSortField.UPDATED,
     @SerialName("sortDirection") @field:SortDirection val sortDirection: Int = SortDirection.DESC,
 ) {
@@ -77,6 +79,7 @@ data class ComposeCollectionQuery(
             yearEnd != null ||
             decade != null ||
             !includeNsfw ||
+            isPrivate != null ||
             !includePrivate
 
     /**
@@ -93,7 +96,7 @@ data class ComposeCollectionQuery(
             if (hasComment != null) count++
             if (year != null || yearStart != null || yearEnd != null || decade != null) count++
             if (!includeNsfw) count++
-            if (!includePrivate) count++
+            if (isPrivate != null || !includePrivate) count++
             return count
         }
 
