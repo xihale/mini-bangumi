@@ -5,6 +5,8 @@ CREATE TABLE SqlSerializable (
     createdAt INTEGER NOT NULL           -- 缓存创建时间（Unix timestamp）
 );
 
+CREATE INDEX idx_sql_serializable_created_at ON SqlSerializable(createdAt);
+
 -- 可选：查询接口
 selectByKey:
 SELECT * FROM SqlSerializable WHERE key = ?;

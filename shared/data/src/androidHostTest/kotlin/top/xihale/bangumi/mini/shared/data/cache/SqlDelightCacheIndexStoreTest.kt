@@ -355,6 +355,10 @@ class SqlDelightCacheIndexStoreTest {
                         sizeBytes = payload.size.toLong(),
                         fileName = fileName,
                     )
+                    db.cacheEntryQueries.deleteTagsByKey(key)
+                    for (tag in SqlDelightCacheIndexStore.parseNormalizedTags(tags)) {
+                        db.cacheEntryQueries.insertTag(tag = tag, cacheKey = key)
+                    }
                 }
             }
             driver.resetCounters()
@@ -483,6 +487,443 @@ class SqlDelightCacheIndexStoreTest {
             batchDriver.close()
         }
     }
+
+    @Test
+    fun explainQueryPlanUsesIndexesForTagPrefixAndSerializableDeleteExpired() {
+        fun assertIndexedPlans(driver: SqlDriver, label: String) {
+            val tagPlan = explainQueryPlan(
+                driver,
+                """
+                SELECT CacheEntry.*
+                FROM CacheEntry
+                INNER JOIN CacheEntryTag ON CacheEntry.cacheKey = CacheEntryTag.cacheKey
+                WHERE CacheEntryTag.tag = 'subject:1'
+                """.trimIndent(),
+            )
+            assertTrue(tagPlan.isNotEmpty(), "$label: selectByTag 执行计划不应为空")
+            assertTrue(
+                tagPlan.all { it.contains("SEARCH", ignoreCase = true) && !it.contains("SCAN", ignoreCase = true) },
+                "$label: selectByTag 应全部命中索引 SEARCH 且无 SCAN，实际: $tagPlan",
+            )
+
+            val prefixPlan = explainQueryPlan(
+                driver,
+                "SELECT * FROM CacheEntry WHERE cacheKey >= 'subject:' AND cacheKey < 'subject;'",
+            )
+            assertTrue(prefixPlan.isNotEmpty(), "$label: selectByPrefix 执行计划不应为空")
+            assertTrue(
+                prefixPlan.all { it.contains("SEARCH", ignoreCase = true) && !it.contains("SCAN", ignoreCase = true) },
+                "$label: selectByPrefix 应命中主键索引 SEARCH 且无 SCAN，实际: $prefixPlan",
+            )
+
+            val serializablePlan = explainQueryPlan(
+                driver,
+                "DELETE FROM SqlSerializable WHERE createdAt < 1000",
+            )
+            assertTrue(serializablePlan.isNotEmpty(), "$label: SqlSerializable.deleteExpired 执行计划不应为空")
+            assertTrue(
+                serializablePlan.any {
+                    it.contains("SEARCH", ignoreCase = true) &&
+                        it.contains("idx_sql_serializable_created_at", ignoreCase = true)
+                },
+                "$label: SqlSerializable.deleteExpired 应命中 idx_sql_serializable_created_at，实际: $serializablePlan",
+            )
+            assertTrue(
+                serializablePlan.none { it.contains("SCAN", ignoreCase = true) },
+                "$label: SqlSerializable.deleteExpired 不应出现 SCAN，实际: $serializablePlan",
+            )
+        }
+
+        // 1. 全新建库（版本 4）
+        assertIndexedPlans(countingDriver, "fresh-v4")
+
+        // 2. 从版本 3 迁移至版本 4 的数据库
+        val migratedDbPath = testRootDir / "migrated_plan.db"
+        val migratedDriver = JdbcSqliteDriver(url = "jdbc:sqlite:$migratedDbPath")
+        try {
+            createVersion3Schema(migratedDriver)
+            AppDatabase.Schema.migrate(migratedDriver, oldVersion = 3L, newVersion = 4L)
+            assertIndexedPlans(migratedDriver, "migrated-v3-to-v4")
+        } finally {
+            migratedDriver.close()
+        }
+    }
+
+    @Test
+    fun migrationFromVersion3BackfillsCacheEntryTagAndIsIdempotent() = runBlocking {
+        assertEquals(4L, AppDatabase.Schema.version, "添加 3.sqm 后数据库版本应升至 4")
+        val migratedDbPath = testRootDir / "migrate_v3_backfill.db"
+        val driver = JdbcSqliteDriver(url = "jdbc:sqlite:$migratedDbPath")
+        try {
+            createVersion3Schema(driver)
+
+            // 在 v3 结构下写入含竖线分隔标签的历史数据（覆盖单标签、多标签、空标签、重复与异常格式）
+            val seedRows = listOf(
+                "k:single" to "|anime|",
+                "k:multi" to "|my_collection|subject:42|",
+                "k:empty" to "",
+                "k:pipes_only" to "|||",
+                "k:gaps_and_dups" to "| a || b | a |",
+                "k:similar" to "|my_collection_extra|",
+            )
+            for ((index, pair) in seedRows.withIndex()) {
+                val (key, rawTags) = pair
+                driver.execute(
+                    identifier = null,
+                    sql = """
+                        INSERT INTO CacheEntry(
+                            cacheKey, namespace, scope, tags, schemaVersion,
+                            createdAt, staleAt, expiresAt, lastAccessAt, sizeBytes, fileName
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """.trimIndent(),
+                    parameters = 11,
+                ) {
+                    bindString(0, key)
+                    bindString(1, CacheNamespace.SUBJECT)
+                    bindLong(2, CacheScope.GLOBAL.toLong())
+                    bindString(3, rawTags)
+                    bindLong(4, 1L)
+                    bindLong(5, 1_000L)
+                    bindLong(6, 5_000L)
+                    bindLong(7, 10_000L)
+                    bindLong(8, (index + 1).toLong())
+                    bindLong(9, 16L)
+                    bindString(10, "file_$index")
+                }
+            }
+
+            // 执行 v3 -> v4 迁移
+            AppDatabase.Schema.migrate(driver, oldVersion = 3L, newVersion = 4L)
+            // 再次执行验证幂等性
+            AppDatabase.Schema.migrate(driver, oldVersion = 3L, newVersion = 4L)
+
+            val db = AppDatabase(driver)
+            val store = SqlDelightCacheIndexStore(
+                ioDispatcher = Dispatchers.Default,
+                queriesProvider = { db.cacheEntryQueries },
+            )
+
+            assertEquals(listOf("k:single"), store.keysByTag("anime"))
+            assertEquals(listOf("k:multi"), store.keysByTag("my_collection"))
+            assertEquals(listOf("k:multi"), store.keysByTag("subject:42"))
+            assertEquals(listOf("k:similar"), store.keysByTag("my_collection_extra"))
+            assertEquals(listOf("k:gaps_and_dups"), store.keysByTag("a"))
+            assertEquals(listOf("k:gaps_and_dups"), store.keysByTag("b"))
+            assertEquals(emptyList(), store.keysByTag(""))
+            assertEquals(emptyList(), store.keysByTag("|||"))
+
+            // 确认原始 CacheEntry.tags 列完整保留
+            assertEquals("|my_collection|subject:42|", store.get("k:multi")?.tags)
+            assertEquals("", store.get("k:empty")?.tags)
+            assertEquals(0L, countOrphanTags(driver))
+            assertEquals(6L, countAllTags(driver))
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
+    fun cacheEntryTagHasZeroOrphansAcrossAllWriteAndDeletePaths() = runBlocking {
+        val (indexStore, _) = createStore()
+
+        // 1. upsert 写入与覆盖（修改标签 & 清空标签）
+        indexStore.upsert(createMeta(key = "k:overwrite", tags = CacheKey.normalizeTags(setOf("t1", "t2"))))
+        assertEquals(listOf("k:overwrite"), indexStore.keysByTag("t1"))
+        assertEquals(listOf("k:overwrite"), indexStore.keysByTag("t2"))
+
+        indexStore.upsert(createMeta(key = "k:overwrite", tags = CacheKey.normalizeTags(setOf("t2", "t3"))))
+        assertEquals(emptyList(), indexStore.keysByTag("t1"))
+        assertEquals(listOf("k:overwrite"), indexStore.keysByTag("t2"))
+        assertEquals(listOf("k:overwrite"), indexStore.keysByTag("t3"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        indexStore.upsert(createMeta(key = "k:overwrite", tags = ""))
+        assertEquals(emptyList(), indexStore.keysByTag("t2"))
+        assertEquals(emptyList(), indexStore.keysByTag("t3"))
+        assertEquals(0L, countAllTags(countingDriver))
+
+        // 2. remove
+        indexStore.upsert(createMeta(key = "k:remove", tags = CacheKey.normalizeTags(setOf("rm_tag"))))
+        assertNotNull(indexStore.remove("k:remove"))
+        assertEquals(emptyList(), indexStore.keysByTag("rm_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 3. removeAll（含重复键与不存在的键）
+        indexStore.upsert(createMeta(key = "k:all:1", tags = CacheKey.normalizeTags(setOf("all_tag", "shared"))))
+        indexStore.upsert(createMeta(key = "k:all:2", tags = CacheKey.normalizeTags(setOf("all_tag"))))
+        val removedAll = indexStore.removeAll(listOf("k:all:1", "k:all:1", "k:all:2", "k:missing"))
+        assertEquals(setOf("k:all:1", "k:all:2"), removedAll.map { it.key }.toSet())
+        assertEquals(emptyList(), indexStore.keysByTag("all_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 4. removeByNamespace
+        indexStore.upsert(
+            createMeta(
+                key = "k:ns:1",
+                namespace = CacheNamespace.HOME,
+                tags = CacheKey.normalizeTags(setOf("ns_tag")),
+            ),
+        )
+        indexStore.upsert(
+            createMeta(
+                key = "k:ns:keep",
+                namespace = CacheNamespace.SUBJECT,
+                tags = CacheKey.normalizeTags(setOf("ns_tag")),
+            ),
+        )
+        assertEquals(1, indexStore.removeByNamespace(CacheNamespace.HOME).size)
+        assertEquals(listOf("k:ns:keep"), indexStore.keysByTag("ns_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 5. removeByScope
+        indexStore.upsert(
+            createMeta(
+                key = "k:scope:1",
+                scope = CacheScope.USER,
+                tags = CacheKey.normalizeTags(setOf("scope_tag")),
+            ),
+        )
+        assertEquals(1, indexStore.removeByScope(CacheScope.USER).size)
+        assertEquals(emptyList(), indexStore.keysByTag("scope_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 6. removeByTag（含首尾空格与竖线归一化）
+        indexStore.upsert(createMeta(key = "k:tag:1", tags = CacheKey.normalizeTags(setOf("target_tag", "secondary"))))
+        val removedByTag = indexStore.removeByTag(" |target_tag| ")
+        assertEquals(listOf("k:tag:1"), removedByTag.map { it.key })
+        assertEquals(emptyList(), indexStore.keysByTag("secondary"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 7. removeByPrefix
+        indexStore.upsert(createMeta(key = "pref:1", tags = CacheKey.normalizeTags(setOf("pref_tag"))))
+        assertEquals(1, indexStore.removeByPrefix("pref:").size)
+        assertEquals(emptyList(), indexStore.keysByTag("pref_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 8. removeExpired
+        indexStore.upsert(
+            createMeta(
+                key = "k:exp:1",
+                expiresAt = 5_000L,
+                tags = CacheKey.normalizeTags(setOf("exp_tag")),
+            ),
+        )
+        assertEquals(1, indexStore.removeExpired(now = 6_000L).size)
+        assertEquals(emptyList(), indexStore.keysByTag("exp_tag"))
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 9. clear
+        indexStore.upsert(createMeta(key = "k:clear:1", tags = CacheKey.normalizeTags(setOf("clear_tag"))))
+        assertTrue(indexStore.clear().isNotEmpty())
+        assertEquals(0, indexStore.entryCount())
+        assertEquals(0L, countAllTags(countingDriver))
+    }
+
+    @Test
+    fun removeAllChunksOver500KeysAndUsesTwoDeleteStatementsFor200Keys() = runBlocking {
+        val (indexStore, _) = createStore()
+        val total = 1_250
+
+        // 单事务预置 1,250 条带标签记录
+        database.cacheEntryQueries.transaction {
+            for (i in 0 until total) {
+                val key = "chunk:$i"
+                val tags = CacheKey.normalizeTags(setOf("batch_tag", "bucket:${i % 10}"))
+                database.cacheEntryQueries.upsert(
+                    cacheKey = key,
+                    namespace = CacheNamespace.SUBJECT,
+                    scope = CacheScope.GLOBAL.toLong(),
+                    tags = tags,
+                    schemaVersion = 1L,
+                    createdAt = 1_000L,
+                    staleAt = 50_000L,
+                    expiresAt = 100_000L,
+                    lastAccessAt = i.toLong(),
+                    sizeBytes = 32L,
+                    fileName = "f_$i",
+                )
+                for (tag in SqlDelightCacheIndexStore.parseNormalizedTags(tags)) {
+                    database.cacheEntryQueries.insertTag(tag = tag, cacheKey = key)
+                }
+            }
+        }
+
+        // 1. 删除 200 个键应仅执行 2 条分块 DELETE 语句（CacheEntryTag + CacheEntry）而非 400 条逐行语句
+        val first200 = (0 until 200).map { "chunk:$it" }
+        countingDriver.resetCounters()
+        val removed200 = indexStore.removeAll(first200)
+        assertEquals(200, removed200.size)
+        assertEquals(1, countingDriver.transactionCount)
+        assertEquals(
+            2,
+            countingDriver.executeCount,
+            "200 键批量删除应合并为 2 条分块 DELETE 语句（标签表 + 主表），实际: ${countingDriver.executedSqls}",
+        )
+        assertEquals(0L, countOrphanTags(countingDriver))
+
+        // 2. 删除剩余 1,050 个键（超过 SQLite 999 变量上限）应自动按 500 分块且不抛异常
+        val remaining1050 = (200 until total).map { "chunk:$it" } + listOf("chunk:200", "chunk:missing")
+        countingDriver.resetCounters()
+        val removed1050 = indexStore.removeAll(remaining1050)
+        assertEquals(1_050, removed1050.size)
+        assertEquals(1, countingDriver.transactionCount)
+        assertEquals(0, indexStore.entryCount())
+        assertEquals(0L, countAllTags(countingDriver))
+    }
+
+    @Test
+    fun prefixRangeBoundsHandleUnicodeSurrogatesAndEmptyPrefix() = runBlocking {
+        assertEquals("subject:detail;", SqlDelightCacheIndexStore.computePrefixUpperBound("subject:detail:"))
+        assertEquals("\uE000", SqlDelightCacheIndexStore.computePrefixUpperBound("\uD7FF"))
+        assertEquals("\uD800\uDC00", SqlDelightCacheIndexStore.computePrefixUpperBound("\uFFFF"))
+        assertEquals("b", SqlDelightCacheIndexStore.computePrefixUpperBound("a\uDBFF\uDFFF"))
+        assertNull(SqlDelightCacheIndexStore.computePrefixUpperBound("\uDBFF\uDFFF"))
+
+        val (indexStore, _) = createStore()
+        val keys = listOf(
+            "abc:1",
+            "abc:2",
+            "ABC:1",
+            "abc;1",
+            "番剧:1",
+            "番剧:2",
+            "番剧;1",
+            "🎬:1",
+            "🎬:2",
+            "\uDBFF\uDFFF:1",
+            "\uDBFF\uDFFF:2",
+        )
+        for (key in keys) {
+            indexStore.upsert(createMeta(key = key, tags = CacheKey.normalizeTags(setOf("p_tag"))))
+        }
+
+        assertEquals(setOf("abc:1", "abc:2"), indexStore.keysByPrefix("abc:").toSet())
+        assertEquals(setOf("番剧:1", "番剧:2"), indexStore.keysByPrefix("番剧:").toSet())
+        assertEquals(setOf("🎬:1", "🎬:2"), indexStore.keysByPrefix("🎬:").toSet())
+        assertEquals(setOf("\uDBFF\uDFFF:1", "\uDBFF\uDFFF:2"), indexStore.keysByPrefix("\uDBFF\uDFFF").toSet())
+        assertEquals(keys.toSet(), indexStore.keysByPrefix("").toSet())
+
+        // 验证空前缀 removeByPrefix 安全清空主表和标签表
+        val cleared = indexStore.removeByPrefix("")
+        assertEquals(keys.size, cleared.size)
+        assertEquals(0, indexStore.entryCount())
+        assertEquals(0L, countAllTags(countingDriver))
+    }
+
+    @Test
+    fun indexedTagLookupAt1000RowsMatchesExpectedEntries() = runBlocking {
+        val (indexStore, _) = createStore()
+        val total = CacheDefaults.DEFAULT_L2_MAX_ENTRIES
+        database.cacheEntryQueries.transaction {
+            for (i in 0 until total) {
+                val key = "perf:$i"
+                val tagSet = if (i < 5) setOf("hot_tag", "item:$i") else setOf("cold_tag:${i % 50}", "item:$i")
+                val tags = CacheKey.normalizeTags(tagSet)
+                database.cacheEntryQueries.upsert(
+                    cacheKey = key,
+                    namespace = CacheNamespace.SUBJECT,
+                    scope = CacheScope.GLOBAL.toLong(),
+                    tags = tags,
+                    schemaVersion = 1L,
+                    createdAt = 1_000L,
+                    staleAt = 50_000L,
+                    expiresAt = 100_000L,
+                    lastAccessAt = i.toLong(),
+                    sizeBytes = 16L,
+                    fileName = "p_$i",
+                )
+                for (tag in SqlDelightCacheIndexStore.parseNormalizedTags(tags)) {
+                    database.cacheEntryQueries.insertTag(tag = tag, cacheKey = key)
+                }
+            }
+        }
+
+        // 预热
+        repeat(10) {
+            assertEquals(5, database.cacheEntryQueries.selectByTag("hot_tag").executeAsList().size)
+        }
+
+        val elapsed = measureTime {
+            repeat(100) {
+                assertEquals(5, database.cacheEntryQueries.selectByTag("hot_tag").executeAsList().size)
+            }
+        }
+        println("=== Indexed selectByTag (1000 rows, 100 queries): $elapsed ===")
+        assertEquals((0 until 5).map { "perf:$it" }.toSet(), indexStore.keysByTag("hot_tag").toSet())
+    }
+
+    private fun createVersion3Schema(driver: SqlDriver) {
+        driver.execute(
+            identifier = null,
+            sql = """
+                CREATE TABLE CacheEntry (
+                    cacheKey TEXT NOT NULL PRIMARY KEY,
+                    namespace TEXT NOT NULL,
+                    scope INTEGER NOT NULL,
+                    tags TEXT NOT NULL DEFAULT '',
+                    schemaVersion INTEGER NOT NULL DEFAULT 1,
+                    createdAt INTEGER NOT NULL,
+                    staleAt INTEGER NOT NULL,
+                    expiresAt INTEGER NOT NULL,
+                    lastAccessAt INTEGER NOT NULL,
+                    sizeBytes INTEGER NOT NULL,
+                    fileName TEXT NOT NULL
+                )
+            """.trimIndent(),
+            parameters = 0,
+        )
+        driver.execute(null, "CREATE INDEX idx_cache_entry_namespace ON CacheEntry(namespace)", 0)
+        driver.execute(null, "CREATE INDEX idx_cache_entry_scope ON CacheEntry(scope)", 0)
+        driver.execute(null, "CREATE INDEX idx_cache_entry_expires_at ON CacheEntry(expiresAt)", 0)
+        driver.execute(null, "CREATE INDEX idx_cache_entry_last_access_at ON CacheEntry(lastAccessAt)", 0)
+        driver.execute(
+            identifier = null,
+            sql = """
+                CREATE TABLE SqlSerializable (
+                    key TEXT NOT NULL PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+            """.trimIndent(),
+            parameters = 0,
+        )
+    }
+
+    private fun explainQueryPlan(driver: SqlDriver, sql: String): List<String> =
+        driver.executeQuery(
+            identifier = null,
+            sql = "EXPLAIN QUERY PLAN $sql",
+            mapper = { cursor ->
+                val details = mutableListOf<String>()
+                while (cursor.next().value) {
+                    details.add(cursor.getString(3).orEmpty())
+                }
+                QueryResult.Value(details)
+            },
+            parameters = 0,
+        ).value
+
+    private fun countOrphanTags(driver: SqlDriver): Long =
+        driver.executeQuery(
+            identifier = null,
+            sql = "SELECT COUNT(*) FROM CacheEntryTag WHERE cacheKey NOT IN (SELECT cacheKey FROM CacheEntry)",
+            mapper = { cursor ->
+                val count = if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L
+                QueryResult.Value(count)
+            },
+            parameters = 0,
+        ).value
+
+    private fun countAllTags(driver: SqlDriver): Long =
+        driver.executeQuery(
+            identifier = null,
+            sql = "SELECT COUNT(*) FROM CacheEntryTag",
+            mapper = { cursor ->
+                val count = if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L
+                QueryResult.Value(count)
+            },
+            parameters = 0,
+        ).value
 
     private fun createMeta(
         key: String,
