@@ -11,6 +11,7 @@ import top.xihale.bangumi.mini.shared.data.api.app.AppApi
 import top.xihale.bangumi.mini.shared.data.api.app.createAppApi
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.ApiCookiesStorage
 import top.xihale.bangumi.mini.shared.data.api.client.cookie.EmptyCookiesStorage
+import top.xihale.bangumi.mini.shared.data.api.client.cookie.ReadOnlyCookiesStorage
 import top.xihale.bangumi.mini.shared.data.api.client.plugin.BmoPlugin
 import top.xihale.bangumi.mini.shared.data.api.createAuthApi
 import top.xihale.bangumi.mini.shared.data.api.createBgmWebApi
@@ -119,10 +120,14 @@ class ApiClient(
         )
     }
 
+    internal val imageCookieStorage: ReadOnlyCookiesStorage by lazy {
+        ReadOnlyCookiesStorage(cookieStorage)
+    }
+
     val imageHttpClient by lazy {
         createHttpClient(
             config = config,
-            cookieStorage = cookieStorage,
+            cookieStorage = imageCookieStorage,
             logLevel = LogLevel.NONE,
             enableJsonContentNegotiation = false,
             poolKey = POOL_IMAGE,
