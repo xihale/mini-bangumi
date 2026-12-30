@@ -201,7 +201,11 @@ fun TimelinePageItem(
 
             when (item.cat) {
                 TimelineCat.SUBJECT -> TimelinePageItemSubject(item) { subject, originTag ->
-                    SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                    SharedTransitionOrigins.selectSubject(
+                        subject = subject,
+                        originTag = originTag,
+                        coverUrl = subject.images.displaySmallImage,
+                    )
                     onNavigate(Screen.SubjectDetail(subject.id))
                 }
 
@@ -211,7 +215,11 @@ fun TimelinePageItem(
                         subject = item.memo.progress.single.subject,
                         originTag = originTag,
                     ) { subject ->
-                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        SharedTransitionOrigins.selectSubject(
+                            subject = subject,
+                            originTag = originTag,
+                            coverUrl = subject.images.displaySmallImage,
+                        )
                         onNavigate(Screen.SubjectDetail(subject.id))
                     }
                 }
@@ -222,7 +230,11 @@ fun TimelinePageItem(
                         subject = item.memo.progress.batch.subject,
                         originTag = originTag,
                     ) { subject ->
-                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        SharedTransitionOrigins.selectSubject(
+                            subject = subject,
+                            originTag = originTag,
+                            coverUrl = subject.images.displaySmallImage,
+                        )
                         onNavigate(Screen.SubjectDetail(subject.id))
                     }
                 }
@@ -233,13 +245,22 @@ fun TimelinePageItem(
                         subject = item.memo.wiki.subject,
                         originTag = originTag,
                     ) { subject ->
-                        SharedTransitionOrigins.selectSubject(subject.id, originTag)
+                        SharedTransitionOrigins.selectSubject(
+                            subject = subject,
+                            originTag = originTag,
+                            coverUrl = subject.images.displaySmallImage,
+                        )
                         onNavigate(Screen.SubjectDetail(subject.id))
                     }
                 }
 
                 TimelineCat.MONO -> TimelinePageItemMono(item) { mono, type, originTag ->
-                    SharedTransitionOrigins.selectMono(mono.id, type.toString(), originTag)
+                    SharedTransitionOrigins.selectMono(
+                        mono = mono,
+                        type = type.toString(),
+                        originTag = originTag,
+                        avatarUrl = mono.images.displaySmallImage,
+                    )
                     onNavigate(Screen.MonoDetail(mono.id, type))
                 }
 

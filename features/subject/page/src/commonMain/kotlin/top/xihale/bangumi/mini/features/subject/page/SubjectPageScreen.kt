@@ -332,6 +332,7 @@ private fun SubjectPageScreenContent(
                 contentPadding = PaddingValues(bottom = zenContentBottomPadding()),
                 contentType = CONTENT_TYPE_SUBJECT_LINE,
                 loadLayout = { SubjectMinimalSkeletonList() },
+                useSmallCoverSeed = true,
                 onUiEvent = onUiEvent,
             ) { resolvedSubject, onClick ->
                 ZenSubjectMinimalItem(
@@ -377,6 +378,7 @@ private fun SubjectPageLazyColumn(
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     contentType: String,
     loadLayout: @Composable () -> Unit,
+    useSmallCoverSeed: Boolean = false,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
     itemContent: @Composable (resolvedSubject: ComposeSubject, onClick: () -> Unit) -> Unit,
 ) {
@@ -405,6 +407,7 @@ private fun SubjectPageLazyColumn(
         )
         val onClick = rememberSubjectClickHandler(
             subject = item.subject,
+            useSmallCoverSeed = useSmallCoverSeed,
             onUiEvent = onUiEvent,
         )
         itemContent(resolvedSubject, onClick)
@@ -429,10 +432,18 @@ internal fun subjectPagePagingKey(item: ComposeSubjectRelation, index: Int): Str
 @Composable
 private fun rememberSubjectClickHandler(
     subject: ComposeSubject,
+    useSmallCoverSeed: Boolean = false,
     onUiEvent: (SubjectPageEvent.UI) -> Unit,
-): () -> Unit = remember(subject, onUiEvent) {
+): () -> Unit = remember(subject, useSmallCoverSeed, onUiEvent) {
     {
-        SharedTransitionOrigins.selectSubject(subject = subject)
+        SharedTransitionOrigins.selectSubject(
+            subject = subject,
+            coverUrl = if (useSmallCoverSeed) {
+                subject.images.displaySmallImage
+            } else {
+                subject.images.displayMediumImage
+            },
+        )
         onUiEvent(SubjectPageEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
     }
 }

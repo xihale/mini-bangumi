@@ -224,7 +224,7 @@ private fun NotificationScreenContent(
                                         onUiEvent(NotificationEvent.UI.OnNavScreen(Screen.UserDetail(item.sender.username)))
                                     }
                                 },
-                            model = item.sender.avatar.displayMediumImage,
+                            model = item.sender.avatar.displaySmallImage,
                             shape = MaterialTheme.shapes.small
                         )
                     },

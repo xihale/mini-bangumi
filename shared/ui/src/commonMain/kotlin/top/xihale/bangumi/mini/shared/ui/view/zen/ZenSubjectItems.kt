@@ -166,7 +166,7 @@ fun ZenSubjectMinimalItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ZenUnobstructedCover(
-            model = subject.images.displayMediumImage,
+            model = subject.images.displaySmallImage,
             contentDescription = subject.displayName,
             width = ZenMinimalCoverWidth,
             shape = MaterialTheme.shapes.small,

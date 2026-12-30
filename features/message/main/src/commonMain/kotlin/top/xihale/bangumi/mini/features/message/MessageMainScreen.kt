@@ -240,7 +240,7 @@ private fun MessageMainConversationItem(
                 ) {
                     StateImage(
                         modifier = Modifier.size(48.dp),
-                        model = item.user.avatar.displayMediumImage.ifBlank { userImage(item.user.username) },
+                        model = item.user.avatar.displaySmallImage.ifBlank { userImage(item.user.username, type = "medium") },
                         shape = CircleShape,
                     )
                 }

@@ -485,7 +485,7 @@ private fun MessageChatAvatar(
         modifier = Modifier
             .size(MessageChatAvatarSize)
             .clickable(onClick = onClick),
-        model = item.user.avatar.displayMediumImage,
+        model = item.user.avatar.displaySmallImage,
         shape = MaterialTheme.shapes.medium,
     )
 }

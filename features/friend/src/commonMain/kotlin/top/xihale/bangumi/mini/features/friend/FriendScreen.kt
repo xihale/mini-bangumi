@@ -435,7 +435,7 @@ private fun FriendScreenItem(
             horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
         ) {
             FriendAvatar(
-                url = item.user.avatar.displayMediumImage.ifBlank { userImage(item.user.username) },
+                url = item.user.avatar.displaySmallImage.ifBlank { userImage(item.user.username, type = "medium") },
             )
             Column(
                 modifier = Modifier.weight(1f),
