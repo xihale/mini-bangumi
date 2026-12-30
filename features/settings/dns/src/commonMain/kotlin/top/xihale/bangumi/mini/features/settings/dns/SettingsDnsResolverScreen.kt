@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +37,6 @@ import top.xihale.bangumi.mini.core_resource.resources.splash_cf_optimizing
 import top.xihale.bangumi.mini.core_resource.resources.splash_dns_actions_section
 import top.xihale.bangumi.mini.core_resource.resources.splash_dns_only_btn
 import top.xihale.bangumi.mini.core_resource.resources.splash_dns_only_desc
-import top.xihale.bangumi.mini.core_resource.resources.splash_enter_home
 import top.xihale.bangumi.mini.core_resource.resources.splash_node_optimizing
 import top.xihale.bangumi.mini.core_resource.resources.splash_node_queued
 import top.xihale.bangumi.mini.core_resource.resources.splash_node_resolving
@@ -53,11 +51,9 @@ import top.xihale.bangumi.mini.features.settings.dns.business.DnsNodeStatus
 import top.xihale.bangumi.mini.features.settings.dns.business.DnsRefreshMode
 import top.xihale.bangumi.mini.features.settings.dns.business.DnsResolverState
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverEvent
-import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverSideEffect
 import top.xihale.bangumi.mini.features.settings.dns.business.SettingsDnsResolverViewModel
 import top.xihale.bangumi.mini.shared.ui.kts.rememberRelativeTimeText
 import top.xihale.bangumi.mini.shared.ui.component.bar.BgmLargeTopAppBar
-import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingContainer
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItem
 import top.xihale.bangumi.mini.shared.ui.component.settings.SettingItemTrailing
@@ -72,29 +68,19 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpScroll
  * 域名解析路由入口
  *
  * @param viewModel 域名解析 ViewModel
- * @param fromSplash 是否由启动页连通性恢复流程进入
  * @param onNavUp 返回上一页回调
- * @param onNavScreen 页面跳转回调
  */
 @Composable
 fun SettingsDnsResolverRoute(
     viewModel: SettingsDnsResolverViewModel,
-    fromSplash: Boolean = false,
     onNavUp: () -> Unit = {},
-    onNavScreen: (Screen) -> Unit,
 ) {
     val baseState by viewModel.collectAsState()
-    viewModel.collectBaseSideEffect { effect ->
-        when (effect) {
-            SettingsDnsResolverSideEffect.NavigateMain -> onNavScreen(Screen.Main)
-        }
-    }
+    viewModel.collectBaseSideEffect {}
 
     SettingsDnsResolverScreen(
         state = baseState.data,
-        fromSplash = fromSplash,
         onNavUp = onNavUp,
-        onLaunch = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnLaunch) },
         onRefresh = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnRefresh) },
         onResetToDns = { viewModel.onEvent(SettingsDnsResolverEvent.Action.OnResetToDns) },
     )
@@ -104,18 +90,14 @@ fun SettingsDnsResolverRoute(
  * 域名解析设置页（复用项目原生 SettingContainer / SegmentedListItem 风格）
  *
  * @param state 当前解析状态
- * @param fromSplash 是否由启动页连通性恢复流程进入；仅在启动恢复场景下展示进入主页按钮
  * @param onNavUp 返回上一页
- * @param onLaunch 完成进入主页
  * @param onRefresh 重新解析非 CF 域名并实测优选 Cloudflare 节点
  * @param onResetToDns 跳过优选，仅使用加密 DNS 解析全部域名
  */
 @Composable
 fun SettingsDnsResolverScreen(
     state: DnsResolverState,
-    fromSplash: Boolean = false,
     onNavUp: () -> Unit = {},
-    onLaunch: () -> Unit,
     onRefresh: () -> Unit,
     onResetToDns: () -> Unit,
 ) {
@@ -132,13 +114,6 @@ fun SettingsDnsResolverScreen(
                 title = stringResource(Res.string.settings_domain_resolver),
                 scrollBehavior = scrollBehavior,
                 onNavigationClick = onNavUp,
-                actions = {
-                    if (fromSplash && state.isComplete && !state.isResolving) {
-                        TextButton(onClick = onLaunch) {
-                            Text(text = stringResource(Res.string.splash_enter_home))
-                        }
-                    }
-                },
             )
         },
     ) { paddingValues ->

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.xihale.bangumi.mini.shared.ui.component.navigation.SCREEN_ROUTE_DNS
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import java.io.File
 
@@ -23,24 +24,23 @@ class SettingsConsolidationRegressionTest {
     }
 
     @Test
-    fun dnsResolverDefaultsFromSplashToFalseAndGatesEnterHomeButton() {
-        assertFalse(Screen.DnsResolver().fromSplash)
-        assertTrue(Screen.DnsResolver(fromSplash = true).fromSplash)
+    fun dnsResolverHasNoEnterHomeButtonAndOpensDirectlyFromNetworkSettings() {
+        assertEquals(SCREEN_ROUTE_DNS, Screen.DnsResolver.route)
 
         val dnsScreen = resolveRepoFile(
             "features/settings/dns/src/commonMain/kotlin/top/xihale/bangumi/mini/features/settings/dns/SettingsDnsResolverScreen.kt",
         ).readText()
-        assertTrue(
-            "SettingsDnsResolverScreen must gate splash_enter_home behind fromSplash",
-            dnsScreen.contains("if (fromSplash && state.isComplete && !state.isResolving)"),
+        assertFalse(
+            "SettingsDnsResolverScreen must not render splash_enter_home",
+            dnsScreen.contains("splash_enter_home"),
         )
 
         val networkScreen = resolveRepoFile(
             "features/settings/network/src/commonMain/kotlin/top/xihale/bangumi/mini/features/settings/network/SettingsNetworkScreen.kt",
         ).readText()
         assertTrue(
-            "SettingsNetworkScreen must open DnsResolver with fromSplash = false",
-            networkScreen.contains("Screen.DnsResolver(fromSplash = false)"),
+            "SettingsNetworkScreen must open Screen.DnsResolver directly",
+            networkScreen.contains("Screen.DnsResolver)"),
         )
     }
 

@@ -13,12 +13,10 @@ val settingsDnsResolverModule = module {
     viewModelOf(::SettingsDnsResolverViewModel)
 
     navScope {
-        navigation<Screen.DnsResolver> { key ->
+        navigation<Screen.DnsResolver> {
             SettingsDnsResolverRoute(
                 viewModel = koinViewModel(),
-                fromSplash = key.fromSplash,
                 onNavUp = { navigator.goBack() },
-                onNavScreen = { navigator.navigate(it) },
             )
         }
     }
