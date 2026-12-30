@@ -12,7 +12,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import io.ktor.http.Cookie
 import top.xihale.bangumi.mini.features.web.business.WebLoadError
 
@@ -67,9 +69,11 @@ actual fun NativeWebView(
     val currentOnHandleProtocol by rememberUpdatedState(onHandleProtocol)
     val currentOnPageFinished by rememberUpdatedState(onPageFinished)
 
-    BackHandler(enabled = canGoBack) {
-        webViewRef?.goBack()
-    }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = canGoBack,
+        onBackCompleted = { webViewRef?.goBack() },
+    )
 
     LaunchedEffect(reloadKey) {
         if (reloadKey > 0) {
