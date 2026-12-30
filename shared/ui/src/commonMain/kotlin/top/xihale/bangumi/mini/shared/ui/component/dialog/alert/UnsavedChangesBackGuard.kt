@@ -5,13 +5,15 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import org.jetbrains.compose.resources.stringResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.global_cancel
 import top.xihale.bangumi.mini.core_resource.resources.global_unsaved_changes_desc
 import top.xihale.bangumi.mini.core_resource.resources.global_unsaved_changes_discard
 import top.xihale.bangumi.mini.core_resource.resources.global_unsaved_changes_title
-import top.xihale.bangumi.mini.shared.ui.platform.component.back.PlatformBackHandler
 
 /**
  * 未保存修改退出拦截状态机，统一协调顶部返回点击、系统返回手势与放弃确认弹窗。
@@ -106,8 +108,8 @@ fun rememberUnsavedChangesDismissGuard(
 /**
  * 共享的未保存修改返回拦截组件。
  *
- * 结合 [PlatformBackHandler] 与 [BgmAlertDialog]，在存在未保存修改时拦截系统返回与顶部返回按钮，
- * 弹出放弃确认弹窗；当页面干净时保持 [PlatformBackHandler] 禁用，不阻断 Android 预测性返回动画。
+ * 结合 [NavigationBackHandler] 与 [BgmAlertDialog]，在存在未保存修改时拦截系统返回与顶部返回按钮，
+ * 弹出放弃确认弹窗；当页面干净时保持 [NavigationBackHandler] 禁用，不阻断 Android 预测性返回动画。
  *
  * @param hasUnsavedChanges 当前是否存在尚未保存的修改。
  * @param onDiscard 用户确认放弃修改或页面无修改时执行的退出回调。
@@ -135,9 +137,11 @@ fun rememberUnsavedChangesBackGuard(
         cancel = cancel,
     )
 
-    PlatformBackHandler(enabled = hasUnsavedChanges) {
-        requestExit()
-    }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = hasUnsavedChanges,
+        onBackCompleted = requestExit,
+    )
 
     return requestExit
 }
