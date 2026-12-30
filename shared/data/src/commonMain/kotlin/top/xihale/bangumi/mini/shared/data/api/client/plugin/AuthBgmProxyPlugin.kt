@@ -1,4 +1,3 @@
-@file:OptIn(ExperimentalStdlibApi::class)
 @file:Suppress("SpellCheckingInspection")
 
 package top.xihale.bangumi.mini.shared.data.api.client.plugin
