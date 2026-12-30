@@ -1,7 +1,9 @@
 package top.xihale.bangumi.mini.shared.data.api.next
 
 import top.xihale.bangumi.mini.shared.data.marker.AppJsonApiDsl
+import top.xihale.bangumi.mini.shared.core.types.GroupFilterType
 import top.xihale.bangumi.mini.shared.core.types.GroupMemberRoleType
+import top.xihale.bangumi.mini.shared.data.model.emnu.GroupSortType
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.GroupTopicFilter
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
@@ -66,6 +68,22 @@ interface GroupApi {
         @Query("limit") limit: Int? = 20,
         @Query("offset") offset: Int? = 0,
     ): ComposePage<ComposeTopicDetail>
+
+    /**
+     * 获取小组列表
+     *
+     * @param sort 排序方式（默认按创建时间）
+     * @param mode 过滤模式（可选）
+     * @param limit 每页数量（默认 20）
+     * @param offset 偏移量（默认 0）
+     */
+    @GET("p1/groups")
+    suspend fun getGroups(
+        @Query("sort") @GroupSortType sort: String = GroupSortType.CREATED,
+        @Query("mode") @GroupFilterType mode: String? = null,
+        @Query("limit") limit: Int? = 20,
+        @Query("offset") offset: Int? = 0,
+    ): ComposePage<ComposeGroup>
 
     /**
      * 获取最新的小组话题

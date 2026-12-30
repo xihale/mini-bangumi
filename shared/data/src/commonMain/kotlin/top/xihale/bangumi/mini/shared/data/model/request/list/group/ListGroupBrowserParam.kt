@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ListGroupBrowserParam(
     val mode: GroupFilterMode = GroupFilterMode.All,
-    @field:GroupSortType val sort: String = GroupSortType.POSTS,
+    @field:GroupSortType val sort: String = GroupSortType.TOPICS,
 ) {
     companion object {
         val Empty = ListGroupBrowserParam()

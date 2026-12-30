@@ -8,6 +8,7 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
@@ -119,6 +120,20 @@ interface UserApi {
         @Query("limit") limit: Int? = 20,
         @Query("offset") offset: Int? = 0,
     ): ComposePage<ComposeUser>
+
+    /**
+     * 获取用户加入的小组
+     *
+     * @param username 用户名
+     * @param limit max 100 (optional, default to 20)
+     * @param offset min 0 (optional, default to 0)
+     */
+    @GET("p1/users/{username}/groups")
+    suspend fun getUserGroups(
+        @Path("username", encoded = true) username: String,
+        @Query("limit") limit: Int? = 20,
+        @Query("offset") offset: Int? = 0,
+    ): ComposePage<ComposeGroup>
 
     /**
      * 获取用户目录收藏

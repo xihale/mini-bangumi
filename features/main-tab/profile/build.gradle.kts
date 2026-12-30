@@ -18,6 +18,7 @@ kotlin {
             implementation(projects.features.index.page)
             implementation(projects.features.friend)
             implementation(projects.features.user)
+            implementation(projects.features.community)
         }
     }
 }

@@ -8,8 +8,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import top.xihale.bangumi.mini.core_resource.resources.Res
+import top.xihale.bangumi.mini.core_resource.resources.global_blog
 import top.xihale.bangumi.mini.core_resource.resources.global_collection
 import top.xihale.bangumi.mini.core_resource.resources.global_friend
+import top.xihale.bangumi.mini.core_resource.resources.global_group
 import top.xihale.bangumi.mini.core_resource.resources.global_timeline
 import top.xihale.bangumi.mini.core_resource.resources.profile_bio
 import top.xihale.bangumi.mini.core_resource.resources.profile_state
@@ -109,6 +111,8 @@ data class UserState(
             ComposeTextTab(ProfileMenu.BIO, Res.string.profile_bio),
             ComposeTextTab(ProfileMenu.COLLECTION, Res.string.global_collection),
             ComposeTextTab(ProfileMenu.TIMELINE, Res.string.global_timeline),
+            ComposeTextTab(ProfileMenu.GROUP, Res.string.global_group),
+            ComposeTextTab(ProfileMenu.BLOG, Res.string.global_blog),
             ComposeTextTab(ProfileMenu.FRIEND, Res.string.global_friend),
             ComposeTextTab(ProfileMenu.STATE, Res.string.profile_state),
         )

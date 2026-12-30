@@ -17,6 +17,7 @@ kotlin {
             implementation(projects.features.subject.page)
             implementation(projects.features.friend)
             implementation(projects.features.timeline.page)
+            implementation(projects.features.community)
             implementation(libs.bundles.vico)
         }
         commonTest.dependencies {

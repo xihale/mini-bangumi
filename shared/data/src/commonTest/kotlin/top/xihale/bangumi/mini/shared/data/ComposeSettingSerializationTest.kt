@@ -25,6 +25,7 @@ class ComposeSettingSerializationTest {
         assertEquals(FeatureType.TYPE_SUBJECT_BROWSER, homeTab.tab3)
         assertEquals(FeatureType.TYPE_TRACKING, homeTab.tab4)
         assertEquals(FeatureType.TYPE_PROFILE, homeTab.tab5)
+        assertEquals(true, FeatureType.TYPE_RAKUEN in homeTab.homeActions)
     }
 
     @Test

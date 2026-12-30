@@ -377,6 +377,7 @@ fun HomeMainAction(
                         FeatureType.TYPE_TRACKING -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Tracking))
                         FeatureType.TYPE_TIMELINE -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Timeline))
                         FeatureType.TYPE_SMS -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.MessageMain))
+                        FeatureType.TYPE_RAKUEN -> onUiEvent(HomeEvent.UI.OnNavScreen(Screen.Rakuen))
                         else -> Unit
                     }
                 },
