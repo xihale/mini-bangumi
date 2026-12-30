@@ -67,6 +67,7 @@ import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectBrowserBody
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomeSection
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeHomepageCard
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.ui.component.image.InfoImage
 import top.xihale.bangumi.mini.shared.ui.component.layout.LocalCollapsingPullRefresh
@@ -81,7 +82,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.resolveVisibleSt
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.SubjectPreviewSeed
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -97,6 +97,7 @@ import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickCollectButton
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectCardItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSectionHeader
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
@@ -263,15 +264,8 @@ fun HomeMainBanner(
             onClick = remember(subject, originTag, onUiEvent) {
                 {
                     SharedTransitionOrigins.selectSubject(
-                        subjectId = subject.id,
+                        subject = subject,
                         originTag = originTag,
-                        seed = SubjectPreviewSeed(
-                            id = subject.id,
-                            title = subject.displayName,
-                            coverUrl = subject.images.displayMediumImage,
-                            score = subject.rating.score.toFloat(),
-                            rank = subject.rating.rank,
-                        ),
                     )
                     onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
                 }
@@ -487,51 +481,13 @@ private fun HomeMainCalendarToday(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(ContentMargin, ContentMarginHalf),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin)
-        ) {
-            items(
-                items = todayCalendar,
-                key = { it.subject.id },
-                contentType = { CONTENT_TYPE_CALENDAR_ITEM }
-            ) {
-                val originTag = "home_today"
-                SubjectCardItem(
-                    modifier = Modifier
-                        .width(LayoutGridWidth)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.medium,
-                            enabled = it.subject.id > 0L,
-                        ),
-                    coverModifier = Modifier.sharedCoverElement(
-                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
-                        shape = MaterialTheme.shapes.medium,
-                        enabled = it.subject.id > 0L,
-                    ),
-                    display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
-                    maxLine = 1,
-                    onClick = remember(it.subject, originTag, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = it.subject.id,
-                                originTag = originTag,
-                                seed = SubjectPreviewSeed(
-                                    id = it.subject.id,
-                                    title = it.subject.displayName,
-                                    coverUrl = it.subject.images.displayMediumImage,
-                                    score = it.subject.rating.score.toFloat(),
-                                    rank = it.subject.rating.rank,
-                                ),
-                            )
-                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
-                        }
-                    },
-                )
-            }
-        }
+        HomeSubjectCardRow(
+            items = todayCalendar,
+            subjectOf = { it.subject },
+            contentType = CONTENT_TYPE_CALENDAR_ITEM,
+            originTag = "home_today",
+            onUiEvent = onUiEvent,
+        )
     }
 }
 
@@ -568,51 +524,13 @@ private fun HomeMainCalendarTomorrow(
             return@Column
         }
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(ContentMargin, ContentMarginHalf),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin)
-        ) {
-            items(
-                tomorrowCalendar,
-                key = { it.subject.id },
-                contentType = { CONTENT_TYPE_CALENDAR_ITEM }
-            ) {
-                val originTag = "home_tomorrow"
-                SubjectCardItem(
-                    modifier = Modifier
-                        .width(LayoutGridWidth)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.medium,
-                            enabled = it.subject.id > 0L,
-                        ),
-                    coverModifier = Modifier.sharedCoverElement(
-                        key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
-                        shape = MaterialTheme.shapes.medium,
-                        enabled = it.subject.id > 0L,
-                    ),
-                    display = remember(it.subject) { ComposeSubjectRelation(it.subject) },
-                    maxLine = 1,
-                    onClick = remember(it.subject, originTag, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = it.subject.id,
-                                originTag = originTag,
-                                seed = SubjectPreviewSeed(
-                                    id = it.subject.id,
-                                    title = it.subject.displayName,
-                                    coverUrl = it.subject.images.displayMediumImage,
-                                    score = it.subject.rating.score.toFloat(),
-                                    rank = it.subject.rating.rank,
-                                ),
-                            )
-                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.subject.id)))
-                        }
-                    },
-                )
-            }
-        }
+        HomeSubjectCardRow(
+            items = tomorrowCalendar,
+            subjectOf = { it.subject },
+            contentType = CONTENT_TYPE_CALENDAR_ITEM,
+            originTag = "home_tomorrow",
+            onUiEvent = onUiEvent,
+        )
     }
 }
 
@@ -682,50 +600,69 @@ fun HomeMainOverview(
             },
         )
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(ContentMargin, ContentMarginHalf),
-            horizontalArrangement = Arrangement.spacedBy(ContentMargin)
-        ) {
-            items(
-                entity.subjects,
-                key = { it.id },
-                contentType = { CONTENT_TYPE_OVERVIEW_ITEM }
-            ) {
-                val originTag = "home_overview_${entity.type}"
-                SubjectCardItem(
-                    modifier = Modifier
-                        .width(LayoutGridWidth)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.id, originTag),
-                            shape = MaterialTheme.shapes.medium,
-                            enabled = it.id > 0L,
-                        ),
-                    coverModifier = Modifier.sharedCoverElement(
-                        key = SharedTransitionKeys.subjectCover(it.id, originTag),
+        HomeSubjectCardRow(
+            items = entity.subjects,
+            subjectOf = { it },
+            contentType = CONTENT_TYPE_OVERVIEW_ITEM,
+            originTag = "home_overview_${entity.type}",
+            onUiEvent = onUiEvent,
+        )
+    }
+}
+
+/**
+ * 首页横向条目卡片轮播行，统一封装共享元素转场与点击跳转详情逻辑。
+ *
+ * @param items 待展示的数据列表。
+ * @param subjectOf 从列表项中提取 [ComposeSubject] 的映射函数。
+ * @param contentType 列表项复用类型标识。
+ * @param originTag 共享元素转场来源标签。
+ * @param onUiEvent 首页界面事件回调。
+ */
+@Composable
+private fun <T> HomeSubjectCardRow(
+    items: ImmutableList<T>,
+    subjectOf: (T) -> ComposeSubject,
+    contentType: String,
+    originTag: String,
+    onUiEvent: (HomeEvent.UI) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(ContentMargin, ContentMarginHalf),
+        horizontalArrangement = Arrangement.spacedBy(ContentMargin),
+    ) {
+        items(
+            items = items,
+            key = { subjectOf(it).id },
+            contentType = { contentType },
+        ) { item ->
+            val subject = subjectOf(item)
+            SubjectCardItem(
+                modifier = Modifier
+                    .width(LayoutGridWidth)
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.subjectCard(subject.id, originTag),
                         shape = MaterialTheme.shapes.medium,
-                        enabled = it.id > 0L,
+                        enabled = subject.id > 0L,
                     ),
-                    display = remember(it) { ComposeSubjectRelation(it) },
-                    maxLine = 1,
-                    onClick = remember(it, originTag, onUiEvent) {
-                        {
-                            SharedTransitionOrigins.selectSubject(
-                                subjectId = it.id,
-                                originTag = originTag,
-                                seed = SubjectPreviewSeed(
-                                    id = it.id,
-                                    title = it.displayName,
-                                    coverUrl = it.images.displayMediumImage,
-                                    score = it.rating.score.toFloat(),
-                                    rank = it.rating.rank,
-                                ),
-                            )
-                            onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(it.id)))
-                        }
-                    },
-                )
-            }
+                coverModifier = Modifier.sharedCoverElement(
+                    key = SharedTransitionKeys.subjectCover(subject.id, originTag),
+                    shape = MaterialTheme.shapes.medium,
+                    enabled = subject.id > 0L,
+                ),
+                display = remember(subject) { ComposeSubjectRelation(subject) },
+                maxLine = 1,
+                onClick = remember(subject, originTag, onUiEvent) {
+                    {
+                        SharedTransitionOrigins.selectSubject(
+                            subject = subject,
+                            originTag = originTag,
+                        )
+                        onUiEvent(HomeEvent.UI.OnNavScreen(Screen.SubjectDetail(subject.id)))
+                    }
+                },
+            )
         }
     }
 }

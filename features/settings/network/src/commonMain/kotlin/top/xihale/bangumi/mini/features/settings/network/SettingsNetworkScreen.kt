@@ -188,7 +188,7 @@ private fun SettingsNetworkScreenContent(
                 enabled = settings.network.customResolve,
                 shape = ListItemDefaults.segmentedShapes(1, 2),
                 onClick = {
-                    onUiEvent(SettingsNetworkEvent.UI.OnNavScreen(Screen.DnsResolver(fromSplash = false)))
+                    onUiEvent(SettingsNetworkEvent.UI.OnNavScreen(Screen.DnsResolver))
                 }
             )
         }

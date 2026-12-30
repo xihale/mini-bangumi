@@ -205,7 +205,5 @@ class SharedViewModelTest {
             releaseRequests += channel to forceRefresh
             return releaseResult
         }
-
-        override suspend fun checkHostReachable(hostUrl: String, timeoutMillis: Long): Boolean = true
     }
 }

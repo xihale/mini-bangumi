@@ -8,8 +8,6 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateReportParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.PasskeyLoginOptionsParam
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.PasskeyLoginVerifyParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
@@ -19,7 +17,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposePasskeyLoginOptions
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
 import de.jensklingenberg.ktorfit.http.Body
@@ -281,20 +278,4 @@ interface UserApi {
      */
     @GET("p1/debug")
     suspend fun debug(): JsonElement
-
-    /**
-     * 获取 Passkey 登录选项。
-     *
-     * @param param 可选的凭据列表
-     */
-    @POST("p1/passkey/login/options")
-    suspend fun passkeyLoginOptions(@Body param: PasskeyLoginOptionsParam): ComposePasskeyLoginOptions
-
-    /**
-     * 验证 Passkey 登录并建立会话。
-     *
-     * @param param challenge 和 WebAuthn 凭据
-     */
-    @POST("p1/passkey/login/verify")
-    suspend fun passkeyLoginVerify(@Body param: PasskeyLoginVerifyParam): JsonElement
 }

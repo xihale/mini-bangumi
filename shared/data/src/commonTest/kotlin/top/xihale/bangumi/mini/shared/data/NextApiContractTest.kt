@@ -3,7 +3,6 @@ package top.xihale.bangumi.mini.shared.data
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.PrivacyAudience
 import top.xihale.bangumi.mini.shared.core.types.ScoreStarType
-import top.xihale.bangumi.mini.shared.core.types.WikiSubjectRevisionKey
 import top.xihale.bangumi.mini.shared.core.utils.defaultJson
 import top.xihale.bangumi.mini.shared.data.api.client.createApiKtorfit
 import top.xihale.bangumi.mini.shared.data.api.next.createCollectionApi
@@ -13,14 +12,10 @@ import top.xihale.bangumi.mini.shared.data.api.next.createSubjectApi
 import top.xihale.bangumi.mini.shared.data.api.next.createRelationshipApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.createUserApi
-import top.xihale.bangumi.mini.shared.data.api.next.createWikiApi
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateGroupTopicRequest
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacySettings
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.PatchSubjectWikiParam
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiSubjectPatch
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.wiki.WikiSubjectExpectedRevision
 import top.xihale.bangumi.mini.shared.data.model.request.list.subject.SubjectSearchBody
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -71,18 +66,11 @@ class NextApiContractTest {
     }
 
     @Test
-    fun sendsWikiAndSearchRequestsWithCurrentWireNames(): Unit = runBlocking {
+    fun sendsSearchRequestsWithCurrentWireNames(): Unit = runBlocking {
         val engine = MockEngine { request ->
             val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
             val json = defaultJson.parseToJsonElement(body).jsonObject
             when (request.url.encodedPath) {
-                "/p1/wiki/subjects/42" -> {
-                    assertEquals(HttpMethod.Patch, request.method)
-                    assertEquals(setOf("nsfw"), json.getValue("subject").jsonObject.keys)
-                    assertEquals("false", json.getValue("subject").jsonObject.getValue("nsfw").toString())
-                    assertEquals("null", json.getValue("expectedRevision").jsonObject.getValue("infobox").toString())
-                    respond(content = "", headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
-                }
                 "/p1/search/subjects" -> {
                     assertEquals("2", request.url.parameters["offset"])
                     assertEquals("10", request.url.parameters["limit"])
@@ -101,16 +89,6 @@ class NextApiContractTest {
         val client = createClient(engine)
         try {
             val ktorfit = createApiKtorfit(client, "https://next.bgm.tv/")
-            ktorfit.createWikiApi().patchSubjectInfo(
-                subjectID = 42,
-                param = PatchSubjectWikiParam(
-                    commitMessage = "更新",
-                    subject = WikiSubjectPatch(nsfw = false),
-                    expectedRevision = WikiSubjectExpectedRevision(
-                        explicitNullFields = setOf(WikiSubjectRevisionKey.INFOBOX),
-                    ),
-                ),
-            )
             ktorfit.createSearchApi().searchSubjects(
                 body = SubjectSearchBody(
                     keyword = "动画",

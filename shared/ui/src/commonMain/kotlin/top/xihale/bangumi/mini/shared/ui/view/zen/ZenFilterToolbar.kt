@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import kotlinx.collections.immutable.persistentListOf
@@ -124,7 +125,6 @@ private val ToolbarPillHeight = ZenControlDefaults.Height
 private val ToolbarHairlineBorderWidth = 0.5.dp
 private val ToolbarIconSize = 18.dp
 private val ToolbarBadgeSize = 14.dp
-private const val ToolbarActivePrimaryBorderAlpha = 0.35f
 private const val ToolbarPlaceholderAlpha = 0.78f
 
 /**
@@ -219,24 +219,13 @@ fun ZenFilterToolbar(
                     )
                 }
 
-                if (onFilterClick != null) {
-                    ZenToolbarFilterIconButton(
-                        activeCount = activeFilterCount,
-                        onClick = onFilterClick,
-                    )
-                }
-
-                if (onDisplayOptionsClick != null) {
-                    ZenToolbarDisplayIconButton(
-                        viewMode = viewMode,
-                        onClick = onDisplayOptionsClick,
-                    )
-                } else {
-                    ZenViewModeToggle(
-                        viewMode = viewMode,
-                        onViewModeChange = onViewModeChange,
-                    )
-                }
+                ZenToolbarTrailingActions(
+                    viewMode = viewMode,
+                    onViewModeChange = onViewModeChange,
+                    activeFilterCount = activeFilterCount,
+                    onFilterClick = onFilterClick,
+                    onDisplayOptionsClick = onDisplayOptionsClick,
+                )
             }
         } else {
             Row(
@@ -274,24 +263,13 @@ fun ZenFilterToolbar(
                     )
                 }
 
-                if (onFilterClick != null) {
-                    ZenToolbarFilterIconButton(
-                        activeCount = activeFilterCount,
-                        onClick = onFilterClick,
-                    )
-                }
-
-                if (onDisplayOptionsClick != null) {
-                    ZenToolbarDisplayIconButton(
-                        viewMode = viewMode,
-                        onClick = onDisplayOptionsClick,
-                    )
-                } else {
-                    ZenViewModeToggle(
-                        viewMode = viewMode,
-                        onViewModeChange = onViewModeChange,
-                    )
-                }
+                ZenToolbarTrailingActions(
+                    viewMode = viewMode,
+                    onViewModeChange = onViewModeChange,
+                    activeFilterCount = activeFilterCount,
+                    onFilterClick = onFilterClick,
+                    onDisplayOptionsClick = onDisplayOptionsClick,
+                )
             }
         }
 
@@ -459,14 +437,64 @@ fun ZenViewModeSegmentedPicker(
     }
 }
 
+/**
+ * 工具栏右侧筛选与视图/显示设置按钮组，在搜索态与非搜索态之间复用。
+ *
+ * @param viewMode 当前视图模式值，见 [ZenViewMode]。
+ * @param onViewModeChange 切换视图模式回调。
+ * @param activeFilterCount 当前已激活的筛选条件数量。
+ * @param onFilterClick 点击筛选按钮回调。
+ * @param onDisplayOptionsClick 点击显示设置按钮回调。
+ */
+@Composable
+private fun ZenToolbarTrailingActions(
+    viewMode: Int,
+    onViewModeChange: (Int) -> Unit,
+    activeFilterCount: Int,
+    onFilterClick: (() -> Unit)?,
+    onDisplayOptionsClick: (() -> Unit)?,
+) {
+    if (onFilterClick != null) {
+        ZenToolbarFilterIconButton(
+            activeCount = activeFilterCount,
+            onClick = onFilterClick,
+        )
+    }
+
+    if (onDisplayOptionsClick != null) {
+        ZenToolbarDisplayIconButton(
+            viewMode = viewMode,
+            onClick = onDisplayOptionsClick,
+        )
+    } else {
+        ZenViewModeToggle(
+            viewMode = viewMode,
+            onViewModeChange = onViewModeChange,
+        )
+    }
+}
+
+/**
+ * OLED-Zen 风格的内联搜索输入框，带焦点/非空描边动画、键盘搜索收起与 48.dp 清空点击热区。
+ *
+ * @param query 当前搜索关键词。
+ * @param placeholder 输入框为空时的占位文案。
+ * @param onQueryChange 搜索关键词变更回调。
+ * @param onClear 点击清空按钮回调。
+ * @param modifier 外部修饰符。
+ * @param clearContentDescription 清空按钮的无障碍描述文案。
+ * @param borderAnimationLabel 描边颜色过渡动画标签。
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ZenInlineSearchField(
+fun ZenInlineSearchField(
     query: String,
     placeholder: String,
     onQueryChange: (String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    clearContentDescription: String = stringResource(Res.string.zen_filter_clear_all),
+    borderAnimationLabel: String = "zenSearchBorder",
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
@@ -478,7 +506,7 @@ private fun ZenInlineSearchField(
             ZenControlDefaults.borderColor()
         },
         animationSpec = effectsSpec,
-        label = "zenSearchBorder",
+        label = borderAnimationLabel,
     )
     val controlShape = ZenControlDefaults.shape()
 
@@ -546,7 +574,7 @@ private fun ZenInlineSearchField(
                 Icon(
                     modifier = Modifier.size(14.dp),
                     imageVector = vectorResource(Res.drawable.ic_action_close),
-                    contentDescription = stringResource(Res.string.zen_filter_clear_all),
+                    contentDescription = clearContentDescription,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -698,80 +726,31 @@ private fun ZenSortPill(
                 alignEnd = true,
                 cardWidth = 176.dp,
             ) { _, expanded ->
-                Row(
+                ZenSortPillLabelRow(
+                    label = label,
+                    expanded = expanded,
+                    showDropdownArrow = showInlineDropdownArrow,
+                    hasDirectionToggle = onToggleDirection != null,
                     modifier = Modifier
                         .height(ToolbarPillHeight)
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(
                             if (expanded) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             else Color.Transparent
-                        )
-                        .padding(
-                            start = 12.dp,
-                            end = if (onToggleDirection != null) 6.dp else 10.dp,
                         ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.tabularNums().copy(
-                            fontWeight = FontWeight.Normal,
-                        ),
-                        color = if (expanded) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = ZenControlDefaults.IdleContentAlpha)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (showInlineDropdownArrow) {
-                        Icon(
-                            modifier = Modifier.size(16.dp),
-                            imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
-                            contentDescription = null,
-                            tint = if (expanded) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                }
+                )
             }
         } else {
-            Row(
+            ZenSortPillLabelRow(
+                label = label,
+                expanded = false,
+                showDropdownArrow = showInlineDropdownArrow,
+                hasDirectionToggle = onToggleDirection != null,
+                verticalPadding = 6.dp,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .clickable(enabled = onLabelClick != null) { onLabelClick?.invoke() }
-                    .padding(
-                        start = 12.dp,
-                        end = if (onToggleDirection != null) 6.dp else 10.dp,
-                        top = 6.dp,
-                        bottom = 6.dp,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.tabularNums().copy(
-                        fontWeight = FontWeight.Normal,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = ZenControlDefaults.IdleContentAlpha),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (showInlineDropdownArrow) {
-                    Icon(
-                        modifier = Modifier.size(16.dp),
-                        imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                    .clickable(enabled = onLabelClick != null) { onLabelClick?.invoke() },
+            )
         }
         if (onToggleDirection != null) {
             Box(
@@ -798,6 +777,63 @@ private fun ZenSortPill(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 排序胶囊内的排序文案与下拉箭头行，在快捷磁吸菜单态与普通点击态之间复用。
+ *
+ * @param label 当前排序字段文案。
+ * @param expanded 快捷菜单是否处于展开高亮状态。
+ * @param showDropdownArrow 是否展示行内下拉指示箭头。
+ * @param hasDirectionToggle 右侧是否附带升降序切换按钮，用于控制右侧内边距。
+ * @param modifier 外部修饰符。
+ * @param verticalPadding 行内上下内边距。
+ */
+@Composable
+private fun ZenSortPillLabelRow(
+    label: String,
+    expanded: Boolean,
+    showDropdownArrow: Boolean,
+    hasDirectionToggle: Boolean,
+    modifier: Modifier = Modifier,
+    verticalPadding: Dp = 0.dp,
+) {
+    Row(
+        modifier = modifier.padding(
+            start = 12.dp,
+            end = if (hasDirectionToggle) 6.dp else 10.dp,
+            top = verticalPadding,
+            bottom = verticalPadding,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.tabularNums().copy(
+                fontWeight = FontWeight.Normal,
+            ),
+            color = if (expanded) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = ZenControlDefaults.IdleContentAlpha)
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (showDropdownArrow) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
+                contentDescription = null,
+                tint = if (expanded) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
         }
     }
 }

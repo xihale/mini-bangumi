@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.measureTime
 
 class TrackingFilterSortTest {
 
@@ -471,6 +472,252 @@ class TrackingFilterSortTest {
         )
         assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), afterUnpin.map { it.subject.id })
         assertEquals(listOf(1L, 2L, 4L, 6L, 3L, 5L), afterUnpinOrder)
+    }
+
+    @Test
+    fun `countUnwatchedAiredMainEpisodes ignores non-main when main exists and falls back otherwise`() {
+        val mixed = progress(
+            id = 1,
+            eps = listOf(
+                episode(id = 1, airdate = "2026-12-20", type = EpisodeType.TYPE_MAIN, status = CollectionEpisodeType.UNKNOWN),
+                episode(id = 2, airdate = "2026-12-27", type = EpisodeType.TYPE_MAIN, status = CollectionEpisodeType.UNKNOWN),
+                episode(id = 3, airdate = "2026-12-20", type = EpisodeType.TYPE_MAIN, status = CollectionEpisodeType.DONE),
+                episode(id = 4, airdate = "2027-01-03", type = EpisodeType.TYPE_MAIN, status = CollectionEpisodeType.UNKNOWN),
+                episode(id = 5, airdate = "2026-12-10", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        assertEquals(2, countUnwatchedAiredMainEpisodes(mixed, nowMillis = nowMillis, todayPrefix = todayPrefix))
+
+        val spOnly = progress(
+            id = 2,
+            eps = listOf(
+                episode(id = 1, airdate = "2026-12-10", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.UNKNOWN),
+                episode(id = 2, airdate = "2026-12-27", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.DONE),
+                episode(id = 3, airdate = "2027-01-03", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.UNKNOWN),
+            ),
+        )
+        assertEquals(1, countUnwatchedAiredMainEpisodes(spOnly, nowMillis = nowMillis, todayPrefix = todayPrefix))
+        assertEquals(0, countUnwatchedAiredMainEpisodes(progress(id = 3), nowMillis = nowMillis, todayPrefix = todayPrefix))
+    }
+
+    @Test
+    fun `sortTrackingProgress and resortTrackingItemsForPinChange match across all modes directions and tie-breakers`() {
+        val raw = listOf(
+            progress(
+                id = 10,
+                name = "Delta",
+                nameCn = "",
+                todayOnAir = true,
+                weekday = 7,
+                updatedAt = 200L,
+                percent = 0.5,
+                userRate = 8,
+                score = 7.2,
+                eps = listOf(
+                    episode(id = 101, airdate = "2026-12-20", status = CollectionEpisodeType.UNKNOWN),
+                    episode(id = 102, airdate = todayPrefix, status = CollectionEpisodeType.DONE),
+                ),
+            ),
+            progress(
+                id = 20,
+                name = "alpha",
+                nameCn = "",
+                todayOnAir = true,
+                weekday = 7,
+                updatedAt = 200L,
+                percent = 0.5,
+                userRate = 8,
+                score = 8.9,
+                eps = listOf(
+                    episode(id = 201, airdate = "2026-12-20", status = CollectionEpisodeType.UNKNOWN),
+                    episode(id = 202, airdate = todayPrefix, status = CollectionEpisodeType.UNKNOWN),
+                ),
+            ),
+            progress(
+                id = 30,
+                name = "Alpha",
+                nameCn = "",
+                todayOnAir = false,
+                weekday = 2,
+                updatedAt = 500L,
+                percent = 0.5,
+                userRate = 0,
+                score = 8.0,
+                eps = listOf(
+                    episode(id = 301, airdate = "2026-12-13", status = CollectionEpisodeType.UNKNOWN),
+                    episode(id = 302, airdate = "2026-12-20", status = CollectionEpisodeType.UNKNOWN),
+                    episode(id = 303, airdate = todayPrefix, status = CollectionEpisodeType.UNKNOWN),
+                ),
+            ),
+            progress(
+                id = 40,
+                name = "bravo",
+                nameCn = "",
+                todayOnAir = false,
+                weekday = 2,
+                updatedAt = 100L,
+                percent = 0.9,
+                userRate = 0,
+                score = 8.0,
+                eps = emptyList(),
+            ),
+        )
+        val rawOrderIds = raw.map { it.subject.id }
+        val pinnedIds = listOf(40L)
+        val modes = listOf(
+            SettingTrackingSortMode.ON_AIR,
+            SettingTrackingSortMode.RECENTLY_UPDATED,
+            SettingTrackingSortMode.PROGRESS,
+            SettingTrackingSortMode.RATING,
+            SettingTrackingSortMode.TITLE,
+        )
+
+        val expectedOrders = mapOf(
+            (SettingTrackingSortMode.ON_AIR to false) to listOf(40L, 20L, 10L, 30L),
+            (SettingTrackingSortMode.ON_AIR to true) to listOf(40L, 30L, 10L, 20L),
+            (SettingTrackingSortMode.RECENTLY_UPDATED to false) to listOf(40L, 30L, 10L, 20L),
+            (SettingTrackingSortMode.RECENTLY_UPDATED to true) to listOf(40L, 10L, 20L, 30L),
+            (SettingTrackingSortMode.PROGRESS to false) to listOf(40L, 30L, 20L, 10L),
+            (SettingTrackingSortMode.PROGRESS to true) to listOf(40L, 10L, 20L, 30L),
+            (SettingTrackingSortMode.RATING to false) to listOf(40L, 20L, 30L, 10L),
+            (SettingTrackingSortMode.RATING to true) to listOf(40L, 10L, 30L, 20L),
+            (SettingTrackingSortMode.TITLE to false) to listOf(40L, 20L, 30L, 10L),
+            (SettingTrackingSortMode.TITLE to true) to listOf(40L, 10L, 20L, 30L),
+        )
+
+        for (mode in modes) {
+            for (desc in listOf(false, true)) {
+                val expected = expectedOrders.getValue(mode to desc)
+                val sorted = sortTrackingProgress(
+                    rawProgresses = raw,
+                    pinnedIds = pinnedIds,
+                    trackingDesc = desc,
+                    sortMode = mode,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = 7,
+                )
+                assertEquals(expected, sorted.map { it.subject.id }, "sortTrackingProgress mismatch for mode=$mode desc=$desc")
+
+                val (resorted, resortedOrder) = resortTrackingItemsForPinChange(
+                    items = raw.reversed(),
+                    pinnedIds = pinnedIds,
+                    baseOrderIds = rawOrderIds,
+                    sortMode = mode,
+                    trackingDesc = desc,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    todayWeekday = 7,
+                )
+                assertEquals(expected, resorted.map { it.subject.id }, "resortTrackingItemsForPinChange mismatch for mode=$mode desc=$desc")
+                assertEquals(expected, resortedOrder, "resortTrackingItemsForPinChange order mismatch for mode=$mode desc=$desc")
+            }
+        }
+    }
+
+    @Test
+    fun `sortTrackingProgress precomputes episode keys once per item and outperforms comparator-time scanning`() {
+        val subjectCount = 200
+        val episodeCount = 100
+        val raw = List(subjectCount) { idx ->
+            val unwatchedCount = (idx * 37) % episodeCount
+            val eps = List(episodeCount) { epIdx ->
+                val isAiringToday = epIdx == episodeCount - 1 && idx % 3 == 0
+                val airdate = when {
+                    isAiringToday -> todayPrefix
+                    epIdx < unwatchedCount -> "2026-12-${10 + (epIdx % 16)}"
+                    else -> "2027-01-${10 + (epIdx % 18)}"
+                }
+                val status = if (epIdx < unwatchedCount || isAiringToday) {
+                    CollectionEpisodeType.UNKNOWN
+                } else {
+                    CollectionEpisodeType.DONE
+                }
+                episode(id = idx * 1000L + epIdx, airdate = airdate, status = status)
+            }
+            progress(
+                id = idx.toLong() + 1L,
+                name = "Series ${(idx * 53) % subjectCount}",
+                nameCn = "",
+                todayOnAir = idx % 2 == 0,
+                weekday = (idx % 7) + 1,
+                percent = 0.5,
+                eps = eps,
+            )
+        }
+
+        // Warm up JIT and date parsing paths before timing.
+        sortTrackingProgress(
+            rawProgresses = raw,
+            pinnedIds = listOf(1L, 2L),
+            trackingDesc = false,
+            sortMode = SettingTrackingSortMode.PROGRESS,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+
+        var optimizedResult: List<ComposeHomeProgress> = emptyList()
+        val optimizedProgressDuration = measureTime {
+            optimizedResult = sortTrackingProgress(
+                rawProgresses = raw,
+                pinnedIds = emptyList(),
+                trackingDesc = false,
+                sortMode = SettingTrackingSortMode.PROGRESS,
+                nowMillis = nowMillis,
+                todayPrefix = todayPrefix,
+                todayWeekday = 7,
+            )
+        }
+
+        val baseIndexMap = raw.withIndex().associate { it.value.subject.id to it.index }
+        var naiveResult: List<ComposeHomeProgress> = emptyList()
+        val naiveProgressDuration = measureTime {
+            naiveResult = raw.sortedWith(
+                compareByDescending<ComposeHomeProgress> { it.percent }
+                    .thenByDescending { countUnwatchedAiredMainEpisodes(it, nowMillis, todayPrefix) }
+                    .thenBy { baseIndexMap[it.subject.id] ?: Int.MAX_VALUE }
+                    .thenBy { it.subject.id },
+            )
+        }
+
+        assertEquals(naiveResult.map { it.subject.id }, optimizedResult.map { it.subject.id })
+        assertTrue(
+            optimizedProgressDuration * 4 < naiveProgressDuration,
+            "Expected precomputed PROGRESS sort ($optimizedProgressDuration) to be >4x faster than comparator-time scanning ($naiveProgressDuration)",
+        )
+
+        // Also verify ON_AIR mode produces exact same order as comparator-time scanning and finishes quickly.
+        val optimizedOnAir = sortTrackingProgress(
+            rawProgresses = raw,
+            pinnedIds = listOf(5L),
+            trackingDesc = false,
+            sortMode = SettingTrackingSortMode.ON_AIR,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+        val pinIndexMap = mapOf(5L to 0)
+        val naiveOnAir = raw.sortedWith(
+            compareBy<ComposeHomeProgress> { pinIndexMap[it.subject.id] ?: Int.MAX_VALUE }
+                .thenBy { airingTodaySortPriority(it, todayPrefix) }
+                .thenBy { weekdayProximity(it.subject.weekday, 7) }
+                .thenBy { baseIndexMap[it.subject.id] ?: Int.MAX_VALUE }
+                .thenBy { it.subject.id },
+        )
+        assertEquals(naiveOnAir.map { it.subject.id }, optimizedOnAir.map { it.subject.id })
+
+        val (resortedOnAir, _) = resortTrackingItemsForPinChange(
+            items = raw.reversed(),
+            pinnedIds = listOf(5L),
+            baseOrderIds = raw.map { it.subject.id },
+            sortMode = SettingTrackingSortMode.ON_AIR,
+            trackingDesc = false,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            todayWeekday = 7,
+        )
+        assertEquals(naiveOnAir.map { it.subject.id }, resortedOnAir.map { it.subject.id })
     }
 
     private fun episode(

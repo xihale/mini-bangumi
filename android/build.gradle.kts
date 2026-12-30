@@ -159,21 +159,16 @@ dependencies {
     implementation(libs.bundles.kotlinx)
 
     implementation(projects.shared.ui)
-    implementation(projects.shared.core)
     implementation(projects.shared.coreNative)
     implementation(projects.shared.coreResource)
-    implementation(projects.shared.data)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore.preferences.core)
-    implementation(libs.androidx.datastore.core.okio)
 
     debugImplementation(libs.compose.ui.tooling)
 
 
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
 }

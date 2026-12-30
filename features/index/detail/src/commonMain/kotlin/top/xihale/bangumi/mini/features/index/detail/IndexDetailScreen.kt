@@ -21,22 +21,15 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,9 +69,7 @@ import top.xihale.bangumi.mini.shared.data.manager.shared.LocalSharedState
 import top.xihale.bangumi.mini.shared.data.model.request.list.index.ListIndexRelatedParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
-import top.xihale.bangumi.mini.shared.libnative.component.StatusBarIconAppearanceEffect
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
-import top.xihale.bangumi.mini.shared.ui.component.bar.BgmTopAppBar
 import top.xihale.bangumi.mini.shared.ui.component.chip.DropMenuActionButton
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
@@ -88,7 +79,12 @@ import top.xihale.bangumi.mini.shared.ui.component.dialog.comment.CommentTarget
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageColorState
 import top.xihale.bangumi.mini.shared.ui.component.image.StateImage
 import top.xihale.bangumi.mini.shared.ui.component.image.rememberImageColorState
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmBlurredHeaderBox
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmBlurredHeaderScrim
 import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingScaffold
+import top.xihale.bangumi.mini.shared.ui.component.layout.BgmCollapsingTopAppBar
+import top.xihale.bangumi.mini.shared.ui.component.layout.CollapseOnNonInitialPageEffect
+import top.xihale.bangumi.mini.shared.ui.component.layout.CollapsingHeaderStatusBarEffect
 import top.xihale.bangumi.mini.shared.ui.component.layout.rememberCollapsingScaffoldState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.CommentNoDataTip
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
@@ -108,11 +104,9 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPaddin
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.component.tab.rememberButtonTypeMenu
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
-import top.xihale.bangumi.mini.shared.ui.platform.component.image.BlurImage
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
-import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.comment.CommentReplyItem
@@ -121,7 +115,6 @@ import top.xihale.bangumi.mini.shared.ui.view.index.IndexEditDialog
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenStatusPill
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -187,28 +180,14 @@ private fun IndexDetailScreen(
     val showCommentFab = uiState.data.index != ComposeIndex.Empty &&
         currentTabType == IndexCatWebTabType.COMMENTS
 
-    LaunchedEffect(pagerState, collapsingState) {
-        snapshotFlow { pagerState.currentPage }
-            .drop(1)
-            .collect { page ->
-                if (page != 0) {
-                    collapsingState.collapse()
-                }
-            }
-    }
+    CollapseOnNonInitialPageEffect(
+        pagerState = pagerState,
+        collapsingState = collapsingState,
+    )
 
-    val appDarkTheme = currentInDarkTheme()
-    val isHeaderCollapsed by remember(collapsingState) {
-        derivedStateOf { collapsingState.progress > 0.5f }
-    }
-    val useLightStatusBarIcons = if (isHeaderCollapsed) {
-        appDarkTheme
-    } else {
-        imageColorState.contentColor == Color.White
-    }
-    StatusBarIconAppearanceEffect(
-        useLightIcons = useLightStatusBarIcons,
-        restoreUseLightIcons = appDarkTheme,
+    CollapsingHeaderStatusBarEffect(
+        collapsingState = collapsingState,
+        imageColorState = imageColorState,
     )
 
     CommentDialog(
@@ -272,35 +251,10 @@ private fun IndexDetailScreen(
             modifier = Modifier.fillMaxSize(),
             collapsingState = collapsingState,
             topBar = { progressProvider ->
-                val surfaceColor = MaterialTheme.colorScheme.surface
-                val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-                val isCollapsed by remember(progressProvider) {
-                    derivedStateOf { progressProvider() > 0.5f }
-                }
-                val iconColor = if (isCollapsed) onSurfaceColor else imageColorState.contentColor
-                BgmTopAppBar(
-                    modifier = Modifier.drawBehind {
-                        val alpha = progressProvider().coerceIn(0f, 1f)
-                        if (alpha > 0f) {
-                            drawRect(color = surfaceColor, alpha = alpha)
-                        }
-                    },
-                    titleContent = {
-                        Text(
-                            modifier = Modifier.graphicsLayer {
-                                alpha = progressProvider().coerceIn(0f, 1f)
-                            },
-                            text = uiState.data.index.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = onSurfaceColor,
-                        navigationIconContentColor = iconColor,
-                        actionIconContentColor = iconColor.copy(alpha = 0.75f)
-                    ),
+                BgmCollapsingTopAppBar(
+                    title = uiState.data.index.title,
+                    progressProvider = progressProvider,
+                    imageColorState = imageColorState,
                     actions = {
                         if (uiState.data.index != ComposeIndex.Empty) {
                             val actionHandler = LocalActionHandler.current
@@ -414,34 +368,22 @@ private fun IndexDetailScreenHeader(
 ) {
     var descExpanded by remember(state.index.id) { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        BlurImage(
-            modifier = Modifier.matchParentSize(),
-            model = state.index.creator.avatar.displayGridImage,
-            contentDescription = state.index.title,
-            contentScale = ContentScale.Crop,
-            onState = imageColorState.onImageState
-        )
-
-        Box(
+    BgmBlurredHeaderBox(
+        modifier = Modifier.fillMaxWidth(),
+        model = state.index.creator.avatar.displayGridImage,
+        contentDescription = state.index.title,
+        imageColorState = imageColorState,
+        scrim = BgmBlurredHeaderScrim.Static(
+            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+        ),
+        contentScale = ContentScale.Crop,
+    ) {
+        Column(
             modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
-                        startY = 0f,
-                        endY = Float.POSITIVE_INFINITY
-                    )
-                )
-        )
-
-        CompositionLocalProvider(LocalContentColor provides imageColorState.contentColor) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(padding)
-                    .padding(bottom = ContentMarginHalf),
-            ) {
+                .fillMaxWidth()
+                .padding(padding)
+                .padding(bottom = ContentMarginHalf),
+        ) {
                 ListItem(
                     colors = ListItemDefaults.colors(
                         containerColor = Color.Transparent,
@@ -596,7 +538,6 @@ private fun IndexDetailScreenHeader(
                 }
             }
         }
-    }
 }
 
 

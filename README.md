@@ -46,7 +46,7 @@
 
 | 领域 | 包含模块（41 个 `features/`） | 主要能力 |
 | --- | --- | --- |
-| 启动与框架 | `splash`、`sign/sign-in`、`main`、`main-tab/{home,profile,timeline,tracking}` | 启动页、登录、主框架、首页、个人中心、时间线、追番进度 |
+| 启动与框架 | `sign/sign-in`、`main`、`main-tab/{home,profile,timeline,tracking}` | 登录、主框架、首页、个人中心、时间线、追番进度 |
 | 条目与放送 | `calendar`、`subject/{detail,page,browser}` | 每日放送、条目详情（动画/书籍/游戏/音乐/三次元）、关联分页、筛选浏览 |
 | 搜索与标签 | `search/{input,result}`、`tag/{detail,page}` | 搜索输入/历史/结果、标签详情与列表 |
 | 角色与人物 | `mono/{detail,page,browser}` | 角色/人物详情、列表分页、分类浏览 |

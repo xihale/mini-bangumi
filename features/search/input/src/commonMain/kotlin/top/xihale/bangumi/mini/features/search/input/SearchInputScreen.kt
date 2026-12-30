@@ -1,7 +1,5 @@
 package top.xihale.bangumi.mini.features.search.input
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,32 +8,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
@@ -57,6 +47,7 @@ import top.xihale.bangumi.mini.features.search.input.business.SearchInputState
 import top.xihale.bangumi.mini.features.search.input.business.SearchInputViewModel
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
 import top.xihale.bangumi.mini.shared.core.utils.asTextFieldValue
+import top.xihale.bangumi.mini.shared.ui.component.bar.BgmSearchBar
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.BgmAlertDialog
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonList
@@ -66,7 +57,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
-import top.xihale.bangumi.mini.shared.ui.component.text.BmgTextField
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -145,10 +135,14 @@ private fun SearchInputScreen(
                     )
                 }
 
-                SearchInputBar(
+                BgmSearchBar(
                     modifier = Modifier.weight(1f),
-                    state = uiState.data,
-                    onActionEvent = onActionEvent,
+                    query = uiState.data.query,
+                    placeholder = stringResource(Res.string.global_search),
+                    onQueryChange = { onActionEvent(SearchInputEvent.Action.OnQueryChange(it)) },
+                    onSearch = { onActionEvent(SearchInputEvent.Action.OnSearch) },
+                    onClear = { onActionEvent(SearchInputEvent.Action.OnQueryChange("".asTextFieldValue())) },
+                    autoFocus = true,
                 )
 
                 IconButton(
@@ -274,78 +268,6 @@ private fun SearchInputScreenContent(
                     },
                     icon = Res.drawable.ic_action_search,
                     actionText = null,
-                )
-            }
-        }
-    }
-}
-
-/**
- * 胶囊样式搜索输入框，带清空按钮。
- *
- * @param state 搜索输入状态。
- * @param onActionEvent 业务操作事件回调。
- * @param modifier 外部修饰符。
- */
-@Composable
-private fun SearchInputBar(
-    modifier: Modifier = Modifier,
-    state: SearchInputState,
-    onActionEvent: (SearchInputEvent.Action) -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .height(44.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            modifier = Modifier
-                .padding(start = ContentMarginHalf + 4.dp)
-                .size(18.dp),
-            imageVector = vectorResource(Res.drawable.ic_action_search),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        BmgTextField(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = ContentMarginHalf, vertical = 10.dp),
-            value = state.query,
-            onValueChange = { onActionEvent(SearchInputEvent.Action.OnQueryChange(it)) },
-            shape = MaterialTheme.shapes.medium,
-            autoFocus = true,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onActionEvent(SearchInputEvent.Action.OnSearch) }),
-            placeholder = {
-                Text(
-                    text = stringResource(Res.string.global_search),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium,
-        )
-        if (state.query.text.isNotEmpty()) {
-            IconButton(
-                modifier = Modifier.size(36.dp),
-                onClick = { onActionEvent(SearchInputEvent.Action.OnQueryChange("".asTextFieldValue())) },
-            ) {
-                Icon(
-                    modifier = Modifier.size(16.dp),
-                    imageVector = vectorResource(Res.drawable.ic_action_close),
-                    contentDescription = stringResource(Res.string.global_clear),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -3,7 +3,6 @@
 package top.xihale.bangumi.mini.shared.data.api.client
 
 import top.xihale.bangumi.mini.shared.core.utils.debugLog
-import top.xihale.bangumi.mini.shared.data.api.AuthApi
 import top.xihale.bangumi.mini.shared.data.api.BgmWebApi
 import top.xihale.bangumi.mini.shared.data.api.ChoreApi
 import top.xihale.bangumi.mini.shared.data.api.DouBanApi
@@ -32,7 +31,6 @@ import top.xihale.bangumi.mini.shared.data.api.next.SubjectApi
 import top.xihale.bangumi.mini.shared.data.api.next.TimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.TopicApi
 import top.xihale.bangumi.mini.shared.data.api.next.UserApi
-import top.xihale.bangumi.mini.shared.data.api.next.WikiApi
 import top.xihale.bangumi.mini.shared.data.api.next.createBlogApi
 import top.xihale.bangumi.mini.shared.data.api.next.createCharacterApi
 import top.xihale.bangumi.mini.shared.data.api.next.createCollectionApi
@@ -47,7 +45,6 @@ import top.xihale.bangumi.mini.shared.data.api.next.createSubjectApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTimelineApi
 import top.xihale.bangumi.mini.shared.data.api.next.createTopicApi
 import top.xihale.bangumi.mini.shared.data.api.next.createUserApi
-import top.xihale.bangumi.mini.shared.data.api.next.createWikiApi
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.marker.AppHttpDsl
@@ -215,7 +212,6 @@ class ApiClient(
 
     val nextRelationshipApi by lazy { nextApiKtorfit.createRelationshipApi() }
     val nextUserApi by lazy { nextApiKtorfit.createUserApi() }
-    val nextWikiApi by lazy { nextApiKtorfit.createWikiApi() }
     val nextGroupApi by lazy { nextApiKtorfit.createGroupApi() }
     val nextHomeApi by lazy { nextApiKtorfit.createHomeApi() }
     val nextCharacterApi by lazy { nextApiKtorfit.createCharacterApi() }
@@ -240,8 +236,6 @@ class ApiClient(
     val dbApi: DouBanApi by lazy { dbApiKtorfit.createDouBanApi() }
     val choreApi: ChoreApi by lazy { appApiKtorfit.createChoreApi() }
 
-    suspend fun <R> requestAuthApi(block: suspend AuthApi.() -> R) = requestApi(authApi, block = block)
-
     suspend fun <R> requestChoreApi(block: suspend ChoreApi.() -> R) = requestApi(choreApi, block = block)
     suspend fun <R> requestTraceApi(block: suspend TraceApi.() -> R) = requestApi(traceApi, block = block)
     suspend fun <R> requestDouBanApi(block: suspend DouBanApi.() -> R) = requestApi(dbApi, block = block)
@@ -249,7 +243,6 @@ class ApiClient(
     suspend fun <R> requestNextHomeApi(block: suspend HomeApi.() -> R) = requestApi(nextHomeApi, block = block)
     suspend fun <R> requestNextGroupApi(block: suspend GroupApi.() -> R) = requestApi(nextGroupApi, block = block)
     suspend fun <R> requestNextUserApi(block: suspend UserApi.() -> R) = requestApi(nextUserApi, block = block)
-    suspend fun <R> requestNextWikiApi(block: suspend WikiApi.() -> R) = requestApi(nextWikiApi, block = block)
     suspend fun <R> requestNextRelationshipApi(block: suspend RelationshipApi.() -> R) = requestApi(nextRelationshipApi, block = block)
     suspend fun <R> requestNextCharacterApi(block: suspend CharacterApi.() -> R) = requestApi(nextCharacterApi, block = block)
     suspend fun <R> requestNextSubjectApi(block: suspend SubjectApi.() -> R) = requestApi(nextSubjectApi, block = block)

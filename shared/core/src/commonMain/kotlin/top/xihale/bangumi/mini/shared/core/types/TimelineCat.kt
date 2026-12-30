@@ -235,33 +235,3 @@ annotation class TimelineMonoType {
         const val PERSON = 2
     }
 }
-
-/* ============================== Doujin ============================== */
-
-@IntDef(
-    TimelineDoujinAction.ADD_WORK,
-    TimelineDoujinAction.COLLECT_WORK,
-    TimelineDoujinAction.CREATE_GROUP,
-    TimelineDoujinAction.FOLLOW_GROUP,
-    TimelineDoujinAction.FOLLOW_EVENT,
-    TimelineDoujinAction.JOIN_EVENT,
-)
-@Retention(AnnotationRetention.SOURCE)
-annotation class TimelineDoujinAction {
-    /**
-     * - 0 = 添加作品
-     * - 1 = 收藏作品
-     * - 2 = 创建社团
-     * - 3 = 关注社团
-     * - 4 = 关注活动
-     * - 5 = 参加活动
-     */
-    companion object {
-        const val ADD_WORK = 0
-        const val COLLECT_WORK = 1
-        const val CREATE_GROUP = 2
-        const val FOLLOW_GROUP = 3
-        const val FOLLOW_EVENT = 4
-        const val JOIN_EVENT = 5
-    }
-}
