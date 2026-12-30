@@ -47,8 +47,6 @@ open class StubSubjectRepository : SubjectRepository {
 
     override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> = error("Unused")
 
-    override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = error("Unused")
-
     override suspend fun fetchSubjectWebInfoAndTags(
         subjectId: Long,
     ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> = error("Unused")
@@ -56,13 +54,6 @@ open class StubSubjectRepository : SubjectRepository {
     override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> = error("Unused")
 
     override suspend fun fetchSubjectEpisode(episodeId: Long): Result<ComposeEpisode> = error("Unused")
-
-    override suspend fun fetchSubjectEpisodes(
-        subjectId: Long,
-        @EpisodeType type: Int?,
-        offset: Int,
-        limit: Int,
-    ): Result<List<ComposeEpisode>> = error("Unused")
 
     override suspend fun fetchSubjectAllEpisodes(
         subjectId: Long,
@@ -76,13 +67,6 @@ open class StubSubjectRepository : SubjectRepository {
     override suspend fun fetchSubjectCharacter(
         subjectId: Long,
         type: Int?,
-        offset: Int,
-        limit: Int,
-    ): Result<List<ComposeMonoDisplay>> = error("Unused")
-
-    override suspend fun fetchSubjectPerson(
-        subjectId: Long,
-        position: Int?,
         offset: Int,
         limit: Int,
     ): Result<List<ComposeMonoDisplay>> = error("Unused")
@@ -107,12 +91,6 @@ open class StubSubjectRepository : SubjectRepository {
         @CollectionType collectionType: Int,
         forceRefresh: Boolean,
     ): Result<ComposeCollectionSnapshot> = error("Unused")
-
-    override suspend fun invalidateCollectionSnapshot(
-        username: String,
-        @SubjectType subjectType: Int,
-        @CollectionType collectionType: Int,
-    ): Unit = error("Unused")
 
     override suspend fun removeItemFromCollectionSnapshots(
         username: String,

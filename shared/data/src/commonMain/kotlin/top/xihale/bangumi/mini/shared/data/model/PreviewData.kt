@@ -7,7 +7,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndexRelated
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeNotice
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
 import kotlinx.coroutines.flow.flowOf
@@ -24,11 +23,6 @@ val PreviewComposeSubject = ComposeSubject(
         doing = 100
     ),
     rating = ComposeRating(rank = 100, total = 100, score = 9.9),
-)
-
-val PreviewComposeSubjectInterest = ComposeSubjectInterest(
-    comment = "随机评论内容",
-    epStatus = 6
 )
 
 val PreviewComposeUser = ComposeUser(
@@ -55,19 +49,6 @@ val PreviewComposeIndexRelated = ComposeIndexRelated(
     cat = IndexCatType.SUBJECT,
     comment = "这是一条目录备注，用于说明为什么把这个条目收录在这里。",
     subject = PreviewComposeSubject
-)
-
-
-val PreviewComposeSubjectLazyItems = flowOf(
-    PagingData.from(
-        listOf(
-            PreviewComposeSubject.copy(id = 1),
-            PreviewComposeSubject.copy(id = 2),
-            PreviewComposeSubject.copy(id = 3),
-            PreviewComposeSubject.copy(id = 4),
-            PreviewComposeSubject.copy(id = 5),
-        )
-    )
 )
 
 val PreviewComposeIndexRelatedLazyItems = flowOf(

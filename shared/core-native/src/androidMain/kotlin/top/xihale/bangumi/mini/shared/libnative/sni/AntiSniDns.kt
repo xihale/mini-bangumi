@@ -39,19 +39,6 @@ class AntiSniDns(
     }
 
     /**
-     * 动态设置或更新单个域名的 IP 映射，并清理对应系统 DNS 缓存。
-     *
-     * @param hostname 目标域名。
-     * @param ips 绑定的 IP 地址列表。
-     */
-    fun setHost(hostname: String, vararg ips: String) {
-        synchronized(writeLock) {
-            hostsSnapshot = hostsSnapshot + (hostname to ips.toList())
-        }
-        systemDnsCache.remove(hostname.lowercase())
-    }
-
-    /**
      * 批量更新 Hosts 映射表；仅在映射实际变化时清空系统 DNS 缓存，避免客户端懒加载误清热缓存。
      *
      * @param newHosts 新的 Hosts 映射表。
@@ -69,27 +56,6 @@ class AntiSniDns(
         if (changed) {
             systemDnsCache.clear()
         }
-    }
-
-    /**
-     * 移除特定域名的自定义映射，并清理对应系统 DNS 缓存。
-     *
-     * @param hostname 待移除映射的域名。
-     */
-    fun removeHost(hostname: String) {
-        synchronized(writeLock) {
-            if (hostname in hostsSnapshot) {
-                hostsSnapshot = hostsSnapshot - hostname
-            }
-        }
-        systemDnsCache.remove(hostname.lowercase())
-    }
-
-    /**
-     * 清空系统 DNS 内存缓存。
-     */
-    fun clearCache() {
-        systemDnsCache.clear()
     }
 
     override fun lookup(hostname: String): List<InetAddress> {

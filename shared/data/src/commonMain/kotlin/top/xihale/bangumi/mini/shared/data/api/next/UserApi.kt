@@ -5,12 +5,9 @@ import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.TurnstileTheme
 import top.xihale.bangumi.mini.shared.data.marker.AppJsonApiDsl
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateReportParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlogEntry
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeGroup
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
@@ -124,20 +121,6 @@ interface UserApi {
     ): ComposePage<ComposeUser>
 
     /**
-     * 获取用户加入的小组
-     *
-     * @param limit max 100 (optional, default to 20)
-     * @param offset min 0 (optional, default to 0)
-     * @param username 用户名
-     */
-    @GET("p1/users/{username}/groups")
-    suspend fun getUserGroups(
-        @Path("username", encoded = true) username: String,
-        @Query("limit") limit: Int? = 20,
-        @Query("offset") offset: Int? = 0,
-    ): ComposePage<ComposeGroup>
-
-    /**
      * 获取用户目录收藏
      *
      * @param username 用户名
@@ -210,14 +193,6 @@ interface UserApi {
         @Query("limit") limit: Int? = 20,
         @Query("until") until: Long? = null,
     ): List<ComposeTimeline>
-
-    /**
-     * 报告疑虑
-     *
-     * @param param 请求参数
-     */
-    @POST("p1/report")
-    suspend fun createReport(@Body param: CreateReportParam): ComposeReportResult
 
     /**
      * 获取当前用户的隐私设置。

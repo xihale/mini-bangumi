@@ -20,9 +20,7 @@ interface DatabaseRepository {
     suspend fun getString(key: String, default: String = ""): String
     suspend fun getBoolean(key: String, default: Boolean = false): Boolean
     suspend fun getLong(key: String, default: Long = 0): Long
-    suspend fun getShort(key: String, default: Short = 0): Short
     suspend fun getInt(key: String, default: Int = 0): Int
-    suspend fun getFloat(key: String, default: Float = 0f): Float
     suspend fun <T> get(key: String, default: T, deserializable: KSerializer<T>): T
 
     /**

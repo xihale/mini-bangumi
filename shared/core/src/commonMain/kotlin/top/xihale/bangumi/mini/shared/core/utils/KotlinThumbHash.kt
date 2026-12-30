@@ -231,30 +231,6 @@ object KotlinThumbHash {
     }
 
     /**
-     * Extracts the average color from a ThumbHash. RGB is not be premultiplied by A.
-     *
-     * @param hash The bytes of the ThumbHash.
-     * @return The RGBA values for the average color. Each value ranges from 0 to 1.
-     */
-    fun thumbHashToAverageRGBA(hash: ByteArray): RGBA {
-        val header = hash[0].toInt() and 255 or (hash[1].toInt() and 255 shl 8) or (hash[2].toInt() and 255 shl 16)
-        val l = (header and 63).toFloat() / 63.0f
-        val p = (header shr 6 and 63).toFloat() / 31.5f - 1.0f
-        val q = (header shr 12 and 63).toFloat() / 31.5f - 1.0f
-        val hasAlpha = header shr 23 != 0
-        val a = if (hasAlpha) (hash[5].toInt() and 15).toFloat() / 15.0f else 1.0f
-        val b = l - 2.0f / 3.0f * p
-        val r = (3.0f * l - b + q) / 2.0f
-        val g = r - q
-        return RGBA(
-            Math.max(0f, Math.min(1f, r)),
-            Math.max(0f, Math.min(1f, g)),
-            Math.max(0f, Math.min(1f, b)),
-            a
-        )
-    }
-
-    /**
      * Extracts the approximate aspect ratio of the original image.
      *
      * @param hash The bytes of the ThumbHash.

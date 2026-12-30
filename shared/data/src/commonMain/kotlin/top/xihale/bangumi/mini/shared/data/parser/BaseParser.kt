@@ -9,7 +9,6 @@ import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.utils.fetchStyleBackgroundUrl
 import top.xihale.bangumi.mini.shared.core.utils.sanitizeImageUrl
 import top.xihale.bangumi.mini.shared.data.marker.AppParserDsl
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEmojiParam
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -82,27 +81,6 @@ open class BaseParser {
                 || message.contains("登录")
                 || guest.contains("login")
                 || guest.contains("登录")).not()
-    }
-
-    /**
-     * 解析添加贴贴的参数信息
-     *
-     * ```
-     *   <a href="javascript:void(0);" class="icon like_dropdown" data-like-type="8" data-like-main-id="391190"
-     *      data-like-related-id="2557602" data-like-tpl-id="likes_reaction_menu">
-     *     <span class="ico ico_like">&nbsp;</span>
-     *     <span class="title">贴贴</span>
-     *   </a>
-     * ```
-     */
-    fun Elements.parserLikeParam(): ComposeEmojiParam {
-        val element = select("a[data-like-type]")
-        return ComposeEmojiParam(
-            enable = element.isNotEmpty(),
-            likeType = element.attr("data-like-type"),
-            likeMainId = element.attr("data-like-main-id"),
-            likeCommentId = element.attr("data-like-related-id")
-        )
     }
 
     fun Element.infoHtml(): String {

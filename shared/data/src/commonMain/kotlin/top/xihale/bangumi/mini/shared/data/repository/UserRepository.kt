@@ -1,20 +1,15 @@
 package top.xihale.bangumi.mini.shared.data.repository
 
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.ReportReason
-import top.xihale.bangumi.mini.shared.core.types.ReportType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
-import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
@@ -50,8 +45,6 @@ interface UserRepository {
      * @param username 精确用户名或数字 ID。
      */
     suspend fun fetchUserByUsername(username: String): Result<ComposeUser>
-
-    suspend fun fetchSelfFriends(): Result<List<ComposeFriend>>
 
     /**
      * 获取当前登录用户的好友 ID 集合。
@@ -159,8 +152,4 @@ interface UserRepository {
         title: String,
         body: String,
     ): Result<Unit>
-
-    suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit>
-
-    suspend fun submitReport(id: Long, @ReportType type: Int, @ReportReason reason: Int, comment: String): Result<ComposeReportResult>
 }

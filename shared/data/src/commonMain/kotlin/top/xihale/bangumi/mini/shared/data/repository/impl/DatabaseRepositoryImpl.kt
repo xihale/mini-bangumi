@@ -94,16 +94,8 @@ class DatabaseRepositoryImpl(
         return getString(key, default.toString()).toLongOrNull() ?: default
     }
 
-    override suspend fun getShort(key: String, default: Short): Short {
-        return getString(key, default.toString()).toShortOrNull() ?: default
-    }
-
     override suspend fun getInt(key: String, default: Int): Int {
         return getString(key, default.toString()).toIntOrNull() ?: default
-    }
-
-    override suspend fun getFloat(key: String, default: Float): Float {
-        return getString(key, default.toString()).toFloatOrNull() ?: default
     }
 
     override suspend fun <T> put(key: String, data: T, serializable: KSerializer<T>) {

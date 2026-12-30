@@ -663,28 +663,6 @@ class ZenCollectionController(
     }
 
     /**
-     * 将持久化偏好合并到当前状态，并同步重算筛选结果（向后兼容入口）。
-     *
-     * @param state 当前收藏状态。
-     * @param prefs 读取到的偏好配置。
-     */
-    fun applyPreferences(
-        state: ComposeZenCollectionState,
-        prefs: ComposeCollectionDisplayPreferences,
-    ): ComposeZenCollectionState {
-        val nextQuery = state.query.copy(
-            sortField = prefs.sortField,
-            sortDirection = prefs.sortDirection,
-        )
-        return state.copy(
-            viewMode = prefs.viewMode,
-            showRank = prefs.showRank,
-            showComment = prefs.showComment,
-            showTags = prefs.showTags,
-        ).withRecomputedQuery(nextQuery)
-    }
-
-    /**
      * 在 [computeDispatcher] 上为快照构建预计算索引、提取分面并执行一次初始检索排序。
      *
      * @param snapshot 新拉取的收藏快照。
@@ -836,73 +814,6 @@ class ZenCollectionController(
         filteredItems = prepared.filteredItems,
         totalCount = (state.totalCount + prepared.deltaCount).coerceAtLeast(0),
     )
-
-    /**
-     * 将服务端返回的收藏快照写入状态，同时重算分面统计与本地筛选列表（同步向后兼容入口）。
-     *
-     * @param state 当前收藏状态。
-     * @param snapshot 新加载的快照。
-     * @param key 快照复合加载键。
-     */
-    fun applySnapshot(
-        state: ComposeZenCollectionState,
-        snapshot: ComposeCollectionSnapshot,
-        key: String,
-    ): ComposeZenCollectionState {
-        val items = snapshot.items.toImmutableList()
-        val index = CollectionFilterEngine.buildIndex(items)
-        val facets = CollectionFilterEngine.extractFacets(index)
-        val syncedQuery = state.query.copy(
-            subjectType = state.subjectType,
-            collectionType = state.collectionType,
-        )
-        val filtered = CollectionFilterEngine.query(index, syncedQuery).toImmutableList()
-        return state.copy(
-            rawSnapshotItems = items,
-            facets = facets,
-            filteredItems = filtered,
-            query = syncedQuery,
-            totalCount = snapshot.totalCount,
-            lastSyncedAtMs = snapshot.lastSyncedAtMs,
-            isPartial = snapshot.isPartial,
-            isLoading = false,
-            isRefreshing = false,
-            uiError = null,
-            loadedKey = key,
-        )
-    }
-
-    /**
-     * 响应全局条目更新事件，原地同步或移出受影响的收藏条目并重算分面与列表（同步向后兼容入口）。
-     *
-     * @param state 当前收藏状态。
-     * @param updated 更新后的条目数据。
-     */
-    fun applySubjectUpdate(
-        state: ComposeZenCollectionState,
-        updated: ComposeSubject,
-    ): ComposeZenCollectionState {
-        if (state.rawSnapshotItems.isEmpty() || updated.id <= 0L) return state
-        val index = CollectionFilterEngine.buildIndex(state.rawSnapshotItems)
-        val nextIndex = CollectionFilterEngine.updateIndexItem(
-            index = index,
-            updated = updated,
-            subjectType = state.subjectType,
-            collectionType = state.collectionType,
-        )
-        if (nextIndex === index) return state
-
-        val nextRaw = nextIndex.items.toImmutableList()
-        val nextFacets = CollectionFilterEngine.extractFacets(nextIndex)
-        val nextFiltered = CollectionFilterEngine.query(nextIndex, state.query).toImmutableList()
-        val deltaCount = nextRaw.size - state.rawSnapshotItems.size
-        return state.copy(
-            rawSnapshotItems = nextRaw,
-            facets = nextFacets,
-            filteredItems = nextFiltered,
-            totalCount = (state.totalCount + deltaCount).coerceAtLeast(0),
-        )
-    }
 
     /**
      * 在主线程即时归约纯本地交互动作（仅更新 `query` 与展示开关，不执行筛选排序），
@@ -1236,26 +1147,6 @@ class ZenCollectionController(
         }
     }
 
-    /**
-     * 执行纯本地动作归约并同步重算列表（同步向后兼容入口）。
-     *
-     * @param state 当前收藏状态。
-     * @param action 用户交互动作。
-     * @return 更新后的状态与 `shouldPersistPreferences` 标记。
-     */
-    fun reduceLocalAction(
-        state: ComposeZenCollectionState,
-        action: ZenCollectionAction,
-    ): Pair<ComposeZenCollectionState, Boolean> {
-        val reduction = reduceLocalActionImmediate(state, action)
-        val nextState = if (reduction.needsRequery) {
-            reduction.state.withRecomputedQuery(reduction.state.query)
-        } else {
-            reduction.state
-        }
-        return nextState to reduction.shouldPersistPreferences
-    }
-
     private fun ComposeZenCollectionState.withUpdatedQueryOnly(
         newQuery: ComposeCollectionQuery,
     ): ComposeZenCollectionState {
@@ -1264,20 +1155,6 @@ class ZenCollectionController(
             collectionType = collectionType,
         )
         return copy(query = normalized)
-    }
-
-    private fun ComposeZenCollectionState.withRecomputedQuery(
-        newQuery: ComposeCollectionQuery,
-    ): ComposeZenCollectionState {
-        val normalized = newQuery.copy(
-            subjectType = subjectType,
-            collectionType = collectionType,
-        )
-        val filtered = CollectionFilterEngine.query(rawSnapshotItems, normalized).toImmutableList()
-        return copy(
-            query = normalized,
-            filteredItems = filtered,
-        )
     }
 
     @SortDirection

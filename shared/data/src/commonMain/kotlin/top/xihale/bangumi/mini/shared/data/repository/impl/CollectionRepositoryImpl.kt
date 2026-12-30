@@ -15,9 +15,6 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
-import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
-import top.xihale.bangumi.mini.shared.data.repository.datasource.createMemoryOffsetLimitPagingController
-import top.xihale.bangumi.mini.shared.data.repository.datasource.createPagingConfig
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,26 +30,6 @@ class CollectionRepositoryImpl(
 ) : CollectionRepository {
 
     private val episodeSingleFlight = SingleFlight()
-
-    override fun fetchMyCollectionSubjectPager(
-        @SubjectType subjectType: Int,
-        @CollectionType type: Int,
-        fetchEpisode: Boolean,
-    ): MemoryPagingController<ComposeSubject, Long> {
-        return createMemoryOffsetLimitPagingController(
-            pagingConfig = createPagingConfig(10),
-            idSelector = { it.id },
-            onLoadData = {
-                fetchMyCollectionSubject(
-                    subjectType = subjectType,
-                    type = type,
-                    fetchEpisode = fetchEpisode,
-                    offset = it,
-                    limit = 10,
-                ).getOrThrow().result
-            }
-        )
-    }
 
     override suspend fun submitBookmarkOrCancelMono(
         monoId: Long,

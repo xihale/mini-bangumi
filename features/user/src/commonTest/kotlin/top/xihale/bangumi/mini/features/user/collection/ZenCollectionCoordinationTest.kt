@@ -385,7 +385,6 @@ class ZenCollectionCoordinationTest {
             forceRefresh: Boolean,
         ): Result<ComposeCollectionSnapshot> = fetchMyCollectionSnapshot(subjectType, collectionType, forceRefresh)
 
-        override suspend fun invalidateCollectionSnapshot(username: String, @SubjectType subjectType: Int, @CollectionType collectionType: Int) = Unit
         override suspend fun removeItemFromCollectionSnapshots(username: String, subjectId: Long) = Unit
     }
 }

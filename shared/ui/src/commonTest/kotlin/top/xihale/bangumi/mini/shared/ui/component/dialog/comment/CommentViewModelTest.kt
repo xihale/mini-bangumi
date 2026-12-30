@@ -201,7 +201,6 @@ class CommentViewModelTest {
         override suspend fun fetchBlogDetail(blogId: Long): Result<ComposeBlogEntry> = error("Unused")
         override suspend fun fetchBlogComments(blogId: Long): Result<List<ComposeReply>> = error("Unused")
         override suspend fun fetchBlogRelateSubjects(blogId: Long): Result<List<ComposeSubject>> = error("Unused")
-        override suspend fun submitBlogReaction(commentId: Long, value: String?): Result<Unit> = error("Unused")
         override suspend fun submitBlogComment(blogId: Long, content: String, turnstile: String, replyTo: Long?): Result<ComposeId> = error("Unused")
         override suspend fun submitCreateBlog(title: String, content: String, turnstile: String, public: Boolean, tags: List<String>, subjectIDs: List<Long>): Result<ComposeId> = error("Unused")
     }

@@ -18,22 +18,18 @@ import top.xihale.bangumi.mini.shared.core.utils.debugLog
 import top.xihale.bangumi.mini.shared.core.utils.fromJson
 import top.xihale.bangumi.mini.shared.core.utils.requireNoError
 import top.xihale.bangumi.mini.shared.core.utils.runResult
-import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.api.client.ApiClient
 import top.xihale.bangumi.mini.shared.data.cache.SingleFlight
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.manager.app.PreferenceStore
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.ClearNoticeRequest
-import top.xihale.bangumi.mini.shared.data.model.request.bgm.CreateReportParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
@@ -97,15 +93,6 @@ class UserRepositoryImpl(
 
     override suspend fun fetchUserHomeInfo(): Result<ComposeHome> = client.requestNextHomeApi {
         getHome()
-    }
-
-    override suspend fun submitReport(
-        id: Long,
-        type: Int,
-        reason: Int,
-        comment: String
-    ): Result<ComposeReportResult> = client.requestNextUserApi {
-        createReport(CreateReportParam(id = id, type = type, reason = reason, comment = comment))
     }
 
     override suspend fun fetchUserListByPage(
@@ -195,10 +182,6 @@ class UserRepositoryImpl(
         client.requestNextUserApi {
             getUser(username)
         }
-
-    override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = client.requestWebApi {
-        fetchMyFriends()
-    }
 
     override suspend fun fetchFriendIds(): Result<Set<Long>> = client.requestNextRelationshipApi {
         getFriendlist().friendlist.toSet()
@@ -366,15 +349,6 @@ class UserRepositoryImpl(
     override suspend fun submitAddFriend(username: String): Result<Unit> = client.requestNextRelationshipApi {
         addFriend(username)
     }.map { }
-
-    override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> =
-        client.requestWebApi(disableRedirect = true) {
-            submitDeleteChii(
-                ids = ids,
-                folder = "inbox",
-                formhash = preferenceStore.userInfo.formHash,
-            )
-        }
 
     override suspend fun submitSendMessage(text: String, topic: String?, inputs: Map<String, String>): Result<Unit> = client.requestWebApi(disableRedirect = true) {
         val params = inputs.toMutableMap()

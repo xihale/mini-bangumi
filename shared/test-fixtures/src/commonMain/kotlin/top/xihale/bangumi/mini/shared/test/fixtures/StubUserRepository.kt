@@ -1,20 +1,15 @@
 package top.xihale.bangumi.mini.shared.test.fixtures
 
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.ReportReason
-import top.xihale.bangumi.mini.shared.core.types.ReportType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.ResultZip2
-import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeMap
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.NextWebLoginParam
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdatePrivacyParam
 import top.xihale.bangumi.mini.shared.data.model.request.list.user.ListUserParam
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeAuthToken
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeBlocklist
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeFriend
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReportResult
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeStatus
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
@@ -43,8 +38,6 @@ open class StubUserRepository : UserRepository {
     override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
 
     override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = error("Unused")
-
-    override suspend fun fetchSelfFriends(): Result<List<ComposeFriend>> = error("Unused")
 
     override suspend fun fetchFriendIds(): Result<Set<Long>> = error("Unused")
 
@@ -117,13 +110,4 @@ open class StubUserRepository : UserRepository {
         title: String,
         body: String,
     ): Result<Unit> = error("Unused")
-
-    override suspend fun submitDeleteMessage(ids: SerializeList<Long>): Result<Unit> = error("Unused")
-
-    override suspend fun submitReport(
-        id: Long,
-        @ReportType type: Int,
-        @ReportReason reason: Int,
-        comment: String,
-    ): Result<ComposeReportResult> = error("Unused")
 }

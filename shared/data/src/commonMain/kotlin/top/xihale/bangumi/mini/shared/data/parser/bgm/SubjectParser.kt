@@ -19,10 +19,8 @@ import top.xihale.bangumi.mini.shared.core.utils.parseStar
 import top.xihale.bangumi.mini.shared.core.utils.sanitizeImageUrl
 import top.xihale.bangumi.mini.shared.data.marker.AppParserDsl
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndex
-import top.xihale.bangumi.mini.shared.data.model.response.bgm.index.ComposeIndexEp
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.Airtime
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
@@ -48,50 +46,6 @@ class SubjectParser : BaseParser() {
         "purple" to "#9065ED",
         "sky" to "#369CF8",
     )
-
-    /**
-     * 浏览条目页面解析
-     */
-    suspend fun Element.fetchBrowserConverted(): List<ComposeSubject> {
-        requireNoError()
-        return select("#browserItemList > li").map { item ->
-            val rateInfo = item.select(".rateInfo")
-
-            // 目录内复用解析填充
-            val indexNote = item.select("#comment_box").text()
-            val indexRelatedId = item.attr("attr-index-related")
-
-            ComposeSubject(
-                id = item.select("a.cover").hrefLongId(),
-                name = item.select(".inner h3 small").text(),
-                nameCn = item.select(".inner h3 a").text(),
-                rating = ComposeRating(
-                    rank = item.select(".rank").text().parseCount(),
-                    score = rateInfo.select(".fade").doubleValue(),
-                    total = rateInfo.select(".tip_j").text().parseCount()
-                ),
-                images = ComposeImages.fromUrl(
-                    item.select("a.cover img").attr("src").sanitizeImageUrl()
-                ),
-                summary = item.select(".info.tip").text().trim(),
-                airtime = Airtime(date = "2020-12-12"),
-                webInfo = ComposeSubjectWebInfo(
-                    indexNote = indexNote,
-                    indexRelatedId = indexRelatedId
-                ),
-                type = item.select(".ico_subject_type").toString().let { clsName: String ->
-                    when {
-                        clsName.contains("subject_type_1") -> SubjectType.BOOK
-                        clsName.contains("subject_type_2") -> SubjectType.ANIME
-                        clsName.contains("subject_type_3") -> SubjectType.MUSIC
-                        clsName.contains("subject_type_4") -> SubjectType.GAME
-                        clsName.contains("subject_type_6") -> SubjectType.REAL
-                        else -> SubjectType.UNKNOWN
-                    }
-                }
-            )
-        }
-    }
 
     suspend fun Element.fetchSubjectDetailConverted(): ComposeSubjectWebInfo {
         requireNoError()
@@ -129,28 +83,6 @@ class SubjectParser : BaseParser() {
             shortInfo = shortInfo,
             indexList = indexList.toPersistentList()
         )
-    }
-
-    suspend fun Element.fetchIndexEpListConverted(): List<ComposeIndexEp> {
-        requireNoError()
-
-        return select("ul.browserList > li").map { item ->
-            val indexNote = item.select("#comment_box").text()
-            val indexRelatedId = item.attr("attr-index-related")
-
-            ComposeIndexEp(
-                id = item.select("a.avatar").hrefLongId(),
-                name = item.select("h3").text(),
-                indexNote = indexNote,
-                indexRelatedId = indexRelatedId,
-                subject = ComposeSubject(
-                    name = item.select(".inner > a > .tip").text(),
-                    nameCn = item.select(".inner > a > .tip_j").text(),
-                    id = item.select(".inner > a").hrefLongId(),
-                    images = ComposeImages.fromUrl(item.select("img.avatar").src())
-                )
-            )
-        }
     }
 
     /**

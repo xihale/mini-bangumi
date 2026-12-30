@@ -312,20 +312,6 @@ class SubjectRepositoryImpl(
             }
         }
 
-    override suspend fun fetchSubjectEpisodes(
-        subjectId: Long,
-        @EpisodeType type: Int?,
-        offset: Int,
-        limit: Int
-    ): Result<List<ComposeEpisode>> = client.requestNextSubjectApi {
-        getSubjectEpisodes(
-            subjectID = subjectId,
-            type = type,
-            offset = offset,
-            limit = limit
-        ).result
-    }
-
     override suspend fun fetchSubjectAllEpisodes(subjectId: Long, @EpisodeType type: Int?): Result<List<ComposeEpisode>> =
         singleFlight.execute("subject_all_episodes:$subjectId:$type") {
             client.requestNextSubjectApi {
@@ -365,13 +351,6 @@ class SubjectRepositoryImpl(
             }
         }
 
-    override suspend fun fetchSubjectDetailByWeb(subjectId: Long): Result<ComposeSubjectWebInfo> = client.requestWebScrapeApi {
-        with(subjectParser) {
-            fetchSubjectDetail(subjectId)
-                .fetchSubjectDetailConverted()
-        }
-    }
-
     override suspend fun fetchSubjectWebInfoAndTags(
         subjectId: Long,
     ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> =
@@ -392,16 +371,6 @@ class SubjectRepositoryImpl(
                 }
             }
         }
-
-    override suspend fun fetchSubjectPerson(subjectId: Long, position: Int?, offset: Int, limit: Int) =
-        singleFlight.execute("subject_persons:$subjectId:$position:$offset:$limit") {
-            client.requestNextSubjectApi {
-                getSubjectStaffPersons(subjectID = subjectId, position = position, limit = limit).result.map {
-                    ComposeMonoDisplay(type = MonoType.PERSON, info = it)
-                }
-            }
-        }
-
 
     override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = client.requestWebScrapeApi {
         with(subjectParser) {
@@ -679,46 +648,6 @@ class SubjectRepositoryImpl(
             }
             Result.success(snapshot)
         }
-    }
-
-    override suspend fun invalidateCollectionSnapshot(
-        username: String,
-        @SubjectType subjectType: Int,
-        @CollectionType collectionType: Int,
-    ) {
-        if (subjectType == SubjectType.UNKNOWN && collectionType == CollectionType.UNKNOWN) {
-            collectionSnapshotMutex.withLock {
-                collectionSnapshotCache.keys.removeAll { it.username == username }
-                collectionSnapshotFreshness.keys.removeAll { it.username == username }
-                invalidateSortedCollectionCacheLocked { it.snapshotKey.username == username }
-            }
-            multiLevelCache.invalidateTag(collectionSnapshotTag(username))
-            return
-        }
-        val matchingKeys = collectionSnapshotMutex.withLock {
-            collectionSnapshotCache.keys.filter { key ->
-                key.username == username &&
-                    (subjectType == SubjectType.UNKNOWN || key.subjectType == subjectType) &&
-                    (collectionType == CollectionType.UNKNOWN || key.collectionType == collectionType)
-            }.also { keys ->
-                keys.forEach {
-                    collectionSnapshotCache.remove(it)
-                    collectionSnapshotFreshness.remove(it)
-                }
-                invalidateSortedCollectionCacheLocked { sortedKey ->
-                    sortedKey.snapshotKey.username == username &&
-                        (subjectType == SubjectType.UNKNOWN || sortedKey.snapshotKey.subjectType == subjectType) &&
-                        (collectionType == CollectionType.UNKNOWN || sortedKey.snapshotKey.collectionType == collectionType)
-                }
-            }
-        }
-        matchingKeys.forEach { multiLevelCache.remove(collectionSnapshotCacheKey(it)) }
-        val exactKey = CollectionSnapshotCacheKey(username, subjectType, collectionType)
-        collectionSnapshotMutex.withLock {
-            collectionSnapshotFreshness.remove(exactKey)
-            invalidateSortedCollectionCacheLocked { it.snapshotKey == exactKey }
-        }
-        multiLevelCache.remove(collectionSnapshotCacheKey(exactKey))
     }
 
     /**
