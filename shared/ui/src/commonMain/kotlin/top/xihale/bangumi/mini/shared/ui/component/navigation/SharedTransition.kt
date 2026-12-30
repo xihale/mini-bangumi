@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 
 /**
@@ -266,13 +267,34 @@ data class SubjectPreviewSeed(
 
 /**
  * 将条目展示模型转换为详情页首帧占位快照。
+ *
+ * @param coverUrl 列表项实际加载的封面地址，默认使用 [top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages.displayMediumImage]，
+ * 以确保详情页 `placeholderMemoryCacheKey` 命中列表项已缓存的同尺寸图片。
  */
-fun ComposeSubject.toPreviewSeed(): SubjectPreviewSeed = SubjectPreviewSeed(
+fun ComposeSubject.toPreviewSeed(
+    coverUrl: String = images.displayMediumImage,
+): SubjectPreviewSeed = SubjectPreviewSeed(
     id = id,
     title = displayName,
-    coverUrl = images.displayMediumImage,
+    coverUrl = coverUrl,
     score = rating.score.toFloat(),
     rank = rating.rank,
+)
+
+/**
+ * 将人物/角色展示模型转换为详情页首帧占位快照。
+ *
+ * @param type 人物类型标识。
+ * @param avatarUrl 列表项实际加载的头像地址，默认使用 [top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages.displayMediumImage]。
+ */
+fun ComposeMono.toPreviewSeed(
+    type: String,
+    avatarUrl: String = images.displayMediumImage,
+): MonoPreviewSeed = MonoPreviewSeed(
+    id = id,
+    type = type,
+    name = displayName,
+    avatarUrl = avatarUrl,
 )
 
 /**
@@ -332,16 +354,18 @@ object SharedTransitionOrigins {
      *
      * @param subject 条目展示模型。
      * @param originTag 来源标签；默认空字符串用于单实例列表页。
+     * @param coverUrl 列表项实际加载的封面地址，需与列表 `model` 保持一致以命中内存缓存。
      */
     fun selectSubject(
         subject: ComposeSubject,
         originTag: String = "",
+        coverUrl: String = subject.images.displayMediumImage,
     ) {
         if (subject.id <= 0L) return
         selectSubject(
             subjectId = subject.id,
             originTag = originTag,
-            seed = subject.toPreviewSeed(),
+            seed = subject.toPreviewSeed(coverUrl = coverUrl),
         )
     }
 
@@ -379,6 +403,29 @@ object SharedTransitionOrigins {
         if (seed != null) {
             monoSeeds[key] = seed
         }
+    }
+
+    /**
+     * 从人物/角色展示模型记录即将跳转时使用的来源标签与首帧预览快照。
+     *
+     * @param mono 人物或角色展示模型。
+     * @param type 人物类型标识。
+     * @param originTag 来源标签。
+     * @param avatarUrl 列表项实际加载的头像地址，需与列表 `model` 保持一致以命中内存缓存。
+     */
+    fun selectMono(
+        mono: ComposeMono,
+        type: String,
+        originTag: String = "",
+        avatarUrl: String = mono.images.displayMediumImage,
+    ) {
+        if (mono.id <= 0L) return
+        selectMono(
+            id = mono.id,
+            type = type,
+            originTag = originTag,
+            seed = mono.toPreviewSeed(type = type, avatarUrl = avatarUrl),
+        )
     }
 
     /**

@@ -86,7 +86,7 @@ fun IndexCardItem(
                 horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf)
             ) {
                 IndexCreatorAvatar(
-                    model = item.creator.avatar.displayMediumImage,
+                    model = item.creator.avatar.displayGridImage,
                 )
                 Text(
                     text = item.creator.nickname,
@@ -198,7 +198,7 @@ private fun IndexPageItemCreator(item: ComposeIndex) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
-        IndexCreatorAvatar(model = item.creator.avatar.displaySmallImage)
+        IndexCreatorAvatar(model = item.creator.avatar.displayGridImage)
         Column(modifier = Modifier.weight(1f)) {
             val creatorName = item.creator.nickname.ifBlank { item.creator.username }
             if (creatorName.isNotBlank()) {

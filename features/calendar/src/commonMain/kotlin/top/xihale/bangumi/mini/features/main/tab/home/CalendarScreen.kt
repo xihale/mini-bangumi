@@ -288,9 +288,9 @@ private fun CalendarScreenPage(
                     display = remember(item.subject) { ComposeSubjectRelation(item.subject) },
                     style = MaterialTheme.typography.bodyMedium,
                     collectionType = state.collectionTypeOf(item.subject.id),
-                    onClick = remember(item.subject.id, onUiEvent) {
+                    onClick = remember(item.subject, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(item.subject.id)
+                            SharedTransitionOrigins.selectSubject(subject = item.subject)
                             onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
                         }
                     }
@@ -319,9 +319,12 @@ private fun CalendarScreenPage(
                 CalendarSubjectListItem(
                     item = item,
                     collectionType = state.collectionTypeOf(item.subject.id),
-                    onClick = remember(item.subject.id, onUiEvent) {
+                    onClick = remember(item.subject, onUiEvent) {
                         {
-                            SharedTransitionOrigins.selectSubject(item.subject.id)
+                            SharedTransitionOrigins.selectSubject(
+                                subject = item.subject,
+                                coverUrl = item.subject.images.displaySmallImage,
+                            )
                             onUiEvent(CalendarEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
                         }
                     },
@@ -435,7 +438,7 @@ private fun CalendarSubjectListItem(
                         key = SharedTransitionKeys.subjectCover(subject.id),
                         enabled = subject.id > 0L,
                     ),
-                model = subject.images.displayMediumImage,
+                model = subject.images.displaySmallImage,
                 contentDescription = subject.displayName,
             )
 

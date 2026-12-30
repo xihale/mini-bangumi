@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.ui.component.navigation
 
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeImages
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import kotlin.test.Test
@@ -88,5 +89,53 @@ class SharedTransitionPreviewSeedTest {
         assertNull(SharedTransitionOrigins.subjectSeed(0L))
         assertEquals("", SharedTransitionOrigins.subjectOrigin(-5L))
         assertNull(SharedTransitionOrigins.subjectSeed(-5L))
+    }
+
+    @Test
+    fun selectSubjectPreservesSmallCoverUrlForCompactListTransitions() {
+        val images = ComposeImages(large = "https://lain.bgm.tv/pic/cover/l/00/00/900002.jpg")
+        val subject = ComposeSubject(
+            id = 900_002L,
+            name = "Compact Subject",
+            images = images,
+        )
+
+        SharedTransitionOrigins.selectSubject(
+            subject = subject,
+            originTag = "tl_1_sub_0",
+            coverUrl = images.displaySmallImage,
+        )
+
+        assertEquals("tl_1_sub_0", SharedTransitionOrigins.subjectOrigin(900_002L))
+        assertEquals(images.displaySmallImage, SharedTransitionOrigins.subjectSeed(900_002L)?.coverUrl)
+    }
+
+    @Test
+    fun selectMonoPreservesSmallAvatarUrlForCompactTileTransitions() {
+        val images = ComposeImages(large = "https://lain.bgm.tv/pic/crt/l/00/00/900003.jpg")
+        val mono = ComposeMono(
+            id = 900_003L,
+            name = "Original Name",
+            nameCN = "中文名",
+            images = images,
+        )
+
+        SharedTransitionOrigins.selectMono(
+            mono = mono,
+            type = "1",
+            originTag = "tl_2_mono_0",
+            avatarUrl = images.displaySmallImage,
+        )
+
+        assertEquals("tl_2_mono_0", SharedTransitionOrigins.monoOrigin(900_003L, "1"))
+        assertEquals(
+            MonoPreviewSeed(
+                id = 900_003L,
+                type = "1",
+                name = "中文名",
+                avatarUrl = images.displaySmallImage,
+            ),
+            SharedTransitionOrigins.monoSeed(900_003L, "1"),
+        )
     }
 }
