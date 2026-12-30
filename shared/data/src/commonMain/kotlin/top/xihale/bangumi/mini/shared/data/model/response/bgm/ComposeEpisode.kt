@@ -11,7 +11,7 @@ import top.xihale.bangumi.mini.core_resource.resources.global_unknown
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.utils.formatMills
-import top.xihale.bangumi.mini.shared.core.utils.isToday
+import top.xihale.bangumi.mini.shared.core.utils.localDayBounds
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeDateLong
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
@@ -21,6 +21,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonNames
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
@@ -56,6 +57,13 @@ data class ComposeEpisode(
 ) {
     val key = id.toString() + splitter
 
+    /**
+     * 预解析后的放送时间戳（毫秒），空白或非法日期为 `0L`。
+     * 标记 [Transient] 以保持 JSON 序列化格式与 Compose 不可变稳定性不变。
+     */
+    @Transient
+    val airdateMillis: Long = airdate.formatMills()
+
     val displayName: String
         get() = chineseName.ifBlank { name }.ifBlank { "？" }
 
@@ -66,13 +74,39 @@ data class ComposeEpisode(
             append(displayName)
         }
 
+    /**
+     * 判断剧集在指定参考时间点是否已放送。
+     *
+     * @param nowMillis 当前参考时间戳（毫秒）。
+     */
+    fun isAiredAt(nowMillis: Long): Boolean {
+        val millis = airdateMillis
+        return millis > 0L && nowMillis > millis
+    }
+
+    /**
+     * 判断剧集是否落入指定本地自然日区间 `[dayStartMillis, nextDayStartMillis)` 内（即当日放送）。
+     *
+     * @param dayStartMillis 当日零点时间戳（毫秒，包含）。
+     * @param nextDayStartMillis 次日零点时间戳（毫秒，不包含）。
+     */
+    fun isAiringOn(dayStartMillis: Long, nextDayStartMillis: Long): Boolean {
+        val millis = airdateMillis
+        return millis > 0L && millis in dayStartMillis until nextDayStartMillis
+    }
+
     val isAired: Boolean
         @Composable
-        get() = remember(airdate) { if (airdate.isBlank()) false else Clock.System.now().toEpochMilliseconds() > airdate.formatMills() }
+        get() = remember(airdateMillis) {
+            isAiredAt(Clock.System.now().toEpochMilliseconds())
+        }
 
     val isAiring: Boolean
         @Composable
-        get() = remember(airdate) { airdate.formatMills().isToday() }
+        get() = remember(airdateMillis) {
+            val (dayStartMillis, nextDayStartMillis) = Clock.System.now().toEpochMilliseconds().localDayBounds()
+            isAiringOn(dayStartMillis, nextDayStartMillis)
+        }
 
     fun normalized(): ComposeEpisode {
         return copy(description = description.bbcodeToHtml())
@@ -113,6 +147,34 @@ data class ComposeEpisode(
     }
 }
 
+
+/**
+ * 查找列表中下一话已放送或当日放送、但尚未标记观看状态的正片剧集标识。
+ *
+ * @param episodes 剧集列表。
+ * @param nowMillis 当前参考时间戳（毫秒）。
+ * @param dayStartMillis 当日零点时间戳（毫秒，包含）。
+ * @param nextDayStartMillis 次日零点时间戳（毫秒，不包含）。
+ */
+fun findNextToWatchEpisodeKey(
+    episodes: List<ComposeEpisode>,
+    nowMillis: Long,
+    dayStartMillis: Long,
+    nextDayStartMillis: Long,
+): String? {
+    for (i in episodes.indices) {
+        val ep = episodes[i]
+        if (
+            ep.splitter.isEmpty() &&
+            ep.episodeType == EpisodeType.TYPE_MAIN &&
+            ep.collection.status == CollectionEpisodeType.UNKNOWN &&
+            (ep.isAiredAt(nowMillis) || ep.isAiringOn(dayStartMillis, nextDayStartMillis))
+        ) {
+            return ep.key
+        }
+    }
+    return null
+}
 
 /**
  * 添加类型分隔符号

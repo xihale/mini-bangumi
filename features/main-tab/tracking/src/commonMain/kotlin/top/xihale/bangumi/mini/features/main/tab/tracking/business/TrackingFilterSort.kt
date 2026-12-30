@@ -1,7 +1,10 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
@@ -10,13 +13,16 @@ import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
-import top.xihale.bangumi.mini.shared.core.utils.formatMills
-import top.xihale.bangumi.mini.shared.core.utils.isToday
+import top.xihale.bangumi.mini.shared.core.utils.localDayBounds
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
+import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+internal const val MAX_TRACKING_SLIDE_EPISODES = 10
 
 /**
  * 判断单集是否已放送（含今日放送）。
@@ -30,29 +36,17 @@ internal fun isEpisodeAired(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Boolean {
-    val airdate = episode.airdate.trim()
+    val airdate = episode.airdate
     if (airdate.isBlank()) return false
-    if (airdate.startsWith(todayPrefix)) return true
-    val airMillis = airdate.formatMills()
+    if (airdate.startsWith(todayPrefix) || (airdate[0].isWhitespace() && airdate.trim().startsWith(todayPrefix))) {
+        return true
+    }
+    val airMillis = episode.airdateMillis
     return airMillis > 0L && airMillis <= nowMillis
 }
 
 /**
- * 提取用于进度统计的主线剧集列表；若条目没有标记正片类型则回退至全部剧集。
- *
- * @param episodes 条目全部剧集列表。
- */
-internal fun selectMainEpisodes(episodes: List<ComposeEpisode>): List<ComposeEpisode> {
-    val hasMainEps = episodes.any { it.episodeType == EpisodeType.TYPE_MAIN }
-    return if (hasMainEps) {
-        episodes.filter { it.episodeType == EpisodeType.TYPE_MAIN }
-    } else {
-        episodes
-    }
-}
-
-/**
- * 计算条目当前已放送的主线剧集数量。
+ * 计算条目当前已放送的主线剧集数量（若无正片类型则回退至全部剧集）。
  *
  * @param episodes 条目剧集列表。
  * @param nowMillis 当前时间戳（毫秒）。
@@ -64,11 +58,20 @@ internal fun countAiredMainEpisodes(
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Int {
     if (episodes.isEmpty()) return 0
-    return selectMainEpisodes(episodes).count { isEpisodeAired(it, nowMillis, todayPrefix) }
+    val hasMainEps = episodes.any { it.episodeType == EpisodeType.TYPE_MAIN }
+    var count = 0
+    for (i in episodes.indices) {
+        val ep = episodes[i]
+        if (hasMainEps && ep.episodeType != EpisodeType.TYPE_MAIN) continue
+        if (isEpisodeAired(ep, nowMillis, todayPrefix)) {
+            count++
+        }
+    }
+    return count
 }
 
 /**
- * 判断条目是否存在已放送但尚未标记为已看的主线剧集。
+ * 判断条目是否存在已放送但尚未标记为已看的主线剧集（若无正片类型则回退至全部剧集）。
  *
  * @param item 追番进度条目。
  * @param nowMillis 当前时间戳（毫秒）。
@@ -79,10 +82,150 @@ internal fun hasUnwatchedAiredEpisode(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
 ): Boolean {
-    if (item.eps.isEmpty()) return false
-    return selectMainEpisodes(item.eps).any { ep ->
-        ep.collection.status != CollectionEpisodeType.DONE && isEpisodeAired(ep, nowMillis, todayPrefix)
+    val eps = item.eps
+    if (eps.isEmpty()) return false
+    val hasMainEps = eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+    for (i in eps.indices) {
+        val ep = eps[i]
+        if (hasMainEps && ep.episodeType != EpisodeType.TYPE_MAIN) continue
+        if (ep.collection.status != CollectionEpisodeType.DONE && isEpisodeAired(ep, nowMillis, todayPrefix)) {
+            return true
+        }
     }
+    return false
+}
+
+/**
+ * 为单条追番进度条目预计算不可变卡片投影，一次扫描完成未看剧集提取、已播计数、未看已播判定与下一话标识查找。
+ *
+ * @param item 追番进度条目。
+ * @param nowMillis 当前时间戳（毫秒）。
+ * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+ * @param dayStartMillis 当日零点时间戳（毫秒，包含）。
+ * @param nextDayStartMillis 次日零点时间戳（毫秒，不包含）。
+ * @param maxSlideEpisodes 长按滑动批量跳转展示的最大候选数量。
+ */
+internal fun buildTrackingCardProjection(
+    item: ComposeHomeProgress,
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
+    dayStartMillis: Long = -1L,
+    nextDayStartMillis: Long = -1L,
+    maxSlideEpisodes: Int = MAX_TRACKING_SLIDE_EPISODES,
+): ComposeTrackingCardProjection {
+    val eps = item.eps
+    if (eps.isEmpty()) return ComposeTrackingCardProjection.Empty
+
+    val resolvedDayStart: Long
+    val resolvedNextDayStart: Long
+    if (dayStartMillis >= 0L && nextDayStartMillis > dayStartMillis) {
+        resolvedDayStart = dayStartMillis
+        resolvedNextDayStart = nextDayStartMillis
+    } else {
+        val bounds = nowMillis.localDayBounds()
+        resolvedDayStart = bounds.first
+        resolvedNextDayStart = bounds.second
+    }
+
+    val hasMainEps = eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+    val unwatchedList = ArrayList<ComposeEpisode>()
+    var airedMainCount = 0
+    var hasUnwatchedAired = false
+    var nextToWatchKey: String? = null
+
+    for (i in eps.indices) {
+        val ep = eps[i]
+        if (
+            nextToWatchKey == null &&
+            ep.splitter.isEmpty() &&
+            ep.episodeType == EpisodeType.TYPE_MAIN &&
+            ep.collection.status == CollectionEpisodeType.UNKNOWN &&
+            (ep.isAiredAt(nowMillis) || ep.isAiringOn(resolvedDayStart, resolvedNextDayStart))
+        ) {
+            nextToWatchKey = ep.key
+        }
+
+        if (hasMainEps && ep.episodeType != EpisodeType.TYPE_MAIN) continue
+
+        val isAired = isEpisodeAired(ep, nowMillis, todayPrefix)
+        if (isAired) {
+            airedMainCount++
+        }
+        if (ep.collection.status != CollectionEpisodeType.DONE) {
+            unwatchedList.add(ep)
+            if (isAired) {
+                hasUnwatchedAired = true
+            }
+        }
+    }
+
+    if (unwatchedList.size > 1) {
+        unwatchedList.sortBy { it.sortOrder }
+    }
+    val unwatchedEps = unwatchedList.toImmutableList()
+
+    val slideCount = minOf(unwatchedList.size, maxSlideEpisodes)
+    val slideOptions = if (slideCount == 0) {
+        persistentListOf()
+    } else {
+        ArrayList<ComposeTrackingStepOption>(slideCount).apply {
+            for (idx in slideCount - 1 downTo 0) {
+                val ep = unwatchedList[idx]
+                add(
+                    ComposeTrackingStepOption(
+                        value = idx + 1,
+                        label = ep.sortOrder.toTrimString(),
+                    )
+                )
+            }
+        }.toImmutableList()
+    }
+
+    return ComposeTrackingCardProjection(
+        unwatchedEps = unwatchedEps,
+        slideOptions = slideOptions,
+        airedMainCount = airedMainCount,
+        hasUnwatchedAired = hasUnwatchedAired,
+        nextToWatchKey = nextToWatchKey,
+    )
+}
+
+/**
+ * 为多个追番进度条目批量预计算卡片投影映射（按条目 ID 去重，仅处理含剧集的条目）。
+ *
+ * @param items 追番进度条目列表。
+ * @param nowMillis 当前时间戳（毫秒）。
+ * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+ * @param dayStartMillis 当日零点时间戳（毫秒，包含）。
+ * @param nextDayStartMillis 次日零点时间戳（毫秒，不包含）。
+ */
+internal fun buildTrackingCardProjections(
+    items: List<ComposeHomeProgress>,
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
+    dayStartMillis: Long = -1L,
+    nextDayStartMillis: Long = -1L,
+): ImmutableMap<Long, ComposeTrackingCardProjection> {
+    if (items.isEmpty()) return kotlinx.collections.immutable.persistentMapOf()
+    val resolvedBounds = if (dayStartMillis >= 0L && nextDayStartMillis > dayStartMillis) {
+        dayStartMillis to nextDayStartMillis
+    } else {
+        nowMillis.localDayBounds()
+    }
+    val result = LinkedHashMap<Long, ComposeTrackingCardProjection>(items.size)
+    for (i in items.indices) {
+        val item = items[i]
+        val subjectId = item.subject.id
+        if (item.eps.isEmpty() || subjectId in result) continue
+        result[subjectId] = buildTrackingCardProjection(
+            item = item,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            dayStartMillis = resolvedBounds.first,
+            nextDayStartMillis = resolvedBounds.second,
+        )
+    }
+    return result.toPersistentMap()
 }
 
 /**
@@ -108,6 +251,7 @@ private fun isEpisodicSubjectType(@SubjectType subjectType: Int): Boolean =
  * @param hasUnwatchedAiredOnly 是否仅看存在未看已播剧集的条目。
  * @param nowMillis 当前时间戳（毫秒）。
  * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+ * @param cardProjections 可选的预计算卡片投影映射；提供时以 `O(1)` 读取 `hasUnwatchedAired`。
  */
 internal fun matchesTrackingFilter(
     item: ComposeHomeProgress,
@@ -117,6 +261,7 @@ internal fun matchesTrackingFilter(
     hasUnwatchedAiredOnly: Boolean,
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
+    cardProjections: Map<Long, ComposeTrackingCardProjection>? = null,
 ): Boolean {
     val trimmedQuery = query.trim()
     if (trimmedQuery.isNotEmpty()) {
@@ -127,7 +272,14 @@ internal fun matchesTrackingFilter(
     if (supportsBroadcastFilters(subjectType)) {
         val isEpisodic = isEpisodicSubjectType(item.subject.type)
         if (airingTodayOnly && (!isEpisodic || !item.todayOnAir)) return false
-        if (hasUnwatchedAiredOnly && (!isEpisodic || !hasUnwatchedAiredEpisode(item, nowMillis, todayPrefix))) return false
+        if (hasUnwatchedAiredOnly) {
+            val hasUnwatchedAired = if (cardProjections != null) {
+                cardProjections[item.subject.id]?.hasUnwatchedAired == true
+            } else {
+                hasUnwatchedAiredEpisode(item, nowMillis, todayPrefix)
+            }
+            if (!isEpisodic || !hasUnwatchedAired) return false
+        }
     }
     return true
 }
@@ -142,6 +294,7 @@ internal fun matchesTrackingFilter(
  * @param hasUnwatchedAiredOnly 是否仅看存在未看已播剧集的条目。
  * @param nowMillis 当前时间戳（毫秒）。
  * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+ * @param cardProjections 可选的预计算卡片投影映射；提供时避免重复扫描剧集。
  */
 internal fun filterTrackingItems(
     items: List<ComposeHomeProgress>,
@@ -151,6 +304,7 @@ internal fun filterTrackingItems(
     hasUnwatchedAiredOnly: Boolean,
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     todayPrefix: String = nowMillis.formatDate("yyyy-MM-dd"),
+    cardProjections: Map<Long, ComposeTrackingCardProjection>? = null,
 ): SerializeList<ComposeHomeProgress> {
     val applyAirFilters = supportsBroadcastFilters(subjectType)
     if (query.isBlank() && (!applyAirFilters || (!airingTodayOnly && !hasUnwatchedAiredOnly))) {
@@ -165,6 +319,7 @@ internal fun filterTrackingItems(
             hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
             nowMillis = nowMillis,
             todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
         )
     }.toImmutableList()
 }
@@ -192,20 +347,40 @@ internal fun togglePinnedSubjectId(
  *
  * @param progress 追番进度条目。
  * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+ * @param dayStartMillis 当日零点时间戳（毫秒，包含）；未提供时按需计算。
+ * @param nextDayStartMillis 次日零点时间戳（毫秒，不包含）；未提供时按需计算。
  */
 internal fun airingTodaySortPriority(
     progress: ComposeHomeProgress,
     todayPrefix: String,
+    dayStartMillis: Long = -1L,
+    nextDayStartMillis: Long = -1L,
 ): Int {
     if (!progress.todayOnAir) return 3
-    val airingTodayEp = progress.eps.find { episode ->
+    var resolvedDayStart = dayStartMillis
+    var resolvedNextDayStart = nextDayStartMillis
+    var airingTodayEp: ComposeEpisode? = null
+    val eps = progress.eps
+    for (i in eps.indices) {
+        val episode = eps[i]
         val airdate = episode.airdate
-        if (airdate.isBlank()) {
+        val isAiringToday = if (airdate.isBlank()) {
             false
         } else if (airdate.startsWith(todayPrefix)) {
             true
+        } else if (airdate.length != todayPrefix.length) {
+            if (resolvedDayStart < 0L || resolvedNextDayStart <= resolvedDayStart) {
+                val bounds = Clock.System.now().toEpochMilliseconds().localDayBounds()
+                resolvedDayStart = bounds.first
+                resolvedNextDayStart = bounds.second
+            }
+            episode.isAiringOn(resolvedDayStart, resolvedNextDayStart)
         } else {
-            airdate.length != todayPrefix.length && airdate.formatMills().isToday()
+            false
+        }
+        if (isAiringToday) {
+            airingTodayEp = episode
+            break
         }
     }
     return when {
@@ -476,16 +651,24 @@ private fun sortTrackingEntries(
             )
         }
 
-        else -> items.map { item ->
-            val id = item.subject.id
-            TrackingSortEntry(
-                item = item,
-                subjectId = id,
-                pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
-                baseIndex = baseIndexMap[id] ?: missingBaseIndex,
-                intKey1 = airingTodaySortPriority(item, todayPrefix),
-                intKey2 = weekdayProximity(item.subject.weekday, todayWeekday),
-            )
+        else -> {
+            val (dayStartMillis, nextDayStartMillis) = nowMillis.localDayBounds()
+            items.map { item ->
+                val id = item.subject.id
+                TrackingSortEntry(
+                    item = item,
+                    subjectId = id,
+                    pinIndex = pinIndexMap[id] ?: Int.MAX_VALUE,
+                    baseIndex = baseIndexMap[id] ?: missingBaseIndex,
+                    intKey1 = airingTodaySortPriority(
+                        progress = item,
+                        todayPrefix = todayPrefix,
+                        dayStartMillis = dayStartMillis,
+                        nextDayStartMillis = nextDayStartMillis,
+                    ),
+                    intKey2 = weekdayProximity(item.subject.weekday, todayWeekday),
+                )
+            }
         }
     }
 

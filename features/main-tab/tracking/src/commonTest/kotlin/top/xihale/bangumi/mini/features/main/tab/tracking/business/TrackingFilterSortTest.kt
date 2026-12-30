@@ -1,20 +1,28 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.utils.formatMills
+import top.xihale.bangumi.mini.shared.core.utils.localDayBounds
+import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeRating
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.findNextToWatchEpisodeKey
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
+import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
 
@@ -824,6 +832,281 @@ class TrackingFilterSortTest {
             todayWeekday = 7,
         )
         assertEquals(naiveOnAir.map { it.subject.id }, resortedOnAir.map { it.subject.id })
+    }
+
+    @Test
+    fun `composeEpisode caches airdateMillis handles malformed dates and preserves json serialization`() {
+        val (dayStart, nextDayStart) = nowMillis.localDayBounds()
+        val airedEp = episode(id = 1, airdate = "2026-12-20")
+        val todayLaterEp = episode(id = 2, airdate = "2026-12-27 23:00:00")
+        val futureEp = episode(id = 3, airdate = "2027-01-03")
+        val blankEp = episode(id = 4, airdate = "")
+        val malformedEp = episode(id = 5, airdate = "not-a-date")
+        val invalidDateEp = episode(id = 6, airdate = "2026-13-45")
+
+        assertEquals("2026-12-20".formatMills(), airedEp.airdateMillis)
+        assertTrue(airedEp.isAiredAt(nowMillis))
+        assertFalse(airedEp.isAiringOn(dayStart, nextDayStart))
+
+        assertEquals("2026-12-27 23:00:00".formatMills(), todayLaterEp.airdateMillis)
+        assertFalse(todayLaterEp.isAiredAt(nowMillis))
+        assertTrue(todayLaterEp.isAiringOn(dayStart, nextDayStart))
+        assertTrue(isEpisodeAired(todayLaterEp, nowMillis = nowMillis, todayPrefix = todayPrefix))
+
+        assertFalse(futureEp.isAiredAt(nowMillis))
+        assertFalse(futureEp.isAiringOn(dayStart, nextDayStart))
+        assertFalse(isEpisodeAired(futureEp, nowMillis = nowMillis, todayPrefix = todayPrefix))
+
+        for (invalid in listOf(blankEp, malformedEp, invalidDateEp)) {
+            assertEquals(0L, invalid.airdateMillis)
+            assertFalse(invalid.isAiredAt(nowMillis))
+            assertFalse(invalid.isAiringOn(dayStart, nextDayStart))
+            assertFalse(isEpisodeAired(invalid, nowMillis = nowMillis, todayPrefix = todayPrefix))
+        }
+
+        val json = Json { ignoreUnknownKeys = true }
+        val encoded = json.encodeToString(airedEp)
+        assertFalse(encoded.contains("airdateMillis"), "Transient airdateMillis must not be serialized into JSON")
+        val decoded = json.decodeFromString<ComposeEpisode>(encoded)
+        assertEquals(airedEp.airdateMillis, decoded.airdateMillis)
+        assertEquals(airedEp, decoded)
+    }
+
+    @Test
+    fun `buildTrackingCardProjection handles main fallback malformed dates and nextToWatchKey`() {
+        val (dayStart, nextDayStart) = nowMillis.localDayBounds()
+        // Mixed main + SP + unsorted sortOrder + malformed date + airing later today
+        val mixedItem = progress(
+            id = 100L,
+            eps = listOf(
+                ComposeEpisode(
+                    id = 10L,
+                    sortOrder = 10.0,
+                    episodeType = EpisodeType.TYPE_SP,
+                    airdate = "2026-12-01",
+                    collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+                ),
+                ComposeEpisode(
+                    id = 3L,
+                    sortOrder = 3.0,
+                    episodeType = EpisodeType.TYPE_MAIN,
+                    airdate = "2027-01-03",
+                    collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+                ),
+                ComposeEpisode(
+                    id = 1L,
+                    sortOrder = 1.0,
+                    episodeType = EpisodeType.TYPE_MAIN,
+                    airdate = "2026-12-20",
+                    collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+                ),
+                ComposeEpisode(
+                    id = 2L,
+                    sortOrder = 2.0,
+                    episodeType = EpisodeType.TYPE_MAIN,
+                    airdate = "2026-12-27 23:00:00",
+                    collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+                ),
+                ComposeEpisode(
+                    id = 4L,
+                    sortOrder = 4.0,
+                    episodeType = EpisodeType.TYPE_MAIN,
+                    airdate = "invalid-date",
+                    collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+                ),
+            ),
+        )
+
+        val projection = buildTrackingCardProjection(
+            item = mixedItem,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            dayStartMillis = dayStart,
+            nextDayStartMillis = nextDayStart,
+        )
+        assertEquals(listOf(2L, 3L, 4L), projection.unwatchedEps.map { it.id })
+        assertEquals(2, projection.airedMainCount)
+        assertTrue(projection.hasUnwatchedAired)
+        assertEquals("2", projection.nextToWatchKey)
+        assertEquals(
+            findNextToWatchEpisodeKey(mixedItem.eps, nowMillis, dayStart, nextDayStart),
+            projection.nextToWatchKey,
+        )
+        assertEquals(
+            listOf(
+                ComposeTrackingStepOption(value = 3, label = "4"),
+                ComposeTrackingStepOption(value = 2, label = "3"),
+                ComposeTrackingStepOption(value = 1, label = "2"),
+            ),
+            projection.slideOptions,
+        )
+
+        // Fallback to all episodes when no TYPE_MAIN exists
+        val spOnlyItem = progress(
+            id = 200L,
+            eps = listOf(
+                episode(id = 22L, airdate = "2026-12-27", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.UNKNOWN),
+                episode(id = 21L, airdate = "2026-12-20", type = EpisodeType.TYPE_SP, status = CollectionEpisodeType.DONE),
+            ),
+        )
+        val spProjection = buildTrackingCardProjection(
+            item = spOnlyItem,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            dayStartMillis = dayStart,
+            nextDayStartMillis = nextDayStart,
+        )
+        assertEquals(listOf(22L), spProjection.unwatchedEps.map { it.id })
+        assertEquals(2, spProjection.airedMainCount)
+        assertTrue(spProjection.hasUnwatchedAired)
+        assertNull(spProjection.nextToWatchKey)
+        assertEquals(1, spProjection.slideOptions.size)
+        assertEquals(ComposeTrackingStepOption(value = 1, label = "22"), spProjection.slideOptions.single())
+    }
+
+    @Test
+    fun `airingTodaySortPriority respects todayPrefix and cached airdateMillis precedence`() {
+        val (dayStart, nextDayStart) = nowMillis.localDayBounds()
+        val unwatchedTodaySlash = progress(
+            id = 1L,
+            todayOnAir = true,
+            eps = listOf(episode(id = 11L, airdate = "2026/12/27 23:00", status = CollectionEpisodeType.UNKNOWN)),
+        )
+        val watchedTodayPrefix = progress(
+            id = 2L,
+            todayOnAir = true,
+            eps = listOf(episode(id = 21L, airdate = todayPrefix, status = CollectionEpisodeType.DONE)),
+        )
+        val todayOnAirNoMatchingEp = progress(
+            id = 3L,
+            todayOnAir = true,
+            eps = listOf(episode(id = 31L, airdate = "2026-12-20", status = CollectionEpisodeType.UNKNOWN)),
+        )
+        val notTodayOnAir = progress(
+            id = 4L,
+            todayOnAir = false,
+            eps = listOf(episode(id = 41L, airdate = todayPrefix, status = CollectionEpisodeType.UNKNOWN)),
+        )
+
+        assertEquals(0, airingTodaySortPriority(unwatchedTodaySlash, todayPrefix, dayStart, nextDayStart))
+        assertEquals(1, airingTodaySortPriority(watchedTodayPrefix, todayPrefix, dayStart, nextDayStart))
+        assertEquals(2, airingTodaySortPriority(todayOnAirNoMatchingEp, todayPrefix, dayStart, nextDayStart))
+        assertEquals(3, airingTodaySortPriority(notTodayOnAir, todayPrefix, dayStart, nextDayStart))
+    }
+
+    @Test
+    fun `benchmark tab filtering and card preparation on 100 subjects with 100 episodes`() {
+        val subjectCount = 100
+        val episodeCount = 100
+        val (dayStart, nextDayStart) = nowMillis.localDayBounds()
+        val items = List(subjectCount) { idx ->
+            val watchedUntil = (idx * 17) % episodeCount
+            val eps = List(episodeCount) { epIdx ->
+                val isAired = epIdx <= (watchedUntil + 5).coerceAtMost(episodeCount - 1)
+                val airdate = when {
+                    epIdx == watchedUntil + 1 && idx % 3 == 0 -> todayPrefix
+                    isAired -> "2026-12-${10 + (epIdx % 16)}"
+                    else -> "2027-01-${10 + (epIdx % 18)}"
+                }
+                val status = if (epIdx <= watchedUntil) {
+                    CollectionEpisodeType.DONE
+                } else {
+                    CollectionEpisodeType.UNKNOWN
+                }
+                episode(id = idx * 1000L + epIdx, airdate = airdate, status = status)
+            }
+            progress(
+                id = idx.toLong() + 1L,
+                name = "Benchmark Series $idx",
+                nameCn = "基准测试番剧 $idx",
+                todayOnAir = idx % 3 == 0,
+                weekday = (idx % 7) + 1,
+                percent = watchedUntil.toDouble() / episodeCount,
+                eps = eps,
+            )
+        }
+
+        fun baselineIsAired(ep: ComposeEpisode): Boolean {
+            val airdate = ep.airdate.trim()
+            if (airdate.isBlank()) return false
+            if (airdate.startsWith(todayPrefix)) return true
+            val millis = airdate.formatMills()
+            return millis > 0L && millis <= nowMillis
+        }
+
+        fun runBaseline(): Pair<List<Long>, List<Int>> {
+            val filtered = items.filter { item ->
+                val hasMain = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+                val mainEps = if (hasMain) item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN } else item.eps
+                mainEps.any { ep -> ep.collection.status != CollectionEpisodeType.DONE && baselineIsAired(ep) }
+            }
+            val airedCounts = filtered.map { item ->
+                val hasMain = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
+                val mainEps = if (hasMain) item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN } else item.eps
+                val unwatched = mainEps
+                    .filter { it.collection.status != CollectionEpisodeType.DONE }
+                    .sortedBy { it.sortOrder }
+                unwatched
+                    .take(MAX_TRACKING_SLIDE_EPISODES)
+                    .mapIndexed { i, ep -> ComposeTrackingStepOption(value = i + 1, label = ep.sortOrder.toTrimString()) }
+                    .reversed()
+                    .toImmutableList()
+                mainEps.count { baselineIsAired(it) }
+            }
+            return filtered.map { it.subject.id } to airedCounts
+        }
+
+        fun runOptimized(): Pair<List<Long>, List<Int>> {
+            val projections = buildTrackingCardProjections(
+                items = items,
+                nowMillis = nowMillis,
+                todayPrefix = todayPrefix,
+                dayStartMillis = dayStart,
+                nextDayStartMillis = nextDayStart,
+            )
+            val filtered = filterTrackingItems(
+                items = items,
+                subjectType = SubjectType.ANIME,
+                query = "",
+                airingTodayOnly = false,
+                hasUnwatchedAiredOnly = true,
+                nowMillis = nowMillis,
+                todayPrefix = todayPrefix,
+                cardProjections = projections,
+            )
+            val airedCounts = filtered.map { projections[it.subject.id]?.airedMainCount ?: 0 }
+            return filtered.map { it.subject.id } to airedCounts
+        }
+
+        // Warm up JIT
+        repeat(3) {
+            runBaseline()
+            runOptimized()
+        }
+
+        val iterations = 10
+        lateinit var baselineResult: Pair<List<Long>, List<Int>>
+        lateinit var optimizedResult: Pair<List<Long>, List<Int>>
+
+        val baselineDuration = measureTime {
+            repeat(iterations) {
+                baselineResult = runBaseline()
+            }
+        }
+        val optimizedDuration = measureTime {
+            repeat(iterations) {
+                optimizedResult = runOptimized()
+            }
+        }
+
+        println(
+            "Tracking 100x100 benchmark ($iterations iterations): baseline=$baselineDuration, optimized=$optimizedDuration",
+        )
+        assertEquals(baselineResult, optimizedResult)
+        assertTrue(
+            optimizedDuration < baselineDuration,
+            "Expected optimized projection+filter ($optimizedDuration) to be faster than baseline ($baselineDuration)",
+        )
     }
 
     private fun episode(

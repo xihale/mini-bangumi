@@ -1,13 +1,18 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
 import androidx.compose.runtime.Immutable
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHomeProgress
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
-import kotlinx.collections.immutable.persistentListOf
+import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 
 /**
  * [TrackingState]
@@ -23,6 +28,30 @@ data class TrackingState(
     val progressBook: SerializeList<ComposeHomeProgress> = persistentListOf(),
     val progressReal: SerializeList<ComposeHomeProgress> = persistentListOf(),
     val progressGame: SerializeList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 在后台线程预过滤后的「全部」分页列表。
+     */
+    val filteredAll: ImmutableList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 在后台线程预过滤后的「动画」分页列表。
+     */
+    val filteredAnime: ImmutableList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 在后台线程预过滤后的「书籍」分页列表。
+     */
+    val filteredBook: ImmutableList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 在后台线程预过滤后的「三次元」分页列表。
+     */
+    val filteredReal: ImmutableList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 在后台线程预过滤后的「游戏」分页列表。
+     */
+    val filteredGame: ImmutableList<ComposeHomeProgress> = persistentListOf(),
+    /**
+     * 按条目 ID 索引的预计算追番卡片投影，避免在主线程组合阶段排序剧集与解析放送日期。
+     */
+    val cardProjections: ImmutableMap<Long, ComposeTrackingCardProjection> = persistentMapOf(),
 
     /**
      * 用于固定条目显示位置的 ID 顺序列表 (All)
@@ -91,6 +120,28 @@ data class TrackingState(
      */
     val hasActiveFilters: Boolean
         get() = filterQuery.isNotBlank() || filterAiringToday || filterHasUnwatchedAired
+}
+
+/**
+ * 单条追番卡片的不可变预计算投影，在后台线程生成供 UI 组合直接读取。
+ *
+ * @param unwatchedEps 按 `sortOrder` 升序排列的未看主线剧集（无正片时回退至全部剧集）。
+ * @param slideOptions 长按 `+` 滑动批量跳转的候选步进选项（按界面展示倒序排列）。
+ * @param airedMainCount 当前已放送的主线剧集数量（无正片时回退至全部剧集）。
+ * @param hasUnwatchedAired 是否存在已放送但尚未标记为已看的主线剧集。
+ * @param nextToWatchKey 下一话待看正片剧集的唯一标识，不存在时为 `null`。
+ */
+@Immutable
+data class ComposeTrackingCardProjection(
+    val unwatchedEps: ImmutableList<ComposeEpisode> = persistentListOf(),
+    val slideOptions: ImmutableList<ComposeTrackingStepOption> = persistentListOf(),
+    val airedMainCount: Int = 0,
+    val hasUnwatchedAired: Boolean = false,
+    val nextToWatchKey: String? = null,
+) {
+    companion object {
+        val Empty = ComposeTrackingCardProjection()
+    }
 }
 
 /**

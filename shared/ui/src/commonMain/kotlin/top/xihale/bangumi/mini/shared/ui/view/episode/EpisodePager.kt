@@ -65,9 +65,11 @@ import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeActionMenu
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
+import top.xihale.bangumi.mini.shared.core.utils.localDayBounds
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.core.utils.toTrimString
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.findNextToWatchEpisodeKey
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.grouped
 import top.xihale.bangumi.mini.shared.ui.component.button.episodeCollectionButtonColors
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmGridPager
@@ -85,6 +87,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
 private fun tab(@EpisodeActionMenu action: Int, label: StringResource) = ComposeTextTab(action, label = label)
 
@@ -131,6 +134,17 @@ val episodeOptions: Map<Int, ImmutableList<ComposeTextTab<Int>>> =
 private const val DEFAULT_COLLAPSED_ROWS = 5
 
 /**
+ * 表示调用方未显式传入 `nextToWatchKey` 的哨兵值，用于区分「未提供（需组件内部扫描）」与「已预计算且结果为 `null`」。
+ */
+const val UNSPECIFIED_NEXT_TO_WATCH_KEY = "\u0000__UNSPECIFIED__"
+
+private data class EpisodeAirTimeSnapshot(
+    val nowMillis: Long,
+    val dayStartMillis: Long,
+    val nextDayStartMillis: Long,
+)
+
+/**
  * 剧集网格组件。
  *
  * 当剧集数量超过 [collapsedRows] 行时，默认仅渲染靠近当前观看进度的窗口区间，
@@ -140,10 +154,11 @@ private const val DEFAULT_COLLAPSED_ROWS = 5
  * @param modifier 外部修饰符
  * @param minItemSize 单个格子的最小边长
  * @param maxRows 展开后允许显示的最大行数
- * @param collapsedRows 默认折叠态展示的最大行数
  * @param verticalSpacing 纵向间距
  * @param horizontalSpacing 横向间距
  * @param contentPadding 内容内边距
+ * @param collapsedRows 默认折叠态展示的最大行数
+ * @param nextToWatchKey 外部预计算的下一话待看剧集标识；省略时由组件通过 `remember` 执行纯函数扫描。
  * @param onEpisodeChange 剧集状态变更回调
  * @param onClickEpisode 点击剧集跳转讨论回调
  */
@@ -162,6 +177,7 @@ fun EpisodeGrid(
         bottom = ContentMargin
     ),
     @IntRange(from = 1) collapsedRows: Int = DEFAULT_COLLAPSED_ROWS,
+    nextToWatchKey: String? = UNSPECIFIED_NEXT_TO_WATCH_KEY,
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
     onClickEpisode: (ComposeEpisode) -> Unit = {},
 ) {
@@ -201,7 +217,27 @@ fun EpisodeGrid(
             }
         }
 
-        val nextToWatchKey = findNextToWatchEpisodeKey(episodes)
+        val timeSnapshot = remember(episodes) {
+            val now = Clock.System.now().toEpochMilliseconds()
+            val (dayStart, nextDayStart) = now.localDayBounds()
+            EpisodeAirTimeSnapshot(
+                nowMillis = now,
+                dayStartMillis = dayStart,
+                nextDayStartMillis = nextDayStart,
+            )
+        }
+        val resolvedNextToWatchKey = if (nextToWatchKey != UNSPECIFIED_NEXT_TO_WATCH_KEY) {
+            nextToWatchKey
+        } else {
+            remember(episodes, timeSnapshot) {
+                findNextToWatchEpisodeKey(
+                    episodes = episodes,
+                    nowMillis = timeSnapshot.nowMillis,
+                    dayStartMillis = timeSnapshot.dayStartMillis,
+                    nextDayStartMillis = timeSnapshot.nextDayStartMillis,
+                )
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -223,7 +259,10 @@ fun EpisodeGrid(
                             EpisodeCell(
                                 episodes = episodes,
                                 item = it,
-                                isNextToWatch = it.key == nextToWatchKey,
+                                isNextToWatch = it.key == resolvedNextToWatchKey,
+                                nowMillis = timeSnapshot.nowMillis,
+                                dayStartMillis = timeSnapshot.dayStartMillis,
+                                nextDayStartMillis = timeSnapshot.nextDayStartMillis,
                                 onEpisodeChange = onEpisodeChange,
                                 onClickEpisode = onClickEpisode,
                                 textStyle = bodySmallStyle,
@@ -252,16 +291,47 @@ fun EpisodeGrid(
     }
 }
 
+/**
+ * 剧集分页网格组件。
+ *
+ * @param episodes 剧集列表。
+ * @param modifier 外部修饰符。
+ * @param maxRows 每页最大行数。
+ * @param nextToWatchKey 外部预计算的下一话待看剧集标识；省略时由组件通过 `remember` 执行纯函数扫描。
+ * @param onEpisodeChange 剧集状态变更回调。
+ * @param onClickEpisode 点击剧集跳转讨论回调。
+ */
 @Composable
 fun EpisodePager(
     episodes: SerializeList<ComposeEpisode>,
     modifier: Modifier = Modifier,
     maxRows: Int = 5,
+    nextToWatchKey: String? = UNSPECIFIED_NEXT_TO_WATCH_KEY,
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit = { _, _ -> },
     onClickEpisode: (ComposeEpisode) -> Unit = {},
 ) {
     val groupedEpisodes = remember(episodes) { episodes.grouped() }
-    val nextToWatchKey = findNextToWatchEpisodeKey(episodes)
+    val timeSnapshot = remember(episodes) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val (dayStart, nextDayStart) = now.localDayBounds()
+        EpisodeAirTimeSnapshot(
+            nowMillis = now,
+            dayStartMillis = dayStart,
+            nextDayStartMillis = nextDayStart,
+        )
+    }
+    val resolvedNextToWatchKey = if (nextToWatchKey != UNSPECIFIED_NEXT_TO_WATCH_KEY) {
+        nextToWatchKey
+    } else {
+        remember(episodes, timeSnapshot) {
+            findNextToWatchEpisodeKey(
+                episodes = episodes,
+                nowMillis = timeSnapshot.nowMillis,
+                dayStartMillis = timeSnapshot.dayStartMillis,
+                nextDayStartMillis = timeSnapshot.nextDayStartMillis,
+            )
+        }
+    }
 
     val bodyMediumStyle = MaterialTheme.typography.bodyMedium.tabularNums()
     BgmGridPager(
@@ -275,7 +345,10 @@ fun EpisodePager(
         EpisodeCell(
             episodes = groupedEpisodes,
             item = it,
-            isNextToWatch = it.key == nextToWatchKey,
+            isNextToWatch = it.key == resolvedNextToWatchKey,
+            nowMillis = timeSnapshot.nowMillis,
+            dayStartMillis = timeSnapshot.dayStartMillis,
+            nextDayStartMillis = timeSnapshot.nextDayStartMillis,
             onEpisodeChange = onEpisodeChange,
             onClickEpisode = onClickEpisode,
             textStyle = bodyMediumStyle,
@@ -283,31 +356,14 @@ fun EpisodePager(
     }
 }
 
-/**
- * 查找列表中下一话已放送或放送中、但尚未标记观看状态的正片剧集标识。
- *
- * @param episodes 剧集列表。
- */
-@Composable
-private fun findNextToWatchEpisodeKey(episodes: SerializeList<ComposeEpisode>): String? {
-    for (ep in episodes) {
-        if (
-            ep.splitter.isEmpty() &&
-            ep.episodeType == EpisodeType.TYPE_MAIN &&
-            ep.collection.status == CollectionEpisodeType.UNKNOWN &&
-            (ep.isAired || ep.isAiring)
-        ) {
-            return ep.key
-        }
-    }
-    return null
-}
-
 @Composable
 private fun BoxScope.EpisodeCell(
     episodes: SerializeList<ComposeEpisode>,
     item: ComposeEpisode,
     isNextToWatch: Boolean = false,
+    nowMillis: Long,
+    dayStartMillis: Long,
+    nextDayStartMillis: Long,
     onEpisodeChange: (List<ComposeEpisode>, Int) -> Unit,
     onClickEpisode: (ComposeEpisode) -> Unit,
     textStyle: TextStyle,
@@ -326,9 +382,9 @@ private fun BoxScope.EpisodeCell(
             semantic.statusWishContainer to semantic.statusWish
         item.collection.status == CollectionEpisodeType.DROPPED ->
             semantic.statusDroppedContainer to semantic.statusDropped
-        item.isAiring ->
+        item.isAiringOn(dayStartMillis, nextDayStartMillis) ->
             semantic.airingContainer.copy(alpha = 0.6f) to semantic.airing.copy(alpha = 0.85f)
-        item.isAired ->
+        item.isAiredAt(nowMillis) ->
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f) to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
         else ->
             MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f) to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.30f)
