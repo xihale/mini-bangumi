@@ -47,8 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentMapOf
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -94,11 +95,9 @@ import top.xihale.bangumi.mini.core_resource.resources.tracking_playing_count
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_book
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_dismiss_cd
 import top.xihale.bangumi.mini.core_resource.resources.tracking_slide_hint_ep
+import top.xihale.bangumi.mini.features.main.tab.tracking.business.ComposeTrackingCardProjection
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
-import top.xihale.bangumi.mini.features.main.tab.tracking.business.countAiredMainEpisodes
-import top.xihale.bangumi.mini.shared.core.types.CollectionEpisodeType
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
-import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectSortBrowserType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
@@ -126,7 +125,6 @@ import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodeGrid
-import top.xihale.bangumi.mini.shared.ui.view.subject.ComposeTrackingStepOption
 import top.xihale.bangumi.mini.shared.ui.view.subject.SubjectQuickTrackingBar
 import top.xihale.bangumi.mini.shared.ui.view.subject.buildBookSlideOptions
 import top.xihale.bangumi.mini.shared.ui.view.subject.clampBookProgress
@@ -134,7 +132,6 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenUnobstructedCover
 
 private const val CONTENT_TYPE_PROGRESS_SUBJECT_ITEM = "CONTENT_TYPE_PROGRESS_SUBJECT_ITEM"
-private const val MAX_SLIDE_EPISODES = 10
 private const val TRACKING_EPISODE_COLLAPSED_ROWS = 2
 private val TrackingItemSpacing = 24.dp
 private val TrackingCoverWidth = 72.dp
@@ -147,6 +144,7 @@ fun TrackingPageScreen(
     items: SerializeList<ComposeHomeProgress>,
     onUiEvent: (TrackingEvent.UI) -> Unit,
     onActionEvent: (TrackingEvent.Action) -> Unit,
+    cardProjections: ImmutableMap<Long, ComposeTrackingCardProjection> = persistentMapOf(),
     pinnedSubjectIds: Set<Long> = emptySet(),
     showSlideHint: Boolean = false,
     onDismissSlideHint: () -> Unit = {},
@@ -262,6 +260,7 @@ fun TrackingPageScreen(
             }
             TrackingPageItem(
                 item = item,
+                projection = cardProjections[item.subject.id] ?: ComposeTrackingCardProjection.Empty,
                 isPinned = isPinned,
                 showSlideHint = showSlideHint && slideHintIndex >= 0 && index == slideHintIndex,
                 onDismissSlideHint = onDismissSlideHint,
@@ -405,6 +404,7 @@ private fun TrackingFilterEmptyState(
  * 以及默认折叠为双行的剧集网格。
  *
  * @param item 当前追番进度条目数据。
+ * @param projection 后台预计算的追番卡片投影。
  * @param isPinned 当前条目是否已置顶。
  * @param showSlideHint 是否在当前条目进度条下方展示一次性长按滑动提示。
  * @param onDismissSlideHint 关闭长按滑动提示或完成一次滑动选择后自动隐藏的回调。
@@ -416,11 +416,11 @@ private fun TrackingFilterEmptyState(
  * @param onScheduleEpisodeProgress 通过 `+` 按钮或长按滑动预约提交剧集进度的回调。
  * @param onScheduleSubjectProgress 通过 `+` 按钮或长按滑动预约提交书籍章节/卷数进度的回调。
  * @param onMarkSubjectDone 全部进度完成后点击勾号按钮将条目移至已看的回调。
- * @param subjectType 当前分页对应的条目类型。
  */
 @Composable
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
+    projection: ComposeTrackingCardProjection = ComposeTrackingCardProjection.Empty,
     isPinned: Boolean = false,
     showSlideHint: Boolean = false,
     onDismissSlideHint: () -> Unit = {},
@@ -510,32 +510,9 @@ private fun TrackingPageItem(
 
                 when (subject.type) {
                     SubjectType.ANIME, SubjectType.REAL -> {
-                        val unwatchedEps = remember(item.eps) {
-                            val hasMainEps = item.eps.any { it.episodeType == EpisodeType.TYPE_MAIN }
-                            val candidateEps = if (hasMainEps) {
-                                item.eps.filter { it.episodeType == EpisodeType.TYPE_MAIN }
-                            } else {
-                                item.eps
-                            }
-                            candidateEps
-                                .filter { it.collection.status != CollectionEpisodeType.DONE }
-                                .sortedBy { it.sortOrder }
-                        }
-                        val airedCount = remember(item.eps) {
-                            countAiredMainEpisodes(item.eps)
-                        }
-                        val slideOptions = remember(unwatchedEps) {
-                            unwatchedEps
-                                .take(MAX_SLIDE_EPISODES)
-                                .mapIndexed { index, ep ->
-                                    ComposeTrackingStepOption(
-                                        value = index + 1,
-                                        label = ep.sortOrder.toTrimString(),
-                                    )
-                                }
-                                .reversed()
-                                .toImmutableList()
-                        }
+                        val unwatchedEps = projection.unwatchedEps
+                        val airedCount = projection.airedMainCount
+                        val slideOptions = projection.slideOptions
                         val canIncrease = unwatchedEps.isNotEmpty()
                         SubjectQuickTrackingBar(
                             modifier = Modifier.fillMaxWidth(),
@@ -673,6 +650,7 @@ private fun TrackingPageItem(
         if (isEpisodic && item.eps.isNotEmpty()) {
             EpisodeGrid(
                 episodes = item.eps,
+                nextToWatchKey = projection.nextToWatchKey,
                 minItemSize = TrackingEpisodeMinSize,
                 maxRows = 1000,
                 collapsedRows = TRACKING_EPISODE_COLLAPSED_ROWS,

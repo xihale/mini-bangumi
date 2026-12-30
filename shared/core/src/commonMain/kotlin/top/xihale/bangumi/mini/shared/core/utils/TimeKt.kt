@@ -4,6 +4,7 @@ package top.xihale.bangumi.mini.shared.core.utils
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -191,6 +192,18 @@ fun Long.isToday(timeZone: TimeZone = TimeZone.currentSystemDefault()): Boolean 
     val dateTime = instant.toLocalDateTime(timeZone)
     val now = Clock.System.now().toLocalDateTime(timeZone)
     return dateTime.date == now.date
+}
+
+/**
+ * 计算当前时间戳所在本地自然日的起止毫秒边界（左闭右开 `[startMillis, nextDayStartMillis)`）。
+ *
+ * @param timeZone 用于划分自然日的时区，默认取系统当前时区。
+ */
+fun Long.localDayBounds(timeZone: TimeZone = TimeZone.currentSystemDefault()): Pair<Long, Long> {
+    val date = Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date
+    val dayStartMillis = date.atStartOfDayIn(timeZone).toEpochMilliseconds()
+    val nextDayStartMillis = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone).toEpochMilliseconds()
+    return dayStartMillis to nextDayStartMillis
 }
 
 

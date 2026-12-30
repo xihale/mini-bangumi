@@ -73,7 +73,6 @@ import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingEvent
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingSideEffect
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingState
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.TrackingViewModel
-import top.xihale.bangumi.mini.features.main.tab.tracking.business.filterTrackingItems
 import top.xihale.bangumi.mini.features.main.tab.tracking.business.supportsBroadcastFilters
 import top.xihale.bangumi.mini.features.main.tab.tracking.page.TrackingPageScreen
 import top.xihale.bangumi.mini.shared.core.mvi.UiState
@@ -381,28 +380,13 @@ private fun TrackingScreenContent(
         },
     ) { pageIndex ->
         val pageSubjectType = state.tabs[pageIndex].type
-        val rawItems = when (pageSubjectType) {
-            SubjectType.UNKNOWN -> state.progressAll
-            SubjectType.ANIME -> state.progressAnime
-            SubjectType.REAL -> state.progressReal
-            SubjectType.BOOK -> state.progressBook
-            SubjectType.GAME -> state.progressGame
+        val filteredItems = when (pageSubjectType) {
+            SubjectType.UNKNOWN -> state.filteredAll
+            SubjectType.ANIME -> state.filteredAnime
+            SubjectType.REAL -> state.filteredReal
+            SubjectType.BOOK -> state.filteredBook
+            SubjectType.GAME -> state.filteredGame
             else -> persistentListOf()
-        }
-        val filteredItems = remember(
-            rawItems,
-            pageSubjectType,
-            state.filterQuery,
-            state.filterAiringToday,
-            state.filterHasUnwatchedAired,
-        ) {
-            filterTrackingItems(
-                items = rawItems,
-                subjectType = pageSubjectType,
-                query = state.filterQuery,
-                airingTodayOnly = state.filterAiringToday,
-                hasUnwatchedAiredOnly = state.filterHasUnwatchedAired,
-            )
         }
         val hasActiveFiltersForTab = state.filterQuery.isNotBlank() ||
             (supportsBroadcastFilters(pageSubjectType) &&
@@ -411,6 +395,7 @@ private fun TrackingScreenContent(
         TrackingPageScreen(
             subjectType = pageSubjectType,
             items = filteredItems,
+            cardProjections = state.cardProjections,
             pinnedSubjectIds = pinnedSubjectIdSet,
             showSlideHint = !state.trackingSlideHintDismissed,
             onDismissSlideHint = { onActionEvent(TrackingEvent.Action.OnDismissTrackingSlideHint) },

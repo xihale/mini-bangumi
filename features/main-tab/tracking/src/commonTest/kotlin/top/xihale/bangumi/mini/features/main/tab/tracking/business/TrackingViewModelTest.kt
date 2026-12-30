@@ -1,6 +1,8 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.business
 
 import androidx.lifecycle.viewModelScope
+import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -1235,6 +1237,192 @@ class TrackingViewModelTest {
                 viewModel.container.stateFlow.value.data.progressGame.map { it.subject.id } == listOf(502L)
             }
             assertEquals(2, collectionRepository.fetchDoingGamesCalls)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            viewModel.container.cancel()
+            userManager.cancel()
+            delay(20L)
+        }
+    }
+
+
+    @Test
+    fun precomputedProjectionsAndFilteredTabsUpdateOnFiltersAndOptimisticUpdates() = runBlocking {
+        val ep1 = ComposeEpisode(
+            id = 7001L,
+            subjectId = 701L,
+            sortOrder = 1.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            airdate = "2020-01-01",
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+        )
+        val ep2 = ComposeEpisode(
+            id = 7002L,
+            subjectId = 701L,
+            sortOrder = 2.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            airdate = "2020-01-08",
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+        )
+        val ep3 = ComposeEpisode(
+            id = 7003L,
+            subjectId = 701L,
+            sortOrder = 3.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            airdate = "2099-01-01",
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.UNKNOWN),
+        )
+        val subjectWithUnwatched = ComposeSubject(
+            id = 701L,
+            type = SubjectType.ANIME,
+            name = "Frieren",
+            nameCn = "葬送的芙莉莲",
+            eps = 3,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 1),
+        )
+        val subjectCaughtUp = ComposeSubject(
+            id = 702L,
+            type = SubjectType.ANIME,
+            name = "Bocchi",
+            nameCn = "孤独摇滚",
+            eps = 1,
+            interest = ComposeSubjectInterest(type = CollectionType.DOING, epStatus = 1),
+        )
+        val caughtUpEp = ComposeEpisode(
+            id = 7101L,
+            subjectId = 702L,
+            sortOrder = 1.0,
+            episodeType = EpisodeType.TYPE_MAIN,
+            airdate = "2020-01-01",
+            collection = ComposeEpisode.EpCollection(status = CollectionEpisodeType.DONE),
+        )
+        val bookSubject = ComposeSubject(
+            id = 703L,
+            type = SubjectType.BOOK,
+            name = "Dungeon Meshi",
+            nameCn = "迷宫饭",
+        )
+
+        val userRepository = RecordingUserRepository(
+            homeResult = Result.success(
+                ComposeHome(
+                    progress = persistentListOf(
+                        ComposeHomeProgress(
+                            subject = subjectWithUnwatched,
+                            interest = subjectWithUnwatched.interest,
+                            todayOnAir = true,
+                            eps = persistentListOf(ep3, ep1, ep2),
+                        ),
+                        ComposeHomeProgress(
+                            subject = subjectCaughtUp,
+                            interest = subjectCaughtUp.interest,
+                            todayOnAir = false,
+                            eps = persistentListOf(caughtUpEp),
+                        ),
+                        ComposeHomeProgress(
+                            subject = bookSubject,
+                            interest = bookSubject.interest,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val personalStateStore = PersonalStateStore()
+        val userManager = TestUserManagerFactory.create(
+            user = ComposeUser(id = 7L, username = "tester", nickname = "Tester"),
+            userRepository = userRepository,
+            personalStateStore = personalStateStore,
+        )
+        val viewModel = TrackingViewModel(
+            userRepository = userRepository,
+            collectionRepository = RecordingCollectionRepository(),
+            subjectRepository = StubSubjectRepository(),
+            personalStateStore = personalStateStore,
+            userManager = userManager,
+        )
+
+        try {
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.filteredAnime.size == 2 && data.cardProjections.size == 2
+            }
+
+            val initialData = viewModel.container.stateFlow.value.data
+            val initialProjection = assertNotNull(initialData.cardProjections[701L])
+            assertEquals(listOf(7002L, 7003L), initialProjection.unwatchedEps.map { it.id })
+            assertEquals(2, initialProjection.airedMainCount)
+            assertTrue(initialProjection.hasUnwatchedAired)
+            assertEquals("7002", initialProjection.nextToWatchKey)
+            assertEquals(listOf("3", "2"), initialProjection.slideOptions.map { it.label })
+
+            val caughtUpProjection = assertNotNull(initialData.cardProjections[702L])
+            assertTrue(caughtUpProjection.unwatchedEps.isEmpty())
+            assertEquals(1, caughtUpProjection.airedMainCount)
+            assertFalse(caughtUpProjection.hasUnwatchedAired)
+            assertNull(caughtUpProjection.nextToWatchKey)
+
+            // 开启「有未看已播」筛选：仅保留 701，书籍分页不受影响
+            viewModel.onEvent(TrackingEvent.Action.OnToggleFilterHasUnwatchedAired)
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.filterHasUnwatchedAired &&
+                    data.filteredAnime.map { it.subject.id } == listOf(701L) &&
+                    data.filteredAll.map { it.subject.id } == listOf(701L) &&
+                    data.filteredBook.map { it.subject.id } == listOf(703L)
+            }
+
+            // 乐观标记第 2 话（最后一集已播未看剧集）为已看：投影与预过滤列表应立即更新
+            viewModel.onEvent(
+                TrackingEvent.Action.OnScheduleEpisodeProgress(
+                    subject = subjectWithUnwatched,
+                    episodes = listOf(ep2),
+                    targetLabel = "2",
+                ),
+            )
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                val updatedProjection = data.cardProjections[701L]
+                data.pendingUndo != null &&
+                    updatedProjection != null &&
+                    !updatedProjection.hasUnwatchedAired &&
+                    updatedProjection.nextToWatchKey == null &&
+                    data.filteredAnime.isEmpty()
+            }
+            val optimisticData = viewModel.container.stateFlow.value.data
+            val optimisticProjection = assertNotNull(optimisticData.cardProjections[701L])
+            assertEquals(listOf(7003L), optimisticProjection.unwatchedEps.map { it.id })
+            assertEquals(2, optimisticProjection.airedMainCount)
+            assertFalse(optimisticProjection.hasUnwatchedAired)
+            assertNull(optimisticProjection.nextToWatchKey)
+            assertEquals(listOf("3"), optimisticProjection.slideOptions.map { it.label })
+
+            // 撤销乐观更新：投影与预过滤列表应立即回滚
+            val undoId = optimisticData.pendingUndo!!.id
+            viewModel.onEvent(TrackingEvent.Action.OnUndoPendingProgress(undoId))
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                val restored = data.cardProjections[701L]
+                data.pendingUndo == null &&
+                    restored != null &&
+                    restored.hasUnwatchedAired &&
+                    restored.nextToWatchKey == "7002" &&
+                    data.filteredAnime.map { it.subject.id } == listOf(701L)
+            }
+
+            // 标题筛选 + 清空筛选
+            viewModel.onEvent(TrackingEvent.Action.OnFilterQueryChange("迷宫"))
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                data.filteredAnime.isEmpty() && data.filteredBook.map { it.subject.id } == listOf(703L)
+            }
+
+            viewModel.onEvent(TrackingEvent.Action.OnClearFilters)
+            awaitCondition(pollMs = 20L) {
+                val data = viewModel.container.stateFlow.value.data
+                !data.hasActiveFilters &&
+                    data.filteredAnime.map { it.subject.id } == listOf(701L, 702L) &&
+                    data.filteredAll.size == 3
+            }
         } finally {
             viewModel.viewModelScope.cancel()
             viewModel.container.cancel()

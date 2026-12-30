@@ -21,6 +21,7 @@ import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingTrackingSortMode
 import top.xihale.bangumi.mini.shared.core.utils.formatDate
+import top.xihale.bangumi.mini.shared.core.utils.localDayBounds
 import top.xihale.bangumi.mini.shared.core.utils.toUiError
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.manager.app.PersonalStateStore
@@ -36,9 +37,12 @@ import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +81,7 @@ class TrackingViewModel(
     private var suppressCompletionDialogSubjectId: Long? = null
     private var undoIdSeed: Long = 0L
     private var sortRevision: Long = 0L
+    private var filterRevision: Long = 0L
     private var latestSortMode: Int = userManager.settings.ui.trackingSortMode
     private var latestSortDesc: Boolean = userManager.settings.ui.trackingDesc
     private var latestShowGameInAll: Boolean = userManager.settings.ui.trackingShowGameInAll
@@ -89,12 +94,22 @@ class TrackingViewModel(
     private var cachedDoingGameSubjects: List<ComposeSubject>? = null
     private var wasLoggedIn: Boolean = userManager.isLogin
 
+    private data class FilteredTrackingTabs(
+        val all: ImmutableList<ComposeHomeProgress>,
+        val anime: ImmutableList<ComposeHomeProgress>,
+        val book: ImmutableList<ComposeHomeProgress>,
+        val real: ImmutableList<ComposeHomeProgress>,
+        val game: ImmutableList<ComposeHomeProgress>,
+    )
+
     private data class SortedTrackingTabs(
         val all: ImmutableList<ComposeHomeProgress>,
         val anime: ImmutableList<ComposeHomeProgress>,
         val book: ImmutableList<ComposeHomeProgress>,
         val real: ImmutableList<ComposeHomeProgress>,
         val game: ImmutableList<ComposeHomeProgress>,
+        val filtered: FilteredTrackingTabs,
+        val cardProjections: ImmutableMap<Long, ComposeTrackingCardProjection>,
         val allOrder: ImmutableList<Long>,
         val animeOrder: ImmutableList<Long>,
         val bookOrder: ImmutableList<Long>,
@@ -263,6 +278,7 @@ class TrackingViewModel(
      */
     private fun onFilterQueryChange(query: String) = intent {
         reduceData { state.copy(filterQuery = query) }
+        recomputeFilteredTabs()
     }
 
     /**
@@ -270,6 +286,7 @@ class TrackingViewModel(
      */
     private fun onToggleFilterAiringToday() = intent {
         reduceData { state.copy(filterAiringToday = !state.filterAiringToday) }
+        recomputeFilteredTabs()
     }
 
     /**
@@ -277,6 +294,7 @@ class TrackingViewModel(
      */
     private fun onToggleFilterHasUnwatchedAired() = intent {
         reduceData { state.copy(filterHasUnwatchedAired = !state.filterHasUnwatchedAired) }
+        recomputeFilteredTabs()
     }
 
     /**
@@ -290,7 +308,155 @@ class TrackingViewModel(
                 filterHasUnwatchedAired = false,
             )
         }
+        recomputeFilteredTabs()
     }
+
+    /**
+     * 在 [Dispatchers.Default] 上按当前筛选条件重新计算五个分页的预过滤列表，并通过版本号防止过期结果覆盖最新状态。
+     */
+    private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.recomputeFilteredTabs() {
+        val revision = ++filterRevision
+        while (revision == filterRevision) {
+            val snapshot = state.data
+            val snapshotAll = snapshot.progressAll
+            val snapshotAnime = snapshot.progressAnime
+            val snapshotBook = snapshot.progressBook
+            val snapshotReal = snapshot.progressReal
+            val snapshotGame = snapshot.progressGame
+            val snapshotProjections = snapshot.cardProjections
+            val snapshotQuery = snapshot.filterQuery
+            val snapshotAiringToday = snapshot.filterAiringToday
+            val snapshotHasUnwatchedAired = snapshot.filterHasUnwatchedAired
+
+            val filteredTabs = withContext(Dispatchers.Default) {
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                computeFilteredTabs(
+                    all = snapshotAll,
+                    anime = snapshotAnime,
+                    book = snapshotBook,
+                    real = snapshotReal,
+                    game = snapshotGame,
+                    query = snapshotQuery,
+                    airingTodayOnly = snapshotAiringToday,
+                    hasUnwatchedAiredOnly = snapshotHasUnwatchedAired,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    cardProjections = snapshotProjections,
+                )
+            }
+
+            var done = false
+            reduceData {
+                if (revision != filterRevision) {
+                    done = true
+                    state
+                } else if (
+                    state.progressAll !== snapshotAll ||
+                    state.progressAnime !== snapshotAnime ||
+                    state.progressBook !== snapshotBook ||
+                    state.progressReal !== snapshotReal ||
+                    state.progressGame !== snapshotGame ||
+                    state.cardProjections !== snapshotProjections ||
+                    state.filterQuery != snapshotQuery ||
+                    state.filterAiringToday != snapshotAiringToday ||
+                    state.filterHasUnwatchedAired != snapshotHasUnwatchedAired
+                ) {
+                    state
+                } else {
+                    done = true
+                    state.copy(
+                        filteredAll = filteredTabs.all,
+                        filteredAnime = filteredTabs.anime,
+                        filteredBook = filteredTabs.book,
+                        filteredReal = filteredTabs.real,
+                        filteredGame = filteredTabs.game,
+                    )
+                }
+            }
+            if (done) break
+        }
+    }
+
+    /**
+     * 按当前筛选条件与卡片投影计算五个分页的预过滤结果。
+     *
+     * @param all 「全部」分页原始列表。
+     * @param anime 「动画」分页原始列表。
+     * @param book 「书籍」分页原始列表。
+     * @param real 「三次元」分页原始列表。
+     * @param game 「游戏」分页原始列表。
+     * @param query 标题筛选关键词。
+     * @param airingTodayOnly 是否仅看今日放送。
+     * @param hasUnwatchedAiredOnly 是否仅看存在未看已播剧集的条目。
+     * @param nowMillis 当前参考时间戳（毫秒）。
+     * @param todayPrefix 今日日期前缀（`yyyy-MM-dd`）。
+     * @param cardProjections 预计算的追番卡片投影映射。
+     */
+    private fun computeFilteredTabs(
+        all: List<ComposeHomeProgress>,
+        anime: List<ComposeHomeProgress>,
+        book: List<ComposeHomeProgress>,
+        real: List<ComposeHomeProgress>,
+        game: List<ComposeHomeProgress>,
+        query: String,
+        airingTodayOnly: Boolean,
+        hasUnwatchedAiredOnly: Boolean,
+        nowMillis: Long,
+        todayPrefix: String,
+        cardProjections: Map<Long, ComposeTrackingCardProjection>,
+    ): FilteredTrackingTabs = FilteredTrackingTabs(
+        all = filterTrackingItems(
+            items = all,
+            subjectType = SubjectType.UNKNOWN,
+            query = query,
+            airingTodayOnly = airingTodayOnly,
+            hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
+        ),
+        anime = filterTrackingItems(
+            items = anime,
+            subjectType = SubjectType.ANIME,
+            query = query,
+            airingTodayOnly = airingTodayOnly,
+            hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
+        ),
+        book = filterTrackingItems(
+            items = book,
+            subjectType = SubjectType.BOOK,
+            query = query,
+            airingTodayOnly = airingTodayOnly,
+            hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
+        ),
+        real = filterTrackingItems(
+            items = real,
+            subjectType = SubjectType.REAL,
+            query = query,
+            airingTodayOnly = airingTodayOnly,
+            hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
+        ),
+        game = filterTrackingItems(
+            items = game,
+            subjectType = SubjectType.GAME,
+            query = query,
+            airingTodayOnly = airingTodayOnly,
+            hasUnwatchedAiredOnly = hasUnwatchedAiredOnly,
+            nowMillis = nowMillis,
+            todayPrefix = todayPrefix,
+            cardProjections = cardProjections,
+        ),
+    )
 
     /**
      * 切换追番进度排序模式，持久化至本地配置并在本地即时重排所有分页列表。
@@ -357,11 +523,15 @@ class TrackingViewModel(
             val snapshotRawBookIds = rawBookOrderIds
             val snapshotRawRealIds = rawRealOrderIds
             val snapshotRawGameIds = rawGameOrderIds
+            val snapshotQuery = snapshot.filterQuery
+            val snapshotAiringToday = snapshot.filterAiringToday
+            val snapshotHasUnwatchedAired = snapshot.filterHasUnwatchedAired
 
             val sortedTabs = withContext(Dispatchers.Default) {
                 val nowMillis = Clock.System.now().toEpochMilliseconds()
                 val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
                 val todayWeekday = isoWeekdayOf(nowMillis)
+                val (dayStartMillis, nextDayStartMillis) = nowMillis.localDayBounds()
 
                 val rawAnime = reorderByRawIds(snapshotAnime, snapshotRawAnimeIds)
                 val rawBook = reorderByRawIds(snapshotBook, snapshotRawBookIds)
@@ -422,12 +592,34 @@ class TrackingViewModel(
                     todayPrefix = todayPrefix,
                     todayWeekday = todayWeekday,
                 )
+                val cardProjections = buildTrackingCardProjections(
+                    items = all,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    dayStartMillis = dayStartMillis,
+                    nextDayStartMillis = nextDayStartMillis,
+                )
+                val filtered = computeFilteredTabs(
+                    all = all,
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    game = game,
+                    query = snapshotQuery,
+                    airingTodayOnly = snapshotAiringToday,
+                    hasUnwatchedAiredOnly = snapshotHasUnwatchedAired,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    cardProjections = cardProjections,
+                )
                 SortedTrackingTabs(
                     all = all,
                     anime = anime,
                     book = book,
                     real = real,
                     game = game,
+                    filtered = filtered,
+                    cardProjections = cardProjections,
                     allOrder = all.map { it.subject.id }.toImmutableList(),
                     animeOrder = anime.map { it.subject.id }.toImmutableList(),
                     bookOrder = book.map { it.subject.id }.toImmutableList(),
@@ -451,7 +643,10 @@ class TrackingViewModel(
                     rawAnimeOrderIds !== snapshotRawAnimeIds ||
                     rawBookOrderIds !== snapshotRawBookIds ||
                     rawRealOrderIds !== snapshotRawRealIds ||
-                    rawGameOrderIds !== snapshotRawGameIds
+                    rawGameOrderIds !== snapshotRawGameIds ||
+                    state.filterQuery != snapshotQuery ||
+                    state.filterAiringToday != snapshotAiringToday ||
+                    state.filterHasUnwatchedAired != snapshotHasUnwatchedAired
                 ) {
                     state
                 } else {
@@ -462,6 +657,12 @@ class TrackingViewModel(
                         progressBook = sortedTabs.book,
                         progressReal = sortedTabs.real,
                         progressGame = sortedTabs.game,
+                        filteredAll = sortedTabs.filtered.all,
+                        filteredAnime = sortedTabs.filtered.anime,
+                        filteredBook = sortedTabs.filtered.book,
+                        filteredReal = sortedTabs.filtered.real,
+                        filteredGame = sortedTabs.filtered.game,
+                        cardProjections = sortedTabs.cardProjections,
                         allOrder = sortedTabs.allOrder,
                         animeOrder = sortedTabs.animeOrder,
                         bookOrder = sortedTabs.bookOrder,
@@ -528,11 +729,15 @@ class TrackingViewModel(
             val snapshotRawBookIds = rawBookOrderIds
             val snapshotRawRealIds = rawRealOrderIds
             val snapshotRawGameIds = rawGameOrderIds
+            val snapshotQuery = snapshot.filterQuery
+            val snapshotAiringToday = snapshot.filterAiringToday
+            val snapshotHasUnwatchedAired = snapshot.filterHasUnwatchedAired
 
             val sortedTabs = withContext(Dispatchers.Default) {
                 val nowMillis = Clock.System.now().toEpochMilliseconds()
                 val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
                 val todayWeekday = isoWeekdayOf(nowMillis)
+                val (dayStartMillis, nextDayStartMillis) = nowMillis.localDayBounds()
 
                 val (all, allOrder) = resortTrackingItemsForPinChange(
                     items = snapshotAll,
@@ -584,12 +789,34 @@ class TrackingViewModel(
                     todayPrefix = todayPrefix,
                     todayWeekday = todayWeekday,
                 )
+                val cardProjections = buildTrackingCardProjections(
+                    items = all,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    dayStartMillis = dayStartMillis,
+                    nextDayStartMillis = nextDayStartMillis,
+                )
+                val filtered = computeFilteredTabs(
+                    all = all,
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    game = game,
+                    query = snapshotQuery,
+                    airingTodayOnly = snapshotAiringToday,
+                    hasUnwatchedAiredOnly = snapshotHasUnwatchedAired,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    cardProjections = cardProjections,
+                )
                 SortedTrackingTabs(
                     all = all,
                     anime = anime,
                     book = book,
                     real = real,
                     game = game,
+                    filtered = filtered,
+                    cardProjections = cardProjections,
                     allOrder = allOrder,
                     animeOrder = animeOrder,
                     bookOrder = bookOrder,
@@ -613,7 +840,10 @@ class TrackingViewModel(
                     rawAnimeOrderIds !== snapshotRawAnimeIds ||
                     rawBookOrderIds !== snapshotRawBookIds ||
                     rawRealOrderIds !== snapshotRawRealIds ||
-                    rawGameOrderIds !== snapshotRawGameIds
+                    rawGameOrderIds !== snapshotRawGameIds ||
+                    state.filterQuery != snapshotQuery ||
+                    state.filterAiringToday != snapshotAiringToday ||
+                    state.filterHasUnwatchedAired != snapshotHasUnwatchedAired
                 ) {
                     state
                 } else {
@@ -624,6 +854,12 @@ class TrackingViewModel(
                         progressBook = sortedTabs.book,
                         progressReal = sortedTabs.real,
                         progressGame = sortedTabs.game,
+                        filteredAll = sortedTabs.filtered.all,
+                        filteredAnime = sortedTabs.filtered.anime,
+                        filteredBook = sortedTabs.filtered.book,
+                        filteredReal = sortedTabs.filtered.real,
+                        filteredGame = sortedTabs.filtered.game,
+                        cardProjections = sortedTabs.cardProjections,
                         allOrder = sortedTabs.allOrder,
                         animeOrder = sortedTabs.animeOrder,
                         bookOrder = sortedTabs.bookOrder,
@@ -699,6 +935,8 @@ class TrackingViewModel(
     }
 
     private fun clearTrackingStateOnLogout() = intent {
+        ++sortRevision
+        ++filterRevision
         pendingCommitJob?.cancel()
         pendingCommitJob = null
         pendingCommit = null
@@ -717,6 +955,12 @@ class TrackingViewModel(
                 progressBook = persistentListOf(),
                 progressReal = persistentListOf(),
                 progressGame = persistentListOf(),
+                filteredAll = persistentListOf(),
+                filteredAnime = persistentListOf(),
+                filteredBook = persistentListOf(),
+                filteredReal = persistentListOf(),
+                filteredGame = persistentListOf(),
+                cardProjections = persistentMapOf(),
                 allOrder = persistentListOf(),
                 animeOrder = persistentListOf(),
                 bookOrder = persistentListOf(),
@@ -856,16 +1100,18 @@ class TrackingViewModel(
         val optimisticItem = applyEpisodeOptimistic(newCommit.previousItem, newCommit.episodes)
         pendingCommit = newCommit
         activeOptimisticItem = optimisticItem
-        reduceData(forceRefresh = true) {
-            state.replaceItem(subject.id, optimisticItem).copy(
-                pendingUndo = ComposePendingProgressUndo(
+        applyItemReplacement(
+            subjectId = subject.id,
+            replacement = optimisticItem,
+            updatePendingUndo = {
+                ComposePendingProgressUndo(
                     id = newCommit.id,
                     subjectId = subject.id,
                     targetLabel = newCommit.targetLabel,
                     isVolume = false,
-                ),
-            )
-        }
+                )
+            },
+        )
         startPendingCommitTimer(newCommit.id)
     }
 
@@ -908,16 +1154,18 @@ class TrackingViewModel(
         val optimisticItem = applySubjectProgressOptimistic(newCommit.previousItem, newCommit.param)
         pendingCommit = newCommit
         activeOptimisticItem = optimisticItem
-        reduceData(forceRefresh = true) {
-            state.replaceItem(subject.id, optimisticItem).copy(
-                pendingUndo = ComposePendingProgressUndo(
+        applyItemReplacement(
+            subjectId = subject.id,
+            replacement = optimisticItem,
+            updatePendingUndo = {
+                ComposePendingProgressUndo(
                     id = newCommit.id,
                     subjectId = subject.id,
                     targetLabel = newCommit.targetLabel,
                     isVolume = isVolume,
-                ),
-            )
-        }
+                )
+            },
+        )
         startPendingCommitTimer(newCommit.id)
     }
 
@@ -931,11 +1179,11 @@ class TrackingViewModel(
         pendingCommitJob = null
         pendingCommit = null
         activeOptimisticItem = null
-        reduceData(forceRefresh = true) {
-            state.replaceItem(commit.subject.id, commit.previousItem).copy(
-                pendingUndo = null,
-            )
-        }
+        applyItemReplacement(
+            subjectId = commit.subject.id,
+            replacement = commit.previousItem,
+            updatePendingUndo = { null },
+        )
     }
 
     private fun startPendingCommitTimer(commitId: Long) {
@@ -986,9 +1234,10 @@ class TrackingViewModel(
                 intent {
                     // 仅当当前没有针对该条目的新待提交操作时才回滚至旧快照
                     if (pendingCommit?.subject?.id != commit.subject.id) {
-                        reduceData(forceRefresh = true) {
-                            state.replaceItem(commit.subject.id, commit.previousItem)
-                        }
+                        applyItemReplacement(
+                            subjectId = commit.subject.id,
+                            replacement = commit.previousItem,
+                        )
                     }
                     postToast { error.toUiError().resolve() }
                 }
@@ -1070,16 +1319,125 @@ class TrackingViewModel(
             ?: state.progressAll.firstOrNull { it.subject.id == subjectId }
     }
 
-    private fun TrackingState.replaceItem(
+    /**
+     * 在 [Dispatchers.Default] 上替换单个条目、重算该条目的卡片投影并更新五个分页的预过滤结果。
+     *
+     * @param subjectId 目标条目 ID。
+     * @param replacement 替换后的进度条目。
+     * @param updatePendingUndo 可选的撤销提示更新函数。
+     */
+    private suspend fun Syntax<UiState<TrackingState>, UiSideEffect<TrackingSideEffect>>.applyItemReplacement(
         subjectId: Long,
         replacement: ComposeHomeProgress,
-    ): TrackingState = copy(
-        progressAll = progressAll.replaceById(subjectId, replacement),
-        progressAnime = progressAnime.replaceById(subjectId, replacement),
-        progressBook = progressBook.replaceById(subjectId, replacement),
-        progressReal = progressReal.replaceById(subjectId, replacement),
-        progressGame = progressGame.replaceById(subjectId, replacement),
-    )
+        updatePendingUndo: (ComposePendingProgressUndo?) -> ComposePendingProgressUndo? = { it },
+    ) {
+        ++filterRevision
+        while (true) {
+            val snapshot = state.data
+            val snapshotAll = snapshot.progressAll
+            val snapshotAnime = snapshot.progressAnime
+            val snapshotBook = snapshot.progressBook
+            val snapshotReal = snapshot.progressReal
+            val snapshotGame = snapshot.progressGame
+            val snapshotProjections = snapshot.cardProjections
+            val snapshotQuery = snapshot.filterQuery
+            val snapshotAiringToday = snapshot.filterAiringToday
+            val snapshotHasUnwatchedAired = snapshot.filterHasUnwatchedAired
+
+            val updated = withContext(Dispatchers.Default) {
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                val (dayStartMillis, nextDayStartMillis) = nowMillis.localDayBounds()
+
+                val nextAll = snapshotAll.replaceById(subjectId, replacement)
+                val nextAnime = snapshotAnime.replaceById(subjectId, replacement)
+                val nextBook = snapshotBook.replaceById(subjectId, replacement)
+                val nextReal = snapshotReal.replaceById(subjectId, replacement)
+                val nextGame = snapshotGame.replaceById(subjectId, replacement)
+
+                val nextProjections = if (replacement.eps.isNotEmpty()) {
+                    val newProjection = buildTrackingCardProjection(
+                        item = replacement,
+                        nowMillis = nowMillis,
+                        todayPrefix = todayPrefix,
+                        dayStartMillis = dayStartMillis,
+                        nextDayStartMillis = nextDayStartMillis,
+                    )
+                    snapshotProjections.toMutableMap().apply {
+                        put(subjectId, newProjection)
+                    }.toPersistentMap()
+                } else if (subjectId in snapshotProjections) {
+                    snapshotProjections.toMutableMap().apply {
+                        remove(subjectId)
+                    }.toPersistentMap()
+                } else {
+                    snapshotProjections
+                }
+
+                val nextFiltered = computeFilteredTabs(
+                    all = nextAll,
+                    anime = nextAnime,
+                    book = nextBook,
+                    real = nextReal,
+                    game = nextGame,
+                    query = snapshotQuery,
+                    airingTodayOnly = snapshotAiringToday,
+                    hasUnwatchedAiredOnly = snapshotHasUnwatchedAired,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    cardProjections = nextProjections,
+                )
+                SortedTrackingTabs(
+                    all = nextAll,
+                    anime = nextAnime,
+                    book = nextBook,
+                    real = nextReal,
+                    game = nextGame,
+                    filtered = nextFiltered,
+                    cardProjections = nextProjections,
+                    allOrder = snapshot.allOrder,
+                    animeOrder = snapshot.animeOrder,
+                    bookOrder = snapshot.bookOrder,
+                    realOrder = snapshot.realOrder,
+                    gameOrder = snapshot.gameOrder,
+                )
+            }
+
+            var done = false
+            reduceData(forceRefresh = true) {
+                if (
+                    state.progressAll !== snapshotAll ||
+                    state.progressAnime !== snapshotAnime ||
+                    state.progressBook !== snapshotBook ||
+                    state.progressReal !== snapshotReal ||
+                    state.progressGame !== snapshotGame ||
+                    state.cardProjections !== snapshotProjections ||
+                    state.filterQuery != snapshotQuery ||
+                    state.filterAiringToday != snapshotAiringToday ||
+                    state.filterHasUnwatchedAired != snapshotHasUnwatchedAired
+                ) {
+                    state
+                } else {
+                    done = true
+                    state.copy(
+                        progressAll = updated.all,
+                        progressAnime = updated.anime,
+                        progressBook = updated.book,
+                        progressReal = updated.real,
+                        progressGame = updated.game,
+                        filteredAll = updated.filtered.all,
+                        filteredAnime = updated.filtered.anime,
+                        filteredBook = updated.filtered.book,
+                        filteredReal = updated.filtered.real,
+                        filteredGame = updated.filtered.game,
+                        cardProjections = updated.cardProjections,
+                        pendingUndo = updatePendingUndo(state.pendingUndo),
+                    )
+                }
+            }
+            if (done) break
+        }
+    }
 
     private fun ImmutableList<ComposeHomeProgress>.replaceById(
         subjectId: Long,
@@ -1249,30 +1607,107 @@ class TrackingViewModel(
         val persistedSortDesc = userManager.settings.ui.trackingDesc
         val persistedShowGameInAll = userManager.settings.ui.trackingShowGameInAll
         latestShowGameInAll = persistedShowGameInAll
-        reduceData(forceRefresh = true) {
-            // 显式下拉刷新时清空缓存顺序以按最新置顶/放送状态重排；普通单集点选保留稳定位置
-            val (all, allOrder) = overlaid.all.stableSort(if (resetOrder) emptyList() else state.allOrder)
-            val (anime, animeOrder) = overlaid.anime.stableSort(if (resetOrder) emptyList() else state.animeOrder)
-            val (book, bookOrder) = overlaid.book.stableSort(if (resetOrder) emptyList() else state.bookOrder)
-            val (real, realOrder) = overlaid.real.stableSort(if (resetOrder) emptyList() else state.realOrder)
-            val (game, gameOrder) = overlaid.game.stableSort(if (resetOrder) emptyList() else state.gameOrder)
 
-            state.copy(
-                progressAll = all,
-                progressAnime = anime,
-                progressBook = book,
-                progressReal = real,
-                progressGame = game,
-                allOrder = allOrder,
-                animeOrder = animeOrder,
-                bookOrder = bookOrder,
-                realOrder = realOrder,
-                gameOrder = gameOrder,
-                pinnedSubjectIds = persistedPins,
-                sortMode = persistedSortMode,
-                sortDesc = persistedSortDesc,
-                showGameInAll = persistedShowGameInAll,
-            )
+        ++filterRevision
+        while (true) {
+            val snapshot = state.data
+            val snapshotAllOrder = snapshot.allOrder
+            val snapshotAnimeOrder = snapshot.animeOrder
+            val snapshotBookOrder = snapshot.bookOrder
+            val snapshotRealOrder = snapshot.realOrder
+            val snapshotGameOrder = snapshot.gameOrder
+            val snapshotQuery = snapshot.filterQuery
+            val snapshotAiringToday = snapshot.filterAiringToday
+            val snapshotHasUnwatchedAired = snapshot.filterHasUnwatchedAired
+
+            val prepared = withContext(Dispatchers.Default) {
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val todayPrefix = nowMillis.formatDate("yyyy-MM-dd")
+                val (dayStartMillis, nextDayStartMillis) = nowMillis.localDayBounds()
+
+                // 显式下拉刷新时清空缓存顺序以按最新置顶/放送状态重排；普通单集点选保留稳定位置
+                val (all, allOrder) = overlaid.all.stableSort(if (resetOrder) emptyList() else snapshotAllOrder)
+                val (anime, animeOrder) = overlaid.anime.stableSort(if (resetOrder) emptyList() else snapshotAnimeOrder)
+                val (book, bookOrder) = overlaid.book.stableSort(if (resetOrder) emptyList() else snapshotBookOrder)
+                val (real, realOrder) = overlaid.real.stableSort(if (resetOrder) emptyList() else snapshotRealOrder)
+                val (game, gameOrder) = overlaid.game.stableSort(if (resetOrder) emptyList() else snapshotGameOrder)
+
+                val cardProjections = buildTrackingCardProjections(
+                    items = all,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    dayStartMillis = dayStartMillis,
+                    nextDayStartMillis = nextDayStartMillis,
+                )
+                val filtered = computeFilteredTabs(
+                    all = all,
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    game = game,
+                    query = snapshotQuery,
+                    airingTodayOnly = snapshotAiringToday,
+                    hasUnwatchedAiredOnly = snapshotHasUnwatchedAired,
+                    nowMillis = nowMillis,
+                    todayPrefix = todayPrefix,
+                    cardProjections = cardProjections,
+                )
+                SortedTrackingTabs(
+                    all = all,
+                    anime = anime,
+                    book = book,
+                    real = real,
+                    game = game,
+                    filtered = filtered,
+                    cardProjections = cardProjections,
+                    allOrder = allOrder,
+                    animeOrder = animeOrder,
+                    bookOrder = bookOrder,
+                    realOrder = realOrder,
+                    gameOrder = gameOrder,
+                )
+            }
+
+            var done = false
+            reduceData(forceRefresh = true) {
+                if (
+                    state.allOrder !== snapshotAllOrder ||
+                    state.animeOrder !== snapshotAnimeOrder ||
+                    state.bookOrder !== snapshotBookOrder ||
+                    state.realOrder !== snapshotRealOrder ||
+                    state.gameOrder !== snapshotGameOrder ||
+                    state.filterQuery != snapshotQuery ||
+                    state.filterAiringToday != snapshotAiringToday ||
+                    state.filterHasUnwatchedAired != snapshotHasUnwatchedAired
+                ) {
+                    state
+                } else {
+                    done = true
+                    state.copy(
+                        progressAll = prepared.all,
+                        progressAnime = prepared.anime,
+                        progressBook = prepared.book,
+                        progressReal = prepared.real,
+                        progressGame = prepared.game,
+                        filteredAll = prepared.filtered.all,
+                        filteredAnime = prepared.filtered.anime,
+                        filteredBook = prepared.filtered.book,
+                        filteredReal = prepared.filtered.real,
+                        filteredGame = prepared.filtered.game,
+                        cardProjections = prepared.cardProjections,
+                        allOrder = prepared.allOrder,
+                        animeOrder = prepared.animeOrder,
+                        bookOrder = prepared.bookOrder,
+                        realOrder = prepared.realOrder,
+                        gameOrder = prepared.gameOrder,
+                        pinnedSubjectIds = persistedPins,
+                        sortMode = persistedSortMode,
+                        sortDesc = persistedSortDesc,
+                        showGameInAll = persistedShowGameInAll,
+                    )
+                }
+            }
+            if (done) break
         }
     }
 
