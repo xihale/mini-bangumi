@@ -59,7 +59,7 @@ interface BgmWebApi {
      * 获取用户通知未读数目
      */
     @GET("json/notify")
-    suspend fun fetchUserUnreadNotification(@Query("_") timestamp: Long): Document
+    suspend fun fetchUserUnreadNotification(@Query("_") timestamp: Long): String
 
     /**
      * 获取用户的会话列表
@@ -278,5 +278,5 @@ interface BgmWebApi {
         @Path("timelineId") timelineId: Long,
         @Query("gh") gh: String,
         @Query("ajax") ajax: Int = 1
-    ): Document
+    ): HttpResponse
 }

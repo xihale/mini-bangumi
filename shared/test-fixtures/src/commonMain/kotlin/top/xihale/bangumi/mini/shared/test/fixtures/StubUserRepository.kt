@@ -22,6 +22,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDi
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserEdit
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserServicesEdit
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
 
@@ -38,6 +39,8 @@ open class StubUserRepository : UserRepository {
     override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = error("Unused")
 
     override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = error("Unused")
+
+    override suspend fun fetchUserRatingStats(username: String): Result<ComposeUserStats.Rating> = error("Unused")
 
     override suspend fun fetchFriendIds(): Result<Set<Long>> = error("Unused")
 

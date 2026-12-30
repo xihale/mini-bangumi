@@ -451,5 +451,7 @@ class UserViewModelTimeMachineTest {
         }
 
         override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = userInfoResult
+
+        override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = userInfoResult
     }
 }

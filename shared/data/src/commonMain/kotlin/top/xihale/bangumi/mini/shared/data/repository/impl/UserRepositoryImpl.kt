@@ -44,6 +44,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserDi
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserEdit
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserPrivacy
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserServicesEdit
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUserStats
 import top.xihale.bangumi.mini.shared.data.parser.bgm.UserParser
 import top.xihale.bangumi.mini.shared.data.repository.UserRepository
 import top.xihale.bangumi.mini.shared.data.repository.datasource.MemoryPagingController
@@ -164,15 +165,8 @@ class UserRepositoryImpl(
         userInfoSingleFlight.execute("user_info:$username") {
             client.requestNextUserApi {
                 awaitAll(
-                    block1 = { client.requestNextUserApi { getUser(username) } },
-                    block2 = {
-                        client.requestWebApi {
-                            with(userParser) {
-                                fetchUserHomepage(username)
-                                    .fetchUserHomepageConverted()
-                            }
-                        }
-                    }
+                    block1 = { fetchUserByUsername(username) },
+                    block2 = { fetchUserRatingStats(username) },
                 ).map { it.data1.copy(stats = it.data1.stats.copy(rating = it.data2)) }
                     .getOrThrow()
             }
@@ -181,6 +175,16 @@ class UserRepositoryImpl(
     override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> =
         client.requestNextUserApi {
             getUser(username)
+        }
+
+    override suspend fun fetchUserRatingStats(username: String): Result<ComposeUserStats.Rating> =
+        userInfoSingleFlight.execute("user_rating_stats:$username") {
+            client.requestWebApi {
+                with(userParser) {
+                    fetchUserHomepage(username)
+                        .fetchUserHomepageConverted()
+                }
+            }
         }
 
     override suspend fun fetchFriendIds(): Result<Set<Long>> = client.requestNextRelationshipApi {
@@ -236,11 +240,9 @@ class UserRepositoryImpl(
     }
 
     override suspend fun fetchUserUnreadNotification(): Result<ComposeUnRead> = client.requestWebApi {
-        fetchUserUnreadNotification(Clock.System.now().toEpochMilliseconds()).let {
-            val info = requireNotNull(it.text().fromJson<ComposeUnRead>())
-            if (info.count == null) throw ApiHttpException(code = 401)
-            info
-        }
+        parseUnreadNotification(
+            fetchUserUnreadNotification(Clock.System.now().toEpochMilliseconds()),
+        )
     }
 
     override suspend fun fetchUserPrivacy(): Result<ComposeUserPrivacy> = client.requestNextUserApi {
@@ -380,6 +382,17 @@ class UserRepositoryImpl(
     override suspend fun submitRequestToken(formHash: String): Result<ComposeAuthToken> = client.createBgmToken(formHash)
 
     companion object {
+        /**
+         * 直接将 `json/notify` 接口返回的原始文本反序列化为 [ComposeUnRead]，并在缺少未读计数字段时抛出 401 会话失效异常。
+         *
+         * @param rawJson `json/notify` 响应原始字符串。
+         */
+        internal fun parseUnreadNotification(rawJson: String): ComposeUnRead {
+            val info = requireNotNull(rawJson.fromJson<ComposeUnRead>())
+            if (info.count == null) throw ApiHttpException(code = 401)
+            return info
+        }
+
         /**
          * 校验并构造新建站内私信的表单参数后委派发送。
          *

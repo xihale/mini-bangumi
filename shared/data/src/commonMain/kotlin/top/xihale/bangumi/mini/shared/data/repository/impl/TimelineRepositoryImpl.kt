@@ -143,7 +143,7 @@ class TimelineRepositoryImpl(
 
     override suspend fun submitDeleteTimeline(timelineId: Long): Result<Unit> {
         return client.requestWebApi {
-            submitDeleteTimeline(timelineId, gh = preferenceStore.userInfo.formHash)
+            submitDeleteTimeline(timelineId, gh = preferenceStore.userInfo.formHash).let { }
         }
 
 //        Json Api 会报错500，暂时用 WebApi 代替

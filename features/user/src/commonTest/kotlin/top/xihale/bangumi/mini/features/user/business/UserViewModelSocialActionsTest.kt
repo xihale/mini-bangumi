@@ -526,6 +526,8 @@ class UserViewModelSocialActionsTest {
 
         override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = userInfoResult
 
+        override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = userInfoResult
+
         override suspend fun fetchFriendIds(): Result<Set<Long>> {
             fetchFriendIdsCalls++
             return friendIdsHandler()

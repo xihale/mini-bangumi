@@ -27,8 +27,6 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,6 +106,7 @@ class SubjectPageViewModel(
         when (event) {
             is SubjectPageEvent.Action.OnRefresh -> refresh(event.loading)
             is SubjectPageEvent.Action.OnPrepareEditCollection -> onPrepareEditCollection(event.subject)
+            is SubjectPageEvent.Action.OnLoadMySubjectTags -> onLoadMySubjectTags(event.subjectId)
             is SubjectPageEvent.Action.OnUpdateSubjectCollection -> onUpdateSubjectCollection(
                 subject = event.subject,
                 update = event.param,
@@ -132,43 +131,49 @@ class SubjectPageViewModel(
             }
             postEffect { SubjectPageSideEffect.ShowCollectionDialog }
 
-            val (detailResult, myTagsResult) = coroutineScope {
-                val detailDeferred = async { subjectRepository.fetchSubjectDetail(subject.id) }
-                val tagsDeferred = async { subjectRepository.fetchMySubjectTags(subject.id).recover { emptyList() } }
-                detailDeferred.await() to tagsDeferred.await()
-            }
-            val tags = detailResult.getOrNull()?.tags
-            val myTags = myTagsResult.getOrDefault(emptyList())
-            reduceData {
-                if (state.editingSubject.id == subject.id) {
-                    state.copy(
-                        editingSubject = if (!tags.isNullOrEmpty()) {
-                            state.editingSubject.copy(tags = tags)
-                        } else {
-                            state.editingSubject
-                        },
-                        myTags = myTags.toPersistentList(),
-                    )
-                } else {
-                    state
+            val tags = subjectRepository.fetchSubjectDetail(subject.id).getOrNull()?.tags
+            if (!tags.isNullOrEmpty()) {
+                reduceData {
+                    if (state.editingSubject.id == subject.id) {
+                        state.copy(editingSubject = state.editingSubject.copy(tags = tags))
+                    } else {
+                        state
+                    }
                 }
             }
         } else {
             withActionLoading {
-                coroutineScope {
-                    val detailDeferred = async { subjectRepository.fetchSubjectDetail(subject.id) }
-                    val tagsDeferred = async { subjectRepository.fetchMySubjectTags(subject.id).recover { emptyList() } }
-                    detailDeferred.await().map { it to tagsDeferred.await().getOrDefault(emptyList()) }
-                }
-            }.onSuccess { (detail, tags) ->
+                subjectRepository.fetchSubjectDetail(subject.id)
+            }.onSuccess { detail ->
                 reduceData {
                     state.copy(
                         editingSubject = detail,
-                        myTags = tags.toPersistentList(),
+                        myTags = persistentListOf(),
                         collectionLoading = LoadingState.NotLoading,
                     )
                 }
                 postEffect { SubjectPageSideEffect.ShowCollectionDialog }
+            }
+        }
+    }
+
+    /**
+     * 按需懒加载当前正在编辑条目的用户个人标签，不阻塞收藏编辑弹窗打开。
+     *
+     * @param subjectId 目标条目 ID。
+     */
+    private fun onLoadMySubjectTags(subjectId: Long) = intent {
+        if (subjectId <= 0L || !userManager.isLogin) return@intent
+        if (state.data.editingSubject.id != subjectId || state.data.myTags.isNotEmpty()) return@intent
+
+        val myTags = subjectRepository.fetchMySubjectTags(subjectId)
+            .recover { emptyList() }
+            .getOrDefault(emptyList())
+        reduceData {
+            if (state.editingSubject.id == subjectId) {
+                state.copy(myTags = myTags.toPersistentList())
+            } else {
+                state
             }
         }
     }

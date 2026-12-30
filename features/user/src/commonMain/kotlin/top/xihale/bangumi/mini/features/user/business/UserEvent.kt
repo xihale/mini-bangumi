@@ -23,5 +23,9 @@ sealed class UserEvent {
         data object OnUnblockUser : Action()
         data object OnRetryRelationship : Action()
         data class OnSendPrivateMessage(val title: String, val body: String) : Action()
+        /**
+         * 切换到统计标签页时按需懒加载用户评分分布统计。
+         */
+        data object OnLoadRatingStats : Action()
     }
 }

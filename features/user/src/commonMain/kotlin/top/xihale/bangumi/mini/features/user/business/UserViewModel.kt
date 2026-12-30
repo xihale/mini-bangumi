@@ -98,6 +98,9 @@ class UserViewModel(
         }
     internal var timeMachineJob: Job? = null
     internal var relationshipJob: Job? = null
+    internal var ratingStatsJob: Job? = null
+    private var ratingStatsLoaded: Boolean = false
+    private var isStateTabActive: Boolean = false
     internal var timeMachineStringResolver: TimeMachineStringResolver = ComposeTimeMachineStringResolver
     internal var socialStringResolver: UserSocialStringResolver = ComposeUserSocialStringResolver
     internal val collectionJob: Job?
@@ -182,21 +185,31 @@ class UserViewModel(
                 title = event.title,
                 body = event.body,
             )
+            is UserEvent.Action.OnLoadRatingStats -> onLoadRatingStats()
         }
     }
 
     override suspend fun Syntax<UiState<UserState>, UiSideEffect<UserSideEffect>>.refreshSync() {
         val userResult = ResourcePriorityCoordinator.withCriticalTask {
-            userRepository.fetchUserInfo(args.username)
+            userRepository.fetchUserByUsername(args.username)
         }
         userResult
             .onFailure { reduceError { it } }
             .onSuccess { user ->
+                ratingStatsLoaded = false
                 val targetUsername = user.username.ifBlank { args.username }
                 val canShowSocial = canUseSocialActions(username = targetUsername, userId = user.id)
                 reduceData {
+                    val mergedUser = if (
+                        user.stats.rating == ComposeUserStats.Rating.Empty &&
+                        state.user.stats.rating != ComposeUserStats.Rating.Empty
+                    ) {
+                        user.copy(stats = user.stats.copy(rating = state.user.stats.rating))
+                    } else {
+                        user
+                    }
                     state.copy(
-                        user = user,
+                        user = mergedUser,
                         canShowSocialActions = canShowSocial,
                         relationshipStatus = if (canShowSocial) {
                             state.relationshipStatus
@@ -211,7 +224,54 @@ class UserViewModel(
                 } else {
                     relationshipJob?.cancel()
                 }
+                if (isStateTabActive) {
+                    loadRatingStatsIfNeeded(username = targetUsername, force = true)
+                }
             }
+    }
+
+    /**
+     * 响应统计标签页激活事件，按需拉取网页端评分分布统计数据。
+     */
+    private fun onLoadRatingStats() {
+        isStateTabActive = true
+        val targetUsername = container.stateFlow.value.data.user.username.ifBlank { args.username }
+        loadRatingStatsIfNeeded(username = targetUsername, force = false)
+    }
+
+    /**
+     * 在后台 IO 调度器按需拉取用户评分分布统计，失败时静默降级以保留基础统计展示。
+     *
+     * @param username 目标用户名。
+     * @param force 为 `true` 时忽略当前会话已加载标记重新拉取。
+     */
+    internal fun loadRatingStatsIfNeeded(
+        username: String = container.stateFlow.value.data.user.username.ifBlank { args.username },
+        force: Boolean = false,
+    ) {
+        if (username.isBlank()) return
+        if (!force && (ratingStatsLoaded || ratingStatsJob?.isActive == true)) return
+        ratingStatsJob?.cancel()
+        ratingStatsJob = viewModelScope.launch(Dispatchers.IO) {
+            userRepository.fetchUserRatingStats(username)
+                .onSuccess { rating ->
+                    ratingStatsLoaded = true
+                    intent {
+                        reduceData {
+                            state.copy(
+                                user = state.user.copy(
+                                    stats = state.user.stats.copy(rating = rating),
+                                ),
+                            )
+                        }
+                    }.join()
+                    saveCache()
+                }
+                .onFailure {
+                    // 评分统计抓取失败时静默降级，允许后续切回统计页时重试
+                    ratingStatsLoaded = false
+                }
+        }
     }
 
     private fun attachSubjectUpdatesObserver() {

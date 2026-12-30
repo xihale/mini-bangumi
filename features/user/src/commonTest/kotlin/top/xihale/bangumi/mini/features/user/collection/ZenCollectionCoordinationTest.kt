@@ -338,6 +338,8 @@ class ZenCollectionCoordinationTest {
         ): Result<List<ComposeSubjectRelation>> = Result.success(emptyList())
 
         override suspend fun fetchUserInfo(username: String): Result<ComposeUser> = Result.success(ComposeUser.Empty)
+
+        override suspend fun fetchUserByUsername(username: String): Result<ComposeUser> = Result.success(ComposeUser.Empty)
     }
 
     private class FakeCollectionSubjectRepository(

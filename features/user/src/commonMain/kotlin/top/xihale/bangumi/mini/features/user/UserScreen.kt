@@ -760,6 +760,12 @@ private fun UserScreenContent(
     val scope = rememberCoroutineScope()
     val collectionPageIndex = remember(tabs) { tabs.indexOfFirst { it.type == ProfileMenu.COLLECTION } }
 
+    LaunchedEffect(pagerState.currentPage, tabs) {
+        if (tabs.getOrNull(pagerState.currentPage)?.type == ProfileMenu.STATE) {
+            onActionEvent(UserEvent.Action.OnLoadRatingStats)
+        }
+    }
+
     BgmTabHorizontalPager(
         modifier = Modifier.fillMaxSize(),
         tabs = tabs,

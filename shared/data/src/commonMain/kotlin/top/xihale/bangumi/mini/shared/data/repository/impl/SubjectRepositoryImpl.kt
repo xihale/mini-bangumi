@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.data.repository.impl
 
 import androidx.paging.PagingConfig
+import com.fleeksoft.ksoup.nodes.Document
 import io.ktor.http.HttpStatusCode
 import top.xihale.bangumi.mini.shared.core.exception.ApiHttpException
 import top.xihale.bangumi.mini.shared.core.types.CollectionSortField
@@ -114,11 +115,17 @@ class SubjectRepositoryImpl(
     private val subjectRelationMapper: (ComposeSubject) -> ComposeSubjectRelation = {
         ComposeSubjectRelation(subject = it)
     },
+    private val subjectWebDetailFetcher: (suspend (subjectId: Long) -> Result<Document>)? = null,
+    private val mySubjectTagsCacheMaxEntries: Int = MAX_MY_SUBJECT_TAGS_CACHE_ENTRIES,
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
     private val paradeMissingMutex = Mutex()
     private val paradeMissingUntil = mutableMapOf<Long, Long>()
+    private val mySubjectTagsMutex = Mutex()
+    private val mySubjectTagsCache = LinkedHashMap<Long, List<ComposeTag>>()
+    private var mySubjectTagsCacheEpoch: Long = 0L
+    private var mySubjectTagsOwnerUsername: String = ""
     private val collectionSnapshotMutex = Mutex()
     private val collectionSnapshotCache = mutableMapOf<CollectionSnapshotCacheKey, ComposeCollectionSnapshot>()
     private val collectionSnapshotFreshness = mutableMapOf<CollectionSnapshotCacheKey, SnapshotFreshness>()
@@ -355,10 +362,21 @@ class SubjectRepositoryImpl(
         subjectId: Long,
     ): Result<Pair<ComposeSubjectWebInfo, List<ComposeTag>>> =
         singleFlight.execute("subject_web_info_tags:$subjectId") {
-            client.requestWebScrapeApi {
-                val document = fetchSubjectDetail(subjectId)
+            val (ownerAtStart, epochAtStart) = mySubjectTagsMutex.withLock {
+                syncMySubjectTagsOwnerLocked() to mySubjectTagsCacheEpoch
+            }
+            fetchSubjectWebDocument(subjectId).mapCatching { document ->
                 with(subjectParser) {
                     document.fetchSubjectDetailConverted() to document.fetchMySubjectTagsCovConverted()
+                }
+            }.onSuccess { (_, myTags) ->
+                if (ownerAtStart.isNotBlank()) {
+                    mySubjectTagsMutex.withLock {
+                        val currentOwner = syncMySubjectTagsOwnerLocked()
+                        if (currentOwner == ownerAtStart && mySubjectTagsCacheEpoch == epochAtStart) {
+                            putMySubjectTagsCacheLocked(subjectId, myTags)
+                        }
+                    }
                 }
             }
         }
@@ -372,11 +390,103 @@ class SubjectRepositoryImpl(
             }
         }
 
-    override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> = client.requestWebScrapeApi {
-        with(subjectParser) {
-            fetchSubjectDetail(subjectId)
-                .fetchMySubjectTagsCovConverted()
+    override suspend fun fetchMySubjectTags(subjectId: Long): Result<List<ComposeTag>> {
+        val cached = mySubjectTagsMutex.withLock {
+            val currentOwner = syncMySubjectTagsOwnerLocked()
+            if (currentOwner.isBlank()) {
+                null
+            } else {
+                mySubjectTagsCache.remove(subjectId)?.also { mySubjectTagsCache[subjectId] = it }
+            }
         }
+        if (cached != null) {
+            return Result.success(cached)
+        }
+
+        return singleFlight.execute("my_subject_tags:$subjectId") {
+            val (recheckHit, ownerAtStart, epochAtStart) = mySubjectTagsMutex.withLock {
+                val currentOwner = syncMySubjectTagsOwnerLocked()
+                val hit = if (currentOwner.isBlank()) {
+                    null
+                } else {
+                    mySubjectTagsCache.remove(subjectId)?.also { mySubjectTagsCache[subjectId] = it }
+                }
+                Triple(hit, currentOwner, mySubjectTagsCacheEpoch)
+            }
+            if (recheckHit != null) {
+                return@execute Result.success(recheckHit)
+            }
+
+            fetchSubjectWebDocument(subjectId).mapCatching { document ->
+                with(subjectParser) {
+                    document.fetchMySubjectTagsCovConverted()
+                }
+            }.onSuccess { tags ->
+                if (ownerAtStart.isNotBlank()) {
+                    mySubjectTagsMutex.withLock {
+                        val currentOwner = syncMySubjectTagsOwnerLocked()
+                        if (currentOwner == ownerAtStart && mySubjectTagsCacheEpoch == epochAtStart) {
+                            putMySubjectTagsCacheLocked(subjectId, tags)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override suspend fun invalidateMySubjectTags(subjectId: Long?) {
+        mySubjectTagsMutex.withLock {
+            mySubjectTagsCacheEpoch += 1L
+            if (subjectId == null) {
+                mySubjectTagsCache.clear()
+            } else {
+                mySubjectTagsCache.remove(subjectId)
+            }
+        }
+    }
+
+    /**
+     * 拉取条目 Web 详情页文档，支持在单元测试中注入假抓取器。
+     *
+     * @param subjectId 条目 ID。
+     */
+    private suspend fun fetchSubjectWebDocument(subjectId: Long): Result<Document> {
+        val customFetcher = subjectWebDetailFetcher
+        if (customFetcher != null) {
+            return customFetcher(subjectId)
+        }
+        return client.requestWebScrapeApi {
+            fetchSubjectDetail(subjectId)
+        }
+    }
+
+    /**
+     * 同步当前登录用户与个人标签缓存归属，退出登录或切换账号时立即清空缓存并递增代际号（调用方需持有 [mySubjectTagsMutex]）。
+     */
+    private fun syncMySubjectTagsOwnerLocked(): String {
+        val currentOwner = if (userManager.isLogin) userManager.userInfo.username else ""
+        if (currentOwner != mySubjectTagsOwnerUsername) {
+            mySubjectTagsCache.clear()
+            mySubjectTagsCacheEpoch += 1L
+            mySubjectTagsOwnerUsername = currentOwner
+        }
+        return currentOwner
+    }
+
+    /**
+     * 写入有界 LRU 个人标签缓存表（调用方需持有 [mySubjectTagsMutex]）。
+     *
+     * @param subjectId 条目 ID。
+     * @param tags 个人标签列表。
+     */
+    private fun putMySubjectTagsCacheLocked(subjectId: Long, tags: List<ComposeTag>) {
+        mySubjectTagsCache.remove(subjectId)
+        val capacity = mySubjectTagsCacheMaxEntries.coerceAtLeast(1)
+        while (mySubjectTagsCache.size >= capacity) {
+            val oldestKey = mySubjectTagsCache.keys.firstOrNull() ?: break
+            mySubjectTagsCache.remove(oldestKey)
+        }
+        mySubjectTagsCache[subjectId] = tags
     }
 
     override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> =
@@ -658,6 +768,7 @@ class SubjectRepositoryImpl(
             myCollectionFreshnessEpoch += 1L
             collectionSnapshotFreshness.clear()
         }
+        invalidateMySubjectTags()
     }
 
     /**
@@ -671,12 +782,16 @@ class SubjectRepositoryImpl(
             sortedCollectionCacheEpoch += 1L
             myCollectionFreshnessEpoch += 1L
         }
+        invalidateMySubjectTags()
     }
 
     override suspend fun removeItemFromCollectionSnapshots(
         username: String,
         subjectId: Long,
     ) {
+        if (isCurrentUser(username)) {
+            invalidateMySubjectTags(subjectId)
+        }
         val isMyCollection = isCurrentUser(username)
         val affected = collectionSnapshotMutex.withLock {
             collectionSnapshotCache.entries
@@ -1111,6 +1226,7 @@ class SubjectRepositoryImpl(
         const val PARADE_MISSING_CACHE_TTL_MS = 24L * 60 * 60 * 1000
         const val PARADE_MISSING_CACHE_KEY_PREFIX = "PARADE_MISS_"
         const val MAX_PARADE_MISSING_MEMORY_ENTRIES = 500
+        const val MAX_MY_SUBJECT_TAGS_CACHE_ENTRIES = 128
         const val COMMENT_CACHE_TTL_MS = 10L * 60 * 1000
         const val COMMENT_REFRESH_DEBOUNCE_MS = 2L * 60 * 1000
     }
