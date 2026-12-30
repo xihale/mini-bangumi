@@ -256,6 +256,81 @@ class SystemHttpClientDispatcherTest {
     }
 
     @Test
+    fun updateSniHosts_updatesDnsSynchronouslyAndEvictsPoolsOnDispatcherThread() = runBlocking {
+        LocalTestHttpServer().use { server ->
+            val client = createTestClient(
+                poolKey = "unit_update_sni_hosts_pool",
+                maxRequests = 16,
+                maxRequestsPerHost = 4,
+            )
+            val callerThread = Thread.currentThread()
+            val targetEvictedLatch = CountDownLatch(1)
+            val targetEvictionThreadNames = CopyOnWriteArrayList<String>()
+            val targetEvictionThreads = CopyOnWriteArrayList<Thread>()
+            try {
+                val okHttp = materializeOkHttpClient(client, server.url("/fast"))
+                assertTrue(
+                    okHttp.connectionPool.idleConnectionCount() >= 1,
+                    "Expected at least one idle keep-alive connection before updateSniHosts",
+                )
+
+                System.connectionPoolEvictor = { pool ->
+                    if (pool === okHttp.connectionPool) {
+                        targetEvictionThreads.add(Thread.currentThread())
+                        targetEvictionThreadNames.add(Thread.currentThread().name)
+                    }
+                    pool.evictAll()
+                    if (pool === okHttp.connectionPool) {
+                        targetEvictedLatch.countDown()
+                    }
+                }
+
+                val updatedHost = "sni-sync-check.example.test"
+                val updatedIp = "198.51.100.42"
+                System.updateSniHosts(mapOf(updatedHost to listOf(updatedIp)))
+
+                // DNS 映射必须在 updateSniHosts 返回前同步生效
+                val dnsField = System::class.java.getDeclaredField("sharedAntiSniDns").apply {
+                    isAccessible = true
+                }
+                val sharedDns = dnsField.get(System) as okhttp3.Dns
+                val resolvedIps = sharedDns.lookup(updatedHost).mapNotNull { it.hostAddress }
+                assertEquals(
+                    listOf(updatedIp),
+                    resolvedIps,
+                    "Expected sharedAntiSniDns to reflect updated hosts synchronously",
+                )
+
+                assertTrue(
+                    targetEvictedLatch.await(3, TimeUnit.SECONDS),
+                    "Expected updateSniHosts to evict connection pool asynchronously",
+                )
+                assertTrue(
+                    targetEvictionThreads.isNotEmpty(),
+                    "Expected target connection pool eviction callback to run",
+                )
+                assertTrue(
+                    targetEvictionThreads.none { it === callerThread },
+                    "Expected ConnectionPool.evictAll() to run off the calling thread (${callerThread.name})",
+                )
+                assertTrue(
+                    targetEvictionThreadNames.all { it.startsWith("OkHttp Dispatcher-") },
+                    "Expected eviction on OkHttp Dispatcher-* thread, got $targetEvictionThreadNames",
+                )
+                assertEquals(
+                    0,
+                    okHttp.connectionPool.idleConnectionCount(),
+                    "Expected updateSniHosts to evict all idle connections in the target pool",
+                )
+            } finally {
+                System.connectionPoolEvictor = { it.evictAll() }
+                System.updateSniHosts(emptyMap())
+                client.close()
+            }
+        }
+    }
+
+    @Test
     fun benchmark_perClientDispatchersReduceForegroundP95UnderBackgroundSaturation() = runBlocking {
         val slowDelayMs = 200L
         val backgroundBurstCount = 12

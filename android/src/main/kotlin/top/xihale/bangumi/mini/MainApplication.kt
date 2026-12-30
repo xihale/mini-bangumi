@@ -39,6 +39,10 @@ class MainApplication : AppApplication() {
             runCatching { System.datastore.data.first() }.getOrNull()
             runCatching { System.database.cacheEntryQueries.countEntries().executeAsOne() }.getOrNull()
         }
+        warmupScope.launch {
+            // 并行预热抗 SNI TLS 引擎（Conscrypt 与系统信任库），避免首次网络请求在同步锁上阻塞
+            runCatching { System.warmupTlsEngine() }.getOrNull()
+        }
     }
 
     /**

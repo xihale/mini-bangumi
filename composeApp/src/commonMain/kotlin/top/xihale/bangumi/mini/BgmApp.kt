@@ -155,7 +155,7 @@ fun App() = KoinApplication(configuration = appKoinConfiguration) {
             .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(6))
             .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
             .components {
-                add(KtorNetworkFetcherFactory(apiClient.imageHttpClient))
+                add(KtorNetworkFetcherFactory(httpClient = { apiClient.imageHttpClient }))
                 add(ImageInterceptor { apiClient.config.douBanUA })
                 add(
                     ImagePriorityGateInterceptor(
