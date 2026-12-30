@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.orbitmvi.orbit.syntax.Syntax
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 /**
@@ -84,6 +85,8 @@ class TrackingViewModel(
     private var rawBookOrderIds: List<Long> = emptyList()
     private var rawRealOrderIds: List<Long> = emptyList()
     private var rawGameOrderIds: List<Long> = emptyList()
+    @Volatile
+    private var cachedDoingGameSubjects: List<ComposeSubject>? = null
     private var wasLoggedIn: Boolean = userManager.isLogin
 
     private data class SortedTrackingTabs(
@@ -706,6 +709,7 @@ class TrackingViewModel(
         rawBookOrderIds = emptyList()
         rawRealOrderIds = emptyList()
         rawGameOrderIds = emptyList()
+        cachedDoingGameSubjects = null
         reduceData(forceRefresh = true) {
             state.copy(
                 progressAll = persistentListOf(),
@@ -734,8 +738,9 @@ class TrackingViewModel(
         }
 
         withActionLoading(enable = !fromDialog) {
+            val refreshGames = subject.type == SubjectType.GAME || subject.type == SubjectType.UNKNOWN
             collectionRepository.submitUpdateSubjectCollection(subject.id, param)
-                .mapCatching { queryTrackingData().getOrThrow() }
+                .mapCatching { queryTrackingData(refreshGames = refreshGames).getOrThrow() }
         }.onFailure {
             if (fromDialog) {
                 reduceData { state.copy(collectionLoading = LoadingState.Error(it)) }
@@ -778,8 +783,9 @@ class TrackingViewModel(
         flushPendingNow()
         val previousItem = findProgressItem(state.data, subject.id)
         withActionLoading {
+            val refreshGames = subject.type == SubjectType.GAME || subject.type == SubjectType.UNKNOWN
             collectionRepository.submitUpdateSubjectProgress(subject.id, param)
-                .mapCatching { queryTrackingData().getOrThrow() }
+                .mapCatching { queryTrackingData(refreshGames = refreshGames).getOrThrow() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject)
@@ -798,7 +804,7 @@ class TrackingViewModel(
         val previousItem = findProgressItem(state.data, subject.id)
         withActionLoading {
             collectionRepository.submitUpdateUserEpisode(subject.id, episodes, type)
-                .mapCatching { queryTrackingData().getOrThrow() }
+                .mapCatching { queryTrackingData(refreshGames = false).getOrThrow() }
         }.onSuccess { data ->
             updateTrackingState(data)
             val updatedSubject = findUpdatedSubject(data, subject) ?: subject
@@ -987,7 +993,7 @@ class TrackingViewModel(
                     postToast { error.toUiError().resolve() }
                 }
             }.onSuccess {
-                val refreshed = queryTrackingData()
+                val refreshed = queryTrackingData(refreshGames = commit.subject.type == SubjectType.GAME)
                 refreshed.onSuccess { data ->
                     intent {
                         updateTrackingState(data)
@@ -1305,25 +1311,44 @@ class TrackingViewModel(
         )
     }
 
-    private suspend fun queryTrackingData(): Result<TrackingQueryResult> {
+    /**
+     * 查询追番首页与「在玩」游戏收藏数据并汇总各分页结果。
+     *
+     * @param refreshGames 是否强制重新拉取「在玩」游戏列表；为 false 且存在缓存时直接复用缓存。
+     * @return 汇总后的追番查询结果。
+     */
+    private suspend fun queryTrackingData(
+        refreshGames: Boolean = true,
+    ): Result<TrackingQueryResult> {
         return coroutineScope {
+            val cachedGames = if (!refreshGames) cachedDoingGameSubjects else null
             val homeDeferred = async { userRepository.fetchUserHomeInfo() }
-            val gameDeferred = async {
-                try {
-                    collectionRepository.fetchMyDoingGameCollections()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    Result.failure(e)
+            val gameDeferred = if (cachedGames == null) {
+                async {
+                    try {
+                        collectionRepository.fetchMyDoingGameCollections()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        Result.failure(e)
+                    }
                 }
+            } else {
+                null
             }
             val homeResult = homeDeferred.await()
             if (homeResult.isFailure) {
-                gameDeferred.cancel()
+                gameDeferred?.cancel()
                 return@coroutineScope Result.failure(homeResult.exceptionOrNull()!!)
             }
             val homeInfo = homeResult.getOrThrow()
-            val gameSubjects = gameDeferred.await().getOrDefault(emptyList())
+            val gameSubjects = if (gameDeferred != null) {
+                val gameResult = gameDeferred.await()
+                gameResult.onSuccess { cachedDoingGameSubjects = it }
+                gameResult.getOrDefault(emptyList())
+            } else {
+                cachedGames.orEmpty()
+            }
 
             Result.success(
                 withContext(Dispatchers.Default) {
