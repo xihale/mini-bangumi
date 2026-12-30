@@ -16,6 +16,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeReply
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
@@ -72,6 +73,12 @@ open class StubSubjectRepository : SubjectRepository {
     ): Result<List<ComposeMonoDisplay>> = error("Unused")
 
     override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> = error("Unused")
+
+    override suspend fun fetchSubjectRecommendations(
+        subjectId: Long,
+        offset: Int,
+        limit: Int,
+    ): Result<List<ComposeSubjectRecommendation>> = error("Unused")
 
     override suspend fun fetchSubjectList(
         param: ListSubjectParam,

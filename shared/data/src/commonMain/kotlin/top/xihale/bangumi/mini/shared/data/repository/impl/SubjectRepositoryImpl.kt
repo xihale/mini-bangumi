@@ -50,6 +50,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.normalizedRepliesAsync
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.transform
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectStats
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
@@ -124,6 +125,11 @@ class SubjectRepositoryImpl(
         offset: Int,
         limit: Int,
     ) -> ComposePage<ComposeEpisode>)? = null,
+    private val subjectRecommendationsPageFetcher: (suspend (
+        subjectId: Long,
+        offset: Int,
+        limit: Int,
+    ) -> ComposePage<ComposeSubjectRecommendation>)? = null,
 ) : SubjectRepository {
 
     private val singleFlight = SingleFlight()
@@ -171,6 +177,16 @@ class SubjectRepositoryImpl(
                 cacheAdapter = createMyCollectionCacheAdapter(param, isOffsetBased = false),
                 onLoadData = { page ->
                     fetchSortedUserCollections(param, page).getOrThrow()
+                }
+            )
+        }
+        if (param.type == ListSubjectType.SUBJECT_RECOMMENDATION) {
+            val recPagingConfig = createPagingConfig(SUBJECT_RECOMMENDATION_PAGE_SIZE)
+            return createMemoryOffsetLimitPagingController(
+                pagingConfig = recPagingConfig,
+                idSelector = { it.subject.id },
+                onLoadData = { offset ->
+                    fetchSubjectList(param, offset, recPagingConfig.pageSize).getOrThrow()
                 }
             )
         }
@@ -522,6 +538,35 @@ class SubjectRepositoryImpl(
             }
         }
 
+    override suspend fun fetchSubjectRecommendations(
+        subjectId: Long,
+        offset: Int,
+        limit: Int,
+    ): Result<List<ComposeSubjectRecommendation>> {
+        val resolvedOffset = offset.coerceAtLeast(0)
+        val resolvedLimit = limit.coerceIn(1, SUBJECT_RECOMMENDATION_PAGE_SIZE)
+        return singleFlight.execute("subject_recommendations:$subjectId:$resolvedOffset:$resolvedLimit") {
+            val customFetcher = subjectRecommendationsPageFetcher
+            if (customFetcher != null) {
+                runResult {
+                    customFetcher(subjectId, resolvedOffset, resolvedLimit).result.map {
+                        it.copy(subject = it.subject.normalized())
+                    }
+                }
+            } else {
+                client.requestNextSubjectApi {
+                    getSubjectRecs(
+                        subjectID = subjectId,
+                        limit = resolvedLimit,
+                        offset = resolvedOffset,
+                    ).result.map {
+                        it.copy(subject = it.subject.normalized())
+                    }
+                }
+            }
+        }
+    }
+
     override suspend fun fetchSubjectList(param: ListSubjectParam, offset: Int, pageSize: Int) =
         when (param.type) {
             ListSubjectType.PERSON_WORK -> client.requestNextPersonApi {
@@ -540,6 +585,21 @@ class SubjectRepositoryImpl(
                     offset = offset,
                     limit = pagingConfig.pageSize
                 ).result
+            }
+
+            ListSubjectType.SUBJECT_RECOMMENDATION -> {
+                fetchSubjectRecommendations(
+                    subjectId = param.related.subjectId,
+                    offset = offset,
+                    limit = pageSize,
+                ).map { recommendations ->
+                    recommendations.map { rec ->
+                        ComposeSubjectRelation(
+                            subject = rec.subject,
+                            order = rec.count,
+                        )
+                    }
+                }
             }
 
             ListSubjectType.SEARCH -> {
@@ -1241,6 +1301,7 @@ class SubjectRepositoryImpl(
 
     private companion object {
         const val WEB_COLLECTION_PAGE_SIZE = 24
+        const val SUBJECT_RECOMMENDATION_PAGE_SIZE = 10
         const val NEXT_MAX_PAGE_SIZE = 100
         const val MAX_LOCAL_SORT_COUNT = 1000
         const val MAX_SORTED_COLLECTION_CACHE_ENTRIES = 16

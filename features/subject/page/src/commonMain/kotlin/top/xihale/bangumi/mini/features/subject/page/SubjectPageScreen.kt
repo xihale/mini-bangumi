@@ -30,6 +30,7 @@ import top.xihale.bangumi.mini.core_resource.resources.empty_subject_title
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_search
 import top.xihale.bangumi.mini.core_resource.resources.ic_filter
 import top.xihale.bangumi.mini.core_resource.resources.ic_nav_browse
+import top.xihale.bangumi.mini.core_resource.resources.subject_recommendation_count
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_desc
 import top.xihale.bangumi.mini.core_resource.resources.zen_empty_filtered_title
 import top.xihale.bangumi.mini.features.subject.page.business.SubjectPageEvent
@@ -70,6 +71,7 @@ import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectGridSkeletonCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalItem
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenSubjectMinimalSkeletonItem
+import org.jetbrains.compose.resources.stringResource
 import org.orbitmvi.orbit.compose.collectAsState
 
 private const val ITEM_HEADER = "Header"
@@ -266,11 +268,19 @@ private fun SubjectPageScreenContent(
                     )
                 },
             ) { item, _ ->
+                val listParam = LocalListSubjectParam.current
                 val subjectId = item.subject.id
                 val resolvedSubject = item.subject.withResolvedCollectionStatus(
                     collectionStatusMap = collectionStatusMap,
                     applyOverlay = applyCollectionStatusOverlay,
                 )
+                val trailingMetaOverride = if (
+                    listParam.type == ListSubjectType.SUBJECT_RECOMMENDATION && item.order > 0
+                ) {
+                    stringResource(Res.string.subject_recommendation_count, item.order)
+                } else {
+                    ""
+                }
                 ZenSubjectGridCard(
                     modifier = rememberSubjectContainerModifier(
                         subjectId = subjectId,
@@ -279,6 +289,7 @@ private fun SubjectPageScreenContent(
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
+                    trailingMetaOverride = trailingMetaOverride,
                     onClick = rememberSubjectClickHandler(
                         subject = item.subject,
                         onUiEvent = onUiEvent,

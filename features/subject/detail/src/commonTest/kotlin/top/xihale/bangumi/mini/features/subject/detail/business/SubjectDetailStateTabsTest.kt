@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.subject.detail.business
 
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_blog
+import top.xihale.bangumi.mini.core_resource.resources.subject_tab_recommendation
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_topic
 import top.xihale.bangumi.mini.shared.core.types.SubjectDetailTab
 import top.xihale.bangumi.mini.shared.core.types.SubjectType
@@ -37,12 +38,17 @@ class SubjectDetailStateTabsTest {
             val rantIndex = tabTypes.indexOf(SubjectDetailTab.RANT)
             val topicIndex = tabTypes.indexOf(SubjectDetailTab.TOPIC)
             val blogIndex = tabTypes.indexOf(SubjectDetailTab.BLOG)
+            val relatedIndex = tabTypes.indexOf(SubjectDetailTab.RELATED)
+            val recommendationIndex = tabTypes.indexOf(SubjectDetailTab.RECOMMENDATION)
 
             assertTrue(rantIndex >= 0, "RANT tab missing for subjectType=$subjectType")
             assertEquals(rantIndex + 1, topicIndex, "TOPIC tab should follow RANT for subjectType=$subjectType")
             assertEquals(rantIndex + 2, blogIndex, "BLOG tab should follow TOPIC for subjectType=$subjectType")
+            assertTrue(relatedIndex >= 0, "RELATED tab missing for subjectType=$subjectType")
+            assertEquals(relatedIndex + 1, recommendationIndex, "RECOMMENDATION tab should follow RELATED for subjectType=$subjectType")
             assertEquals(Res.string.subject_tab_topic, tabs[topicIndex].label)
             assertEquals(Res.string.subject_tab_blog, tabs[blogIndex].label)
+            assertEquals(Res.string.subject_tab_recommendation, tabs[recommendationIndex].label)
         }
     }
 
@@ -60,6 +66,7 @@ class SubjectDetailStateTabsTest {
                 SubjectDetailTab.CHARACTER,
                 SubjectDetailTab.PERSON,
                 SubjectDetailTab.RELATED,
+                SubjectDetailTab.RECOMMENDATION,
                 SubjectDetailTab.INDEX,
                 SubjectDetailTab.CHART,
             ),
@@ -80,6 +87,7 @@ class SubjectDetailStateTabsTest {
                     SubjectDetailTab.CHARACTER,
                     SubjectDetailTab.PERSON,
                     SubjectDetailTab.RELATED,
+                    SubjectDetailTab.RECOMMENDATION,
                     SubjectDetailTab.INDEX,
                     SubjectDetailTab.CHART,
                 ),
@@ -93,5 +101,6 @@ class SubjectDetailStateTabsTest {
         val tabs = buildSubjectDetailTabs(SubjectType.UNKNOWN)
         assertTrue(tabs.indexOfFirst { it.type == SubjectDetailTab.TOPIC } >= 0)
         assertTrue(tabs.indexOfFirst { it.type == SubjectDetailTab.BLOG } >= 0)
+        assertTrue(tabs.indexOfFirst { it.type == SubjectDetailTab.RECOMMENDATION } >= 0)
     }
 }

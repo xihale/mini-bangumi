@@ -283,6 +283,15 @@ class SubjectDetailViewModel(
                         }
                 }
                 launch {
+                    subjectRepository.fetchSubjectRecommendations(args.subjectId)
+                        .onSuccess { recommendations ->
+                            intent {
+                                if (generation != refreshGeneration) return@intent
+                                reduceData { state.copy(recommendations = recommendations.toPersistentList()) }
+                            }
+                        }
+                }
+                launch {
                     val detail = detailDeferred.await() ?: return@launch
                     if (generation != refreshGeneration) return@launch
                     if (detail.type != SubjectType.ANIME && detail.type != SubjectType.REAL) return@launch

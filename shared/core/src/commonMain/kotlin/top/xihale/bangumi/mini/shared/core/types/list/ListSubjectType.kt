@@ -11,6 +11,7 @@ import androidx.annotation.IntDef
     ListSubjectType.USER_COLLECTION,
     ListSubjectType.PERSON_WORK,
     ListSubjectType.SUBJECT_RELATED,
+    ListSubjectType.SUBJECT_RECOMMENDATION,
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class ListSubjectType {
@@ -21,5 +22,6 @@ annotation class ListSubjectType {
         const val USER_COLLECTION = 3
         const val PERSON_WORK = 4
         const val SUBJECT_RELATED = 5
+        const val SUBJECT_RECOMMENDATION = 6
     }
 }

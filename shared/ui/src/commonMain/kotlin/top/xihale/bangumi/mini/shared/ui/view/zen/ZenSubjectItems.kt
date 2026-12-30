@@ -255,6 +255,7 @@ fun ZenSubjectMinimalItem(
  * @param modifier 作用于卡片容器的修饰符，可直接挂载共享容器变换。
  * @param coverModifier 作用于封面容器的修饰符，可直接挂载共享元素变换。
  * @param displayOptions 元数据展示开关配置。
+ * @param trailingMetaOverride 可选尾部元数据覆写文本（如推荐人数），当不存在收藏状态标签时优先展示。
  * @param onCoverClick 可选的封面独立点击回调；为 null 时跟随卡片 [onClick]。
  * @param onLongClick 可选的长按回调；为 null 时默认唤起快捷收藏弹窗。
  */
@@ -265,6 +266,7 @@ fun ZenSubjectGridCard(
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
     displayOptions: ComposeZenSubjectDisplayOptions = ComposeZenSubjectDisplayOptions.CollectionDefault,
+    trailingMetaOverride: String = "",
     onCoverClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -280,6 +282,7 @@ fun ZenSubjectGridCard(
     }
     val trailingMeta = when {
         statusText.isNotEmpty() -> statusText
+        trailingMetaOverride.isNotEmpty() -> trailingMetaOverride
         displayOptions.showProgress && progressInfo != null && progressInfo.total > 0 -> {
             "${progressInfo.current}/${progressInfo.total}"
         }

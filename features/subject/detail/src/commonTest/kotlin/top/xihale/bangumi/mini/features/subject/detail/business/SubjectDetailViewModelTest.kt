@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import top.xihale.bangumi.mini.features.subject.detail.page.subjectDetailTagDestination
+import top.xihale.bangumi.mini.shared.core.mvi.PageStatus
 import top.xihale.bangumi.mini.shared.core.types.CollectionType
 import top.xihale.bangumi.mini.shared.core.types.EpisodeType
 import top.xihale.bangumi.mini.shared.core.types.LoadingState
@@ -29,6 +30,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeUnRead
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.home.ComposeHome
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectInterest
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectWebInfo
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.user.ComposeUser
@@ -49,6 +51,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * [SubjectDetailViewModel] 书籍阅读进度更新守卫、同步广播及收藏弹窗联动更新测试。
@@ -242,6 +245,79 @@ class SubjectDetailViewModelTest {
     }
 
     @Test
+    fun refreshPopulatesRecommendationsInBackground() = runBlocking {
+        val detail = ComposeSubject(
+            id = 42L,
+            type = SubjectType.ANIME,
+            nameCn = "葬送的芙莉莲",
+        )
+        val recommendations = listOf(
+            ComposeSubjectRecommendation(
+                subject = ComposeSubject(id = 101L, type = SubjectType.ANIME, nameCn = "迷宫饭"),
+                sim = 0.85,
+                count = 42,
+            ),
+            ComposeSubjectRecommendation(
+                subject = ComposeSubject(id = 102L, type = SubjectType.ANIME, nameCn = "药屋少女的呢喃"),
+                sim = 0.78,
+                count = 29,
+            ),
+        )
+        val subjectRepository = RecordingSubjectRepository(
+            detail = detail,
+            recommendationsResult = Result.success(recommendations),
+        )
+        val viewModel = createViewModel(
+            subjectId = 42L,
+            subjectRepository = subjectRepository,
+            collectionRepository = RecordingCollectionRepository(),
+            personalStateStore = PersonalStateStore(),
+        )
+
+        viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
+        awaitCondition(timeoutMs = 3_000L) {
+            viewModel.container.stateFlow.value.data.recommendations.size == 2
+        }
+
+        val state = viewModel.container.stateFlow.value
+        assertEquals(PageStatus.Idle, state.status)
+        assertEquals(listOf(101L, 102L), state.data.recommendations.map { it.subject.id })
+        assertEquals(listOf(42, 29), state.data.recommendations.map { it.count })
+        assertTrue(subjectRepository.fetchRecommendationsCalls >= 1)
+    }
+
+    @Test
+    fun recommendationFailureIsIsolatedFromPrimarySubjectDetail() = runBlocking {
+        val detail = ComposeSubject(
+            id = 42L,
+            type = SubjectType.ANIME,
+            nameCn = "葬送的芙莉莲",
+        )
+        val subjectRepository = RecordingSubjectRepository(
+            detail = detail,
+            recommendationsResult = Result.failure(IllegalStateException("recs unavailable")),
+        )
+        val viewModel = createViewModel(
+            subjectId = 42L,
+            subjectRepository = subjectRepository,
+            collectionRepository = RecordingCollectionRepository(),
+            personalStateStore = PersonalStateStore(),
+        )
+
+        viewModel.onEvent(SubjectDetailEvent.Action.OnRefresh(loading = false))
+        awaitCondition(timeoutMs = 3_000L) {
+            viewModel.container.stateFlow.value.data.subject.id == 42L &&
+                subjectRepository.fetchRecommendationsCalls >= 1
+        }
+        delay(50)
+
+        val state = viewModel.container.stateFlow.value
+        assertEquals(PageStatus.Idle, state.status)
+        assertEquals(42L, state.data.subject.id)
+        assertEquals(emptyList(), state.data.recommendations)
+    }
+
+    @Test
     fun subjectDetailTagDestinationPreservesConcreteSubjectTypes() {
         val cases = listOf(
             SubjectType.BOOK to "轻小说",
@@ -353,8 +429,11 @@ class SubjectDetailViewModelTest {
 
     private class RecordingSubjectRepository(
         var detail: ComposeSubject,
+        var recommendationsResult: Result<List<ComposeSubjectRecommendation>> = Result.success(emptyList()),
     ) : StubSubjectRepository() {
         var fetchAllEpisodesCalls: Int = 0
+            private set
+        var fetchRecommendationsCalls: Int = 0
             private set
 
         override suspend fun fetchSubjectDetail(subjectId: Long): Result<ComposeSubject> = Result.success(detail)
@@ -372,6 +451,15 @@ class SubjectDetailViewModelTest {
 
         override suspend fun fetchSubjectRelated(subjectId: Long): Result<List<ComposeSubjectRelation>> =
             Result.success(emptyList())
+
+        override suspend fun fetchSubjectRecommendations(
+            subjectId: Long,
+            offset: Int,
+            limit: Int,
+        ): Result<List<ComposeSubjectRecommendation>> {
+            fetchRecommendationsCalls += 1
+            return recommendationsResult
+        }
 
         override suspend fun fetchSubjectParade(subjectId: Long): Result<ComposeParade> = Result.success(ComposeParade.Empty)
 

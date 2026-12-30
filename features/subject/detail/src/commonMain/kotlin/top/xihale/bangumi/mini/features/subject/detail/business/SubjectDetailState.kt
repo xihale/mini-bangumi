@@ -13,6 +13,7 @@ import top.xihale.bangumi.mini.core_resource.resources.subject_tab_index
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_overview
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_person
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_preview
+import top.xihale.bangumi.mini.core_resource.resources.subject_tab_recommendation
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_related
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_topic
 import top.xihale.bangumi.mini.core_resource.resources.subject_tab_tracks
@@ -24,6 +25,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMonoDisplay
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeParade
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeTag
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRecommendation
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubjectRelation
 import top.xihale.bangumi.mini.shared.data.model.response.db.ComposeDoubanPhoto
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
@@ -50,6 +52,7 @@ data class SubjectDetailState(
     @SerialName("characters") val characters: SerializeList<ComposeMonoDisplay> = persistentListOf(),
     @SerialName("persons") val persons: SerializeList<ComposeMonoDisplay> = persistentListOf(),
     @SerialName("related") val related: SerializeList<ComposeSubjectRelation> = persistentListOf(),
+    @SerialName("recommendations") val recommendations: SerializeList<ComposeSubjectRecommendation> = persistentListOf(),
     @SerialName("myTags") val myTags: SerializeList<ComposeTag> = persistentListOf(),
 
     @Transient
@@ -98,6 +101,7 @@ internal fun buildSubjectDetailTabs(@SubjectType subjectType: Int): ImmutableLis
     items.add(ComposeTextTab(SubjectDetailTab.CHARACTER, Res.string.subject_tab_character))
     items.add(ComposeTextTab(SubjectDetailTab.PERSON, Res.string.subject_tab_person))
     items.add(ComposeTextTab(SubjectDetailTab.RELATED, Res.string.subject_tab_related))
+    items.add(ComposeTextTab(SubjectDetailTab.RECOMMENDATION, Res.string.subject_tab_recommendation))
     items.add(ComposeTextTab(SubjectDetailTab.INDEX, Res.string.subject_tab_index))
     items.add(ComposeTextTab(SubjectDetailTab.CHART, Res.string.subject_tab_chart))
     return items.toImmutableList()
