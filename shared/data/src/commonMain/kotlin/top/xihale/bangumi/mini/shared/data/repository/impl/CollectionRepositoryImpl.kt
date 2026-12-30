@@ -12,10 +12,12 @@ import top.xihale.bangumi.mini.shared.data.model.request.bgm.CollectionSubjectPr
 import top.xihale.bangumi.mini.shared.data.model.request.bgm.UpdateEpisodeProgress
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeEpisode
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposePage
+import top.xihale.bangumi.mini.shared.data.model.response.bgm.loadAllData
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.repository.CollectionRepository
 import top.xihale.bangumi.mini.shared.data.repository.SubjectRepository
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -27,6 +29,10 @@ class CollectionRepositoryImpl(
     private val client: ApiClient,
     private val subjectRepository: SubjectRepository,
     private val preferenceStore: PreferenceStore,
+    private val doingGameCollectionPageFetcher: (suspend (
+        offset: Int,
+        limit: Int,
+    ) -> Result<ComposePage<ComposeSubject>>)? = null,
 ) : CollectionRepository {
 
     private val episodeSingleFlight = SingleFlight()
@@ -37,35 +43,34 @@ class CollectionRepositoryImpl(
     ): Result<List<ComposeSubject>> {
         val safePageSize = pageSize.coerceIn(1, MAX_COLLECTION_PAGE_LIMIT)
         val safeMaxItems = maxItems.coerceAtLeast(1)
-        val maxPages = (safeMaxItems + safePageSize - 1) / safePageSize
-        val collected = mutableListOf<ComposeSubject>()
-        val seenIds = HashSet<Long>()
-        var offset = 0
-        var pagesFetched = 0
-
-        while (collected.size < safeMaxItems && pagesFetched < maxPages) {
-            val requestLimit = minOf(safePageSize, safeMaxItems - collected.size)
-            val pageResult = fetchMyCollectionSubject(
-                subjectType = SubjectType.GAME,
-                type = CollectionType.DOING,
-                offset = offset,
-                limit = requestLimit,
-                fetchEpisode = false,
-            )
-            val page = pageResult.getOrElse { return Result.failure(it) }
-            pagesFetched++
-            if (page.result.isEmpty()) break
-
-            for (subject in page.result) {
-                if (subject.id <= 0L || seenIds.add(subject.id)) {
-                    collected.add(subject)
-                    if (collected.size >= safeMaxItems) break
-                }
+        val fetched = try {
+            loadAllData(
+                limit = safePageSize,
+                maxConcurrency = MAX_CONCURRENT_GAME_COLLECTION_PAGE_FETCH,
+                maxItems = safeMaxItems,
+            ) { offset, limit ->
+                val pageResult = doingGameCollectionPageFetcher?.invoke(offset, limit)
+                    ?: fetchMyCollectionSubject(
+                        subjectType = SubjectType.GAME,
+                        type = CollectionType.DOING,
+                        offset = offset,
+                        limit = limit,
+                        fetchEpisode = false,
+                    )
+                pageResult.getOrThrow()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            return Result.failure(e)
+        }
 
-            offset += page.result.size
-            if ((page.total > 0 && offset >= page.total) || page.result.size < requestLimit) {
-                break
+        val collected = ArrayList<ComposeSubject>(minOf(fetched.size, safeMaxItems))
+        val seenIds = HashSet<Long>(minOf(fetched.size, safeMaxItems))
+        for (subject in fetched) {
+            if (subject.id <= 0L || seenIds.add(subject.id)) {
+                collected.add(subject)
+                if (collected.size >= safeMaxItems) break
             }
         }
         return Result.success(collected)
@@ -181,6 +186,7 @@ class CollectionRepositoryImpl(
 
     private companion object {
         const val MAX_CONCURRENT_EPISODE_PREFETCH = 3
+        const val MAX_CONCURRENT_GAME_COLLECTION_PAGE_FETCH = 3
         const val EPISODE_PREFETCH_LIMIT = 40
         const val MAX_COLLECTION_PAGE_LIMIT = 100
     }

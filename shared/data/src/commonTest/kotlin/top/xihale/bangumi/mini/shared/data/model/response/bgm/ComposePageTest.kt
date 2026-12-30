@@ -227,4 +227,74 @@ class ComposePageTest {
             "Expected bounded concurrent 5-page fetch to complete faster than sequential 5 round trips, but took $elapsed",
         )
     }
+
+    @Test
+    fun rejectsNonPositiveMaxItems() = runBlocking {
+        assertFailsWith<IllegalArgumentException> {
+            loadAllData(limit = 10, maxItems = 0) { _, _ -> ComposePage<Int>() }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadAllData(limit = 10, maxItems = -5) { _, _ -> ComposePage<Int>() }
+        }
+        Unit
+    }
+
+    @Test
+    fun respectsMaxItemsCapAndFinalPageLimit() = runBlocking(Dispatchers.Default) {
+        val mutex = Mutex()
+        val requestedPages = mutableListOf<Pair<Int, Int>>()
+
+        val result = loadAllData(limit = 10, maxItems = 25) { offset, pageLimit ->
+            mutex.withLock {
+                requestedPages += offset to pageLimit
+            }
+            val end = minOf(offset + pageLimit, 80)
+            ComposePage(
+                result = (offset until end).toList(),
+                limit = pageLimit,
+                offset = offset,
+                total = 80,
+            )
+        }
+
+        assertEquals((0 until 25).toList(), result)
+        assertEquals(setOf(0 to 10, 10 to 10, 20 to 5), requestedPages.toSet())
+        assertEquals(3, requestedPages.size)
+    }
+
+    @Test
+    fun returnsImmediatelyWhenFirstPageIsShort() = runBlocking {
+        val calls = atomic(0)
+
+        val result = loadAllData(limit = 10, maxItems = 50) { offset, pageLimit ->
+            calls.incrementAndGet()
+            ComposePage(
+                result = listOf(1, 2, 3, 4),
+                limit = pageLimit,
+                offset = offset,
+                total = 50,
+            )
+        }
+
+        assertEquals(listOf(1, 2, 3, 4), result)
+        assertEquals(1, calls.value)
+    }
+
+    @Test
+    fun capsFirstPageRequestAndResultWhenMaxItemsSmallerThanLimit() = runBlocking {
+        val requestedPages = mutableListOf<Pair<Int, Int>>()
+
+        val result = loadAllData(limit = 10, maxItems = 4) { offset, pageLimit ->
+            requestedPages += offset to pageLimit
+            ComposePage(
+                result = (0 until 6).toList(),
+                limit = pageLimit,
+                offset = offset,
+                total = 50,
+            )
+        }
+
+        assertEquals(listOf(0, 1, 2, 3), result)
+        assertEquals(listOf(0 to 4), requestedPages)
+    }
 }

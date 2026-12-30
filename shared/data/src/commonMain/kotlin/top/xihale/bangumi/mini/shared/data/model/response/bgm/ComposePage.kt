@@ -48,37 +48,65 @@ fun <T, R> ComposePage<T>.transform(transform: (T) -> R): ComposePage<R> {
  *
  * @param limit 每次请求条数，默认 100，必须为正数
  * @param maxConcurrency 剩余页最大并发请求数，默认 3，必须为正数
+ * @param maxItems 最大拉取条数上限，为 null 时不限制，非 null 时必须为正数
  * @param fetcher 分页数据获取函数，参数为 offset, limit
  * @return 按原始分页顺序合并后的全部数据
  */
 suspend fun <T> loadAllData(
     limit: Int = DEFAULT_LOAD_ALL_LIMIT,
     maxConcurrency: Int = DEFAULT_LOAD_ALL_MAX_CONCURRENCY,
+    maxItems: Int? = null,
     fetcher: suspend (offset: Int, limit: Int) -> ComposePage<T>,
 ): List<T> {
     require(limit > 0) { "limit must be positive, was $limit" }
     require(maxConcurrency > 0) { "maxConcurrency must be positive, was $maxConcurrency" }
-
-    val firstPage = fetcher(0, limit)
-    if (firstPage.result.isEmpty() || firstPage.result.size >= firstPage.total || limit >= firstPage.total) {
-        return firstPage.result
+    if (maxItems != null) {
+        require(maxItems > 0) { "maxItems must be positive, was $maxItems" }
     }
 
-    val remainingOffsets = limit until firstPage.total step limit
+    val firstLimit = if (maxItems != null) minOf(limit, maxItems) else limit
+    val firstPage = fetcher(0, firstLimit)
+    val effectiveTotal = if (maxItems != null) minOf(firstPage.total, maxItems) else firstPage.total
+    if (
+        firstPage.result.isEmpty() ||
+        firstPage.result.size < firstLimit ||
+        firstPage.result.size >= effectiveTotal ||
+        firstLimit >= effectiveTotal
+    ) {
+        return if (maxItems != null && firstPage.result.size > maxItems) {
+            firstPage.result.take(maxItems)
+        } else {
+            firstPage.result
+        }
+    }
+
+    val remainingOffsets = firstLimit until effectiveTotal step limit
     val semaphore = Semaphore(maxConcurrency)
     val remainingPages = coroutineScope {
         remainingOffsets.map { offset ->
+            val pageLimit = if (maxItems != null) {
+                minOf(limit, effectiveTotal - offset)
+            } else {
+                limit
+            }
             async {
                 semaphore.withPermit {
-                    fetcher(offset, limit).result
+                    fetcher(offset, pageLimit).result
                 }
             }
         }.awaitAll()
     }
 
     val totalSize = firstPage.result.size + remainingPages.sumOf { it.size }
-    return buildList(totalSize) {
+    val cappedSize = if (maxItems != null) minOf(totalSize, maxItems) else totalSize
+    return buildList(cappedSize) {
         addAll(firstPage.result)
-        remainingPages.forEach { addAll(it) }
+        for (page in remainingPages) {
+            if (maxItems != null && size >= maxItems) break
+            addAll(page)
+        }
+        if (maxItems != null && size > maxItems) {
+            subList(maxItems, size).clear()
+        }
     }
 }
