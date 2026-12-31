@@ -1,8 +1,11 @@
 package top.xihale.bangumi.mini.features.preivew.main
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.AnimationEndReason
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -57,9 +60,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -75,7 +84,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
@@ -92,6 +103,7 @@ import com.github.panpf.zoomimage.rememberCoilZoomState
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -162,9 +174,7 @@ private const val DISMISS_MIN_SCALE = 0.80f
 private const val DISMISS_FLING_DIRECTION_BLEND = 0.12f
 private const val DISMISS_EXIT_TRAVEL_RATIO = 0.65f
 private const val PREDICTIVE_BACK_MIN_SCALE = 0.90f
-private const val PREDICTIVE_BACK_EXIT_DURATION_MS = 140
-private const val PREDICTIVE_BACK_CANCEL_DURATION_MS = 160
-private const val PREDICTIVE_BACK_MIN_SETTLE_MS = 50
+private const val PREDICTIVE_BACK_VISIBILITY_THRESHOLD = 0.005f
 private const val ORIGIN_EXPAND_EXIT_DURATION_MS = 420
 private const val FALLBACK_FADE_DURATION_MS = 340
 private const val FALLBACK_MIN_SCALE = 0.92f
@@ -269,25 +279,16 @@ private fun PreviewMainScreen(
     var hasEntered by remember { mutableStateOf(animationDisabled) }
     var isDismissingOverlay by remember { mutableStateOf(false) }
 
-    LaunchedEffect(animationDisabled) {
-        if (!hasEntered) {
-            hasEntered = true
-            if (animationDisabled) {
-                expandAnim.snapTo(1f)
-            } else {
-                val canExpandFromOrigin = useOriginTransform && activeSourceBounds.isUsableFor(containerSize)
-                val duration = if (canExpandFromOrigin) CONTAINER_TRANSFORM_DURATION_MS else FALLBACK_FADE_DURATION_MS
-                expandAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
-                )
-            }
-        }
-    }
-
     val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
     val backExitAnim = remember { Animatable(0f) }
     val backCache = remember { PredictiveBackProgressCache() }
+    val backSettleSpec = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+            visibilityThreshold = PREDICTIVE_BACK_VISIBILITY_THRESHOLD,
+        )
+    }
     var isBackAnimating by remember { mutableStateOf(false) }
     var backAnimProgress by remember { mutableFloatStateOf(0f) }
     var backAnimJob by remember { mutableStateOf<Job?>(null) }
@@ -310,46 +311,26 @@ private fun PreviewMainScreen(
         }
     }
 
-    val requestAnimatedDismiss: () -> Unit = {
-        if (!isDismissingOverlay && !isBackAnimating) {
-            if (animationDisabled) {
-                overlayDismissController?.skipExitAnimation()
-                onUiEvent(PreviewMainEvent.UI.OnNavUp)
-            } else {
-                isDismissingOverlay = true
-                val latestBounds = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
-                val canCollapseToOrigin = useOriginTransform && latestBounds.isUsableFor(containerSize)
-                val duration = if (canCollapseToOrigin) ORIGIN_EXPAND_EXIT_DURATION_MS else FALLBACK_FADE_DURATION_MS
-                scope.launch {
-                    expandAnim.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
-                    )
-                    overlayDismissController?.skipExitAnimation()
-                    onUiEvent(PreviewMainEvent.UI.OnNavUp)
-                }
-            }
-        }
-    }
-
     NavigationBackHandler(
         state = backEventState,
         isBackEnabled = !actionSheetState.showing && !isBackAnimating && !isDismissingOverlay,
         onBackCancelled = {
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
-            if (startProgress > 0f) {
+            if (animationDisabled || startProgress <= 0f) {
+                backAnimJob?.cancel()
+                backCache.progress = 0f
+                backAnimProgress = 0f
+                isBackAnimating = false
+            } else {
                 backAnimProgress = startProgress
                 isBackAnimating = true
-                val durationMs = (startProgress * PREDICTIVE_BACK_CANCEL_DURATION_MS)
-                    .toInt()
-                    .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
                 backAnimJob?.cancel()
                 backAnimJob = scope.launch {
                     backExitAnim.snapTo(startProgress)
                     backExitAnim.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+                        animationSpec = backSettleSpec,
                     ) {
                         backAnimProgress = value
                     }
@@ -357,14 +338,13 @@ private fun PreviewMainScreen(
                     backAnimProgress = 0f
                     isBackAnimating = false
                 }
-            } else {
-                backCache.progress = 0f
             }
         },
         onBackCompleted = {
             val startProgress = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent?.progress?.coerceIn(0f, 1f) ?: backCache.progress
             if (animationDisabled || startProgress >= 0.99f) {
+                backAnimJob?.cancel()
                 backAnimProgress = 1f
                 isBackAnimating = true
                 overlayDismissController?.skipExitAnimation()
@@ -373,15 +353,12 @@ private fun PreviewMainScreen(
             }
             backAnimProgress = startProgress
             isBackAnimating = true
-            val durationMs = ((1f - startProgress) * PREDICTIVE_BACK_EXIT_DURATION_MS)
-                .toInt()
-                .coerceAtLeast(PREDICTIVE_BACK_MIN_SETTLE_MS)
             backAnimJob?.cancel()
             backAnimJob = scope.launch {
                 backExitAnim.snapTo(startProgress)
                 backExitAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+                    animationSpec = backSettleSpec,
                 ) {
                     backAnimProgress = value
                 }
@@ -419,6 +396,54 @@ private fun PreviewMainScreen(
         } else {
             IntSize(layoutWidthPx, layoutHeightPx)
         }
+        val hasValidContainerSize = effectiveContainerSize.width > 0 && effectiveContainerSize.height > 0
+        val canUseOrigin = useOriginTransform && activeSourceBounds.isUsableFor(effectiveContainerSize)
+        val dynamicCornerShape = remember { DynamicRoundedCornerShape() }
+
+        LaunchedEffect(animationDisabled, hasValidContainerSize) {
+            if (!hasEntered) {
+                if (animationDisabled) {
+                    hasEntered = true
+                    expandAnim.snapTo(1f)
+                } else if (hasValidContainerSize) {
+                    hasEntered = true
+                    val canExpandFromOrigin = useOriginTransform && activeSourceBounds.isUsableFor(effectiveContainerSize)
+                    val duration = if (canExpandFromOrigin) CONTAINER_TRANSFORM_DURATION_MS else FALLBACK_FADE_DURATION_MS
+                    expandAnim.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
+                    )
+                }
+            }
+        }
+
+        val requestAnimatedDismiss: () -> Unit = {
+            if (!isDismissingOverlay && !isBackAnimating) {
+                if (animationDisabled) {
+                    overlayDismissController?.skipExitAnimation()
+                    onUiEvent(PreviewMainEvent.UI.OnNavUp)
+                } else {
+                    isDismissingOverlay = true
+                    val latestBounds = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
+                    val canCollapseToOrigin = useOriginTransform && latestBounds.isUsableFor(effectiveContainerSize)
+                    val baseDuration = if (canCollapseToOrigin) ORIGIN_EXPAND_EXIT_DURATION_MS else FALLBACK_FADE_DURATION_MS
+                    val duration = resolveScaledExitDurationMs(baseDuration, expandAnim.value)
+                    scope.launch {
+                        if (duration > 0) {
+                            expandAnim.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = duration, easing = ZenTransformEasing),
+                            )
+                        } else {
+                            expandAnim.snapTo(0f)
+                        }
+                        overlayDismissController?.skipExitAnimation()
+                        onUiEvent(PreviewMainEvent.UI.OnNavUp)
+                    }
+                }
+            }
+        }
+
         // 黑色背景层：随原位展开、拖拽与边缘返回进度实时淡出，透出底层真实页面
         Box(
             modifier = Modifier
@@ -434,15 +459,13 @@ private fun PreviewMainScreen(
                 .graphicsLayer {
                     val backProgress = effectiveBackProgress()
                     val expandProgress = expandAnim.value.coerceIn(0f, 1f)
-                    val liveSource = boundsRegistry.find(activeImageUrl?.let { SharedTransitionKeys.imageUrl(it) })
-                    val canUseOrigin = useOriginTransform && liveSource.isUsableFor(effectiveContainerSize)
 
                     if (backProgress > 0f) {
-                        if (canUseOrigin && liveSource != null) {
+                        if (canUseOrigin && activeSourceBounds != null) {
                             val t = (1f - backProgress).coerceIn(0f, 1f)
                             val cw = effectiveContainerSize.width.toFloat()
                             val ch = effectiveContainerSize.height.toFloat()
-                            val rect = liveSource.boundsInRoot
+                            val rect = activeSourceBounds.boundsInRoot
                             val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
                             val startTx = rect.center.x - cw / 2f
                             val startTy = rect.center.y - ch / 2f
@@ -453,9 +476,10 @@ private fun PreviewMainScreen(
                             translationX = lerp(startTx, 0f, t)
                             translationY = lerp(startTy, 0f, t)
                             alpha = (t / ORIGIN_ALPHA_RAMP).coerceIn(0f, 1f)
-                            if (liveSource.cornerRadiusPx > 0.5f && t < 0.99f) {
+                            if (activeSourceBounds.cornerRadiusPx > 0.5f && t < 0.99f) {
+                                dynamicCornerShape.radiusPx = lerp(activeSourceBounds.cornerRadiusPx / startScale, 0f, t)
                                 clip = true
-                                shape = RoundedCornerShape(lerp(liveSource.cornerRadiusPx / startScale, 0f, t))
+                                shape = dynamicCornerShape
                             } else {
                                 clip = false
                             }
@@ -475,10 +499,10 @@ private fun PreviewMainScreen(
                             clip = false
                         }
                     } else if (expandProgress < 0.999f) {
-                        if (canUseOrigin && liveSource != null) {
+                        if (canUseOrigin && activeSourceBounds != null) {
                             val cw = effectiveContainerSize.width.toFloat()
                             val ch = effectiveContainerSize.height.toFloat()
-                            val rect = liveSource.boundsInRoot
+                            val rect = activeSourceBounds.boundsInRoot
                             val startScale = maxOf(rect.width / cw, rect.height / ch).coerceIn(ORIGIN_MIN_SCALE, 1f)
                             val startTx = rect.center.x - cw / 2f
                             val startTy = rect.center.y - ch / 2f
@@ -489,9 +513,10 @@ private fun PreviewMainScreen(
                             translationX = lerp(startTx, 0f, expandProgress)
                             translationY = lerp(startTy, 0f, expandProgress)
                             alpha = (expandProgress / ORIGIN_ALPHA_RAMP).coerceIn(0f, 1f)
-                            if (liveSource.cornerRadiusPx > 0.5f) {
+                            if (activeSourceBounds.cornerRadiusPx > 0.5f) {
+                                dynamicCornerShape.radiusPx = lerp(activeSourceBounds.cornerRadiusPx / startScale, 0f, expandProgress)
                                 clip = true
-                                shape = RoundedCornerShape(lerp(liveSource.cornerRadiusPx / startScale, 0f, expandProgress))
+                                shape = dynamicCornerShape
                             } else {
                                 clip = false
                             }
@@ -669,13 +694,20 @@ private fun Free2dDismissContainer(
     val distanceThresholdPx = with(density) { DismissDistanceThreshold.toPx() }
     val velocityThresholdPx = with(density) { DismissVelocityThreshold.toPx() }
     val defaultSpatialOffsetSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Offset>()
-    val fastSpatialOffsetSpec = MaterialTheme.motionScheme.fastSpatialSpec<Offset>()
+    val dismissOffsetSpec = remember {
+        spring<Offset>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+            visibilityThreshold = Offset.VisibilityThreshold,
+        )
+    }
     val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
     var containerMinDimPx by remember { mutableFloatStateOf(0f) }
     var rawDragOffset by remember { mutableStateOf(Offset.Zero) }
     var dismissProgress by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
+    var resetJob by remember { mutableStateOf<Job?>(null) }
 
     val animOffset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val exitFadeAnim = remember { Animatable(0f) }
@@ -707,18 +739,27 @@ private fun Free2dDismissContainer(
     val currentRequireVertical by rememberUpdatedState(requireVerticalStart)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
-    fun animateReset(from: Offset) {
+    fun animateReset(from: Offset, velocity: Offset = Offset.Zero) {
+        resetJob?.cancel()
         rawDragOffset = from
-        scope.launch {
+        resetJob = scope.launch {
             animOffset.snapTo(from)
-            animOffset.animateTo(Offset.Zero, animationSpec = defaultSpatialOffsetSpec) {
+            val result = animOffset.animateTo(
+                targetValue = Offset.Zero,
+                animationSpec = defaultSpatialOffsetSpec,
+                initialVelocity = velocity,
+            ) {
                 rawDragOffset = value
             }
-            rawDragOffset = Offset.Zero
+            if (isActive && result.endReason == AnimationEndReason.Finished) {
+                rawDragOffset = Offset.Zero
+            }
         }
     }
 
     fun animateDismiss(from: Offset, velocity: Offset) {
+        resetJob?.cancel()
+        resetJob = null
         val startProgress = if (containerMinDimPx > 0f) {
             (hypot(from.x, from.y) / (containerMinDimPx * DISMISS_PROGRESS_DIVISOR)).coerceIn(0f, 1f)
         } else {
@@ -742,7 +783,11 @@ private fun Free2dDismissContainer(
             exitFadeAnim.snapTo(startProgress)
             coroutineScope {
                 launch {
-                    animOffset.animateTo(targetOffset, animationSpec = fastSpatialOffsetSpec) {
+                    animOffset.animateTo(
+                        targetValue = targetOffset,
+                        animationSpec = dismissOffsetSpec,
+                        initialVelocity = velocity,
+                    ) {
                         rawDragOffset = value
                     }
                 }
@@ -767,12 +812,22 @@ private fun Free2dDismissContainer(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!currentEnabled) return@awaitEachGesture
 
+                    val wasResetting = resetJob?.isActive == true
+                    resetJob?.cancel()
+                    resetJob = null
+
+                    val startOffset = rawDragOffset
+                    val isRegrab = wasResetting || startOffset != Offset.Zero
+                    if (isRegrab) {
+                        down.consume()
+                    }
+
                     val pointerId = down.id
                     val velocityTracker = VelocityTracker()
                     velocityTracker.addPosition(down.uptimeMillis, down.position)
 
-                    var totalDrag = Offset.Zero
-                    var locked = false
+                    var totalDrag = startOffset
+                    var locked = isRegrab
                     var cancelled = false
                     val touchSlop = viewConfiguration.touchSlop
 
@@ -801,6 +856,7 @@ private fun Free2dDismissContainer(
                             if (currentRequireVertical) {
                                 if (abs(totalDrag.y) > touchSlop && abs(totalDrag.y) > abs(totalDrag.x) * VERTICAL_ENTRY_LOCK_RATIO) {
                                     locked = true
+                                    totalDrag = subtractTouchSlop(totalDrag, touchSlop)
                                     rawDragOffset = totalDrag
                                     change.consume()
                                 } else if (abs(totalDrag.x) > touchSlop && abs(totalDrag.x) > abs(totalDrag.y) * VERTICAL_ENTRY_LOCK_RATIO) {
@@ -809,6 +865,7 @@ private fun Free2dDismissContainer(
                                 }
                             } else if (hypot(totalDrag.x, totalDrag.y) > touchSlop) {
                                 locked = true
+                                totalDrag = subtractTouchSlop(totalDrag, touchSlop)
                                 rawDragOffset = totalDrag
                                 change.consume()
                             }
@@ -823,7 +880,7 @@ private fun Free2dDismissContainer(
 
                     if (locked) {
                         if (cancelled) {
-                            animateReset(totalDrag)
+                            animateReset(totalDrag, Offset.Zero)
                         } else {
                             val vel = velocityTracker.calculateVelocity()
                             val velocity = Offset(vel.x, vel.y)
@@ -836,7 +893,7 @@ private fun Free2dDismissContainer(
                             if (shouldDismiss) {
                                 animateDismiss(totalDrag, velocity)
                             } else {
-                                animateReset(totalDrag)
+                                animateReset(totalDrag, velocity)
                             }
                         }
                     }
@@ -1370,6 +1427,62 @@ private fun dispatchPreviewMenuAction(
         PreviewMainMenu.COPY_LINK -> onActionEvent(PreviewMainEvent.Action.OnCopyLink)
         PreviewMainMenu.OPEN_BROWSER -> onActionEvent(PreviewMainEvent.Action.OnOpenInBrowser)
     }
+}
+
+/**
+ * 可复用的动态圆角形状，在 `graphicsLayer` 动画帧中直接更新 [radiusPx] 以避免逐帧分配 `RoundedCornerShape`。
+ */
+internal class DynamicRoundedCornerShape : Shape {
+    var radiusPx: Float = 0f
+
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radius = radiusPx.coerceAtLeast(0f)
+        if (radius <= 0f) {
+            return Outline.Rectangle(size.toRect())
+        }
+        val clamped = min(radius, min(size.width, size.height) / 2f)
+        return Outline.Rounded(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                cornerRadius = CornerRadius(clamped, clamped),
+            ),
+        )
+    }
+}
+
+/**
+ * 沿当前拖拽向量方向扣除 `touchSlop`，避免全新拖拽跨过阈值锁定时画面发生瞬移跳变。
+ *
+ * @param drag 跨越触发阈值时的累计拖拽向量。
+ * @param touchSlop 系统触摸滑动阈值（像素）。
+ */
+internal fun subtractTouchSlop(drag: Offset, touchSlop: Float): Offset {
+    val magnitude = hypot(drag.x, drag.y)
+    if (magnitude <= touchSlop || magnitude <= 0f) return Offset.Zero
+    val scale = (magnitude - touchSlop) / magnitude
+    return Offset(drag.x * scale, drag.y * scale)
+}
+
+/**
+ * 按当前展开进度缩放退出动画时长，避免在展开尚未完成时触发关闭出现过慢拖尾。
+ *
+ * @param baseDurationMs 完全展开状态下的基准退出时长（毫秒）。
+ * @param currentExpandProgress 当前展开进度（`0f..1f`）。
+ */
+internal fun resolveScaledExitDurationMs(
+    baseDurationMs: Int,
+    currentExpandProgress: Float,
+): Int {
+    val clamped = currentExpandProgress.coerceIn(0f, 1f)
+    if (clamped <= 0.001f || baseDurationMs <= 0) return 0
+    return (baseDurationMs * clamped).toInt().coerceAtLeast(1)
 }
 
 /**
