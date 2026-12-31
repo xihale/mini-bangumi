@@ -587,10 +587,12 @@ private fun ZenCollectionMinimalList(
             ZenSubjectMinimalItem(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier.sharedContainerBounds(
-                    key = SharedTransitionKeys.subjectCard(subject.id),
-                    shape = RectangleShape,
-                ),
+                modifier = Modifier
+                    .animateItem()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.subjectCard(subject.id),
+                        shape = RectangleShape,
+                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = MaterialTheme.shapes.small,
@@ -642,10 +644,12 @@ private fun ZenCollectionGrid(
             ZenSubjectGridCard(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier.sharedContainerBounds(
-                    key = SharedTransitionKeys.subjectCard(subject.id),
-                    shape = cardShape,
-                ),
+                modifier = Modifier
+                    .animateItem()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.subjectCard(subject.id),
+                        shape = cardShape,
+                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,
@@ -695,10 +699,12 @@ private fun ZenCollectionDetailedList(
             ZenSubjectDetailedItem(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier.sharedContainerBounds(
-                    key = SharedTransitionKeys.subjectCard(subject.id),
-                    shape = cardShape,
-                ),
+                modifier = Modifier
+                    .animateItem()
+                    .sharedContainerBounds(
+                        key = SharedTransitionKeys.subjectCard(subject.id),
+                        shape = cardShape,
+                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,

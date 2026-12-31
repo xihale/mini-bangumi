@@ -275,6 +275,7 @@ private fun CalendarScreenPage(
             ) { item ->
                 SubjectCardItem(
                     modifier = Modifier
+                        .animateItem()
                         .fillMaxWidth()
                         .sharedContainerBounds(
                             key = SharedTransitionKeys.subjectCard(item.subject.id),
@@ -317,6 +318,7 @@ private fun CalendarScreenPage(
                 contentType = { CONTENT_TYPE_SUBJECT_LINE },
             ) { item ->
                 CalendarSubjectListItem(
+                    modifier = Modifier.animateItem(),
                     item = item,
                     collectionType = state.collectionTypeOf(item.subject.id),
                     onClick = remember(item.subject, onUiEvent) {
@@ -392,10 +394,12 @@ private fun CalendarCollectedFilterButton(
  * @param collectionType 当前用户的收藏状态，非 [CollectionType.UNKNOWN] 时展示状态胶囊。
  * @param onLongClick 可选长按回调，默认触发全局快捷收藏。
  * @param onClick 点击条目跳转详情回调。
+ * @param modifier 外部修饰符。
  */
 @Composable
 private fun CalendarSubjectListItem(
     item: ComposeHomeSection,
+    modifier: Modifier = Modifier,
     @CollectionType collectionType: Int = CollectionType.UNKNOWN,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -409,7 +413,7 @@ private fun CalendarSubjectListItem(
     val hasCollectionBadge = collectionType != CollectionType.UNKNOWN
 
     ZenEditorialCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .sharedContainerBounds(
                 key = SharedTransitionKeys.subjectCard(subject.id),

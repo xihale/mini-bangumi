@@ -1,6 +1,12 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import org.jetbrains.compose.resources.DrawableResource
@@ -240,11 +247,13 @@ private fun <T> StateLayoutImpl(
                         .background(containerColor)
                         .then(modifier),
                 ) {
-                    if (visibleRefreshError != null) {
+                    AnimatedRefreshErrorBannerSlot(
+                        visibleError = visibleRefreshError,
+                    ) { error ->
                         RefreshErrorBanner(
-                            uiError = visibleRefreshError.uiError,
+                            uiError = error.uiError,
                             onRetry = onRetryRefresh,
-                            onDismiss = { onDismissRefreshError(visibleRefreshError) },
+                            onDismiss = { onDismissRefreshError(error) },
                         )
                     }
                     Box(
@@ -800,6 +809,91 @@ fun PagingRefreshErrorBanner(
         onDismiss = onDismiss,
         modifier = modifier,
     )
+}
+
+/**
+ * 计算刷新错误横幅在退场动画期间应保留渲染的错误负载，避免横幅折叠完成前内容先变空白。
+ *
+ * @param E 错误负载类型。
+ * @param visibleError 当前需要展示的错误实例；为 `null` 时表示正在隐藏或已隐藏。
+ * @param previousDisplayedError 上一次保留的非空错误实例。
+ */
+internal fun <E : Any> resolveDisplayedRefreshError(
+    visibleError: E?,
+    previousDisplayedError: E?,
+): E? = visibleError ?: previousDisplayedError
+
+/**
+ * 带原位展开/折叠动效的刷新错误横幅插槽，使用 [MaterialTheme.motionScheme] 的 `fastEffectsSpec()`，
+ * 并在退场期间保留最后一次非空错误负载，避免折叠完成前内容闪烁为空。
+ *
+ * @param E 错误负载类型。
+ * @param visibleError 当前需要展示的错误实例，为 `null` 时执行平滑折叠退场。
+ * @param modifier 外部修饰符。
+ * @param content 横幅实际渲染内容。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun <E : Any> AnimatedRefreshErrorBannerSlot(
+    visibleError: E?,
+    modifier: Modifier = Modifier,
+    content: @Composable (E) -> Unit,
+) {
+    val transitionState = remember { MutableTransitionState(visibleError != null) }
+    var displayedError by remember { mutableStateOf(visibleError) }
+
+    transitionState.targetState = visibleError != null
+    displayedError = resolveDisplayedRefreshError(
+        visibleError = visibleError,
+        previousDisplayedError = displayedError,
+    )
+
+    LaunchedEffect(visibleError, transitionState.isIdle, transitionState.currentState) {
+        if (visibleError == null && transitionState.isIdle && !transitionState.currentState) {
+            displayedError = null
+        }
+    }
+
+    AnimatedRefreshErrorBannerContent(
+        visibleState = transitionState,
+        displayedError = displayedError,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/**
+ * 基于外部托管 [MutableTransitionState] 的刷新错误横幅动画容器，供非分页与分页容器共享一致的
+ * `fastEffectsSpec()` 淡入淡出与垂直展开/折叠曲线。
+ *
+ * @param E 错误负载类型。
+ * @param visibleState 控制横幅显隐与动画生命周期的可变过渡状态。
+ * @param displayedError 当前渲染使用的非空错误负载（退场期间保留最后一次非空值）。
+ * @param modifier 外部修饰符。
+ * @param content 横幅实际渲染内容。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun <E : Any> AnimatedRefreshErrorBannerContent(
+    visibleState: MutableTransitionState<Boolean>,
+    displayedError: E?,
+    modifier: Modifier = Modifier,
+    content: @Composable (E) -> Unit,
+) {
+    val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val sizeSpec = MaterialTheme.motionScheme.fastEffectsSpec<IntSize>()
+
+    AnimatedVisibility(
+        visibleState = visibleState,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = fadeSpec) + expandVertically(animationSpec = sizeSpec),
+        exit = fadeOut(animationSpec = fadeSpec) + shrinkVertically(animationSpec = sizeSpec),
+        label = "RefreshErrorBannerVisibility",
+    ) {
+        displayedError?.let { error ->
+            content(error)
+        }
+    }
 }
 
 /**
