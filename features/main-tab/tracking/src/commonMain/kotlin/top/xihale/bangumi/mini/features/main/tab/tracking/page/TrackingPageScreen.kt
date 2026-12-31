@@ -116,7 +116,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -437,13 +436,7 @@ private fun TrackingPageItem(
     val isEpisodic = subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(subject.id),
-                shape = MaterialTheme.shapes.medium,
-                enabled = subject.id > 0L,
-            ),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         Row(

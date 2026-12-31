@@ -34,7 +34,7 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 /**
  * 容器展开 / 共享元素转场默认时长（毫秒）。
  */
-const val CONTAINER_TRANSFORM_DURATION_MS: Int = 480
+const val CONTAINER_TRANSFORM_DURATION_MS: Int = 280
 
 /**
  * 舒缓平滑的减速曲线（`easeOutCubic/Quint` 过渡感），起步清晰可见、尾段柔顺落位。
@@ -42,13 +42,13 @@ const val CONTAINER_TRANSFORM_DURATION_MS: Int = 480
 val ZenTransformEasing: CubicBezierEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * 共享元素边界变形规格：轻微高阻尼物理弹簧，约 480ms 自然丝滑收尾、无过冲抖动，
- * 在连续进入/返回打断时能无缝保留速度感。
+ * 共享元素边界变形规格：对齐 Material 3 Expressive `defaultSpatialSpec` 空间弹簧参数，
+ * 起步利落且高阻尼无过冲抖动，在连续进入/返回打断时无缝保留速度感。
  */
 val ZenBoundsTransform: BoundsTransform = BoundsTransform { _, _ ->
     spring(
-        dampingRatio = 0.92f,
-        stiffness = 240f,
+        dampingRatio = 0.9f,
+        stiffness = 380f,
         visibilityThreshold = Rect.VisibilityThreshold,
     )
 }

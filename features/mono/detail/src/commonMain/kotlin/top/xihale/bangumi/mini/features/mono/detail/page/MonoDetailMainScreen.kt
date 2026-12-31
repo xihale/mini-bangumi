@@ -143,13 +143,7 @@ fun MonoDetailMainScreen(
             ) {
                 val originTag = "mono_work_${state.id}"
                 SubjectWorkItem(
-                    modifier = Modifier
-                        .padding(horizontal = ContentMargin, vertical = ContentMarginHalf)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L,
-                        ),
+                    modifier = Modifier.padding(horizontal = ContentMargin, vertical = ContentMarginHalf),
                     display = it,
                     onClick = {
                         SharedTransitionOrigins.selectSubject(it.subject.id, originTag)
@@ -186,11 +180,6 @@ fun MonoDetailMainScreen(
                     ) { collab ->
                         val originTag = "mono_collab_${state.id}"
                         MonoDetailCollabPreviewItem(
-                            modifier = Modifier.sharedContainerBounds(
-                                key = SharedTransitionKeys.monoCard(collab.id, MonoType.PERSON.toString(), originTag),
-                                shape = MaterialTheme.shapes.small,
-                                enabled = collab.id > 0L,
-                            ),
                             avatarModifier = Modifier.sharedCoverElement(
                                 key = SharedTransitionKeys.monoAvatar(collab.id, MonoType.PERSON.toString(), originTag),
                                 enabled = collab.id > 0L,

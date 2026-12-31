@@ -16,7 +16,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
@@ -54,7 +53,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
@@ -282,10 +280,7 @@ private fun SubjectPageScreenContent(
                     ""
                 }
                 ZenSubjectGridCard(
-                    modifier = rememberSubjectContainerModifier(
-                        subjectId = subjectId,
-                        shape = MaterialTheme.shapes.small,
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     coverModifier = rememberSubjectCoverModifier(subjectId = subjectId),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
@@ -320,10 +315,7 @@ private fun SubjectPageScreenContent(
                 onUiEvent = onUiEvent,
             ) { resolvedSubject, onClick ->
                 ZenSubjectDetailedItem(
-                    modifier = rememberSubjectContainerModifier(
-                        subjectId = resolvedSubject.id,
-                        shape = MaterialTheme.shapes.medium,
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     coverModifier = rememberSubjectCoverModifier(subjectId = resolvedSubject.id),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
@@ -347,10 +339,7 @@ private fun SubjectPageScreenContent(
                 onUiEvent = onUiEvent,
             ) { resolvedSubject, onClick ->
                 ZenSubjectMinimalItem(
-                    modifier = rememberSubjectContainerModifier(
-                        subjectId = resolvedSubject.id,
-                        shape = MaterialTheme.shapes.small,
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     coverModifier = rememberSubjectCoverModifier(subjectId = resolvedSubject.id),
                     subject = resolvedSubject,
                     displayOptions = displayOptions,
@@ -475,28 +464,6 @@ internal fun ComposeSubject.withResolvedCollectionStatus(
         this
     } else {
         copy(interest = interest.copy(type = resolvedType))
-    }
-}
-
-/**
- * 构建条目卡片容器的共享边界修饰符，仅在条目 ID 有效时挂载（默认 `originTag = ""`）。
- *
- * @param subjectId 条目 ID
- * @param shape 转场叠层裁剪形状
- */
-@Composable
-private fun rememberSubjectContainerModifier(
-    subjectId: Long,
-    shape: Shape,
-): Modifier {
-    val base = Modifier.fillMaxWidth()
-    return if (subjectId > 0L) {
-        base.sharedContainerBounds(
-            key = SharedTransitionKeys.subjectCard(subjectId),
-            shape = shape,
-        )
-    } else {
-        base
     }
 }
 

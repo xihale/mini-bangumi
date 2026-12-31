@@ -20,7 +20,6 @@ import top.xihale.bangumi.mini.shared.core.utils.toFixed
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSubject
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenEditorialCard
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenScoreBadge
@@ -73,11 +72,6 @@ internal fun TimelinePageItemSubject(
                         ZenUnobstructedCover(
                             modifier = Modifier
                                 .width(72.dp)
-                                .sharedContainerBounds(
-                                    key = SharedTransitionKeys.subjectCard(entry.subject.id, originTag),
-                                    shape = MaterialTheme.shapes.medium,
-                                    enabled = entry.subject.id > 0L,
-                                )
                                 .sharedCoverElement(
                                     key = SharedTransitionKeys.subjectCover(entry.subject.id, originTag),
                                     enabled = entry.subject.id > 0L,
@@ -102,12 +96,7 @@ internal fun TimelinePageItemSubjectItem(
     ZenEditorialCard(
         modifier = Modifier
             .widthIn(max = 600.dp)
-            .fillMaxWidth()
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(subject.id, originTag),
-                shape = MaterialTheme.shapes.medium,
-                enabled = subject.id > 0L,
-            ),
+            .fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onClick = { onClick(subject) },

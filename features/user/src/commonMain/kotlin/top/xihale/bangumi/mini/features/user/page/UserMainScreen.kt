@@ -37,7 +37,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -155,11 +154,6 @@ private fun UserMainScreenSection(
         }
 
         Column(
-            modifier = Modifier.sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(item.item.id),
-                shape = MaterialTheme.shapes.small,
-                enabled = item.item.id > 0L,
-            ),
             verticalArrangement = Arrangement.spacedBy(ContentMarginHalf / 2),
         ) {
             ZenUnobstructedCover(
