@@ -18,7 +18,6 @@ import top.xihale.bangumi.mini.shared.core.types.MonoType
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.ComposeMono
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.timeline.ComposeTimeline
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.theme.ContentCoverWidth
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
@@ -99,11 +98,6 @@ private fun TimelineMonoTile(
         modifier = Modifier
             .width(ContentCoverWidth)
             .clip(MaterialTheme.shapes.medium)
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.monoCard(mono.id, monoType.toString(), originTag),
-                shape = MaterialTheme.shapes.medium,
-                enabled = mono.id > 0L,
-            )
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

@@ -70,7 +70,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.pager.BgmTabHorizontalPager
 import top.xihale.bangumi.mini.shared.ui.component.scroll.LocalZenChromeState
@@ -274,14 +273,7 @@ private fun CalendarScreenPage(
                 contentType = { CONTENT_TYPE_SUBJECT_CARD },
             ) { item ->
                 SubjectCardItem(
-                    modifier = Modifier
-                        .animateItem()
-                        .fillMaxWidth()
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(item.subject.id),
-                            shape = MaterialTheme.shapes.medium,
-                            enabled = item.subject.id > 0L,
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(item.subject.id),
                         enabled = item.subject.id > 0L,
@@ -415,11 +407,6 @@ private fun CalendarSubjectListItem(
     ZenEditorialCard(
         modifier = modifier
             .fillMaxWidth()
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(subject.id),
-                shape = MaterialTheme.shapes.large,
-                enabled = subject.id > 0L,
-            )
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(
                 onClick = onClick,

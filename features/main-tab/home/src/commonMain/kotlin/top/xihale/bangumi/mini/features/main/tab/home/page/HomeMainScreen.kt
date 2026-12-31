@@ -82,7 +82,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.resolveVisibleSt
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -246,11 +245,6 @@ fun HomeMainBanner(
         InfoImage(
             modifier = Modifier
                 .fillMaxSize()
-                .sharedContainerBounds(
-                    key = SharedTransitionKeys.subjectCard(subject.id, originTag),
-                    shape = heroShape,
-                    enabled = subject.id > 0L,
-                )
                 .maskClip(heroShape)
                 .sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id, originTag),
@@ -640,13 +634,7 @@ private fun <T> HomeSubjectCardRow(
         ) { item ->
             val subject = subjectOf(item)
             SubjectCardItem(
-                modifier = Modifier
-                    .width(LayoutGridWidth)
-                    .sharedContainerBounds(
-                        key = SharedTransitionKeys.subjectCard(subject.id, originTag),
-                        shape = MaterialTheme.shapes.medium,
-                        enabled = subject.id > 0L,
-                    ),
+                modifier = Modifier.width(LayoutGridWidth),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id, originTag),
                     shape = MaterialTheme.shapes.medium,

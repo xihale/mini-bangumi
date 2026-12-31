@@ -34,7 +34,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -143,13 +142,7 @@ private fun HomeMonoScreenSection(
         )
     } else {
         MonoCardItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sharedContainerBounds(
-                    key = SharedTransitionKeys.monoCard(item.item.id, item.item.type.toString(), originTag),
-                    shape = MaterialTheme.shapes.small,
-                    enabled = item.item.id > 0L,
-                ),
+            modifier = Modifier.fillMaxWidth(),
             avatarModifier = Modifier.sharedCoverElement(
                 key = SharedTransitionKeys.monoAvatar(item.item.id, item.item.type.toString(), originTag),
                 enabled = item.item.id > 0L,

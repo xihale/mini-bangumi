@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -113,7 +112,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenErrorState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenCollapsibleHeader
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
@@ -587,12 +585,6 @@ private fun ZenCollectionMinimalList(
             ZenSubjectMinimalItem(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier
-                    .animateItem()
-                    .sharedContainerBounds(
-                        key = SharedTransitionKeys.subjectCard(subject.id),
-                        shape = RectangleShape,
-                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = MaterialTheme.shapes.small,
@@ -644,12 +636,6 @@ private fun ZenCollectionGrid(
             ZenSubjectGridCard(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier
-                    .animateItem()
-                    .sharedContainerBounds(
-                        key = SharedTransitionKeys.subjectCard(subject.id),
-                        shape = cardShape,
-                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,
@@ -699,12 +685,6 @@ private fun ZenCollectionDetailedList(
             ZenSubjectDetailedItem(
                 subject = subject,
                 displayOptions = displayOptions,
-                modifier = Modifier
-                    .animateItem()
-                    .sharedContainerBounds(
-                        key = SharedTransitionKeys.subjectCard(subject.id),
-                        shape = cardShape,
-                    ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,

@@ -50,7 +50,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -178,11 +177,6 @@ private fun MonoCharacterCastItem(
     val subjectOriginTag = "cast_char_sub_${item.subject.id}_${item.hashCode()}"
     Row(
         modifier = Modifier
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.subjectCard(item.subject.id, subjectOriginTag),
-                shape = MaterialTheme.shapes.small,
-                enabled = item.subject.id > 0L,
-            )
             .combinedClickable(
                 onClick = {
                     SharedTransitionOrigins.selectSubject(item.subject.id, subjectOriginTag)
@@ -256,11 +250,6 @@ private fun MonoCharacterCastItem(
                     InfoImage(
                         modifier = Modifier
                             .width(ContentCoverWidth)
-                            .sharedContainerBounds(
-                                key = SharedTransitionKeys.monoCard(cast.person.id, MonoType.PERSON.toString(), cvOriginTag),
-                                shape = MaterialTheme.shapes.small,
-                                enabled = cast.person.id > 0L,
-                            )
                             .sharedCoverElement(
                                 key = SharedTransitionKeys.monoAvatar(cast.person.id, MonoType.PERSON.toString(), cvOriginTag),
                                 enabled = cast.person.id > 0L,
@@ -285,11 +274,6 @@ private fun MonoPersonCastItem(
     val charOriginTag = "cast_per_char_${item.mono.id}"
     Row(
         modifier = Modifier
-            .sharedContainerBounds(
-                key = SharedTransitionKeys.monoCard(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag),
-                shape = MaterialTheme.shapes.small,
-                enabled = item.mono.id > 0L,
-            )
             .clickable {
                 SharedTransitionOrigins.selectMono(item.mono.id, MonoType.CHARACTER.toString(), charOriginTag)
                 onUiEvent(MonoDetailEvent.UI.OnNavScreen(Screen.MonoDetail(item.mono.id, MonoType.CHARACTER)))
@@ -366,11 +350,6 @@ private fun MonoPersonCastItem(
                     InfoImage(
                         modifier = Modifier
                             .width(ContentCoverWidth)
-                            .sharedContainerBounds(
-                                key = SharedTransitionKeys.subjectCard(it.subject.id, relOriginTag),
-                                shape = MaterialTheme.shapes.small,
-                                enabled = it.subject.id > 0L,
-                            )
                             .sharedCoverElement(
                                 key = SharedTransitionKeys.subjectCover(it.subject.id, relOriginTag),
                                 enabled = it.subject.id > 0L,

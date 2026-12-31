@@ -920,13 +920,7 @@ private fun SubjectDetailCharacter(
             items.fastForEach {
                 val originTag = "subj_char_$id"
                 MonoCardItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.monoCard(it.id, it.type.toString(), originTag),
-                            shape = MaterialTheme.shapes.small,
-                            enabled = it.id > 0L,
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     avatarModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.monoAvatar(it.id, it.type.toString(), originTag),
                         enabled = it.id > 0L,
@@ -966,13 +960,7 @@ private fun SubjectDetailRelated(
             items(related, key = { it.subject.id }, contentType = { "Subject" }) {
                 val originTag = "subj_rel_$id"
                 SubjectCardItem(
-                    modifier = Modifier
-                        .width(LayoutGridWidth)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L && it.subject.id != id,
-                        ),
+                    modifier = Modifier.width(LayoutGridWidth),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
                         enabled = it.subject.id > 0L && it.subject.id != id,
@@ -1037,13 +1025,7 @@ private fun SubjectDetailRecommendation(
                     )
                 }
                 SubjectCardItem(
-                    modifier = Modifier
-                        .width(LayoutGridWidth)
-                        .sharedContainerBounds(
-                            key = SharedTransitionKeys.subjectCard(it.subject.id, originTag),
-                            shape = MaterialTheme.shapes.small,
-                            enabled = it.subject.id > 0L && it.subject.id != id,
-                        ),
+                    modifier = Modifier.width(LayoutGridWidth),
                     coverModifier = Modifier.sharedCoverElement(
                         key = SharedTransitionKeys.subjectCover(it.subject.id, originTag),
                         enabled = it.subject.id > 0L && it.subject.id != id,

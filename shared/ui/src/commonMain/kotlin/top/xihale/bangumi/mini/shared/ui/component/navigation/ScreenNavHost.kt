@@ -154,11 +154,34 @@ fun PagerNavHost(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val navigationAnimation = currentSettings().ui.navigationAnimation
+    val animationEnabled = isPagerCrossfadeEnabled(navigationAnimation)
     val entryProvider = LocalKoinEntryProvider.current ?: rememberKoinEntryProvider()
     val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val viewModelDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
     val entryDecorators = remember(saveableDecorator, viewModelDecorator) {
         listOf(saveableDecorator, viewModelDecorator)
+    }
+    val transitionSpec = remember(animationEnabled) {
+        if (animationEnabled) {
+            TabCrossfadeNavTransitions.transitionSpec
+        } else {
+            EmptyNavTransitions.transitionSpec
+        }
+    }
+    val popTransitionSpec = remember(animationEnabled) {
+        if (animationEnabled) {
+            TabCrossfadeNavTransitions.popTransitionSpec
+        } else {
+            EmptyNavTransitions.popTransitionSpec
+        }
+    }
+    val predictivePopTransitionSpec = remember(animationEnabled) {
+        if (animationEnabled) {
+            TabCrossfadeNavTransitions.predictivePopTransitionSpec
+        } else {
+            EmptyNavTransitions.predictivePopTransitionSpec
+        }
     }
 
     NavDisplay(
@@ -167,10 +190,19 @@ fun PagerNavHost(
         backStack = backStack,
         entryDecorators = entryDecorators,
         entryProvider = entryProvider,
-        transitionSpec = EmptyNavTransitions.transitionSpec,
-        popTransitionSpec = EmptyNavTransitions.popTransitionSpec,
-        predictivePopTransitionSpec = EmptyNavTransitions.predictivePopTransitionSpec,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        predictivePopTransitionSpec = predictivePopTransitionSpec,
     )
+}
+
+/**
+ * 判断一级主 Tab 容器 [PagerNavHost] 是否启用交叉淡入淡出转场。
+ *
+ * @param navigationAnimation 当前导航动画设置值，取值见 [SettingNavigationAnimation]。
+ */
+internal fun isPagerCrossfadeEnabled(@SettingNavigationAnimation navigationAnimation: Int): Boolean {
+    return navigationAnimation != SettingNavigationAnimation.NONE
 }
 
 /**

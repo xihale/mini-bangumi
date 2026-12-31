@@ -44,7 +44,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptySpec
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -224,13 +223,7 @@ private fun MonoPageLineLayout(
         },
     ) { item, index ->
         MonoLineItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sharedContainerBounds(
-                    key = SharedTransitionKeys.monoCard(item.id, item.type.toString(), "mono_line_$index"),
-                    shape = MaterialTheme.shapes.small,
-                    enabled = item.id > 0L,
-                ),
+            modifier = Modifier.fillMaxWidth(),
             avatarModifier = Modifier.sharedCoverElement(
                 key = SharedTransitionKeys.monoAvatar(item.id, item.type.toString(), "mono_line_$index"),
                 enabled = item.id > 0L,
@@ -303,13 +296,7 @@ private fun MonoPageGridLayout(
         },
     ) { item, index ->
         MonoCardItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sharedContainerBounds(
-                    key = SharedTransitionKeys.monoCard(item.id, item.type.toString(), "mono_grid_$index"),
-                    shape = MaterialTheme.shapes.small,
-                    enabled = item.id > 0L,
-                ),
+            modifier = Modifier.fillMaxWidth(),
             avatarModifier = Modifier.sharedCoverElement(
                 key = SharedTransitionKeys.monoAvatar(item.id, item.type.toString(), "mono_grid_$index"),
                 enabled = item.id > 0L,

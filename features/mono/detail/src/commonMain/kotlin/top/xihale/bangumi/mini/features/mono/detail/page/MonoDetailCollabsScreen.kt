@@ -31,7 +31,6 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.ZenEmptyState
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionKeys
 import top.xihale.bangumi.mini.shared.ui.component.navigation.SharedTransitionOrigins
-import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedContainerBounds
 import top.xihale.bangumi.mini.shared.ui.component.navigation.sharedCoverElement
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGridState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
@@ -85,11 +84,6 @@ fun MonoDetailCollabsScreen(
         ) { collab ->
             val originTag = "mono_collabs_${state.id}"
             CollabItem(
-                modifier = Modifier.sharedContainerBounds(
-                    key = SharedTransitionKeys.monoCard(collab.id, MonoType.PERSON.toString(), originTag),
-                    shape = MaterialTheme.shapes.small,
-                    enabled = collab.id > 0L,
-                ),
                 avatarModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.monoAvatar(collab.id, MonoType.PERSON.toString(), originTag),
                     enabled = collab.id > 0L,
