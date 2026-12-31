@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
@@ -83,6 +87,10 @@ private val ZenTabIconSize = 21.dp
 private val ZenUnreadDotSize = 6.dp
 private val ZenTapVerticalSlop = 24.dp
 private const val ZenLiftThreshold = 0.06f
+internal const val ZenLensFlickVelocityThreshold = 1.5f
+private const val ZenLensVelocityProjectionSec = 0.12f
+private const val ZenLensMaxInitialVelocity = 16f
+private const val ZenLensDragPickupCatchUpTabs = 0.65f
 
 private val ZenLensPositionSpring = spring<Float>(
     dampingRatio = 0.78f,
@@ -144,12 +152,25 @@ fun ZenFloatingBottomBar(
 
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var pendingTargetIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingInitialVelocity by remember { mutableFloatStateOf(0f) }
     val lensPosition = remember { Animatable(selectedIndex.toFloat()) }
     val lensLift = remember { Animatable(0f) }
 
+    val effectiveTargetIndex = resolveZenLensEffectiveTargetIndex(
+        selectedIndex = selectedIndex,
+        pendingTargetIndex = pendingTargetIndex,
+        itemCount = items.size,
+    )
+    val latestEffectiveTargetIndex = rememberUpdatedState(effectiveTargetIndex)
+
+    LaunchedEffect(selectedIndex) {
+        pendingTargetIndex = null
+    }
+
     val liftTarget by remember {
         derivedStateOf {
-            if (isDragging || abs(lensPosition.value - latestSelectedIndex.value) > ZenLiftThreshold) {
+            if (isDragging || abs(lensPosition.value - latestEffectiveTargetIndex.value) > ZenLiftThreshold) {
                 1f
             } else {
                 0f
@@ -157,12 +178,18 @@ fun ZenFloatingBottomBar(
         }
     }
 
-    LaunchedEffect(selectedIndex, isDragging) {
+    LaunchedEffect(effectiveTargetIndex, isDragging) {
         if (!isDragging) {
+            val initialVelocity = pendingInitialVelocity
+            pendingInitialVelocity = 0f
             lensPosition.animateTo(
-                targetValue = selectedIndex.toFloat(),
+                targetValue = effectiveTargetIndex.toFloat(),
+                initialVelocity = initialVelocity,
                 animationSpec = ZenLensPositionSpring,
             )
+            if (pendingTargetIndex != null && pendingTargetIndex != latestSelectedIndex.value) {
+                pendingTargetIndex = null
+            }
         }
     }
 
@@ -182,12 +209,15 @@ fun ZenFloatingBottomBar(
     val activeHorizontalExpandPx = with(density) { ZenLensActiveHorizontalExpand.toPx() }
     val tapVerticalSlopPx = with(density) { ZenTapVerticalSlop.toPx() }
 
-    val lensPath = remember { Path() }
-    val baseClipPath = remember { Path() }
-    val activeClipPath = remember { Path() }
+    val lensPathCache = remember {
+        ZenLensPathCache(
+            path = Path(),
+            rebuild = Path::updateLensPath,
+        )
+    }
     val currentPosition: () -> Float = { if (isDragging) dragFraction else lensPosition.value }
-    val updateLens: Path.(width: Float, height: Float) -> Unit = { width, height ->
-        updateLensPath(
+    val obtainLensPath: (width: Float, height: Float) -> Path = { width, height ->
+        lensPathCache.obtain(
             position = currentPosition(),
             itemCount = items.size,
             barWidthPx = width,
@@ -227,7 +257,10 @@ fun ZenFloatingBottomBar(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val pointerId = down.id
                         val contentWidth = (size.width - horizontalPaddingPx * 2f).coerceAtLeast(1f)
-                        val tabWidth = contentWidth / items.size
+                        val tabWidth = (contentWidth / items.size).coerceAtLeast(1f)
+                        val velocityTracker = VelocityTracker().apply {
+                            addPointerInputChange(down)
+                        }
 
                         fun xToFraction(x: Float): Float =
                             ((x - horizontalPaddingPx) / tabWidth - 0.5f).coerceIn(0f, lastIndex.toFloat())
@@ -237,26 +270,46 @@ fun ZenFloatingBottomBar(
 
                         var gestureDragging = false
                         var released = false
-                        var lastHapticIndex = xToIndex(down.position.x)
+                        var lastHapticIndex = lensPosition.value.roundToInt().coerceIn(0, lastIndex)
                         var latestX = down.position.x
                         var latestY = down.position.y
+                        var previousX = down.position.x
+                        var dragStartLensPosition = lensPosition.value
+                        var dragStartPointerFraction = xToFraction(down.position.x)
+                        var accumulatedDragPx = 0f
 
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            velocityTracker.addPointerInputChange(change)
                             latestX = change.position.x
                             latestY = change.position.y
 
                             if (!gestureDragging && abs(latestX - down.position.x) > viewConfiguration.touchSlop) {
                                 gestureDragging = true
-                                dragFraction = xToFraction(latestX)
+                                pendingTargetIndex = null
+                                pendingInitialVelocity = 0f
+                                dragStartLensPosition = lensPosition.value
+                                dragStartPointerFraction = xToFraction(latestX)
+                                previousX = latestX
+                                accumulatedDragPx = 0f
+                                dragFraction = dragStartLensPosition.coerceIn(0f, lastIndex.toFloat())
                                 lastHapticIndex = dragFraction.roundToInt().coerceIn(0, lastIndex)
                                 isDragging = true
                             }
 
                             if (gestureDragging) {
                                 change.consume()
-                                val nextFraction = xToFraction(latestX)
+                                accumulatedDragPx += abs(latestX - previousX)
+                                previousX = latestX
+                                val nextFraction = resolveZenLensDragPickupFraction(
+                                    startLensPosition = dragStartLensPosition,
+                                    startPointerFraction = dragStartPointerFraction,
+                                    pointerFraction = xToFraction(latestX),
+                                    accumulatedDragPx = accumulatedDragPx,
+                                    tabWidthPx = tabWidth,
+                                    itemCount = items.size,
+                                )
                                 dragFraction = nextFraction
                                 val crossedIndex = nextFraction.roundToInt().coerceIn(0, lastIndex)
                                 if (crossedIndex != lastHapticIndex) {
@@ -268,10 +321,21 @@ fun ZenFloatingBottomBar(
                             if (!change.pressed) {
                                 released = true
                                 if (gestureDragging) {
-                                    val targetIndex = dragFraction.roundToInt().coerceIn(0, lastIndex)
+                                    val velocityFractionPerSec =
+                                        (velocityTracker.calculateVelocity().x / tabWidth)
+                                            .coerceIn(-ZenLensMaxInitialVelocity, ZenLensMaxInitialVelocity)
+                                    val targetIndex = resolveZenLensReleaseTargetIndex(
+                                        dragFraction = dragFraction,
+                                        velocityFractionPerSec = velocityFractionPerSec,
+                                        itemCount = items.size,
+                                    )
                                     val releasePosition = dragFraction
+                                    pendingInitialVelocity = velocityFractionPerSec
                                     if (targetIndex != latestSelectedIndex.value) {
+                                        pendingTargetIndex = targetIndex
                                         latestItems.value.getOrNull(targetIndex)?.onClick?.invoke()
+                                    } else {
+                                        pendingTargetIndex = null
                                     }
                                     coroutineScope.launch {
                                         lensPosition.snapTo(releasePosition)
@@ -282,6 +346,8 @@ fun ZenFloatingBottomBar(
                                     val insideY = latestY in -tapVerticalSlopPx..(size.height + tapVerticalSlopPx)
                                     if (insideX && insideY) {
                                         val tapIndex = xToIndex(latestX)
+                                        pendingTargetIndex = null
+                                        pendingInitialVelocity = 0f
                                         latestItems.value.getOrNull(tapIndex)?.onClick?.invoke()
                                     }
                                 }
@@ -291,6 +357,8 @@ fun ZenFloatingBottomBar(
 
                         if (!released && gestureDragging) {
                             val cancelPosition = dragFraction
+                            pendingTargetIndex = null
+                            pendingInitialVelocity = 0f
                             coroutineScope.launch {
                                 lensPosition.snapTo(cancelPosition)
                                 isDragging = false
@@ -319,9 +387,9 @@ fun ZenFloatingBottomBar(
                 modifier = Modifier
                     .matchParentSize()
                     .drawBehind {
-                        lensPath.updateLens(size.width, size.height)
+                        val path = obtainLensPath(size.width, size.height)
                         drawPath(
-                            path = lensPath,
+                            path = path,
                             color = colorScheme.surfaceContainerHighest,
                         )
                     },
@@ -336,8 +404,8 @@ fun ZenFloatingBottomBar(
                 modifier = Modifier
                     .matchParentSize()
                     .drawWithContent {
-                        baseClipPath.updateLens(size.width, size.height)
-                        clipPath(path = baseClipPath, clipOp = ClipOp.Difference) {
+                        val path = obtainLensPath(size.width, size.height)
+                        clipPath(path = path, clipOp = ClipOp.Difference) {
                             this@drawWithContent.drawContent()
                         }
                     }
@@ -354,8 +422,8 @@ fun ZenFloatingBottomBar(
                     .matchParentSize()
                     .clearAndSetSemantics {}
                     .drawWithContent {
-                        activeClipPath.updateLens(size.width, size.height)
-                        clipPath(path = activeClipPath, clipOp = ClipOp.Intersect) {
+                        val path = obtainLensPath(size.width, size.height)
+                        clipPath(path = path, clipOp = ClipOp.Intersect) {
                             this@drawWithContent.drawContent()
                         }
                     }
@@ -517,4 +585,191 @@ private fun Path.updateLensPath(
             cornerRadius = CornerRadius(cornerRadius, cornerRadius),
         ),
     )
+}
+
+/**
+ * 计算拖拽拾取阶段的平滑透镜位置，避免在未选中标签上起拖时透镜瞬移到手指位置。
+ *
+ * 起拖瞬间偏移完全保留（返回 [startLensPosition]），随着水平拖拽累计距离增大，
+ * 以三次缓出曲线平滑收敛到手指当前位置 [pointerFraction]。
+ *
+ * @param startLensPosition 进入拖拽态时透镜当前位置。
+ * @param startPointerFraction 进入拖拽态时手指对应的标签位置。
+ * @param pointerFraction 当前手指对应的标签位置。
+ * @param accumulatedDragPx 自进入拖拽态以来的累计水平拖拽像素距离。
+ * @param tabWidthPx 单个导航项宽度像素值。
+ * @param itemCount 导航项总数。
+ */
+internal fun resolveZenLensDragPickupFraction(
+    startLensPosition: Float,
+    startPointerFraction: Float,
+    pointerFraction: Float,
+    accumulatedDragPx: Float,
+    tabWidthPx: Float,
+    itemCount: Int,
+): Float {
+    if (itemCount <= 1) return 0f
+    val lastIndex = (itemCount - 1).toFloat()
+    val catchUpDistancePx = (tabWidthPx * ZenLensDragPickupCatchUpTabs).coerceAtLeast(1f)
+    val linearProgress = (accumulatedDragPx / catchUpDistancePx).coerceIn(0f, 1f)
+    val inverse = 1f - linearProgress
+    val easedProgress = 1f - inverse * inverse * inverse
+    val pickupOffset = startLensPosition - startPointerFraction
+    return (pointerFraction + pickupOffset * (1f - easedProgress)).coerceIn(0f, lastIndex)
+}
+
+/**
+ * 结合松手位置与水平甩动速度（标签单位/秒）预测目标导航项索引。
+ *
+ * 当速度绝对值达到 [ZenLensFlickVelocityThreshold] 时，即使松手位置未过中点，
+ * 也会按甩动方向至少切换至相邻导航项，并支持高速甩动跨多格预测。
+ *
+ * @param dragFraction 松手时透镜连续位置。
+ * @param velocityFractionPerSec 松手时的水平速度（单位：标签格/秒，向右为正，向左为负）。
+ * @param itemCount 导航项总数。
+ */
+internal fun resolveZenLensReleaseTargetIndex(
+    dragFraction: Float,
+    velocityFractionPerSec: Float,
+    itemCount: Int,
+): Int {
+    if (itemCount <= 1) return 0
+    val lastIndex = itemCount - 1
+    val clampedDrag = dragFraction.coerceIn(0f, lastIndex.toFloat())
+    val projectedIndex = (clampedDrag + velocityFractionPerSec * ZenLensVelocityProjectionSec)
+        .roundToInt()
+        .coerceIn(0, lastIndex)
+
+    return when {
+        velocityFractionPerSec >= ZenLensFlickVelocityThreshold -> {
+            val adjacentRight = (floor(clampedDrag).toInt() + 1).coerceAtMost(lastIndex)
+            maxOf(projectedIndex, adjacentRight).coerceIn(0, lastIndex)
+        }
+        velocityFractionPerSec <= -ZenLensFlickVelocityThreshold -> {
+            val adjacentLeft = (ceil(clampedDrag).toInt() - 1).coerceAtLeast(0)
+            minOf(projectedIndex, adjacentLeft).coerceIn(0, lastIndex)
+        }
+        else -> clampedDrag.roundToInt().coerceIn(0, lastIndex)
+    }
+}
+
+/**
+ * 协调外部传入的 [selectedIndex] 与拖拽松手后的 [pendingTargetIndex]，
+ * 在状态回调完成前保持向目标标签前进，避免回弹至旧索引。
+ *
+ * @param selectedIndex 外部导航状态当前的选中索引。
+ * @param pendingTargetIndex 拖拽松手后待状态确认的目标索引，无待确认目标时为 `null`。
+ * @param itemCount 导航项总数。
+ */
+internal fun resolveZenLensEffectiveTargetIndex(
+    selectedIndex: Int,
+    pendingTargetIndex: Int?,
+    itemCount: Int,
+): Int {
+    if (itemCount <= 1) return 0
+    val lastIndex = itemCount - 1
+    return (pendingTargetIndex ?: selectedIndex).coerceIn(0, lastIndex)
+}
+
+/**
+ * 单帧共享的透镜路径缓存容器。
+ *
+ * 仅当位置、抬升进度、尺寸或布局参数发生变化时才触发 [rebuild]，
+ * 供透镜背景层与双层裁剪层在同一帧内复用同一 [path] 实例。
+ *
+ * @param P 缓存的路径对象类型。
+ * @param path 复用的路径实例。
+ * @param rebuild 当几何参数变化时用于原地重建路径的回调。
+ */
+internal class ZenLensPathCache<P>(
+    val path: P,
+    private val rebuild: P.(
+        position: Float,
+        itemCount: Int,
+        barWidthPx: Float,
+        barHeightPx: Float,
+        horizontalPaddingPx: Float,
+        restingVerticalInsetPx: Float,
+        overflowVerticalPx: Float,
+        activeHorizontalExpandPx: Float,
+        liftProgress: Float,
+    ) -> Unit,
+) {
+    private var initialized: Boolean = false
+    private var cachedPosition: Float = Float.NaN
+    private var cachedItemCount: Int = -1
+    private var cachedBarWidthPx: Float = Float.NaN
+    private var cachedBarHeightPx: Float = Float.NaN
+    private var cachedHorizontalPaddingPx: Float = Float.NaN
+    private var cachedRestingVerticalInsetPx: Float = Float.NaN
+    private var cachedOverflowVerticalPx: Float = Float.NaN
+    private var cachedActiveHorizontalExpandPx: Float = Float.NaN
+    private var cachedLiftProgress: Float = Float.NaN
+
+    /**
+     * 累计路径重建次数，用于单测校验同帧复用与按需更新。
+     */
+    internal var rebuildCount: Int = 0
+        private set
+
+    /**
+     * 获取最新透镜路径；若所有几何参数与上次一致则直接返回缓存实例。
+     *
+     * @param position 连续索引位置。
+     * @param itemCount 导航项总数。
+     * @param barWidthPx 底栏总宽度像素值。
+     * @param barHeightPx 底栏总高度像素值。
+     * @param horizontalPaddingPx 导航项左右内边距像素值。
+     * @param restingVerticalInsetPx 静止态透镜上下内缩像素值。
+     * @param overflowVerticalPx 过渡或拖拽态透镜纵向溢出像素值。
+     * @param activeHorizontalExpandPx 过渡或拖拽态透镜横向外扩像素值。
+     * @param liftProgress 抬升动画进度。
+     */
+    fun obtain(
+        position: Float,
+        itemCount: Int,
+        barWidthPx: Float,
+        barHeightPx: Float,
+        horizontalPaddingPx: Float,
+        restingVerticalInsetPx: Float,
+        overflowVerticalPx: Float,
+        activeHorizontalExpandPx: Float,
+        liftProgress: Float,
+    ): P {
+        val unchanged = initialized &&
+            cachedPosition == position &&
+            cachedItemCount == itemCount &&
+            cachedBarWidthPx == barWidthPx &&
+            cachedBarHeightPx == barHeightPx &&
+            cachedHorizontalPaddingPx == horizontalPaddingPx &&
+            cachedRestingVerticalInsetPx == restingVerticalInsetPx &&
+            cachedOverflowVerticalPx == overflowVerticalPx &&
+            cachedActiveHorizontalExpandPx == activeHorizontalExpandPx &&
+            cachedLiftProgress == liftProgress
+        if (!unchanged) {
+            path.rebuild(
+                position,
+                itemCount,
+                barWidthPx,
+                barHeightPx,
+                horizontalPaddingPx,
+                restingVerticalInsetPx,
+                overflowVerticalPx,
+                activeHorizontalExpandPx,
+                liftProgress,
+            )
+            initialized = true
+            cachedPosition = position
+            cachedItemCount = itemCount
+            cachedBarWidthPx = barWidthPx
+            cachedBarHeightPx = barHeightPx
+            cachedHorizontalPaddingPx = horizontalPaddingPx
+            cachedRestingVerticalInsetPx = restingVerticalInsetPx
+            cachedOverflowVerticalPx = overflowVerticalPx
+            cachedActiveHorizontalExpandPx = activeHorizontalExpandPx
+            cachedLiftProgress = liftProgress
+            rebuildCount++
+        }
+        return path
+    }
 }
