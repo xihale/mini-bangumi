@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,12 +77,28 @@ class BgmCollapsingChromeTest {
     }
 
     @Test
-    fun topAppBarIconColorSwitchesAtCollapseOrFallsBackToOnSurface() {
+    fun topAppBarIconColorInterpolatesSmoothlyAcrossProgressOrFallsBackToOnSurface() {
         val onSurface = Color(0xFF112233)
         assertEquals(
             Color.White,
             resolveCollapsingTopAppBarIconColor(
-                isCollapsed = false,
+                progress = 0f,
+                onSurfaceColor = onSurface,
+                headerContentColor = Color.White,
+            )
+        )
+        assertEquals(
+            Color.White,
+            resolveCollapsingTopAppBarIconColor(
+                progress = -0.25f,
+                onSurfaceColor = onSurface,
+                headerContentColor = Color.White,
+            )
+        )
+        assertEquals(
+            lerp(Color.White, onSurface, 0.5f),
+            resolveCollapsingTopAppBarIconColor(
+                progress = 0.5f,
                 onSurfaceColor = onSurface,
                 headerContentColor = Color.White,
             )
@@ -89,7 +106,7 @@ class BgmCollapsingChromeTest {
         assertEquals(
             onSurface,
             resolveCollapsingTopAppBarIconColor(
-                isCollapsed = true,
+                progress = 1f,
                 onSurfaceColor = onSurface,
                 headerContentColor = Color.White,
             )
@@ -97,7 +114,15 @@ class BgmCollapsingChromeTest {
         assertEquals(
             onSurface,
             resolveCollapsingTopAppBarIconColor(
-                isCollapsed = false,
+                progress = 1.5f,
+                onSurfaceColor = onSurface,
+                headerContentColor = Color.White,
+            )
+        )
+        assertEquals(
+            onSurface,
+            resolveCollapsingTopAppBarIconColor(
+                progress = 0f,
                 onSurfaceColor = onSurface,
                 headerContentColor = null,
             )
