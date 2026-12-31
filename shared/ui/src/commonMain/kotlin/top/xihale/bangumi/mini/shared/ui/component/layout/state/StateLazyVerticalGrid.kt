@@ -1,8 +1,10 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -65,7 +67,7 @@ fun <T : Any> StateLazyVerticalGrid(
         modifier = modifier,
         key = key,
         onRefresh = onRefresh,
-    ) { refreshing, visibleRefreshError, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
+    ) { refreshing, visibleRefreshError, displayedRefreshError, bannerTransitionState, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
         LazyVerticalGrid(
             modifier = Modifier.fillMaxSize(),
             columns = columns,
@@ -80,6 +82,8 @@ fun <T : Any> StateLazyVerticalGrid(
 
             emitRefreshErrorBanner(
                 visibleRefreshError = visibleRefreshError,
+                displayedRefreshError = displayedRefreshError,
+                bannerTransitionState = bannerTransitionState,
                 onRetry = onRetryRefresh,
                 onDismiss = onDismissRefreshError,
                 refreshErrorBanner = refreshErrorBanner,
@@ -89,7 +93,9 @@ fun <T : Any> StateLazyVerticalGrid(
                         contentType = itemContentType,
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )
@@ -124,7 +130,9 @@ fun <T : Any> StateLazyVerticalGrid(
                         contentType = itemContentType,
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )

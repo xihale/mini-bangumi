@@ -1,8 +1,11 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.paging.LoadState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PagingLoadStateEmitterTest {
 
@@ -67,6 +70,63 @@ class PagingLoadStateEmitterTest {
             listOf(EmittedItem(key = REFRESH_ERROR_BANNER, contentType = REFRESH_ERROR_BANNER)),
             shownItems,
         )
+    }
+
+    @Test
+    fun emitRefreshErrorBannerKeepsSlotMountedWhileExitingAndUnmountsWhenIdleHidden() {
+        val error = LoadState.Error(IllegalStateException("refresh failed"))
+        val exitingState = MutableTransitionState(true).apply {
+            targetState = false
+        }
+
+        assertTrue(
+            shouldEmitRefreshErrorBannerSlot(
+                visibleRefreshError = null,
+                displayedRefreshError = error,
+                isBannerVisibleOrAnimating = true,
+            ),
+        )
+        assertFalse(
+            shouldEmitRefreshErrorBannerSlot(
+                visibleRefreshError = null,
+                displayedRefreshError = error,
+                isBannerVisibleOrAnimating = false,
+            ),
+        )
+
+        // While exit animation is running, banner slot stays mounted with retained error payload.
+        val exitingItems = mutableListOf<EmittedItem>()
+        emitRefreshErrorBanner(
+            visibleRefreshError = null,
+            displayedRefreshError = error,
+            bannerTransitionState = exitingState,
+            onRetry = {},
+            onDismiss = {},
+            refreshErrorBanner = { _, _, _ -> },
+            addItem = { key, contentType, _ ->
+                exitingItems.add(EmittedItem(key = key, contentType = contentType))
+            },
+        )
+        assertEquals(
+            listOf(EmittedItem(key = REFRESH_ERROR_BANNER, contentType = REFRESH_ERROR_BANNER)),
+            exitingItems,
+        )
+
+        // Once transition settles to idle & hidden, banner slot unmounts cleanly.
+        val hiddenIdleState = MutableTransitionState(false)
+        val idleHiddenItems = mutableListOf<EmittedItem>()
+        emitRefreshErrorBanner(
+            visibleRefreshError = null,
+            displayedRefreshError = error,
+            bannerTransitionState = hiddenIdleState,
+            onRetry = {},
+            onDismiss = {},
+            refreshErrorBanner = { _, _, _ -> },
+            addItem = { key, contentType, _ ->
+                idleHiddenItems.add(EmittedItem(key = key, contentType = contentType))
+            },
+        )
+        assertEquals(emptyList(), idleHiddenItems)
     }
 
     @Test

@@ -217,7 +217,9 @@ private fun SearchInputScreenContent(
                     contentType = { CONTENT_TYPE_SUGGESTION },
                 ) { suggestion ->
                     ZenEditorialCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth(),
                         onClick = {
                             onActionEvent(SearchInputEvent.Action.OnQueryChange(suggestion.asTextFieldValue()))
                             onActionEvent(SearchInputEvent.Action.OnSearch)
@@ -334,7 +336,9 @@ private fun SearchInputHistory(
                 contentType = { CONTENT_TYPE_HISTORY },
             ) { keyword ->
                 ZenEditorialCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .animateItem()
+                        .fillMaxWidth(),
                     onClick = {
                         onActionEvent(SearchInputEvent.Action.OnQueryChange(keyword.asTextFieldValue()))
                         onActionEvent(SearchInputEvent.Action.OnSearch)
