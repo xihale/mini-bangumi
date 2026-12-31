@@ -155,6 +155,7 @@ import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.currentInDarkTheme
 import top.xihale.bangumi.mini.shared.ui.theme.onPrimaryDark
@@ -224,6 +225,31 @@ fun PreviewMainRoute(
 }
 
 /**
+ * 图片预览页的动态效果策略。
+ *
+ * @param animationDisabled 是否禁用入场与退场过渡动画并瞬时切换。
+ * @param useOriginTransform 是否启用基于来源矩形的空间展开与收拢动画。
+ */
+internal data class PreviewMotionPolicy(
+    val animationDisabled: Boolean,
+    val useOriginTransform: Boolean,
+)
+
+/**
+ * 结合用户导航转场偏好与系统减弱动态效果状态解析图片预览页的动态策略。
+ *
+ * @param navigationAnimation 用户配置的页面转场动画模式。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun resolvePreviewMotionPolicy(
+    @SettingNavigationAnimation navigationAnimation: Int,
+    reducedMotion: Boolean,
+): PreviewMotionPolicy = PreviewMotionPolicy(
+    animationDisabled = reducedMotion || navigationAnimation == SettingNavigationAnimation.NONE,
+    useOriginTransform = !reducedMotion && SettingNavigationAnimation.isContainerTransform(navigationAnimation),
+)
+
+/**
  * 非响应式预测性返回进度缓存，仅在 Draw 阶段（`graphicsLayer`）写入与手势回调中读取，
  * 避免系统返回进度更新时触发整页重组。
  */
@@ -255,9 +281,14 @@ private fun PreviewMainScreen(
     val overlayDismissController = LocalOverlayDismissController.current
     val boundsRegistry = LocalSharedBoundsRegistry.current
     val appDarkTheme = currentInDarkTheme()
+    val reducedMotion = LocalReducedMotion.current
     val navigationAnimation = currentSettings().ui.navigationAnimation
-    val animationDisabled = navigationAnimation == SettingNavigationAnimation.NONE
-    val useOriginTransform = SettingNavigationAnimation.isContainerTransform(navigationAnimation)
+    val motionPolicy = resolvePreviewMotionPolicy(
+        navigationAnimation = navigationAnimation,
+        reducedMotion = reducedMotion,
+    )
+    val animationDisabled = motionPolicy.animationDisabled
+    val useOriginTransform = motionPolicy.useOriginTransform
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val actionSheetState = rememberSheetDialogState()
