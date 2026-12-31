@@ -82,6 +82,7 @@ import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -673,6 +674,20 @@ private fun <T> ZenQuickScrubCard(
 }
 
 /**
+ * 计算悬浮快捷选择行的错峰入场延迟毫秒数；启用减弱动态效果时直接返回 0。
+ *
+ * @param index 当前选项行在列表中的索引。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun resolveZenQuickScrubEnterDelayMs(
+    index: Int,
+    reducedMotion: Boolean,
+): Long {
+    if (reducedMotion) return 0L
+    return (index * 12L).coerceIn(0L, 60L)
+}
+
+/**
  * 悬浮快捷选择卡片中的单个选项行，支持错峰入场与悬浮微放大。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -686,11 +701,16 @@ private fun <T> ZenQuickScrubRow(
     trailingText: String?,
     onClick: () -> Unit,
 ) {
-    var entered by remember { mutableStateOf(false) }
-    val enterDelayMs = remember(index) { (index * 12L).coerceAtMost(60L) }
-    LaunchedEffect(Unit) {
-        if (enterDelayMs > 0L) delay(enterDelayMs)
-        entered = true
+    val reducedMotion = LocalReducedMotion.current
+    var entered by remember(reducedMotion) { mutableStateOf(reducedMotion) }
+    val enterDelayMs = remember(index, reducedMotion) {
+        resolveZenQuickScrubEnterDelayMs(index = index, reducedMotion = reducedMotion)
+    }
+    LaunchedEffect(reducedMotion, enterDelayMs) {
+        if (!entered) {
+            if (enterDelayMs > 0L) delay(enterDelayMs)
+            entered = true
+        }
     }
 
     val enterAlpha by animateFloatAsState(
