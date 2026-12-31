@@ -1,8 +1,8 @@
 package top.xihale.bangumi.mini.shared.ui.component.scroll
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -65,14 +65,12 @@ private val ZenHideThreshold = 24.dp
 private val ZenShowThreshold = 12.dp
 
 /**
- * 导航栏与底栏自动隐藏动画时长（毫秒）。
+ * 导航栏与底栏显隐过渡使用的临界阻尼弹簧参数，确保中途反向滚动时连续承接速度且无过冲回弹。
  */
-private const val ZEN_COLLAPSE_DURATION_MS = 260
-
-/**
- * 导航栏与底栏恢复显示动画时长（毫秒）。
- */
-private const val ZEN_EXPAND_DURATION_MS = 220
+private val ZenChromeSpringSpec = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
 
 /**
  * 标题栏内容淡出速率系数，使文字与图标在滑入状态栏区域前柔和消失。
@@ -154,7 +152,7 @@ class ZenChromeState(
             available: Offset,
             source: NestedScrollSource,
         ): Offset {
-            if (!enabled || source != NestedScrollSource.UserInput) {
+            if (!enabled || (source != NestedScrollSource.UserInput && source != NestedScrollSource.SideEffect)) {
                 return Offset.Zero
             }
             val dy = consumed.y
@@ -217,7 +215,7 @@ class ZenChromeState(
      */
     fun collapse() {
         if (!enabled || targetCollapsed) return
-        animateTo(collapsed = true, durationMillis = ZEN_COLLAPSE_DURATION_MS)
+        animateTo(collapsed = true)
     }
 
     /**
@@ -225,7 +223,7 @@ class ZenChromeState(
      */
     fun expand() {
         if (!targetCollapsed && collapseFraction <= 0f) return
-        animateTo(collapsed = false, durationMillis = ZEN_EXPAND_DURATION_MS)
+        animateTo(collapsed = false)
     }
 
     /**
@@ -242,18 +240,16 @@ class ZenChromeState(
         }
     }
 
-    private fun animateTo(collapsed: Boolean, durationMillis: Int) {
+    private fun animateTo(collapsed: Boolean) {
         targetCollapsed = collapsed
         val targetValue = if (collapsed) 1f else 0f
+        val initialVelocity = animatable.velocity
         animationJob?.cancel()
         animationJob = coroutineScope.launch {
-            animatable.snapTo(collapseFraction)
             animatable.animateTo(
                 targetValue = targetValue,
-                animationSpec = tween(
-                    durationMillis = durationMillis,
-                    easing = FastOutSlowInEasing,
-                ),
+                animationSpec = ZenChromeSpringSpec,
+                initialVelocity = initialVelocity,
             ) {
                 collapseFraction = value
             }
@@ -543,6 +539,15 @@ fun ZenStatusBarScrim(
 ) {
     if (chromeState == null) return
 
+    val fadeBrush = remember(surfaceColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                surfaceColor,
+                Color.Transparent,
+            ),
+        )
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -565,12 +570,8 @@ fun ZenStatusBarScrim(
                     val alpha = zenStatusBarFadeScrimAlpha(chromeState.collapseFraction)
                     if (alpha > 0f) {
                         drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    surfaceColor.copy(alpha = alpha),
-                                    Color.Transparent,
-                                ),
-                            ),
+                            brush = fadeBrush,
+                            alpha = alpha,
                         )
                     }
                 },

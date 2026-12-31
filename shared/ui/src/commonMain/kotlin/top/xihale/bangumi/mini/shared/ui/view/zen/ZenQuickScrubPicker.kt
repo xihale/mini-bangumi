@@ -74,6 +74,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -82,6 +83,7 @@ import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
 import top.xihale.bangumi.mini.core_resource.resources.ic_action_done
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -99,6 +101,7 @@ private const val ScrubPullDownAngleRatio: Float = 0.7f
 private const val ScrubCancelUpSlopFactor: Float = 1.5f
 private const val ScrubCancelHorizontalSlopFactor: Float = 2f
 private const val ScrubVerticalSlopRatio: Float = 0.25f
+private const val ScrubExitDurationMs: Long = 220L
 
 /**
  * 磁吸滑动快捷选择浮层的配置状态，缓存稳定的未缩放像素几何用于手势命中判定。
@@ -227,6 +230,7 @@ fun <T> ZenQuickScrubPicker(
 
     var isPressed by remember { mutableStateOf(false) }
     var isPopupVisible by remember { mutableStateOf(false) }
+    var cardShown by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
@@ -234,7 +238,7 @@ fun <T> ZenQuickScrubPicker(
     var popupOriginInWindow by remember { mutableStateOf(Offset.Zero) }
     var tetherTargetX by remember { mutableStateOf(0f) }
     var tetherTargetY by remember { mutableStateOf(0f) }
-    var dismissJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var dismissJob by remember { mutableStateOf<Job?>(null) }
 
     // 手势长驻协程内始终通过 rememberUpdatedState 读取最新状态与回调
     val currentOptions by rememberUpdatedState(options)
@@ -265,16 +269,26 @@ fun <T> ZenQuickScrubPicker(
     }
     val currentCardOffsetX by rememberUpdatedState(cardOffsetX)
 
-    val dismissPopup: () -> Unit = remember {
+    val dismissPopup: () -> Unit = remember(scope) {
         {
             isScrubbing = false
             isPressed = false
             hoveredIndex = -1
             tetherTargetX = 0f
             tetherTargetY = 0f
-            isPopupVisible = false
-            dismissJob?.cancel()
-            dismissJob = null
+            cardShown = false
+            if (isPopupVisible && dismissJob?.isActive != true) {
+                dismissJob = scope.launch {
+                    try {
+                        delay(ScrubExitDurationMs)
+                        isPopupVisible = false
+                    } finally {
+                        if (dismissJob === coroutineContext[Job]) {
+                            dismissJob = null
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -285,9 +299,15 @@ fun <T> ZenQuickScrubPicker(
                 tapHandler()
             } else {
                 dismissJob?.cancel()
+                dismissJob = null
                 isScrubbing = false
                 hoveredIndex = currentOptions.indexOfFirst { it.value == currentSelected }
-                isPopupVisible = true
+                if (isPopupVisible) {
+                    cardShown = true
+                } else {
+                    cardShown = false
+                    isPopupVisible = true
+                }
             }
         }
     }
@@ -299,7 +319,6 @@ fun <T> ZenQuickScrubPicker(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 isPressed = true
-                dismissJob?.cancel()
                 var activated = false
                 var canceled = false
                 var lastPointerPos = down.position
@@ -355,8 +374,15 @@ fun <T> ZenQuickScrubPicker(
                 val ancSize = currentAnchorSize
                 val offsetX = currentCardOffsetX
                 currentHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                dismissJob?.cancel()
+                dismissJob = null
                 isScrubbing = true
-                isPopupVisible = true
+                if (isPopupVisible) {
+                    cardShown = true
+                } else {
+                    cardShown = false
+                    isPopupVisible = true
+                }
                 val initialHit = geo.hitTest(lastPointerPos, ancSize.height.toFloat(), offsetX, opts.size)
                 lastHovered = initialHit ?: -1
                 hoveredIndex = lastHovered
@@ -463,7 +489,12 @@ fun <T> ZenQuickScrubPicker(
                 }
             }
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val scrimColor = if (isDark) Color.Black.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.14f)
+            val targetScrimAlpha = if (isDark) 0.36f else 0.14f
+            val scrimAlpha by animateFloatAsState(
+                targetValue = if (cardShown) targetScrimAlpha else 0f,
+                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                label = "ZenScrubScrimAlpha",
+            )
 
             Popup(
                 popupPositionProvider = positionProvider,
@@ -481,7 +512,7 @@ fun <T> ZenQuickScrubPicker(
                         .onGloballyPositioned { coords ->
                             popupOriginInWindow = coords.positionInWindow()
                         }
-                        .background(scrimColor)
+                        .background(Color.Black.copy(alpha = scrimAlpha))
                         .then(
                             if (!isScrubbing) {
                                 Modifier.clickable(
@@ -507,8 +538,11 @@ fun <T> ZenQuickScrubPicker(
                         label = "ZenScrubTetherY",
                     )
 
-                    var cardShown by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { cardShown = true }
+                    LaunchedEffect(Unit) {
+                        if (dismissJob == null) {
+                            cardShown = true
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
@@ -550,13 +584,15 @@ fun <T> ZenQuickScrubPicker(
                                 iconProvider = iconProvider,
                                 trailingTextProvider = trailingTextProvider,
                                 onItemClick = { option ->
-                                    if (option.value != selected) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        onSelect(option.value)
-                                    } else {
-                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    if (cardShown) {
+                                        if (option.value != selected) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            onSelect(option.value)
+                                        } else {
+                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        }
+                                        dismissPopup()
                                     }
-                                    dismissPopup()
                                 },
                                 onItemHover = { idx ->
                                     if (!isScrubbing) hoveredIndex = idx
@@ -673,6 +709,20 @@ private fun <T> ZenQuickScrubCard(
 }
 
 /**
+ * 计算悬浮快捷选择行的错峰入场延迟毫秒数；启用减弱动态效果时直接返回 0。
+ *
+ * @param index 当前选项行在列表中的索引。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun resolveZenQuickScrubEnterDelayMs(
+    index: Int,
+    reducedMotion: Boolean,
+): Long {
+    if (reducedMotion) return 0L
+    return (index * 12L).coerceIn(0L, 60L)
+}
+
+/**
  * 悬浮快捷选择卡片中的单个选项行，支持错峰入场与悬浮微放大。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -686,11 +736,16 @@ private fun <T> ZenQuickScrubRow(
     trailingText: String?,
     onClick: () -> Unit,
 ) {
-    var entered by remember { mutableStateOf(false) }
-    val enterDelayMs = remember(index) { (index * 12L).coerceAtMost(60L) }
-    LaunchedEffect(Unit) {
-        if (enterDelayMs > 0L) delay(enterDelayMs)
-        entered = true
+    val reducedMotion = LocalReducedMotion.current
+    var entered by remember(reducedMotion) { mutableStateOf(reducedMotion) }
+    val enterDelayMs = remember(index, reducedMotion) {
+        resolveZenQuickScrubEnterDelayMs(index = index, reducedMotion = reducedMotion)
+    }
+    LaunchedEffect(reducedMotion, enterDelayMs) {
+        if (!entered) {
+            if (enterDelayMs > 0L) delay(enterDelayMs)
+            entered = true
+        }
     }
 
     val enterAlpha by animateFloatAsState(

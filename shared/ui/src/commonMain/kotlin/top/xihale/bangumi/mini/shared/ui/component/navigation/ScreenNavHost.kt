@@ -22,6 +22,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import org.koin.compose.currentKoinScope
 
 /**
@@ -29,6 +30,28 @@ import org.koin.compose.currentKoinScope
  * 避免预测性返回重建主页面时再次遍历并构建全部 Koin 路由定义。
  */
 private val LocalKoinEntryProvider = staticCompositionLocalOf<((NavKey) -> NavEntry<NavKey>)? > { null }
+
+/**
+ * 根据系统减弱动态效果状态解析实际生效的页面转场模式。
+ * 减弱动态效果开启时禁用空间位移与容器展开转场，回退为无空间位移切换。
+ *
+ * @param navigationAnimation 用户配置的页面转场动画模式。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+@SettingNavigationAnimation
+internal fun resolveEffectiveNavigationAnimation(
+    @SettingNavigationAnimation navigationAnimation: Int,
+    reducedMotion: Boolean,
+): Int {
+    if (!reducedMotion) return navigationAnimation
+    return when (navigationAnimation) {
+        SettingNavigationAnimation.CONTAINER_TRANSFORM,
+        SettingNavigationAnimation.SLIDE,
+        -> SettingNavigationAnimation.NONE
+
+        else -> navigationAnimation
+    }
+}
 
 /**
  * 应用顶层页面导航宿主。
@@ -46,8 +69,14 @@ fun ScreenNavHost(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val navigationAnimation = currentSettings().ui.navigationAnimation
-    val containerTransformEnabled = SettingNavigationAnimation.isContainerTransform(navigationAnimation)
+    val effectiveNavigationAnimation = resolveEffectiveNavigationAnimation(
+        navigationAnimation = navigationAnimation,
+        reducedMotion = reducedMotion,
+    )
+    val containerTransformEnabled = !reducedMotion &&
+        SettingNavigationAnimation.isContainerTransform(effectiveNavigationAnimation)
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
     val transparentOverlayStrategy = remember { TransparentOverlaySceneStrategy<NavKey>() }
     val sceneStrategies = remember(transparentOverlayStrategy, listDetailStrategy) {
@@ -72,24 +101,24 @@ fun ScreenNavHost(
     }
     val entryProvider = rememberKoinEntryProvider()
     val onBack: () -> Unit = remember(navigator) { { navigator.goBack() } }
-    val transitionSpec = remember(navigationAnimation) {
-        when (navigationAnimation) {
+    val transitionSpec = remember(effectiveNavigationAnimation) {
+        when (effectiveNavigationAnimation) {
             SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.transitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.transitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.transitionSpec
             else -> EmptyNavTransitions.transitionSpec
         }
     }
-    val popTransitionSpec = remember(navigationAnimation) {
-        when (navigationAnimation) {
+    val popTransitionSpec = remember(effectiveNavigationAnimation) {
+        when (effectiveNavigationAnimation) {
             SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.popTransitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.popTransitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.popTransitionSpec
             else -> EmptyNavTransitions.popTransitionSpec
         }
     }
-    val predictivePopTransitionSpec = remember(navigationAnimation) {
-        when (navigationAnimation) {
+    val predictivePopTransitionSpec = remember(effectiveNavigationAnimation) {
+        when (effectiveNavigationAnimation) {
             SettingNavigationAnimation.CONTAINER_TRANSFORM -> ContainerTransformNavTransitions.predictivePopTransitionSpec
             SettingNavigationAnimation.FADE -> FadeNavTransitions.predictivePopTransitionSpec
             SettingNavigationAnimation.SLIDE -> DefaultNavTransitions.predictivePopTransitionSpec

@@ -125,6 +125,25 @@ fun currentInDarkTheme(): Boolean {
 
 
 /**
+ * 当前作用域是否启用系统减弱动态效果。
+ */
+val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/**
+ * 根据是否启用减弱动态效果选择对应的 Material 3 动态方案。
+ *
+ * @param reducedMotion 是否处于减弱动态效果模式；为 `true` 时回退至无弹性过冲的标准动态方案。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal fun resolveBgmMotionScheme(reducedMotion: Boolean): MotionScheme {
+    return if (reducedMotion) {
+        MotionScheme.standard()
+    } else {
+        MotionScheme.expressive()
+    }
+}
+
+/**
  * 当前作用域的 Bangumi 业务语义扩展色板。
  */
 val LocalBgmSemanticColors = staticCompositionLocalOf { LightBgmSemanticColors }
@@ -148,40 +167,48 @@ fun BgmAppTheme(
 ) = MinWidthDensityProvider(minWidthDp) {
     val settings = currentSettings()
     val hideStatusBar = settings.ui.hideStatusBar
+    val reducedMotion = rememberPlatformReducedMotion()
     SideEffectForStatusBar(darkTheme, hideStatusBar)
 
     val targetColorScheme = if (darkTheme) darkScheme else lightScheme
     val targetSemanticColors = if (darkTheme) DarkBgmSemanticColors else LightBgmSemanticColors
     val resolvedContainerColor = containerColor ?: targetColorScheme.background
 
-    MaterialExpressiveTheme(
-        colorScheme = targetColorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = BgmShapes,
-        typography = rememberAppTypography(),
-        content = {
-            val rippleIndication = LocalIndication.current
-            val fadeIndication = remember(darkTheme) { DefaultIndication(darkTheme = darkTheme) }
-            val contentMargins = rememberContentMargins()
-
-            CompositionLocalProvider(
-                LocalContentMargins provides contentMargins,
-                LocalBgmSemanticColors provides targetSemanticColors,
-                LocalHideStatusBar provides hideStatusBar,
-                LocalContentColor provides targetColorScheme.onSurface,
-                LocalIndication provides when (settings.ui.indication) {
-                    SettingIndication.RIPPLE -> rippleIndication
-                    SettingIndication.FADE -> fadeIndication
-                    else -> NoIndication
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialExpressiveTheme(
+            colorScheme = targetColorScheme,
+            motionScheme = resolveBgmMotionScheme(LocalReducedMotion.current),
+            shapes = BgmShapes,
+            typography = rememberAppTypography(),
+            content = {
+                val rippleIndication = LocalIndication.current
+                val fadeIndication = remember(darkTheme, reducedMotion) {
+                    DefaultIndication(
+                        darkTheme = darkTheme,
+                        reducedMotion = reducedMotion,
+                    )
                 }
-            ) {
-                Box(
-                    modifier = modifier.background(resolvedContainerColor),
-                    content = content
-                )
+                val contentMargins = rememberContentMargins()
+
+                CompositionLocalProvider(
+                    LocalContentMargins provides contentMargins,
+                    LocalBgmSemanticColors provides targetSemanticColors,
+                    LocalHideStatusBar provides hideStatusBar,
+                    LocalContentColor provides targetColorScheme.onSurface,
+                    LocalIndication provides when (settings.ui.indication) {
+                        SettingIndication.RIPPLE -> rippleIndication
+                        SettingIndication.FADE -> fadeIndication
+                        else -> NoIndication
+                    }
+                ) {
+                    Box(
+                        modifier = modifier.background(resolvedContainerColor),
+                        content = content
+                    )
+                }
             }
-        }
-    )
+        )
+    }
 }
 
 /**

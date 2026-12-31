@@ -126,4 +126,45 @@ class StateLayoutRefreshErrorStateTest {
             ),
         )
     }
+
+    @Test
+    fun resolveDisplayedRefreshErrorRetainsLastNonNullPayloadDuringExit() {
+        val firstError = PageStatus.Error(uiError = UiError.Text("first failure"))
+        val secondError = PageStatus.Error(uiError = UiError.Text("second failure"))
+
+        // Initial null state stays null.
+        assertNull(
+            resolveDisplayedRefreshError<PageStatus.Error>(
+                visibleError = null,
+                previousDisplayedError = null,
+            ),
+        )
+
+        // Active error becomes the displayed payload.
+        assertSame(
+            firstError,
+            resolveDisplayedRefreshError(
+                visibleError = firstError,
+                previousDisplayedError = null,
+            ),
+        )
+
+        // Dismissing keeps the previous error payload so exit collapse does not blank out.
+        assertSame(
+            firstError,
+            resolveDisplayedRefreshError(
+                visibleError = null,
+                previousDisplayedError = firstError,
+            ),
+        )
+
+        // A newer error replaces the retained payload.
+        assertSame(
+            secondError,
+            resolveDisplayedRefreshError(
+                visibleError = secondError,
+                previousDisplayedError = firstError,
+            ),
+        )
+    }
 }

@@ -258,6 +258,7 @@ fun TrackingPageScreen(
                 }
             }
             TrackingPageItem(
+                modifier = Modifier.animateItem(),
                 item = item,
                 projection = cardProjections[item.subject.id] ?: ComposeTrackingCardProjection.Empty,
                 isPinned = isPinned,
@@ -415,10 +416,12 @@ private fun TrackingFilterEmptyState(
  * @param onScheduleEpisodeProgress 通过 `+` 按钮或长按滑动预约提交剧集进度的回调。
  * @param onScheduleSubjectProgress 通过 `+` 按钮或长按滑动预约提交书籍章节/卷数进度的回调。
  * @param onMarkSubjectDone 全部进度完成后点击勾号按钮将条目移至已看的回调。
+ * @param modifier 外部修饰符。
  */
 @Composable
 private fun TrackingPageItem(
     item: ComposeHomeProgress,
+    modifier: Modifier = Modifier,
     projection: ComposeTrackingCardProjection = ComposeTrackingCardProjection.Empty,
     isPinned: Boolean = false,
     showSlideHint: Boolean = false,
@@ -436,7 +439,8 @@ private fun TrackingPageItem(
     val isEpisodic = subject.type == SubjectType.ANIME || subject.type == SubjectType.REAL
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+                   .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
     ) {
         Row(

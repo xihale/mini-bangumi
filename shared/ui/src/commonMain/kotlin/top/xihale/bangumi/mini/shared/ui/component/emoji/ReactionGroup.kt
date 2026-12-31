@@ -48,6 +48,7 @@ import top.xihale.bangumi.mini.shared.core.utils.bgmReactionKey
 import top.xihale.bangumi.mini.shared.core.utils.serialization.SerializeList
 import top.xihale.bangumi.mini.shared.data.model.response.bgm.reaction.ComposeReaction
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
 import kotlinx.collections.immutable.persistentListOf
@@ -97,6 +98,25 @@ fun ReactionGroup(
 }
 
 /**
+ * 判断点击贴贴表情芯片时是否应触发粒子爆开弹窗。
+ * 仅在从未选中切换为选中且未开启减弱动态效果时展示。
+ *
+ * @param isCurrentlySelected 点击前该表情是否已处于选中状态。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun shouldTriggerReactionExplosion(
+    isCurrentlySelected: Boolean,
+    reducedMotion: Boolean,
+): Boolean = !isCurrentlySelected && !reducedMotion
+
+/**
+ * 判断点击贴贴表情芯片时是否应播放弹性缩放动画。
+ *
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun shouldAnimateReactionBounce(reducedMotion: Boolean): Boolean = !reducedMotion
+
+/**
  * 单个贴贴表情芯片，采用无边框色调胶囊样式并隔离点击动画状态。
  *
  * @param item 表情统计数据
@@ -113,6 +133,7 @@ private fun ReactionChip(
     contentColor: Color,
     onClick: (ComposeReaction) -> Unit,
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val scale = remember { Animatable(1f) }
     var bounceTrigger by remember { mutableIntStateOf(0) }
     var showExplosion by remember { mutableStateOf(false) }
@@ -122,8 +143,11 @@ private fun ReactionChip(
         BitmapPainter(image = bitmap, filterQuality = FilterQuality.None)
     }
 
-    LaunchedEffect(bounceTrigger) {
-        if (bounceTrigger > 0) {
+    LaunchedEffect(bounceTrigger, reducedMotion) {
+        if (reducedMotion) {
+            showExplosion = false
+            scale.snapTo(1f)
+        } else if (bounceTrigger > 0) {
             scale.animateTo(
                 targetValue = 1.4f,
                 animationSpec = spring(
@@ -141,21 +165,32 @@ private fun ReactionChip(
         }
     }
 
+    val isCurrentlySelected = item.selected
+
     Box {
         Surface(
             shape = MaterialTheme.shapes.extraSmall,
             color = containerColor,
             contentColor = contentColor,
-            border = if (item.selected) {
+            border = if (isCurrentlySelected) {
                 null
             } else {
                 BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             },
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val shouldBounce = shouldAnimateReactionBounce(reducedMotion = reducedMotion)
+                val shouldExplode = shouldTriggerReactionExplosion(
+                    isCurrentlySelected = isCurrentlySelected,
+                    reducedMotion = reducedMotion,
+                )
                 onClick(item)
-                bounceTrigger++
-                showExplosion = true
+                if (shouldBounce) {
+                    bounceTrigger++
+                }
+                if (shouldExplode) {
+                    showExplosion = true
+                }
             },
         ) {
             Row(
@@ -176,7 +211,7 @@ private fun ReactionChip(
                     contentDescription = null,
                 )
 
-                if (showExplosion) {
+                if (showExplosion && !reducedMotion) {
                     ParticleExplosionPopup(
                         onFinished = { showExplosion = false }
                     )

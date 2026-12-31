@@ -2,6 +2,7 @@
 
 package top.xihale.bangumi.mini.shared.ui.component.layout.state
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,7 +123,7 @@ fun <T : Any> StateLazyColumn(
         modifier = modifier,
         key = key,
         onRefresh = onRefresh,
-    ) { refreshing, visibleRefreshError, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
+    ) { refreshing, visibleRefreshError, displayedRefreshError, bannerTransitionState, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,
@@ -136,12 +137,16 @@ fun <T : Any> StateLazyColumn(
 
             emitRefreshErrorBanner(
                 visibleRefreshError = visibleRefreshError,
+                displayedRefreshError = displayedRefreshError,
+                bannerTransitionState = bannerTransitionState,
                 onRetry = onRetryRefresh,
                 onDismiss = onDismissRefreshError,
                 refreshErrorBanner = refreshErrorBanner,
                 addItem = { itemKey, itemContentType, content ->
                     item(key = itemKey, contentType = itemContentType) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )
@@ -172,7 +177,9 @@ fun <T : Any> StateLazyColumn(
                 loadingFooter = loadingFooter,
                 addItem = { itemKey, itemContentType, content ->
                     item(key = itemKey, contentType = itemContentType) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )
@@ -251,7 +258,7 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
         modifier = modifier,
         key = key,
         onRefresh = onRefresh,
-    ) { refreshing, visibleRefreshError, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
+    ) { refreshing, visibleRefreshError, displayedRefreshError, bannerTransitionState, onRetryRefresh, onDismissRefreshError, loadingFooter, resolvedKey ->
         LazyVerticalStaggeredGrid(
             modifier = Modifier.fillMaxSize(),
             columns = columns,
@@ -266,6 +273,8 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
 
             emitRefreshErrorBanner(
                 visibleRefreshError = visibleRefreshError,
+                displayedRefreshError = displayedRefreshError,
+                bannerTransitionState = bannerTransitionState,
                 onRetry = onRetryRefresh,
                 onDismiss = onDismissRefreshError,
                 refreshErrorBanner = refreshErrorBanner,
@@ -275,7 +284,9 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
                         contentType = itemContentType,
                         span = StaggeredGridItemSpan.FullLine,
                     ) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )
@@ -310,7 +321,9 @@ fun <T : Any> StateLazyVerticalStaggeredGrid(
                         contentType = itemContentType,
                         span = StaggeredGridItemSpan.FullLine,
                     ) {
-                        content()
+                        Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                            content()
+                        }
                     }
                 },
             )
@@ -337,6 +350,8 @@ internal fun <T : Any> StatePagingContainer(
     content: @Composable (
         refreshing: Boolean,
         visibleRefreshError: LoadState.Error?,
+        displayedRefreshError: LoadState.Error?,
+        bannerTransitionState: MutableTransitionState<Boolean>,
         onRetryRefresh: () -> Unit,
         onDismissRefreshError: (LoadState.Error) -> Unit,
         loadingFooter: @Composable () -> Unit,
@@ -366,6 +381,20 @@ internal fun <T : Any> StatePagingContainer(
         itemCount = pagingItems.itemCount,
         dismissedError = dismissedRefreshError,
     )
+    val bannerTransitionState = remember { MutableTransitionState(visibleRefreshError != null) }
+    var displayedRefreshError by remember { mutableStateOf(visibleRefreshError) }
+
+    bannerTransitionState.targetState = visibleRefreshError != null
+    displayedRefreshError = resolveDisplayedRefreshError(
+        visibleError = visibleRefreshError,
+        previousDisplayedError = displayedRefreshError,
+    )
+
+    LaunchedEffect(visibleRefreshError, bannerTransitionState.isIdle, bannerTransitionState.currentState) {
+        if (visibleRefreshError == null && bannerTransitionState.isIdle && !bannerTransitionState.currentState) {
+            displayedRefreshError = null
+        }
+    }
 
     val triggerPullRefresh = {
         dismissedRefreshError = null
@@ -415,6 +444,8 @@ internal fun <T : Any> StatePagingContainer(
             content(
                 refreshing,
                 visibleRefreshError,
+                displayedRefreshError,
+                bannerTransitionState,
                 triggerPullRefresh,
                 { error -> dismissedRefreshError = error },
                 loadingFooter,
@@ -425,13 +456,32 @@ internal fun <T : Any> StatePagingContainer(
 }
 
 /**
- * 当存在可展示的顶部刷新错误时，向懒加载容器发射全宽错误横幅条目。
+ * 判断懒加载分页容器是否应继续挂载刷新错误横幅条目，确保退场折叠动画播放完毕后再移除条目，
+ * 既避免退场被截断，也避免空态常驻 0dp 条目产生多余列表间距。
  *
- * @param visibleRefreshError 当前需要展示的刷新错误状态，为 `null` 时不发射条目。
+ * @param visibleRefreshError 当前需要展示的刷新错误状态。
+ * @param displayedRefreshError 退场期间保留的最后一次非空错误负载。
+ * @param isBannerVisibleOrAnimating 横幅当前是否仍处于可见或动画进行中状态。
+ */
+internal fun shouldEmitRefreshErrorBannerSlot(
+    visibleRefreshError: LoadState.Error?,
+    displayedRefreshError: LoadState.Error?,
+    isBannerVisibleOrAnimating: Boolean,
+): Boolean {
+    if (visibleRefreshError != null) return true
+    return displayedRefreshError != null && isBannerVisibleOrAnimating
+}
+
+/**
+ * 当存在可展示或正在执行退场折叠动画的顶部刷新错误时，向懒加载容器发射全宽错误横幅条目。
+ *
+ * @param visibleRefreshError 当前需要展示的刷新错误状态，为 `null` 且无退场动画时不发射条目。
  * @param onRetry 点击重试时触发的回调。
  * @param onDismiss 点击关闭横幅时触发的回调，参数为当前展示的错误实例。
  * @param refreshErrorBanner 刷新错误横幅的可组合内容构建器。
  * @param addItem 向对应懒加载作用域添加全宽条目的回调。
+ * @param displayedRefreshError 退场动画期间保留的最后一次非空错误负载。
+ * @param bannerTransitionState 控制横幅原位展开/折叠的过渡状态；为空时按直接可见性发射。
  */
 internal fun emitRefreshErrorBanner(
     visibleRefreshError: LoadState.Error?,
@@ -443,14 +493,40 @@ internal fun emitRefreshErrorBanner(
         onDismiss: () -> Unit,
     ) -> Unit,
     addItem: (key: String, contentType: String, content: @Composable () -> Unit) -> Unit,
+    displayedRefreshError: LoadState.Error? = visibleRefreshError,
+    bannerTransitionState: MutableTransitionState<Boolean>? = null,
 ) {
-    if (visibleRefreshError != null) {
+    val isBannerVisibleOrAnimating = bannerTransitionState != null &&
+        (bannerTransitionState.currentState || !bannerTransitionState.isIdle)
+    val shouldEmit = shouldEmitRefreshErrorBannerSlot(
+        visibleRefreshError = visibleRefreshError,
+        displayedRefreshError = displayedRefreshError,
+        isBannerVisibleOrAnimating = isBannerVisibleOrAnimating,
+    )
+    val effectiveError = resolveDisplayedRefreshError(
+        visibleError = visibleRefreshError,
+        previousDisplayedError = displayedRefreshError,
+    )
+    if (shouldEmit && effectiveError != null) {
         addItem(REFRESH_ERROR_BANNER, REFRESH_ERROR_BANNER) {
-            refreshErrorBanner(
-                visibleRefreshError,
-                onRetry,
-                { onDismiss(visibleRefreshError) },
-            )
+            if (bannerTransitionState != null) {
+                AnimatedRefreshErrorBannerContent(
+                    visibleState = bannerTransitionState,
+                    displayedError = effectiveError,
+                ) { error ->
+                    refreshErrorBanner(
+                        error,
+                        onRetry,
+                        { onDismiss(error) },
+                    )
+                }
+            } else {
+                refreshErrorBanner(
+                    effectiveError,
+                    onRetry,
+                    { onDismiss(effectiveError) },
+                )
+            }
         }
     }
 }

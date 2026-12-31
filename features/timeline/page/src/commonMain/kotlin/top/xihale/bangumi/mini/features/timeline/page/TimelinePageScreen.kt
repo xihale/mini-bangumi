@@ -105,7 +105,9 @@ private fun TimelinePageScreen(
             }
         }
         TimelinePageItem(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .animateItem()
+                .fillMaxWidth(),
             item = item,
             onNavigate = onNavigate,
             onReactionClick = onReactionClick,

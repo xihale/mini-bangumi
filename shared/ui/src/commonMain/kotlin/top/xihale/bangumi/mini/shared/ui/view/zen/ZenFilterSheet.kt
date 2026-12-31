@@ -52,7 +52,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -145,6 +148,9 @@ fun ZenFilterSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+    val currentOnApply by rememberUpdatedState(onApply)
 
     ModalBottomSheet(
         modifier = modifier,
@@ -223,7 +229,21 @@ fun ZenFilterSheet(
                     resetLabel = resetLabel,
                     applyLabel = applyLabel,
                     onReset = onReset,
-                    onApply = onApply,
+                    onApply = {
+                        if (!isDismissing) {
+                            isDismissing = true
+                            scope.launch {
+                                try {
+                                    if (sheetState.isVisible) {
+                                        sheetState.hide()
+                                    }
+                                } finally {
+                                    isDismissing = false
+                                    currentOnApply?.invoke()
+                                }
+                            }
+                        }
+                    },
                 )
             }
         }
