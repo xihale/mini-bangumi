@@ -1,7 +1,12 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.splineBasedDecay
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -39,8 +44,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -56,6 +63,11 @@ class BgmCollapsingScaffoldState(
     initialOffset: Float = 0f,
     initialOffsetLimit: Int = 0,
 ) {
+    private val mutatorMutex = MutatorMutex()
+
+    @Volatile
+    private var activeAnimationJob: Job? = null
+
     var currentOffset by mutableFloatStateOf(initialOffset)
         internal set
 
@@ -72,34 +84,184 @@ class BgmCollapsingScaffoldState(
     val isExpanded: Boolean
         get() = currentOffset >= 0f
 
+    internal suspend fun <R> animate(
+        priority: MutatePriority = MutatePriority.Default,
+        block: suspend () -> R,
+    ): R = mutatorMutex.mutate(priority) {
+        val currentJob = currentCoroutineContext()[Job]
+        activeAnimationJob = currentJob
+        try {
+            block()
+        } finally {
+            if (activeAnimationJob === currentJob) {
+                activeAnimationJob = null
+            }
+        }
+    }
+
+    internal fun cancelActiveAnimation() {
+        activeAnimationJob?.cancel()
+    }
+
     suspend fun collapse() {
-        if (offsetLimit < 0 && currentOffset > offsetLimit.toFloat()) {
-            val anim = Animatable(currentOffset)
-            try {
-                anim.animateTo(offsetLimit.toFloat()) {
-                    currentOffset = value
+        animate {
+            val targetLimit = offsetLimit
+            if (targetLimit < 0 && currentOffset > targetLimit.toFloat()) {
+                AnimationState(initialValue = currentOffset).animateTo(
+                    targetValue = targetLimit.toFloat(),
+                ) {
+                    val limit = offsetLimit
+                    if (limit >= 0) {
+                        cancelAnimation()
+                    } else {
+                        currentOffset = value.coerceIn(limit.toFloat(), 0f)
+                    }
                 }
-            } catch (_: CancellationException) {
-                currentOffset = offsetLimit.toFloat()
             }
         }
     }
 
     suspend fun expand() {
-        if (offsetLimit < 0 && currentOffset < 0f) {
-            val anim = Animatable(currentOffset)
-            try {
-                anim.animateTo(0f) {
-                    currentOffset = value
+        animate {
+            val targetLimit = offsetLimit
+            if (targetLimit < 0 && currentOffset < 0f) {
+                AnimationState(initialValue = currentOffset).animateTo(
+                    targetValue = 0f,
+                ) {
+                    val limit = offsetLimit
+                    if (limit >= 0) {
+                        cancelAnimation()
+                    } else {
+                        currentOffset = value.coerceIn(limit.toFloat(), 0f)
+                    }
                 }
-            } catch (_: CancellationException) {
-                currentOffset = 0f
             }
         }
     }
 
     fun expandSnap() {
+        cancelActiveAnimation()
         currentOffset = 0f
+    }
+
+    internal fun onDragStarted() {
+        cancelActiveAnimation()
+    }
+
+    internal fun dispatchDragDelta(delta: Float): Float {
+        cancelActiveAnimation()
+        val limit = offsetLimit
+        if (limit >= 0 || delta == 0f) return 0f
+        val oldOffset = currentOffset
+        val newOffset = (oldOffset + delta).coerceIn(limit.toFloat(), 0f)
+        currentOffset = newOffset
+        return newOffset - oldOffset
+    }
+
+    internal fun consumePreScroll(delta: Float): Float {
+        if (delta != 0f) {
+            cancelActiveAnimation()
+        }
+        val limit = offsetLimit
+        if (limit < 0 && delta < 0f && currentOffset > limit.toFloat()) {
+            val oldOffset = currentOffset
+            val newOffset = (oldOffset + delta).coerceAtLeast(limit.toFloat())
+            currentOffset = newOffset
+            return newOffset - oldOffset
+        }
+        return 0f
+    }
+
+    internal fun consumePostScroll(delta: Float): Float {
+        if (delta != 0f) {
+            cancelActiveAnimation()
+        }
+        val limit = offsetLimit
+        if (limit < 0 && delta > 0f && currentOffset < 0f) {
+            val oldOffset = currentOffset
+            val newOffset = (oldOffset + delta).coerceAtMost(0f)
+            currentOffset = newOffset
+            return newOffset - oldOffset
+        }
+        return 0f
+    }
+
+    internal suspend fun performDecayFling(
+        initialVelocity: Float,
+        decaySpec: DecayAnimationSpec<Float>,
+    ): Float {
+        val initialLimit = offsetLimit
+        if (initialLimit >= 0 || initialVelocity == 0f) return initialVelocity
+        if (initialVelocity < 0f && currentOffset <= initialLimit.toFloat()) return initialVelocity
+        if (initialVelocity > 0f && currentOffset >= 0f) return initialVelocity
+
+        return animate {
+            val currentLimit = offsetLimit
+            if (currentLimit >= 0) return@animate initialVelocity
+            if (initialVelocity < 0f && currentOffset <= currentLimit.toFloat()) return@animate initialVelocity
+            if (initialVelocity > 0f && currentOffset >= 0f) return@animate initialVelocity
+
+            val startOffset = currentOffset
+            var lastValue = startOffset
+            var remainingVelocity = initialVelocity
+            var stoppedAtBound = false
+
+            AnimationState(
+                initialValue = startOffset,
+                initialVelocity = initialVelocity,
+            ).animateDecay(
+                animationSpec = decaySpec,
+            ) {
+                val frameLimit = offsetLimit
+                if (frameLimit >= 0) {
+                    remainingVelocity = velocity
+                    stoppedAtBound = true
+                    cancelAnimation()
+                    return@animateDecay
+                }
+
+                val delta = value - lastValue
+                lastValue = value
+                remainingVelocity = velocity
+
+                val limitFloat = frameLimit.toFloat()
+                val newOffset = (currentOffset + delta).coerceIn(limitFloat, 0f)
+                currentOffset = newOffset
+
+                val reachedBound = (initialVelocity < 0f && newOffset <= limitFloat) ||
+                    (initialVelocity > 0f && newOffset >= 0f)
+                if (reachedBound) {
+                    stoppedAtBound = true
+                    cancelAnimation()
+                }
+            }
+
+            if (stoppedAtBound) remainingVelocity else 0f
+        }
+    }
+
+    internal suspend fun consumePreFling(
+        velocity: Float,
+        decaySpec: DecayAnimationSpec<Float>,
+    ): Float {
+        val limit = offsetLimit
+        if (limit < 0 && velocity < 0f && currentOffset > limit.toFloat()) {
+            val remainingVelocity = performDecayFling(velocity, decaySpec)
+            return velocity - remainingVelocity
+        }
+        return 0f
+    }
+
+    internal suspend fun consumePostFling(
+        velocity: Float,
+        decaySpec: DecayAnimationSpec<Float>,
+    ): Float {
+        val limit = offsetLimit
+        if (limit < 0 && velocity > 0f && currentOffset < 0f) {
+            val remainingVelocity = performDecayFling(velocity, decaySpec)
+            return velocity - remainingVelocity
+        }
+        return 0f
     }
 
     companion object {
@@ -161,36 +323,6 @@ fun BgmCollapsingScaffold(
     // 真实物理衰减惯性滚动 (Fling Momentum)
     val decaySpec = remember(density) { splineBasedDecay<Float>(density) }
 
-    suspend fun performDecayFling(initialVelocity: Float): Float {
-        if (offsetLimit >= 0 || initialVelocity == 0f) return initialVelocity
-
-        val anim = Animatable(collapsingState.currentOffset)
-        var lastValue = collapsingState.currentOffset
-        var currentVelocity = initialVelocity
-
-        try {
-            anim.animateDecay(
-                initialVelocity = initialVelocity,
-                animationSpec = decaySpec
-            ) {
-                val delta = value - lastValue
-                lastValue = value
-                currentVelocity = velocity
-
-                val oldOffset = collapsingState.currentOffset
-                val newOffset = (oldOffset + delta).coerceIn(offsetLimit.toFloat(), 0f)
-                collapsingState.currentOffset = newOffset
-
-                if (newOffset == offsetLimit.toFloat() || newOffset == 0f) {
-                    throw CancellationException("Animation bounds reached")
-                }
-            }
-        } catch (_: CancellationException) {
-        }
-
-        return currentVelocity
-    }
-
     // 进度计算使用 Lambda 闭包与 derivedStateOf
     val scrollProgressLambda: () -> Float = remember(collapsingState) {
         return@remember { collapsingState.progress }
@@ -202,57 +334,30 @@ fun BgmCollapsingScaffold(
     }
 
     // 统一 NestedScrollConnection 滚动手势控制器
-    val nestedScrollConnection = remember(collapsingState, density) {
+    val nestedScrollConnection = remember(collapsingState, decaySpec) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val currentOffset = collapsingState.currentOffset
-                val offsetLimit = collapsingState.offsetLimit
                 // 上滑 (delta < 0)：优先折叠 Header
-                if (delta < 0 && currentOffset > offsetLimit) {
-                    val newOffset = (currentOffset + delta).coerceAtLeast(offsetLimit.toFloat())
-                    val consumed = newOffset - currentOffset
-                    collapsingState.currentOffset = newOffset
-                    return Offset(0f, consumed)
-                }
-                return Offset.Zero
+                val consumed = collapsingState.consumePreScroll(available.y)
+                return if (consumed != 0f) Offset(0f, consumed) else Offset.Zero
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val currentOffset = collapsingState.currentOffset
                 // 下滑 (delta > 0)：子列表滚到最顶端后，剩余下滑量展开 Header
-                if (delta > 0 && currentOffset < 0) {
-                    val newOffset = (currentOffset + delta).coerceAtMost(0f)
-                    val consumedByHeader = newOffset - currentOffset
-                    collapsingState.currentOffset = newOffset
-                    return Offset(0f, consumedByHeader)
-                }
-                return Offset.Zero
+                val consumedByHeader = collapsingState.consumePostScroll(available.y)
+                return if (consumedByHeader != 0f) Offset(0f, consumedByHeader) else Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                val velocity = available.y
-                val currentOffset = collapsingState.currentOffset
-                val offsetLimit = collapsingState.offsetLimit
                 // 上滑惯性：若 Header 未完全收起，优先惯性折叠 Header
-                if (offsetLimit < 0 && velocity < 0f && currentOffset > offsetLimit) {
-                    val remainingVelocity = performDecayFling(velocity)
-                    return Velocity(0f, velocity - remainingVelocity)
-                }
-                return Velocity.Zero
+                val consumed = collapsingState.consumePreFling(available.y, decaySpec)
+                return if (consumed != 0f) Velocity(0f, consumed) else Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val velocity = available.y
-                val currentOffset = collapsingState.currentOffset
-                val offsetLimit = collapsingState.offsetLimit
                 // 下滑惯性：Content 滚动到顶后剩余的惯性，拉出 Header
-                if (offsetLimit < 0 && velocity > 0f && currentOffset < 0f) {
-                    val remainingVelocity = performDecayFling(velocity)
-                    return Velocity(0f, velocity - remainingVelocity)
-                }
-                return Velocity.Zero
+                val consumedByHeader = collapsingState.consumePostFling(available.y, decaySpec)
+                return if (consumedByHeader != 0f) Velocity(0f, consumedByHeader) else Velocity.Zero
             }
         }
     }
@@ -263,16 +368,15 @@ fun BgmCollapsingScaffold(
         .draggable(
             orientation = Orientation.Vertical,
             state = rememberDraggableState { delta ->
-                val offsetLimit = collapsingState.offsetLimit
-                if (offsetLimit < 0) {
-                    collapsingState.currentOffset = (collapsingState.currentOffset + delta).coerceIn(offsetLimit.toFloat(), 0f)
-                }
+                collapsingState.dispatchDragDelta(delta)
+            },
+            onDragStarted = {
+                collapsingState.onDragStarted()
             },
             onDragStopped = { velocity ->
-                val offsetLimit = collapsingState.offsetLimit
-                if (offsetLimit < 0 && velocity != 0f) {
+                if (collapsingState.offsetLimit < 0 && velocity != 0f) {
                     coroutineScope.launch {
-                        performDecayFling(velocity)
+                        collapsingState.performDecayFling(velocity, decaySpec)
                     }
                 }
             }
@@ -285,16 +389,15 @@ fun BgmCollapsingScaffold(
         .draggable(
             orientation = Orientation.Vertical,
             state = rememberDraggableState { delta ->
-                val offsetLimit = collapsingState.offsetLimit
-                if (offsetLimit < 0) {
-                    collapsingState.currentOffset = (collapsingState.currentOffset + delta).coerceIn(offsetLimit.toFloat(), 0f)
-                }
+                collapsingState.dispatchDragDelta(delta)
+            },
+            onDragStarted = {
+                collapsingState.onDragStarted()
             },
             onDragStopped = { velocity ->
-                val offsetLimit = collapsingState.offsetLimit
-                if (offsetLimit < 0 && velocity != 0f) {
+                if (collapsingState.offsetLimit < 0 && velocity != 0f) {
                     coroutineScope.launch {
-                        performDecayFling(velocity)
+                        collapsingState.performDecayFling(velocity, decaySpec)
                     }
                 }
             }

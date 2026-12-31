@@ -18,9 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import top.xihale.bangumi.mini.core_resource.resources.Res
@@ -89,9 +94,13 @@ fun CollapseOnNonInitialPageEffect(
     LaunchedEffect(pagerState, collapsingState) {
         snapshotFlow { pagerState.currentPage }
             .drop(1)
-            .collect { page ->
+            .collectLatest { page ->
                 if (page != 0) {
-                    collapsingState.collapse()
+                    try {
+                        collapsingState.collapse()
+                    } catch (_: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
                 }
             }
     }
@@ -168,14 +177,16 @@ fun BgmCollapsingTopAppBar(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val iconColor = if (imageColorState != null) {
-        val isCollapsed by remember(progressProvider, style.iconColorThreshold) {
-            derivedStateOf { progressProvider() > style.iconColorThreshold }
+        val interpolatedColor by remember(progressProvider, onSurfaceColor, imageColorState) {
+            derivedStateOf {
+                resolveCollapsingTopAppBarIconColor(
+                    progress = progressProvider(),
+                    onSurfaceColor = onSurfaceColor,
+                    headerContentColor = imageColorState.contentColor,
+                )
+            }
         }
-        resolveCollapsingTopAppBarIconColor(
-            isCollapsed = isCollapsed,
-            onSurfaceColor = onSurfaceColor,
-            headerContentColor = imageColorState.contentColor,
-        )
+        interpolatedColor
     } else {
         onSurfaceColor
     }
@@ -236,11 +247,15 @@ internal fun resolveCollapsingStatusBarLightIcons(
 }
 
 internal fun resolveCollapsingTopAppBarIconColor(
-    isCollapsed: Boolean,
+    progress: Float,
     onSurfaceColor: Color,
     headerContentColor: Color?,
-): Color = if (isCollapsed || headerContentColor == null) {
+): Color = if (headerContentColor == null) {
     onSurfaceColor
 } else {
-    headerContentColor
+    lerp(
+        start = headerContentColor,
+        stop = onSurfaceColor,
+        fraction = progress.coerceIn(0f, 1f),
+    )
 }
