@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.PlatformContext
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter.Companion.DefaultTransform
 import coil3.compose.AsyncImagePainter.State
@@ -52,6 +53,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import top.xihale.bangumi.mini.shared.core.utils.KotlinThumbHash
 import top.xihale.bangumi.mini.shared.core.utils.noNull
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndicator
@@ -60,6 +62,7 @@ import top.xihale.bangumi.mini.shared.ui.component.navigation.trackSharedSourceB
 import top.xihale.bangumi.mini.shared.ui.component.space.BrushVerticalTransparentToHalfBlack
 import top.xihale.bangumi.mini.shared.ui.platform.component.image.rgbaToImageBitmap
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.io.encoding.Base64
@@ -80,6 +83,64 @@ fun produceThumbHashImage(key: Any?): ImageBitmap? {
         }
     }
     return imageBitmap
+}
+
+/**
+ * 默认图片加载淡入过渡时长（毫秒）。
+ */
+const val DEFAULT_IMAGE_CROSSFADE_MS: Int = 150
+
+/**
+ * 根据当前是否启用减弱动态效果，解析图片加载淡入时长。
+ *
+ * @param reducedMotion 是否处于减弱动态效果模式；为 `true` 时返回 `0` 以关闭淡入过渡。
+ */
+fun resolveImageCrossfadeDurationMs(reducedMotion: Boolean): Int =
+    if (reducedMotion) 0 else DEFAULT_IMAGE_CROSSFADE_MS
+
+/**
+ * 根据占位缓存键、内存缓存键与减弱动态效果状态，解析传递给 Coil 的请求模型。
+ *
+ * 当无需覆写任何请求参数时直接返回原始 [model]，避免列表滚动时额外分配 [ImageRequest]；
+ * 当 [model] 已是 [ImageRequest] 时通过 `newBuilder()` 保留原有请求头、尺寸与变换配置。
+ *
+ * @param model 原始图片数据源。
+ * @param platformContext 当前平台上下文。
+ * @param placeholderMemoryCacheKey 可选占位内存缓存键。
+ * @param resolvedCacheKey 解析后的内存缓存键。
+ * @param shouldTrackSource 是否需要登记共享源边界与内存缓存键。
+ * @param reducedMotion 是否启用减弱动态效果；为 `true` 时显式关闭 crossfade。
+ */
+internal fun resolveStateImageRequestModel(
+    model: Any?,
+    platformContext: PlatformContext,
+    placeholderMemoryCacheKey: String?,
+    resolvedCacheKey: String?,
+    shouldTrackSource: Boolean,
+    reducedMotion: Boolean,
+): Any? {
+    val needPlaceholder = !placeholderMemoryCacheKey.isNullOrBlank()
+    val needMemoryKey = shouldTrackSource && !resolvedCacheKey.isNullOrBlank()
+    val disableCrossfade = resolveImageCrossfadeDurationMs(reducedMotion) <= 0
+    if (!needPlaceholder && !needMemoryKey && (!disableCrossfade || model == null)) {
+        return model
+    }
+    return if (model is ImageRequest) {
+        model.newBuilder().apply {
+            if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+            if (needMemoryKey && model.memoryCacheKey.isNullOrBlank()) memoryCacheKey(resolvedCacheKey)
+            if (disableCrossfade) crossfade(false)
+        }.build()
+    } else {
+        ImageRequest.Builder(platformContext)
+            .data(model)
+            .apply {
+                if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                if (needMemoryKey) memoryCacheKey(resolvedCacheKey)
+                if (disableCrossfade) crossfade(false)
+            }
+            .build()
+    }
 }
 
 /**
@@ -142,6 +203,7 @@ fun StateImage(
     sourceCornerRadius: Dp = 0.dp,
 ) {
     val platformContext = LocalPlatformContext.current
+    val reducedMotion = LocalReducedMotion.current
     val shouldTrackSource = trackImageSource || !sharedBoundsKey.isNullOrBlank()
     val resolvedCacheKey = remember(model) { resolveImageMemoryCacheKey(model) }
     val resolvedBoundsKey = remember(sharedBoundsKey, resolvedCacheKey, shouldTrackSource) {
@@ -152,25 +214,22 @@ fun StateImage(
             rawKey?.let { SharedTransitionKeys.imageUrl(it) }
         }
     }
-    val requestModel = remember(model, placeholderMemoryCacheKey, resolvedCacheKey, shouldTrackSource, platformContext) {
-        val needPlaceholder = !placeholderMemoryCacheKey.isNullOrBlank()
-        val needMemoryKey = shouldTrackSource && !resolvedCacheKey.isNullOrBlank()
-        if (!needPlaceholder && !needMemoryKey) {
-            model
-        } else if (model is ImageRequest) {
-            model.newBuilder().apply {
-                if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                if (needMemoryKey && model.memoryCacheKey.isNullOrBlank()) memoryCacheKey(resolvedCacheKey)
-            }.build()
-        } else {
-            ImageRequest.Builder(platformContext)
-                .data(model)
-                .apply {
-                    if (needPlaceholder) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                    if (needMemoryKey) memoryCacheKey(resolvedCacheKey)
-                }
-                .build()
-        }
+    val requestModel = remember(
+        model,
+        placeholderMemoryCacheKey,
+        resolvedCacheKey,
+        shouldTrackSource,
+        reducedMotion,
+        platformContext,
+    ) {
+        resolveStateImageRequestModel(
+            model = model,
+            platformContext = platformContext,
+            placeholderMemoryCacheKey = placeholderMemoryCacheKey,
+            resolvedCacheKey = resolvedCacheKey,
+            shouldTrackSource = shouldTrackSource,
+            reducedMotion = reducedMotion,
+        )
     }
     val imageModifier = modifier
         .trackSharedSourceBounds(
