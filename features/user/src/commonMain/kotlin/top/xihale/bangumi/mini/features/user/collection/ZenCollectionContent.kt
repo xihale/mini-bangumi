@@ -1,6 +1,9 @@
 package top.xihale.bangumi.mini.features.user.collection
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -118,6 +124,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyGr
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberScrollUpLazyListState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.rememberZenChromeState
 import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPadding
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
@@ -375,6 +382,7 @@ fun ZenCollectionContent(
  * @param onSelectSortField 切换排序字段回调。
  * @param onToggleSortDirection 快捷切换排序升降序回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZenCollectionScopeBar(
     @CollectionType collectionType: Int,
@@ -455,16 +463,23 @@ private fun ZenCollectionScopeBar(
         }
 
         if (showCount || isSyncing) {
+            val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val countAlpha by animateFloatAsState(
+                targetValue = if (isSyncing) 0f else 1f,
+                animationSpec = fastEffectsSpec,
+                label = "zenScopeResultCountAlpha",
+            )
             // 将同步指示器叠加在计数槽位上，确保切换 syncing 状态时零水平抖动且计数永不被裁切
             Box(
                 modifier = Modifier
+                    .defaultMinSize(minWidth = 12.dp)
                     .clipToBounds()
                     .padding(start = ContentMarginHalf / 2),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (showCount) {
                     Text(
-                        modifier = Modifier.graphicsLayer { alpha = if (isSyncing) 0f else 1f },
+                        modifier = Modifier.graphicsLayer { alpha = countAlpha },
                         text = stringResource(Res.string.zen_result_count, resultCount),
                         style = MaterialTheme.typography.labelSmall.tabularNums(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -472,7 +487,12 @@ private fun ZenCollectionScopeBar(
                         softWrap = false,
                     )
                 }
-                if (isSyncing) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isSyncing,
+                    enter = fadeIn(animationSpec = fastEffectsSpec),
+                    exit = fadeOut(animationSpec = fastEffectsSpec),
+                    label = "zenScopeSyncIndicator",
+                ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(12.dp),
                         strokeWidth = 1.5.dp,
@@ -485,6 +505,39 @@ private fun ZenCollectionScopeBar(
 }
 
 /**
+ * 收藏内容主体区的离散状态分桶，用于驱动 `Crossfade` 并在同桶数据更新时保留滚动状态。
+ */
+internal enum class ZenCollectionBodyState {
+    LOADING,
+    ERROR,
+    EMPTY,
+    CONTENT,
+}
+
+/**
+ * 将收藏状态映射为离散主体状态分桶。
+ *
+ * @param state 当前收藏状态。
+ */
+internal fun resolveZenCollectionBodyState(state: ComposeZenCollectionState): ZenCollectionBodyState = when {
+    state.isLoading && state.rawSnapshotItems.isEmpty() -> ZenCollectionBodyState.LOADING
+    state.uiError != null && state.rawSnapshotItems.isEmpty() -> ZenCollectionBodyState.ERROR
+    state.filteredItems.isEmpty() -> ZenCollectionBodyState.EMPTY
+    else -> ZenCollectionBodyState.CONTENT
+}
+
+/**
+ * 解析收藏列表项的重排位移动画规格；减弱动态效果开启时返回 `null` 以关闭位移动画。
+ *
+ * @param reducedMotion 当前是否启用减弱动态效果。
+ * @param defaultSpatialSpec 当前主题提供的默认空间动画规格。
+ */
+internal fun resolveZenCollectionItemPlacementSpec(
+    reducedMotion: Boolean,
+    defaultSpatialSpec: FiniteAnimationSpec<IntOffset>,
+): FiniteAnimationSpec<IntOffset>? = if (reducedMotion) null else defaultSpatialSpec
+
+/**
  * 收藏内容主体区，根据加载/错误/空态与视图模式切换渲染对应组件。
  *
  * @param state 当前收藏状态。
@@ -493,6 +546,7 @@ private fun ZenCollectionScopeBar(
  * @param onRetry 点击重试刷新回调。
  * @param onIncrementProgress 本人收藏卡片上的行内 `+1` 进度回调；非本人收藏为 `null`。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZenCollectionBody(
     state: ComposeZenCollectionState,
@@ -501,53 +555,69 @@ private fun ZenCollectionBody(
     onRetry: () -> Unit,
     onIncrementProgress: ((ComposeSubject) -> Unit)? = null,
 ) {
-    when {
-        state.isLoading && state.rawSnapshotItems.isEmpty() -> {
-            ZenCollectionSkeleton(viewMode = state.viewMode)
-        }
+    val bodyState = resolveZenCollectionBodyState(state)
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val currentErrorMessage = state.uiError?.asString()
+    var lastErrorMessage by remember { mutableStateOf("") }
+    if (currentErrorMessage != null) {
+        lastErrorMessage = currentErrorMessage
+    }
 
-        state.uiError != null && state.rawSnapshotItems.isEmpty() -> {
-            ZenCollectionErrorState(
-                message = state.uiError.asString(),
-                onRetry = onRetry,
-            )
-        }
+    Crossfade(
+        targetState = bodyState,
+        animationSpec = effectsSpec,
+        label = "zenCollectionBodyState",
+    ) { targetBodyState ->
+        when (targetBodyState) {
+            ZenCollectionBodyState.LOADING -> {
+                ZenCollectionSkeleton(viewMode = state.viewMode)
+            }
 
-        state.filteredItems.isEmpty() -> {
-            ZenCollectionEmptyState(
-                filtered = state.query.hasActiveFilters,
-                onClearFilters = onClearFilters,
-                onRefresh = onRetry,
-            )
-        }
+            ZenCollectionBodyState.ERROR -> {
+                ZenCollectionErrorState(
+                    message = currentErrorMessage ?: lastErrorMessage,
+                    onRetry = onRetry,
+                )
+            }
 
-        else -> {
-            AnimatedContent(
-                targetState = state.viewMode,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "zenCollectionViewMode",
-            ) { mode ->
-                when (mode) {
-                    CollectionViewMode.GRID -> ZenCollectionGrid(
-                        items = state.filteredItems,
-                        state = state,
-                        onNavSubject = onNavSubject,
-                        onIncrementProgress = onIncrementProgress,
-                    )
+            ZenCollectionBodyState.EMPTY -> {
+                ZenCollectionEmptyState(
+                    filtered = state.query.hasActiveFilters,
+                    onClearFilters = onClearFilters,
+                    onRefresh = onRetry,
+                )
+            }
 
-                    CollectionViewMode.DETAILED -> ZenCollectionDetailedList(
-                        items = state.filteredItems,
-                        state = state,
-                        onNavSubject = onNavSubject,
-                        onIncrementProgress = onIncrementProgress,
-                    )
+            ZenCollectionBodyState.CONTENT -> {
+                AnimatedContent(
+                    targetState = state.viewMode,
+                    transitionSpec = {
+                        fadeIn(animationSpec = effectsSpec) togetherWith fadeOut(animationSpec = effectsSpec)
+                    },
+                    label = "zenCollectionViewMode",
+                ) { mode ->
+                    when (mode) {
+                        CollectionViewMode.GRID -> ZenCollectionGrid(
+                            items = state.filteredItems,
+                            state = state,
+                            onNavSubject = onNavSubject,
+                            onIncrementProgress = onIncrementProgress,
+                        )
 
-                    else -> ZenCollectionMinimalList(
-                        items = state.filteredItems,
-                        state = state,
-                        onNavSubject = onNavSubject,
-                        onIncrementProgress = onIncrementProgress,
-                    )
+                        CollectionViewMode.DETAILED -> ZenCollectionDetailedList(
+                            items = state.filteredItems,
+                            state = state,
+                            onNavSubject = onNavSubject,
+                            onIncrementProgress = onIncrementProgress,
+                        )
+
+                        else -> ZenCollectionMinimalList(
+                            items = state.filteredItems,
+                            state = state,
+                            onNavSubject = onNavSubject,
+                            onIncrementProgress = onIncrementProgress,
+                        )
+                    }
                 }
             }
         }
@@ -562,6 +632,7 @@ private fun ZenCollectionBody(
  * @param onNavSubject 点击条目回调。
  * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZenCollectionMinimalList(
     items: List<ComposeSubject>,
@@ -571,6 +642,11 @@ private fun ZenCollectionMinimalList(
 ) {
     val listState = rememberScrollUpLazyListState()
     val displayOptions = state.displayOptions
+    val itemFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val itemPlacementSpec = resolveZenCollectionItemPlacementSpec(
+        reducedMotion = LocalReducedMotion.current,
+        defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -585,6 +661,11 @@ private fun ZenCollectionMinimalList(
             ZenSubjectMinimalItem(
                 subject = subject,
                 displayOptions = displayOptions,
+                modifier = Modifier.animateItem(
+                    fadeInSpec = itemFadeSpec,
+                    placementSpec = itemPlacementSpec,
+                    fadeOutSpec = itemFadeSpec,
+                ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = MaterialTheme.shapes.small,
@@ -604,6 +685,7 @@ private fun ZenCollectionMinimalList(
  * @param onNavSubject 点击条目回调。
  * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZenCollectionGrid(
     items: List<ComposeSubject>,
@@ -614,6 +696,11 @@ private fun ZenCollectionGrid(
     val gridState = rememberScrollUpLazyGridState()
     val displayOptions = state.displayOptions
     val cardShape = MaterialTheme.shapes.small
+    val itemFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val itemPlacementSpec = resolveZenCollectionItemPlacementSpec(
+        reducedMotion = LocalReducedMotion.current,
+        defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    )
 
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
@@ -636,6 +723,11 @@ private fun ZenCollectionGrid(
             ZenSubjectGridCard(
                 subject = subject,
                 displayOptions = displayOptions,
+                modifier = Modifier.animateItem(
+                    fadeInSpec = itemFadeSpec,
+                    placementSpec = itemPlacementSpec,
+                    fadeOutSpec = itemFadeSpec,
+                ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,
@@ -655,6 +747,7 @@ private fun ZenCollectionGrid(
  * @param onNavSubject 点击条目回调。
  * @param onIncrementProgress 可选的行内 `+1` 进度回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZenCollectionDetailedList(
     items: List<ComposeSubject>,
@@ -665,6 +758,11 @@ private fun ZenCollectionDetailedList(
     val listState = rememberScrollUpLazyListState()
     val displayOptions = state.displayOptions
     val cardShape = MaterialTheme.shapes.medium
+    val itemFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val itemPlacementSpec = resolveZenCollectionItemPlacementSpec(
+        reducedMotion = LocalReducedMotion.current,
+        defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -685,6 +783,11 @@ private fun ZenCollectionDetailedList(
             ZenSubjectDetailedItem(
                 subject = subject,
                 displayOptions = displayOptions,
+                modifier = Modifier.animateItem(
+                    fadeInSpec = itemFadeSpec,
+                    placementSpec = itemPlacementSpec,
+                    fadeOutSpec = itemFadeSpec,
+                ),
                 coverModifier = Modifier.sharedCoverElement(
                     key = SharedTransitionKeys.subjectCover(subject.id),
                     shape = cardShape,

@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking.page
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +139,31 @@ private val TrackingCoverWidth = 72.dp
 private val TrackingEpisodeMinSize = 40.dp
 private val TrackingEpisodeSpacing = 6.dp
 
+/**
+ * 追番页内容区的离散状态分桶，用于驱动 `Crossfade` 并在列表更新时保留滚动状态。
+ */
+internal enum class TrackingPageState {
+    FILTER_EMPTY,
+    CATEGORY_EMPTY,
+    CONTENT,
+}
+
+/**
+ * 根据追番列表是否为空及筛选状态解析页面展示分桶。
+ *
+ * @param isEmpty 当前追番列表是否为空。
+ * @param hasActiveFilters 当前是否存在生效中的筛选条件。
+ */
+internal fun resolveTrackingPageState(
+    isEmpty: Boolean,
+    hasActiveFilters: Boolean,
+): TrackingPageState = when {
+    isEmpty && hasActiveFilters -> TrackingPageState.FILTER_EMPTY
+    isEmpty -> TrackingPageState.CATEGORY_EMPTY
+    else -> TrackingPageState.CONTENT
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrackingPageScreen(
     @SubjectType subjectType: Int,
@@ -151,128 +178,141 @@ fun TrackingPageScreen(
     onClearFilters: () -> Unit = {},
     onLongClickSubject: (ComposeSubject) -> Unit = {},
 ) {
-    if (items.isEmpty() && hasActiveFilters) {
-        TrackingFilterEmptyState(
-            onClearFilters = onClearFilters,
-            modifier = Modifier.fillMaxSize(),
-        )
-        return
-    }
+    val pageState = resolveTrackingPageState(
+        isEmpty = items.isEmpty(),
+        hasActiveFilters = hasActiveFilters,
+    )
 
-    if (items.isEmpty()) {
-        TrackingCategoryEmptyState(
-            subjectType = subjectType,
-            onAction = {
-                onUiEvent(TrackingEvent.UI.OnNavScreen(trackingEmptyStateDestination(subjectType)))
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        return
-    }
-
-    val onClickEpisode: (ComposeEpisode) -> Unit = remember(onUiEvent) {
-        { episode ->
-            trackingEpisodeDetailDestination(episode)?.let { destination ->
-                onUiEvent(TrackingEvent.UI.OnNavScreen(destination))
+    Crossfade(
+        targetState = pageState,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "trackingPageState",
+    ) { targetState ->
+        when (targetState) {
+            TrackingPageState.FILTER_EMPTY -> {
+                TrackingFilterEmptyState(
+                    onClearFilters = onClearFilters,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-        }
-    }
 
-    val slideHintIndex = remember(items) {
-        items.indexOfFirst { it.subject.type != SubjectType.GAME }
-    }
+            TrackingPageState.CATEGORY_EMPTY -> {
+                TrackingCategoryEmptyState(
+                    subjectType = subjectType,
+                    onAction = {
+                        onUiEvent(TrackingEvent.UI.OnNavScreen(trackingEmptyStateDestination(subjectType)))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = rememberScrollUpLazyListState(),
-        contentPadding = PaddingValues(
-            start = ContentMargin,
-            end = ContentMargin,
-            top = ContentMargin,
-            bottom = zenContentBottomPadding(),
-        ),
-        verticalArrangement = Arrangement.spacedBy(TrackingItemSpacing),
-    ) {
-        itemsIndexed(
-            items = items,
-            key = { _, item -> item.subject.id },
-            contentType = { _, _ -> CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
-        ) { index, item ->
-            val isPinned = item.subject.id in pinnedSubjectIds
-            val onClickSubject = remember(item.subject, onUiEvent) {
-                {
-                    SharedTransitionOrigins.selectSubject(
-                        subject = item.subject,
-                        coverUrl = item.subject.images.displaySmallImage,
-                    )
-                    onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+            TrackingPageState.CONTENT -> {
+                val onClickEpisode: (ComposeEpisode) -> Unit = remember(onUiEvent) {
+                    { episode ->
+                        trackingEpisodeDetailDestination(episode)?.let { destination ->
+                            onUiEvent(TrackingEvent.UI.OnNavScreen(destination))
+                        }
+                    }
                 }
-            }
-            val onLongClickSubjectItem = remember(item, onLongClickSubject) {
-                {
-                    onLongClickSubject(
-                        item.subject.copy(
-                            interest = item.interest,
-                            episodes = item.eps,
+
+                val slideHintIndex = remember(items) {
+                    items.indexOfFirst { it.subject.type != SubjectType.GAME }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = rememberScrollUpLazyListState(),
+                    contentPadding = PaddingValues(
+                        start = ContentMargin,
+                        end = ContentMargin,
+                        top = ContentMargin,
+                        bottom = zenContentBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(TrackingItemSpacing),
+                ) {
+                    itemsIndexed(
+                        items = items,
+                        key = { _, item -> item.subject.id },
+                        contentType = { _, _ -> CONTENT_TYPE_PROGRESS_SUBJECT_ITEM }
+                    ) { index, item ->
+                        val isPinned = item.subject.id in pinnedSubjectIds
+                        val onClickSubject = remember(item.subject, onUiEvent) {
+                            {
+                                SharedTransitionOrigins.selectSubject(
+                                    subject = item.subject,
+                                    coverUrl = item.subject.images.displaySmallImage,
+                                )
+                                onUiEvent(TrackingEvent.UI.OnNavScreen(Screen.SubjectDetail(item.subject.id)))
+                            }
+                        }
+                        val onLongClickSubjectItem = remember(item, onLongClickSubject) {
+                            {
+                                onLongClickSubject(
+                                    item.subject.copy(
+                                        interest = item.interest,
+                                        episodes = item.eps,
+                                    )
+                                )
+                            }
+                        }
+                        val onTogglePin = remember(item.subject.id, onActionEvent) {
+                            {
+                                onActionEvent(TrackingEvent.Action.OnTogglePinSubject(item.subject.id))
+                            }
+                        }
+                        val onScheduleEpisodeProgress = remember(item.subject, onActionEvent) {
+                            { eps: List<ComposeEpisode>, targetLabel: String ->
+                                onActionEvent(TrackingEvent.Action.OnScheduleEpisodeProgress(item.subject, eps, targetLabel))
+                            }
+                        }
+                        val onScheduleSubjectProgress = remember(item.subject, onActionEvent) {
+                            { param: CollectionSubjectProgressParam, targetLabel: String, isVolume: Boolean ->
+                                onActionEvent(
+                                    TrackingEvent.Action.OnScheduleSubjectProgress(
+                                        subject = item.subject,
+                                        param = param,
+                                        targetLabel = targetLabel,
+                                        isVolume = isVolume,
+                                    )
+                                )
+                            }
+                        }
+                        val onUpdateEpisode = remember(item.subject, onActionEvent) {
+                            { eps: List<ComposeEpisode>, type: Int ->
+                                onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
+                            }
+                        }
+                        val onMarkSubjectDone = remember(item, onActionEvent) {
+                            {
+                                onActionEvent(
+                                    TrackingEvent.Action.OnRequestMarkSubjectDone(
+                                        subject = item.subject.copy(
+                                            interest = item.interest,
+                                            episodes = item.eps,
+                                        ),
+                                    )
+                                )
+                            }
+                        }
+                        TrackingPageItem(
+                            modifier = Modifier.animateItem(),
+                            item = item,
+                            projection = cardProjections[item.subject.id] ?: ComposeTrackingCardProjection.Empty,
+                            isPinned = isPinned,
+                            showSlideHint = showSlideHint && slideHintIndex >= 0 && index == slideHintIndex,
+                            onDismissSlideHint = onDismissSlideHint,
+                            onTogglePin = onTogglePin,
+                            onClickSubject = onClickSubject,
+                            onLongClickSubject = onLongClickSubjectItem,
+                            onClickEpisode = onClickEpisode,
+                            onScheduleEpisodeProgress = onScheduleEpisodeProgress,
+                            onScheduleSubjectProgress = onScheduleSubjectProgress,
+                            onUpdateEpisode = onUpdateEpisode,
+                            onMarkSubjectDone = onMarkSubjectDone,
                         )
-                    )
+                    }
                 }
             }
-            val onTogglePin = remember(item.subject.id, onActionEvent) {
-                {
-                    onActionEvent(TrackingEvent.Action.OnTogglePinSubject(item.subject.id))
-                }
-            }
-            val onScheduleEpisodeProgress = remember(item.subject, onActionEvent) {
-                { eps: List<ComposeEpisode>, targetLabel: String ->
-                    onActionEvent(TrackingEvent.Action.OnScheduleEpisodeProgress(item.subject, eps, targetLabel))
-                }
-            }
-            val onScheduleSubjectProgress = remember(item.subject, onActionEvent) {
-                { param: CollectionSubjectProgressParam, targetLabel: String, isVolume: Boolean ->
-                    onActionEvent(
-                        TrackingEvent.Action.OnScheduleSubjectProgress(
-                            subject = item.subject,
-                            param = param,
-                            targetLabel = targetLabel,
-                            isVolume = isVolume,
-                        )
-                    )
-                }
-            }
-            val onUpdateEpisode = remember(item.subject, onActionEvent) {
-                { eps: List<ComposeEpisode>, type: Int ->
-                    onActionEvent(TrackingEvent.Action.OnUpdateEpisode(item.subject, eps, type))
-                }
-            }
-            val onMarkSubjectDone = remember(item, onActionEvent) {
-                {
-                    onActionEvent(
-                        TrackingEvent.Action.OnRequestMarkSubjectDone(
-                            subject = item.subject.copy(
-                                interest = item.interest,
-                                episodes = item.eps,
-                            ),
-                        )
-                    )
-                }
-            }
-            TrackingPageItem(
-                modifier = Modifier.animateItem(),
-                item = item,
-                projection = cardProjections[item.subject.id] ?: ComposeTrackingCardProjection.Empty,
-                isPinned = isPinned,
-                showSlideHint = showSlideHint && slideHintIndex >= 0 && index == slideHintIndex,
-                onDismissSlideHint = onDismissSlideHint,
-                onTogglePin = onTogglePin,
-                onClickSubject = onClickSubject,
-                onLongClickSubject = onLongClickSubjectItem,
-                onClickEpisode = onClickEpisode,
-                onScheduleEpisodeProgress = onScheduleEpisodeProgress,
-                onScheduleSubjectProgress = onScheduleSubjectProgress,
-                onUpdateEpisode = onUpdateEpisode,
-                onMarkSubjectDone = onMarkSubjectDone,
-            )
         }
     }
 }
