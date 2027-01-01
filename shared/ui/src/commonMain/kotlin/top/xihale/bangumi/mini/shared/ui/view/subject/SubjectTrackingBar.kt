@@ -1,7 +1,14 @@
 package top.xihale.bangumi.mini.shared.ui.view.subject
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
@@ -673,6 +680,13 @@ private fun QuickAddSlideButton(
         Modifier
     }
 
+    var cachedSlideOptions by remember { mutableStateOf(slideOptions) }
+    if (slideOptions.isNotEmpty()) {
+        cachedSlideOptions = slideOptions
+    }
+    val popupVisibleState = remember { MutableTransitionState(false) }
+    popupVisibleState.targetState = isPopupVisible && slideOptions.isNotEmpty()
+
     Box(modifier = Modifier.size(QuickAddButtonSize)) {
         Surface(
             modifier = Modifier
@@ -708,7 +722,7 @@ private fun QuickAddSlideButton(
             }
         }
 
-        if (isPopupVisible && slideOptions.isNotEmpty()) {
+        if ((popupVisibleState.currentState || popupVisibleState.targetState) && cachedSlideOptions.isNotEmpty()) {
             val positionProvider = remember(anchorGapPx, sideGapPx, screenMarginPx, geometryHolder) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
@@ -757,10 +771,22 @@ private fun QuickAddSlideButton(
                     clippingEnabled = false,
                 ),
             ) {
-                TrackingSlideEpisodePopup(
-                    options = slideOptions,
-                    hoveredIndex = hoveredIndex,
-                )
+                AnimatedVisibility(
+                    visibleState = popupVisibleState,
+                    enter = fadeIn(tween(durationMillis = 120)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = tween(durationMillis = 120),
+                    ),
+                    exit = fadeOut(tween(durationMillis = 100)) + scaleOut(
+                        targetScale = 0.92f,
+                        animationSpec = tween(durationMillis = 100),
+                    ),
+                ) {
+                    TrackingSlideEpisodePopup(
+                        options = cachedSlideOptions,
+                        hoveredIndex = hoveredIndex,
+                    )
+                }
             }
         }
     }
