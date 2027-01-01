@@ -13,7 +13,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,7 +25,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -113,6 +117,46 @@ fun RatingBar(
     }
 }
 
+/**
+ * 根据横向拖拽位置计算半星刻度评分值（每颗星对应 2 分，范围 `0..stars * 2`）。
+ *
+ * @param positionX 指针相对评分条左边缘的横坐标（px）。
+ * @param widthPx 评分条容器总宽度（px）。
+ * @param stars 星级总数。
+ */
+internal fun resolveSeekBarRating(
+    positionX: Float,
+    widthPx: Int,
+    stars: Int,
+): Int? {
+    if (widthPx <= 0 || stars <= 0) return null
+    val x = positionX.coerceIn(0f, widthPx.toFloat())
+    val widthPerStar = widthPx.toFloat() / stars
+    return ((x / widthPerStar) * 2f).roundToInt().coerceIn(0, stars * 2)
+}
+
+/**
+ * 计算下一次应当回调的新评分值；若输入无效或与上次已发射评分相同则返回 `null`。
+ *
+ * @param lastEmittedRating 上一次已发射或当前基线评分。
+ * @param positionX 指针相对评分条左边缘的横坐标（px）。
+ * @param widthPx 评分条容器总宽度（px）。
+ * @param stars 星级总数。
+ */
+internal fun resolveNextEmittedRating(
+    lastEmittedRating: Int?,
+    positionX: Float,
+    widthPx: Int,
+    stars: Int,
+): Int? {
+    val newRating = resolveSeekBarRating(
+        positionX = positionX,
+        widthPx = widthPx,
+        stars = stars,
+    ) ?: return null
+    return if (newRating != lastEmittedRating) newRating else null
+}
+
 @Composable
 fun RatingSeekBar(
     rating: Int,
@@ -126,18 +170,47 @@ fun RatingSeekBar(
     val starIcon = vectorResource(Res.drawable.ic_action_star)
     val starHalfIcon = vectorResource(Res.drawable.ic_action_star_half)
     val starBorderIcon = vectorResource(Res.drawable.ic_action_star_border)
+    val currentRating by rememberUpdatedState(rating)
+    val currentOnRatingChanged by rememberUpdatedState(onRatingChanged)
+    val currentHaptic by rememberUpdatedState(LocalHapticFeedback.current)
 
     Row(
         modifier = modifier
             .wrapContentWidth()
-            .pointerInput(onRatingChanged, stars) {
-                detectHorizontalDragGestures { change, _ ->
-                    val x = change.position.x.coerceIn(0f, size.width.toFloat())
-                    val widthPerStar = size.width / stars
-                    // 每个星分 2 分，从0开始
-                    val newRating = ((x / widthPerStar) * 2).roundToInt().coerceIn(0, stars * 2)
-                    onRatingChanged(newRating)
-                }
+            .pointerInput(stars) {
+                var lastEmittedRating: Int? = null
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        lastEmittedRating = currentRating
+                        val nextRating = resolveNextEmittedRating(
+                            lastEmittedRating = lastEmittedRating,
+                            positionX = offset.x,
+                            widthPx = size.width,
+                            stars = stars,
+                        )
+                        if (nextRating != null) {
+                            lastEmittedRating = nextRating
+                            currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnRatingChanged(nextRating)
+                        }
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        val baseline = lastEmittedRating ?: currentRating
+                        val nextRating = resolveNextEmittedRating(
+                            lastEmittedRating = baseline,
+                            positionX = change.position.x,
+                            widthPx = size.width,
+                            stars = stars,
+                        )
+                        if (nextRating != null) {
+                            lastEmittedRating = nextRating
+                            currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnRatingChanged(nextRating)
+                        }
+                    },
+                    onDragEnd = { lastEmittedRating = null },
+                    onDragCancel = { lastEmittedRating = null },
+                )
             },
         horizontalArrangement = horizontalArrangement,
         verticalAlignment = verticalAlignment
