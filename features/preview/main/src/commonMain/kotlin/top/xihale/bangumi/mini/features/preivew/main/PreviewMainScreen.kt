@@ -145,6 +145,7 @@ import top.xihale.bangumi.mini.shared.ui.component.layout.state.BgmProgressIndic
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.SkeletonBox
 import top.xihale.bangumi.mini.shared.ui.component.layout.state.StateLayout
 import top.xihale.bangumi.mini.shared.ui.component.navigation.CONTAINER_TRANSFORM_DURATION_MS
+import top.xihale.bangumi.mini.shared.ui.component.navigation.CONTAINER_TRANSFORM_EXIT_DURATION_MS
 import top.xihale.bangumi.mini.shared.ui.component.navigation.LocalOverlayDismissController
 import top.xihale.bangumi.mini.shared.ui.component.navigation.LocalSharedBoundsRegistry
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Screen
@@ -176,8 +177,8 @@ private const val DISMISS_FLING_DIRECTION_BLEND = 0.12f
 private const val DISMISS_EXIT_TRAVEL_RATIO = 0.65f
 private const val PREDICTIVE_BACK_MIN_SCALE = 0.90f
 private const val PREDICTIVE_BACK_VISIBILITY_THRESHOLD = 0.005f
-private const val ORIGIN_EXPAND_EXIT_DURATION_MS = 420
-private const val FALLBACK_FADE_DURATION_MS = 340
+internal const val ORIGIN_EXPAND_EXIT_DURATION_MS = CONTAINER_TRANSFORM_EXIT_DURATION_MS
+internal const val FALLBACK_FADE_DURATION_MS = CONTAINER_TRANSFORM_EXIT_DURATION_MS
 private const val FALLBACK_MIN_SCALE = 0.92f
 private const val ORIGIN_MIN_SCALE = 0.12f
 private const val ORIGIN_ALPHA_RAMP = 0.28f

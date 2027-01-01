@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import top.xihale.bangumi.mini.shared.ui.component.navigation.CONTAINER_TRANSFORM_DURATION_MS
+import top.xihale.bangumi.mini.shared.ui.component.navigation.CONTAINER_TRANSFORM_EXIT_DURATION_MS
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -35,6 +37,14 @@ class PreviewGesturePhysicsTest {
     }
 
     @Test
+    fun `preview dismiss durations align with shared container transform exit timing`() {
+        assertEquals(CONTAINER_TRANSFORM_EXIT_DURATION_MS, ORIGIN_EXPAND_EXIT_DURATION_MS)
+        assertEquals(CONTAINER_TRANSFORM_EXIT_DURATION_MS, FALLBACK_FADE_DURATION_MS)
+        assertTrue(ORIGIN_EXPAND_EXIT_DURATION_MS <= CONTAINER_TRANSFORM_DURATION_MS)
+        assertTrue(FALLBACK_FADE_DURATION_MS <= CONTAINER_TRANSFORM_DURATION_MS)
+    }
+
+    @Test
     fun `resolveScaledExitDurationMs scales proportionally with expandAnim value`() {
         assertEquals(0, resolveScaledExitDurationMs(420, 0f))
         assertEquals(0, resolveScaledExitDurationMs(420, 0.001f))
@@ -42,6 +52,13 @@ class PreviewGesturePhysicsTest {
         assertEquals(210, resolveScaledExitDurationMs(420, 0.5f))
         assertEquals(1, resolveScaledExitDurationMs(420, 0.002f))
         assertEquals(420, resolveScaledExitDurationMs(420, 1.5f))
+
+        assertEquals(0, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 0f))
+        assertEquals(0, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 0.001f))
+        assertEquals(220, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 1f))
+        assertEquals(110, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 0.5f))
+        assertEquals(1, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 0.002f))
+        assertEquals(220, resolveScaledExitDurationMs(ORIGIN_EXPAND_EXIT_DURATION_MS, 1.5f))
     }
 
     @Test
