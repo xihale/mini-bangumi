@@ -2,6 +2,7 @@ package top.xihale.bangumi.mini.features.settings.bar.editor
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,14 +53,12 @@ data class LayoutComponent(
  * @param component 被拖动的组件
  * @param sourceZone 来源区域
  * @param fromIndex 若来源为画布区域，则为原始下标；组件池为 -1
- * @param pointerInRoot 当前手指在 Root 坐标系的位置
  */
 @Immutable
 data class DragPayload(
     val component: LayoutComponent,
     val sourceZone: LayoutZone,
     val fromIndex: Int,
-    val pointerInRoot: Offset,
 )
 
 /**
@@ -150,6 +149,9 @@ class LayoutCanvasController {
     var dragPayload by mutableStateOf<DragPayload?>(null)
         private set
 
+    var pointerInRoot by mutableStateOf(Offset.Zero)
+        private set
+
     var containerRootOffset by mutableStateOf(Offset.Zero)
 
     var currentHomeTypes by mutableStateOf<List<String>>(emptyList())
@@ -218,13 +220,37 @@ class LayoutCanvasController {
     }
 
     /**
-     * 计算指定快照指针命中的目标区域
+     * 当前拖拽指针命中的目标区域（仅跨区域边界变化时触发订阅方重组）
      */
-    fun hoveredZone(payload: DragPayload? = dragPayload): LayoutZone? {
-        val current = payload ?: return null
-        val point = current.pointerInRoot
+    val hoveredZone: LayoutZone? by derivedStateOf {
+        if (dragPayload == null) return@derivedStateOf null
+        hoveredZoneAt(pointerInRoot)
+    }
+
+    /**
+     * 当前拖拽指针在首页快捷入口区域内命中的最近槽位下标
+     */
+    val hoveredHomeSlotIndex: Int? by derivedStateOf {
+        if (hoveredZone != LayoutZone.HOME_ACTIONS) return@derivedStateOf null
+        hoveredSlotIndexAt(LayoutZone.HOME_ACTIONS, currentHomeTypes.size, pointerInRoot)
+    }
+
+    /**
+     * 当前拖拽指针在底部导航栏区域内命中的最近槽位下标
+     */
+    val hoveredBottomSlotIndex: Int? by derivedStateOf {
+        if (hoveredZone != LayoutZone.BOTTOM_BAR) return@derivedStateOf null
+        hoveredSlotIndexAt(LayoutZone.BOTTOM_BAR, currentBottomTypes.size, pointerInRoot)
+    }
+
+    /**
+     * 计算指定坐标命中的目标区域
+     *
+     * @param point Root 坐标系下的指针位置
+     */
+    fun hoveredZoneAt(point: Offset = pointerInRoot): LayoutZone? {
         // 优先匹配画布区域，避免组件池紧贴时误判
-        for (zone in listOf(LayoutZone.HOME_ACTIONS, LayoutZone.BOTTOM_BAR, LayoutZone.POOL)) {
+        for (zone in LayoutZone.entries) {
             val rect = zoneBounds[zone] ?: continue
             if (rect.inflate(16f).contains(point)) return zone
         }
@@ -232,15 +258,18 @@ class LayoutCanvasController {
     }
 
     /**
-     * 计算指定快照指针在目标画布区域内最近的槽位下标
+     * 计算指定坐标在目标画布区域内最近的槽位下标
+     *
+     * @param zone 目标画布区域
+     * @param itemCount 目标区域当前项数
+     * @param point Root 坐标系下的指针位置
      */
-    fun hoveredSlotIndex(
+    fun hoveredSlotIndexAt(
         zone: LayoutZone,
         itemCount: Int,
-        payload: DragPayload? = dragPayload,
+        point: Offset = pointerInRoot,
     ): Int? {
-        val current = payload ?: return null
-        if (hoveredZone(current) != zone) return null
+        if (hoveredZoneAt(point) != zone) return null
         if (itemCount <= 0) return 0
 
         var bestIndex = 0
@@ -248,8 +277,8 @@ class LayoutCanvasController {
         for (i in 0 until itemCount) {
             val rect = slotBounds[zone to i] ?: continue
             val dist = hypot(
-                (current.pointerInRoot.x - rect.center.x).toDouble(),
-                (current.pointerInRoot.y - rect.center.y).toDouble(),
+                (point.x - rect.center.x).toDouble(),
+                (point.y - rect.center.y).toDouble(),
             ).toFloat()
             if (dist < bestDist) {
                 bestDist = dist
@@ -259,13 +288,14 @@ class LayoutCanvasController {
         return bestIndex
     }
 
-    fun startDrag(payload: DragPayload) {
+    fun startDrag(payload: DragPayload, initialPointerInRoot: Offset) {
+        pointerInRoot = initialPointerInRoot
         dragPayload = payload
     }
 
     fun moveDragBy(delta: Offset) {
-        val current = dragPayload ?: return
-        dragPayload = current.copy(pointerInRoot = current.pointerInRoot + delta)
+        if (dragPayload == null) return
+        pointerInRoot += delta
     }
 
     fun endDrag(): DragPayload? {

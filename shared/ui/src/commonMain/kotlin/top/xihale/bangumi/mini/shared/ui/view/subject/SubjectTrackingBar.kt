@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -371,12 +373,12 @@ fun SubjectQuickTrackingBar(
         effectiveTotal > 0 -> (safeAiredCount / effectiveTotal.toFloat()).coerceIn(0f, 1f)
         else -> 1f
     }
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "QuickTrackingProgress",
     )
-    val animatedAiredProgress by animateFloatAsState(
+    val animatedAiredProgressState = animateFloatAsState(
         targetValue = targetAiredProgress,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "QuickTrackingAiredProgress",
@@ -449,32 +451,35 @@ fun SubjectQuickTrackingBar(
                     )
                 }
             }
+            val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            val airedProgressColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            val progressColor = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(BgmPillShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            ) {
-                if (animatedAiredProgress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedAiredProgress.coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .clip(BgmPillShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                    )
-                }
-                if (animatedProgress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .clip(BgmPillShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-            }
+                    .drawBehind {
+                        drawRect(color = trackColor)
+                        val cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        val airedFraction = animatedAiredProgressState.value.coerceIn(0f, 1f)
+                        if (airedFraction > 0f) {
+                            drawRoundRect(
+                                color = airedProgressColor,
+                                size = size.copy(width = size.width * airedFraction),
+                                cornerRadius = cornerRadius,
+                            )
+                        }
+                        val watchedFraction = animatedProgressState.value.coerceIn(0f, 1f)
+                        if (watchedFraction > 0f) {
+                            drawRoundRect(
+                                color = progressColor,
+                                size = size.copy(width = size.width * watchedFraction),
+                                cornerRadius = cornerRadius,
+                            )
+                        }
+                    },
+            )
         }
 
         QuickAddSlideButton(

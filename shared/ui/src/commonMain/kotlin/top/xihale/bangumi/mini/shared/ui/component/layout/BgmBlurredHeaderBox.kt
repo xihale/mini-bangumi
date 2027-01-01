@@ -12,11 +12,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope.Companion.DefaultFilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -85,12 +87,9 @@ fun BgmBlurredHeaderBox(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val hasImage = hasBlurredHeaderImage(model)
 
-    val headerContentColor: Color
-    val scrimBrush: Brush?
-
-    when (scrim) {
+    val scrimModifier = when (scrim) {
         is BgmBlurredHeaderScrim.Adaptive -> {
-            val animatedScrimColor by animateColorAsState(
+            val scrimColorState = animateColorAsState(
                 targetValue = resolveAdaptiveScrimTargetColor(
                     hasImage = hasImage,
                     headerContentColor = imageColorState.contentColor,
@@ -99,35 +98,43 @@ fun BgmBlurredHeaderBox(
                 animationSpec = tween(durationMillis = scrim.durationMillis),
                 label = "BlurredHeaderScrim",
             )
-            val animatedContentColor by animateColorAsState(
-                targetValue = imageColorState.contentColor,
-                animationSpec = tween(durationMillis = scrim.durationMillis),
-                label = "BlurredHeaderContentColor",
-            )
-            headerContentColor = animatedContentColor
-            val colorStops = buildAdaptiveScrimColorStops(
-                stops = scrim.stops,
-                scrimColor = animatedScrimColor,
-                hasImage = hasImage,
-            )
-            scrimBrush = if (colorStops.size >= 2) {
-                Brush.verticalGradient(*colorStops)
+            val maskBrush = remember(scrim.stops, hasImage) {
+                if (hasImage && scrim.stops.size >= 2) {
+                    val maskStops = buildAdaptiveScrimColorStops(
+                        stops = scrim.stops,
+                        scrimColor = Color.White,
+                        hasImage = true,
+                    )
+                    Brush.verticalGradient(*maskStops)
+                } else {
+                    null
+                }
+            }
+            if (maskBrush != null) {
+                Modifier.drawBehind {
+                    drawRect(
+                        brush = maskBrush,
+                        colorFilter = ColorFilter.tint(scrimColorState.value),
+                    )
+                }
             } else {
                 null
             }
         }
 
         is BgmBlurredHeaderScrim.Static -> {
-            headerContentColor = imageColorState.contentColor
-            scrimBrush = if (scrim.colors.size >= 2) {
-                Brush.verticalGradient(
-                    colors = scrim.colors,
-                    startY = 0f,
-                    endY = Float.POSITIVE_INFINITY,
-                )
-            } else {
-                null
+            val staticBrush = remember(scrim.colors) {
+                if (scrim.colors.size >= 2) {
+                    Brush.verticalGradient(
+                        colors = scrim.colors,
+                        startY = 0f,
+                        endY = Float.POSITIVE_INFINITY,
+                    )
+                } else {
+                    null
+                }
             }
+            staticBrush?.let { Modifier.background(it) }
         }
     }
 
@@ -143,32 +150,33 @@ fun BgmBlurredHeaderBox(
             onState = imageColorState.onImageState,
         )
 
-        if (scrimBrush != null) {
+        if (scrimModifier != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(scrimBrush),
+                    .then(scrimModifier),
             )
         }
 
         if (bottomSurfaceFadeHeight > 0.dp) {
+            val bottomFadeBrush = remember(surfaceColor) {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        surfaceColor,
+                    ),
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(bottomSurfaceFadeHeight)
                     .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                surfaceColor,
-                            ),
-                        ),
-                    ),
+                    .background(bottomFadeBrush),
             )
         }
 
-        CompositionLocalProvider(LocalContentColor provides headerContentColor) {
+        CompositionLocalProvider(LocalContentColor provides imageColorState.contentColor) {
             content()
         }
     }
