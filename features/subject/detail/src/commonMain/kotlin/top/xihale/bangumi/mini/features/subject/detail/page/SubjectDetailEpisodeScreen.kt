@@ -125,23 +125,21 @@ fun SubjectDetailEpisodeScreen(
                                     onClick = { expanded = true }
                                 )
 
-                                if (expanded) {
-                                    EpisodeDropMenu(
-                                        episodes = items,
-                                        item = episode,
-                                        offset = DpOffset(x = 120.dp, y = 0.dp),
-                                        expanded = true,
-                                        onDismissRequest = { expanded = false },
-                                        onEpisodeChange = { eps, type ->
-                                            onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
-                                        },
-                                        onClickEpisode = {
-                                            subjectDetailEpisodeDestination(episode)?.let { destination ->
-                                                onUiEvent(SubjectDetailEvent.UI.OnNavScreen(destination))
-                                            }
-                                        },
-                                    )
-                                }
+                                EpisodeDropMenu(
+                                    episodes = items,
+                                    item = episode,
+                                    offset = DpOffset(x = 120.dp, y = 0.dp),
+                                    expanded = expanded,
+                                    onDismissRequest = { expanded = false },
+                                    onEpisodeChange = { eps, type ->
+                                        onActionEvent(SubjectDetailEvent.Action.OnUpdateEpisodeCollection(eps, type))
+                                    },
+                                    onClickEpisode = {
+                                        subjectDetailEpisodeDestination(episode)?.let { destination ->
+                                            onUiEvent(SubjectDetailEvent.UI.OnNavScreen(destination))
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
