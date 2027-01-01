@@ -20,6 +20,8 @@ class ScreenAnimationTest {
         val popFade = ContainerTransformNavTransitions.SPEC_POP_EXIT_FADE
         val popScale = ContainerTransformNavTransitions.SPEC_POP_EXIT_SCALE
 
+        assertEquals(CONTAINER_TRANSFORM_EXIT_DURATION_MS, popFade.durationMillis)
+        assertEquals(CONTAINER_TRANSFORM_EXIT_DURATION_MS, popScale.durationMillis)
         assertEquals(popFade.durationMillis, popScale.durationMillis)
         assertTrue(popFade.durationMillis in 200..240)
         assertEquals(0, popFade.delay)
@@ -34,6 +36,7 @@ class ScreenAnimationTest {
 
         assertTrue(enterFade.durationMillis in 260..300)
         assertTrue(enterScale.durationMillis in 260..300)
+        assertEquals(CONTAINER_TRANSFORM_EXIT_DURATION_MS, exitFade.durationMillis)
         assertEquals(0, exitFade.delay)
         assertNotEquals(LinearEasing, exitFade.easing)
     }
@@ -46,6 +49,8 @@ class ScreenAnimationTest {
         assertEquals(380f, springSpec.stiffness)
         assertEquals(0.9f, springSpec.dampingRatio)
         assertEquals(280, CONTAINER_TRANSFORM_DURATION_MS)
+        assertEquals(220, CONTAINER_TRANSFORM_EXIT_DURATION_MS)
+        assertTrue(CONTAINER_TRANSFORM_EXIT_DURATION_MS <= CONTAINER_TRANSFORM_DURATION_MS)
     }
 
     @Test

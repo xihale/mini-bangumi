@@ -224,10 +224,10 @@ object TabCrossfadeNavTransitions {
  */
 object ContainerTransformNavTransitions {
     internal val SPEC_ENTER_FADE = tween<Float>(durationMillis = 260, easing = ZenTransformEasing)
-    internal val SPEC_EXIT_FADE = tween<Float>(durationMillis = 220, easing = ZenTransformEasing)
+    internal val SPEC_EXIT_FADE = tween<Float>(durationMillis = CONTAINER_TRANSFORM_EXIT_DURATION_MS, easing = ZenTransformEasing)
     internal val SPEC_ENTER_SCALE = tween<Float>(durationMillis = 280, easing = ZenTransformEasing)
-    internal val SPEC_POP_EXIT_FADE = tween<Float>(durationMillis = 220, easing = ZenTransformEasing)
-    internal val SPEC_POP_EXIT_SCALE = tween<Float>(durationMillis = 220, easing = ZenTransformEasing)
+    internal val SPEC_POP_EXIT_FADE = tween<Float>(durationMillis = CONTAINER_TRANSFORM_EXIT_DURATION_MS, easing = ZenTransformEasing)
+    internal val SPEC_POP_EXIT_SCALE = tween<Float>(durationMillis = CONTAINER_TRANSFORM_EXIT_DURATION_MS, easing = ZenTransformEasing)
 
     val transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
         ContentTransform(
