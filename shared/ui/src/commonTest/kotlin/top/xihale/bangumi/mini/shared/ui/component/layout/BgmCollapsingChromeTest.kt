@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.component.layout
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,28 +76,28 @@ class BgmCollapsingChromeTest {
     }
 
     @Test
-    fun topAppBarIconColorInterpolatesSmoothlyAcrossProgressOrFallsBackToOnSurface() {
+    fun topAppBarIconColorFollowsHeaderWhenExpandedAndOnSurfaceWhenCollapsedOrNull() {
         val onSurface = Color(0xFF112233)
         assertEquals(
             Color.White,
             resolveCollapsingTopAppBarIconColor(
-                progress = 0f,
+                isCollapsed = false,
                 onSurfaceColor = onSurface,
                 headerContentColor = Color.White,
             )
         )
         assertEquals(
-            Color.White,
+            Color.Black,
             resolveCollapsingTopAppBarIconColor(
-                progress = -0.25f,
+                isCollapsed = false,
                 onSurfaceColor = onSurface,
-                headerContentColor = Color.White,
+                headerContentColor = Color.Black,
             )
         )
         assertEquals(
-            lerp(Color.White, onSurface, 0.5f),
+            onSurface,
             resolveCollapsingTopAppBarIconColor(
-                progress = 0.5f,
+                isCollapsed = true,
                 onSurfaceColor = onSurface,
                 headerContentColor = Color.White,
             )
@@ -106,23 +105,15 @@ class BgmCollapsingChromeTest {
         assertEquals(
             onSurface,
             resolveCollapsingTopAppBarIconColor(
-                progress = 1f,
+                isCollapsed = false,
                 onSurfaceColor = onSurface,
-                headerContentColor = Color.White,
+                headerContentColor = null,
             )
         )
         assertEquals(
             onSurface,
             resolveCollapsingTopAppBarIconColor(
-                progress = 1.5f,
-                onSurfaceColor = onSurface,
-                headerContentColor = Color.White,
-            )
-        )
-        assertEquals(
-            onSurface,
-            resolveCollapsingTopAppBarIconColor(
-                progress = 0f,
+                isCollapsed = true,
                 onSurfaceColor = onSurface,
                 headerContentColor = null,
             )
