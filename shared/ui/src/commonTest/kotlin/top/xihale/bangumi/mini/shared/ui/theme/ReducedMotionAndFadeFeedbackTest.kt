@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import top.xihale.bangumi.mini.shared.core.types.settings.SettingNavigationAnimation
 import top.xihale.bangumi.mini.shared.ui.component.emoji.shouldAnimateReactionBounce
 import top.xihale.bangumi.mini.shared.ui.component.emoji.shouldTriggerReactionExplosion
+import top.xihale.bangumi.mini.shared.ui.component.image.DEFAULT_IMAGE_CROSSFADE_MS
+import top.xihale.bangumi.mini.shared.ui.component.image.resolveImageCrossfadeDurationMs
 import top.xihale.bangumi.mini.shared.ui.component.navigation.resolveEffectiveNavigationAnimation
 import top.xihale.bangumi.mini.shared.ui.view.zen.resolveZenQuickScrubEnterDelayMs
 import kotlin.test.Test
@@ -145,6 +147,13 @@ class ReducedMotionAndFadeFeedbackTest {
 
         assertTrue(shouldAnimateReactionBounce(reducedMotion = false))
         assertFalse(shouldAnimateReactionBounce(reducedMotion = true))
+    }
+
+    @Test
+    fun imageCrossfadeDurationUses150MsDefaultAndDisablesUnderReducedMotion() {
+        assertEquals(DEFAULT_IMAGE_CROSSFADE_MS, resolveImageCrossfadeDurationMs(reducedMotion = false))
+        assertEquals(150, resolveImageCrossfadeDurationMs(reducedMotion = false))
+        assertEquals(0, resolveImageCrossfadeDurationMs(reducedMotion = true))
     }
 
     @Test

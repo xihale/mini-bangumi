@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.platform.component.image
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
@@ -23,10 +24,12 @@ import androidx.core.graphics.createBitmap
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size
+import top.xihale.bangumi.mini.shared.ui.platform.theme.LocalReducedMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -93,22 +96,16 @@ actual fun BlurImage(
     placeholderMemoryCacheKey: String?,
 ) {
     val context = LocalContext.current
+    val reducedMotion = LocalReducedMotion.current
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val requestModel = remember(model, placeholderMemoryCacheKey, context) {
-            val builder = if (model is ImageRequest) {
-                model.newBuilder()
-            } else {
-                ImageRequest.Builder(context).data(model)
-            }
-            if (!placeholderMemoryCacheKey.isNullOrBlank()) {
-                builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-            }
-            // 背景模糊无需原图分辨率，限制解码尺寸可大幅降低纹理显存与亮度采样拷贝开销。
-            builder
-                .size(Size(BLUR_MAX_DECODE_PX, BLUR_MAX_DECODE_PX))
-                .precision(Precision.INEXACT)
-                .build()
+        val requestModel = remember(model, placeholderMemoryCacheKey, reducedMotion, context) {
+            buildApi31BlurImageRequest(
+                context = context,
+                model = model,
+                placeholderMemoryCacheKey = placeholderMemoryCacheKey,
+                reducedMotion = reducedMotion,
+            )
         }
         AsyncImage(
             model = requestModel,
@@ -125,22 +122,15 @@ actual fun BlurImage(
         )
     } else {
         AsyncImage(
-            model = remember(model, placeholderMemoryCacheKey, androidRadius, androidSampling, context) {
-                ImageRequest.Builder(context)
-                    .data(model)
-                    .apply {
-                        if (!placeholderMemoryCacheKey.isNullOrBlank()) {
-                            placeholderMemoryCacheKey(placeholderMemoryCacheKey)
-                        }
-                    }
-                    .scale(Scale.FIT)
-                    .transformations(
-                        BlurTransformation(
-                            radius = androidRadius.toFloat(),
-                            sampling = androidSampling
-                        )
-                    )
-                    .build()
+            model = remember(model, placeholderMemoryCacheKey, androidRadius, androidSampling, reducedMotion, context) {
+                buildLegacyBlurImageRequest(
+                    context = context,
+                    model = model,
+                    placeholderMemoryCacheKey = placeholderMemoryCacheKey,
+                    androidRadius = androidRadius,
+                    androidSampling = androidSampling,
+                    reducedMotion = reducedMotion,
+                )
             },
             contentDescription = contentDescription,
             modifier = modifier,
@@ -154,5 +144,81 @@ actual fun BlurImage(
             clipToBounds = clipToBounds
         )
     }
+}
+
+/**
+ * 构建 Android API 31+ 模糊背景使用的 Coil [ImageRequest]。
+ *
+ * 背景模糊无需原图分辨率，限制解码尺寸可大幅降低纹理显存与亮度采样拷贝开销；
+ * 当启用减弱动态效果时显式关闭 crossfade 过渡。
+ *
+ * @param context Android 上下文。
+ * @param model 原始图片数据源。
+ * @param placeholderMemoryCacheKey 可选占位内存缓存键。
+ * @param reducedMotion 是否处于减弱动态效果模式。
+ */
+internal fun buildApi31BlurImageRequest(
+    context: Context,
+    model: Any?,
+    placeholderMemoryCacheKey: String?,
+    reducedMotion: Boolean,
+): ImageRequest {
+    val builder = if (model is ImageRequest) {
+        model.newBuilder()
+    } else {
+        ImageRequest.Builder(context).data(model)
+    }
+    if (!placeholderMemoryCacheKey.isNullOrBlank()) {
+        builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+    }
+    if (reducedMotion) {
+        builder.crossfade(false)
+    }
+    return builder
+        .size(Size(BLUR_MAX_DECODE_PX, BLUR_MAX_DECODE_PX))
+        .precision(Precision.INEXACT)
+        .build()
+}
+
+/**
+ * 构建 Android API 31 以下软件模糊背景使用的 Coil [ImageRequest]。
+ *
+ * 当启用减弱动态效果时显式关闭 crossfade 过渡。
+ *
+ * @param context Android 上下文。
+ * @param model 原始图片数据源。
+ * @param placeholderMemoryCacheKey 可选占位内存缓存键。
+ * @param androidRadius 模糊半径。
+ * @param androidSampling 采样缩放因子。
+ * @param reducedMotion 是否处于减弱动态效果模式。
+ */
+internal fun buildLegacyBlurImageRequest(
+    context: Context,
+    model: Any?,
+    placeholderMemoryCacheKey: String?,
+    androidRadius: Int,
+    androidSampling: Float,
+    reducedMotion: Boolean,
+): ImageRequest {
+    val builder = if (model is ImageRequest) {
+        model.newBuilder()
+    } else {
+        ImageRequest.Builder(context).data(model)
+    }
+    if (!placeholderMemoryCacheKey.isNullOrBlank()) {
+        builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+    }
+    if (reducedMotion) {
+        builder.crossfade(false)
+    }
+    return builder
+        .scale(Scale.FIT)
+        .transformations(
+            BlurTransformation(
+                radius = androidRadius.toFloat(),
+                sampling = androidSampling
+            )
+        )
+        .build()
 }
 

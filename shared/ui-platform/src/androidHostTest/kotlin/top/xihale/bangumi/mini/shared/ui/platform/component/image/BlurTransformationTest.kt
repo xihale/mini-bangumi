@@ -1,9 +1,18 @@
 package top.xihale.bangumi.mini.shared.ui.platform.component.image
 
+import android.content.Context
+import android.content.ContextWrapper
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.request.transitionFactory
+import coil3.transition.CrossfadeTransition
+import coil3.transition.Transition
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class BlurTransformationTest {
@@ -114,5 +123,61 @@ class BlurTransformationTest {
         assertFailsWith<IllegalArgumentException> {
             BlurTransformation(sampling = 0f)
         }
+    }
+
+    @Test
+    fun blurImageRequestBuildersSuppressCrossfadeOnlyWhenReducedMotionActive() {
+        val context = allocateStubContext()
+        val loaderDefaults = ImageRequest.Defaults(
+            extras = ImageRequest.Builder(context).crossfade(150).build().extras,
+        )
+
+        val api31Normal = buildApi31BlurImageRequest(
+            context = context,
+            model = "https://example.com/banner.jpg",
+            placeholderMemoryCacheKey = "banner-thumb",
+            reducedMotion = false,
+        ).newBuilder().defaults(loaderDefaults).build()
+        val api31Reduced = buildApi31BlurImageRequest(
+            context = context,
+            model = "https://example.com/banner.jpg",
+            placeholderMemoryCacheKey = "banner-thumb",
+            reducedMotion = true,
+        ).newBuilder().defaults(loaderDefaults).build()
+
+        assertIs<CrossfadeTransition.Factory>(api31Normal.transitionFactory)
+        assertSame(Transition.Factory.NONE, api31Reduced.transitionFactory)
+        assertEquals("banner-thumb", api31Reduced.placeholderMemoryCacheKey?.key)
+
+        val legacyNormal = buildLegacyBlurImageRequest(
+            context = context,
+            model = "https://example.com/banner.jpg",
+            placeholderMemoryCacheKey = "banner-thumb",
+            androidRadius = 5,
+            androidSampling = 5f,
+            reducedMotion = false,
+        ).newBuilder().defaults(loaderDefaults).build()
+        val legacyReduced = buildLegacyBlurImageRequest(
+            context = context,
+            model = "https://example.com/banner.jpg",
+            placeholderMemoryCacheKey = "banner-thumb",
+            androidRadius = 5,
+            androidSampling = 5f,
+            reducedMotion = true,
+        ).newBuilder().defaults(loaderDefaults).build()
+
+        assertIs<CrossfadeTransition.Factory>(legacyNormal.transitionFactory)
+        assertSame(Transition.Factory.NONE, legacyReduced.transitionFactory)
+        assertEquals("banner-thumb", legacyReduced.placeholderMemoryCacheKey?.key)
+    }
+
+    private fun allocateStubContext(): Context {
+        val unsafeClass = Class.forName("sun.misc.Unsafe")
+        val theUnsafeField = unsafeClass.getDeclaredField("theUnsafe").apply {
+            isAccessible = true
+        }
+        val unsafe = theUnsafeField.get(null)
+        val allocateInstance = unsafeClass.getMethod("allocateInstance", Class::class.java)
+        return allocateInstance.invoke(unsafe, ContextWrapper::class.java) as Context
     }
 }
