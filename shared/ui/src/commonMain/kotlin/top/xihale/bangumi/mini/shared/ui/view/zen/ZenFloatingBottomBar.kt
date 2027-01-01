@@ -1,7 +1,6 @@
 package top.xihale.bangumi.mini.shared.ui.view.zen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,6 +77,7 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.ZenFloatingBottomBarMa
 import top.xihale.bangumi.mini.shared.ui.theme.BgmPillShape
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 
 private val ZenDockMaxWidth = 420.dp
 private val ZenDockShadowElevation = 8.dp
@@ -91,15 +92,6 @@ internal const val ZenLensFlickVelocityThreshold = 1.5f
 private const val ZenLensVelocityProjectionSec = 0.12f
 private const val ZenLensMaxInitialVelocity = 16f
 private const val ZenLensDragPickupCatchUpTabs = 0.65f
-
-private val ZenLensPositionSpring = spring<Float>(
-    dampingRatio = 0.78f,
-    stiffness = 380f,
-)
-private val ZenLensLiftSpring = spring<Float>(
-    dampingRatio = 0.82f,
-    stiffness = 420f,
-)
 
 /**
  * 悬浮底部导航栏单个导航项的数据模型。
@@ -133,6 +125,7 @@ data class ComposeZenNavItem(
  * @param collapseFraction 沉浸式折叠进度，`0f` 完全显示，`1f` 完全隐藏。
  * @param modifier 外部修饰符。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ZenFloatingBottomBar(
     items: ImmutableList<ComposeZenNavItem>,
@@ -142,6 +135,10 @@ fun ZenFloatingBottomBar(
     if (items.isEmpty()) return
 
     val colorScheme = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
+    val reducedMotion = LocalReducedMotion.current
+    val lensPositionSpec = motionScheme.defaultSpatialSpec<Float>()
+    val lensLiftSpec = motionScheme.fastSpatialSpec<Float>()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
@@ -168,36 +165,45 @@ fun ZenFloatingBottomBar(
         pendingTargetIndex = null
     }
 
-    val liftTarget by remember {
+    val liftTarget by remember(reducedMotion) {
         derivedStateOf {
-            if (isDragging || abs(lensPosition.value - latestEffectiveTargetIndex.value) > ZenLiftThreshold) {
-                1f
-            } else {
-                0f
-            }
+            resolveZenLensLiftTarget(
+                reducedMotion = reducedMotion,
+                isDragging = isDragging,
+                currentPosition = lensPosition.value,
+                targetIndex = latestEffectiveTargetIndex.value,
+            )
         }
     }
 
-    LaunchedEffect(effectiveTargetIndex, isDragging) {
+    LaunchedEffect(effectiveTargetIndex, isDragging, reducedMotion) {
         if (!isDragging) {
             val initialVelocity = pendingInitialVelocity
             pendingInitialVelocity = 0f
-            lensPosition.animateTo(
-                targetValue = effectiveTargetIndex.toFloat(),
-                initialVelocity = initialVelocity,
-                animationSpec = ZenLensPositionSpring,
-            )
+            if (reducedMotion) {
+                lensPosition.snapTo(effectiveTargetIndex.toFloat())
+            } else {
+                lensPosition.animateTo(
+                    targetValue = effectiveTargetIndex.toFloat(),
+                    initialVelocity = initialVelocity,
+                    animationSpec = lensPositionSpec,
+                )
+            }
             if (pendingTargetIndex != null && pendingTargetIndex != latestSelectedIndex.value) {
                 pendingTargetIndex = null
             }
         }
     }
 
-    LaunchedEffect(liftTarget) {
-        lensLift.animateTo(
-            targetValue = liftTarget,
-            animationSpec = ZenLensLiftSpring,
-        )
+    LaunchedEffect(liftTarget, reducedMotion) {
+        if (reducedMotion) {
+            lensLift.snapTo(0f)
+        } else {
+            lensLift.animateTo(
+                targetValue = liftTarget,
+                animationSpec = lensLiftSpec,
+            )
+        }
     }
 
     val hideTravelPx = with(density) {
@@ -669,6 +675,28 @@ internal fun resolveZenLensEffectiveTargetIndex(
     if (itemCount <= 1) return 0
     val lastIndex = itemCount - 1
     return (pendingTargetIndex ?: selectedIndex).coerceIn(0, lastIndex)
+}
+
+/**
+ * 计算悬浮底栏滑动透镜的目标抬升进度；启用减弱动态效果时始终保持静止贴合态（`0f`）。
+ *
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ * @param isDragging 用户当前是否正在横向拖拽透镜。
+ * @param currentPosition 当前透镜连续位置。
+ * @param targetIndex 当前目标导航项索引。
+ */
+internal fun resolveZenLensLiftTarget(
+    reducedMotion: Boolean,
+    isDragging: Boolean,
+    currentPosition: Float,
+    targetIndex: Int,
+): Float {
+    if (reducedMotion) return 0f
+    return if (isDragging || abs(currentPosition - targetIndex) > ZenLiftThreshold) {
+        1f
+    } else {
+        0f
+    }
 }
 
 /**

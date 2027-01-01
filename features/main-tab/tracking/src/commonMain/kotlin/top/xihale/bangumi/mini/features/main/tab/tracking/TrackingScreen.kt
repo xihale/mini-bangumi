@@ -1,10 +1,7 @@
 package top.xihale.bangumi.mini.features.main.tab.tracking
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -26,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,8 +100,10 @@ import top.xihale.bangumi.mini.shared.ui.composition.TabTokens
 import top.xihale.bangumi.mini.shared.ui.kts.collectBaseSideEffect
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import kotlin.time.TimeSource
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollect
 import top.xihale.bangumi.mini.shared.ui.view.subject.LocalSubjectQuickCollectWithType
 import top.xihale.bangumi.mini.shared.ui.view.zen.ZenControlDefaults
@@ -230,12 +232,28 @@ private fun TrackingScreen(
 }
 
 /**
+ * 根据单调时钟已经过毫秒数计算撤销倒计时进度条的剩余比例（`0f..1f`）。
+ *
+ * @param elapsedMillis 自撤销窗口开启以来经过的单调时钟毫秒数。
+ * @param durationMillis 撤销窗口总时长（毫秒）。
+ */
+internal fun resolveUndoCountdownRemainingFraction(
+    elapsedMillis: Long,
+    durationMillis: Long,
+): Float {
+    if (durationMillis <= 0L) return 0f
+    val clampedElapsed = elapsedMillis.coerceAtLeast(0L)
+    return (1f - clampedElapsed.toFloat() / durationMillis.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
  * 追番进度延迟提交时的底部轻量撤销条，包含操作反馈文案、撤销按钮与线性倒计时进度条。
  *
  * @param undo 当前待提交操作的撤销信息；为 `null` 时平滑收起。
  * @param onUndo 点击撤销按钮时的回调，参数为对应操作 ID。
  * @param modifier 外部修饰符。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TrackingPendingUndoBar(
     undo: ComposePendingProgressUndo?,
@@ -247,25 +265,46 @@ private fun TrackingPendingUndoBar(
         displayedUndo = undo
     }
 
+    val reducedMotion = LocalReducedMotion.current
+    val motionScheme = MaterialTheme.motionScheme
+    val enterTransition = if (reducedMotion) {
+        fadeIn(animationSpec = motionScheme.fastEffectsSpec())
+    } else {
+        fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
+            slideInVertically(animationSpec = motionScheme.fastSpatialSpec()) { it / 2 }
+    }
+    val exitTransition = if (reducedMotion) {
+        fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+    } else {
+        fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
+            slideOutVertically(animationSpec = motionScheme.fastSpatialSpec()) { it / 2 }
+    }
+
     AnimatedVisibility(
         visible = undo != null,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(durationMillis = 180)) +
-            slideInVertically(animationSpec = tween(durationMillis = 220)) { it / 2 },
-        exit = fadeOut(animationSpec = tween(durationMillis = 160)) +
-            slideOutVertically(animationSpec = tween(durationMillis = 180)) { it / 2 },
+        enter = enterTransition,
+        exit = exitTransition,
     ) {
         val currentUndo = displayedUndo ?: return@AnimatedVisibility
-        val progress = remember(currentUndo.id) { Animatable(1f) }
-        LaunchedEffect(currentUndo.id) {
-            progress.snapTo(1f)
-            progress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = currentUndo.durationMillis.toInt(),
-                    easing = LinearEasing,
-                ),
-            )
+        val progressState = remember(currentUndo.id) { mutableFloatStateOf(1f) }
+        LaunchedEffect(currentUndo.id, currentUndo.durationMillis) {
+            val durationMillis = currentUndo.durationMillis
+            if (durationMillis <= 0L) {
+                progressState.floatValue = 0f
+                return@LaunchedEffect
+            }
+            progressState.floatValue = 1f
+            val startMark = TimeSource.Monotonic.markNow()
+            while (true) {
+                withFrameNanos { }
+                val remaining = resolveUndoCountdownRemainingFraction(
+                    elapsedMillis = startMark.elapsedNow().inWholeMilliseconds,
+                    durationMillis = durationMillis,
+                )
+                progressState.floatValue = remaining
+                if (remaining <= 0f) break
+            }
         }
 
         val message = if (currentUndo.isVolume) {
@@ -328,7 +367,7 @@ private fun TrackingPendingUndoBar(
                         .height(2.dp)
                         .drawBehind {
                             drawRect(color = trackColor)
-                            val fraction = progress.value.coerceIn(0f, 1f)
+                            val fraction = progressState.floatValue.coerceIn(0f, 1f)
                             if (fraction > 0f) {
                                 drawRect(
                                     color = progressColor,

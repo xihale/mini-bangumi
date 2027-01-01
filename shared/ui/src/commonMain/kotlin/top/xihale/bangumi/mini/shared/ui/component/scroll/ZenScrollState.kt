@@ -1,6 +1,7 @@
 package top.xihale.bangumi.mini.shared.ui.component.scroll
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import kotlin.math.roundToInt
 
 /**
@@ -65,9 +68,9 @@ private val ZenHideThreshold = 24.dp
 private val ZenShowThreshold = 12.dp
 
 /**
- * 导航栏与底栏显隐过渡使用的临界阻尼弹簧参数，确保中途反向滚动时连续承接速度且无过冲回弹。
+ * 非组合环境直接构造 [ZenChromeState] 时使用的默认临界阻尼弹簧参数。
  */
-private val ZenChromeSpringSpec = spring<Float>(
+private val ZenChromeFallbackSpringSpec = spring<Float>(
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = Spring.StiffnessMediumLow,
 )
@@ -107,12 +110,16 @@ private const val ZEN_FULLY_COLLAPSED_THRESHOLD = 0.98f
  * @param coroutineScope 执行显隐过渡动画的协程作用域。
  * @param density 屏幕密度，用于将滚动阈值转换为像素。
  * @param initialEnabled 初始是否启用沉浸式自动隐藏。
+ * @param initialReducedMotion 初始是否启用系统减弱动态效果。
+ * @param initialAnimationSpec 导航栏与底栏显隐过渡使用的动画规格。
  */
 @Stable
 class ZenChromeState(
     private val coroutineScope: CoroutineScope,
     private val density: Density,
     initialEnabled: Boolean = true,
+    initialReducedMotion: Boolean = false,
+    initialAnimationSpec: AnimationSpec<Float> = ZenChromeFallbackSpringSpec,
 ) {
     private val hideThresholdPx: Float
         get() = with(density) { ZenHideThreshold.toPx() }
@@ -124,6 +131,8 @@ class ZenChromeState(
     private var animationJob: Job? = null
     private var targetCollapsed: Boolean = false
     private var accumulatedDeltaPx: Float = 0f
+    private var reducedMotion: Boolean = initialReducedMotion
+    private var animationSpec: AnimationSpec<Float> = initialAnimationSpec
 
     /**
      * 当前是否启用滑动自动隐藏。
@@ -211,6 +220,23 @@ class ZenChromeState(
     }
 
     /**
+     * 更新减弱动态效果开关与显隐过渡动画规格；若在动画途中开启减弱动态效果则立即落位。
+     *
+     * @param reducedMotion 是否启用系统减弱动态效果。
+     * @param animationSpec 显隐过渡使用的动画规格。
+     */
+    internal fun updateMotion(
+        reducedMotion: Boolean,
+        animationSpec: AnimationSpec<Float>,
+    ) {
+        this.reducedMotion = reducedMotion
+        this.animationSpec = animationSpec
+        if (reducedMotion && animationJob?.isActive == true) {
+            animateTo(collapsed = targetCollapsed)
+        }
+    }
+
+    /**
      * 平滑隐藏导航栏与底栏。
      */
     fun collapse() {
@@ -243,12 +269,20 @@ class ZenChromeState(
     private fun animateTo(collapsed: Boolean) {
         targetCollapsed = collapsed
         val targetValue = if (collapsed) 1f else 0f
-        val initialVelocity = animatable.velocity
         animationJob?.cancel()
+        if (reducedMotion) {
+            collapseFraction = targetValue
+            animationJob = coroutineScope.launch {
+                animatable.snapTo(targetValue)
+            }
+            return
+        }
+        val initialVelocity = animatable.velocity
+        val spec = animationSpec
         animationJob = coroutineScope.launch {
             animatable.animateTo(
                 targetValue = targetValue,
-                animationSpec = ZenChromeSpringSpec,
+                animationSpec = spec,
                 initialVelocity = initialVelocity,
             ) {
                 collapseFraction = value
@@ -337,9 +371,16 @@ val LocalZenChromeState = staticCompositionLocalOf<ZenChromeState?> { null }
  * 创建并记住一个独立的 [ZenChromeState]。
  *
  * @param enabled 是否启用下滑自动隐藏。
+ * @param reducedMotion 是否启用系统减弱动态效果，默认读取 [LocalReducedMotion]。
+ * @param animationSpec 显隐过渡使用的动画规格，默认读取 `MaterialTheme.motionScheme.defaultSpatialSpec()`。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun rememberZenChromeState(enabled: Boolean = true): ZenChromeState {
+fun rememberZenChromeState(
+    enabled: Boolean = true,
+    reducedMotion: Boolean = LocalReducedMotion.current,
+    animationSpec: AnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec(),
+): ZenChromeState {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val state = remember(scope, density) {
@@ -347,10 +388,18 @@ fun rememberZenChromeState(enabled: Boolean = true): ZenChromeState {
             coroutineScope = scope,
             density = density,
             initialEnabled = enabled,
+            initialReducedMotion = reducedMotion,
+            initialAnimationSpec = animationSpec,
         )
     }
     LaunchedEffect(state, enabled) {
         state.updateEnabled(enabled)
+    }
+    LaunchedEffect(state, reducedMotion, animationSpec) {
+        state.updateMotion(
+            reducedMotion = reducedMotion,
+            animationSpec = animationSpec,
+        )
     }
     return state
 }

@@ -17,6 +17,8 @@ import top.xihale.bangumi.mini.shared.ui.component.image.DEFAULT_IMAGE_CROSSFADE
 import top.xihale.bangumi.mini.shared.ui.component.image.resolveImageCrossfadeDurationMs
 import top.xihale.bangumi.mini.shared.ui.component.navigation.resolveEffectiveNavigationAnimation
 import top.xihale.bangumi.mini.shared.ui.view.zen.resolveZenQuickScrubEnterDelayMs
+import top.xihale.bangumi.mini.shared.ui.view.zen.resolveZenQuickScrubPopupInteractive
+import top.xihale.bangumi.mini.shared.ui.view.zen.shouldDismissZenQuickScrubImmediately
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -136,6 +138,17 @@ class ReducedMotionAndFadeFeedbackTest {
         assertEquals(0L, resolveZenQuickScrubEnterDelayMs(index = 0, reducedMotion = false))
         assertEquals(24L, resolveZenQuickScrubEnterDelayMs(index = 2, reducedMotion = false))
         assertEquals(60L, resolveZenQuickScrubEnterDelayMs(index = 8, reducedMotion = false))
+    }
+
+    @Test
+    fun zenQuickScrubDismissesImmediatelyUnderReducedMotionAndReleasesTouchesDuringExit() {
+        assertTrue(shouldDismissZenQuickScrubImmediately(reducedMotion = true))
+        assertFalse(shouldDismissZenQuickScrubImmediately(reducedMotion = false))
+
+        assertTrue(resolveZenQuickScrubPopupInteractive(isScrubbing = false, cardShown = true))
+        assertFalse(resolveZenQuickScrubPopupInteractive(isScrubbing = false, cardShown = false))
+        assertFalse(resolveZenQuickScrubPopupInteractive(isScrubbing = true, cardShown = true))
+        assertFalse(resolveZenQuickScrubPopupInteractive(isScrubbing = true, cardShown = false))
     }
 
     @Test

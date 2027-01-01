@@ -249,4 +249,58 @@ class ZenFloatingBottomBarPhysicsTest {
         )
         assertEquals(4, cache.rebuildCount)
     }
+
+    @Test
+    fun liftTargetStaysZeroUnderReducedMotionAndElevatesInStandardMode() {
+        assertEquals(
+            0f,
+            resolveZenLensLiftTarget(
+                reducedMotion = true,
+                isDragging = true,
+                currentPosition = 0.2f,
+                targetIndex = 2,
+            ),
+            1e-5f,
+        )
+        assertEquals(
+            0f,
+            resolveZenLensLiftTarget(
+                reducedMotion = true,
+                isDragging = false,
+                currentPosition = 0f,
+                targetIndex = 1,
+            ),
+            1e-5f,
+        )
+        assertEquals(
+            1f,
+            resolveZenLensLiftTarget(
+                reducedMotion = false,
+                isDragging = true,
+                currentPosition = 0f,
+                targetIndex = 0,
+            ),
+            1e-5f,
+        )
+        assertEquals(
+            1f,
+            resolveZenLensLiftTarget(
+                reducedMotion = false,
+                isDragging = false,
+                currentPosition = 0f,
+                targetIndex = 1,
+            ),
+            1e-5f,
+        )
+        assertEquals(
+            0f,
+            resolveZenLensLiftTarget(
+                reducedMotion = false,
+                isDragging = false,
+                currentPosition = 1f,
+                targetIndex = 1,
+            ),
+            1e-5f,
+        )
+    }
 }
