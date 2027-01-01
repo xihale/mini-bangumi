@@ -168,8 +168,9 @@ fun UnifiedLayoutCanvas(
     }
 
     val finishDrop: (DragPayload) -> Unit = { payload ->
-        // 必须基于结束瞬间的 payload 快照判定（endDrag 已清空 dragPayload）
-        val targetZone = controller.hoveredZone(payload)
+        // 必须基于结束瞬间的坐标判定（endDrag 已清空 dragPayload）
+        val dropPoint = controller.pointerInRoot
+        val targetZone = controller.hoveredZoneAt(dropPoint)
         if (targetZone != null) {
             val decision = controller.evaluateDrop(
                 payload = payload,
@@ -183,7 +184,7 @@ fun UnifiedLayoutCanvas(
                     LayoutZone.BOTTOM_BAR -> latestBottomTypes.size
                     LayoutZone.POOL -> 0
                 }
-                val slotIndex = controller.hoveredSlotIndex(targetZone, count, payload)
+                val slotIndex = controller.hoveredSlotIndexAt(targetZone, count, dropPoint)
                 val updated = applyCanvasDrop(
                     config = latestConfig,
                     payload = payload,
@@ -271,7 +272,7 @@ private fun PhonePreviewCanvas(
     onDrop: (DragPayload) -> Unit,
 ) {
     val activePayload = controller.dragPayload
-    val hoveredZone = controller.hoveredZone(activePayload)
+    val hoveredZone = controller.hoveredZone
 
     val homeDecision = activePayload?.let {
         controller.evaluateDrop(it, LayoutZone.HOME_ACTIONS, homeTypes, bottomTypes)
@@ -342,7 +343,7 @@ private fun PhonePreviewCanvas(
 
             // 首页快捷入口投放区（首页色）
             val homeHoveredSlot = if (homeHovered && homeDecision == DropDecision.ALLOW) {
-                controller.hoveredSlotIndex(LayoutZone.HOME_ACTIONS, homeTypes.size, activePayload)
+                controller.hoveredHomeSlotIndex
             } else null
 
             Surface(
@@ -457,7 +458,7 @@ private fun PhonePreviewCanvas(
 
             // 底部导航栏投放区（底栏色）
             val bottomHoveredSlot = if (bottomHovered && bottomDecision == DropDecision.ALLOW) {
-                controller.hoveredSlotIndex(LayoutZone.BOTTOM_BAR, bottomTypes.size, activePayload)
+                controller.hoveredBottomSlotIndex
             } else null
 
             Surface(
@@ -665,12 +666,12 @@ private fun DraggableCanvasSlot(
                     onDragStart = { localOffset ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         controller.startDrag(
-                            DragPayload(
+                            payload = DragPayload(
                                 component = component,
                                 sourceZone = zone,
                                 fromIndex = index,
-                                pointerInRoot = slotRootOffset + localOffset,
-                            )
+                            ),
+                            initialPointerInRoot = slotRootOffset + localOffset,
                         )
                     },
                     onDrag = { change, dragAmount ->
@@ -708,7 +709,7 @@ private fun UnifiedComponentPool(
 ) {
     val activePayload = controller.dragPayload
     val draggingFromCanvas = activePayload != null && activePayload.sourceZone != LayoutZone.POOL
-    val hoveringPool = controller.hoveredZone(activePayload) == LayoutZone.POOL && draggingFromCanvas
+    val hoveringPool = controller.hoveredZone == LayoutZone.POOL && draggingFromCanvas
 
     // 排序：未添加(0) → 仅首页(1) → 仅底栏(2) → 两处都有(3)
     val sortedComponents = remember(components, homeTypes, bottomTypes) {
@@ -929,12 +930,12 @@ private fun PoolComponentChip(
                         onDragStart = { localOffset ->
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             controller.startDrag(
-                                DragPayload(
+                                payload = DragPayload(
                                     component = component,
                                     sourceZone = LayoutZone.POOL,
                                     fromIndex = -1,
-                                    pointerInRoot = itemRootOffset + localOffset,
-                                )
+                                ),
+                                initialPointerInRoot = itemRootOffset + localOffset,
                             )
                         },
                         onDrag = { change, dragAmount ->
@@ -1001,7 +1002,7 @@ private fun PoolComponentChip(
 fun CanvasDragOverlay(controller: LayoutCanvasController) {
     val payload = controller.dragPayload ?: return
     val palette = rememberLayoutZonePalette()
-    val hoveredZone = controller.hoveredZone(payload)
+    val hoveredZone = controller.hoveredZone
     val decision = hoveredZone?.let {
         controller.evaluateDrop(payload, it, controller.currentHomeTypes, controller.currentBottomTypes)
     }
@@ -1009,8 +1010,6 @@ fun CanvasDragOverlay(controller: LayoutCanvasController) {
     val density = LocalDensity.current
     val halfWidthPx = with(density) { 52.dp.roundToPx() }
     val halfHeightPx = with(density) { 26.dp.roundToPx() }
-    val localX = (payload.pointerInRoot.x - controller.containerRootOffset.x).roundToInt() - halfWidthPx
-    val localY = (payload.pointerInRoot.y - controller.containerRootOffset.y).roundToInt() - halfHeightPx
 
     val removing = hoveredZone == LayoutZone.POOL && payload.sourceZone != LayoutZone.POOL
     val rejected = hoveredZone != null && hoveredZone != LayoutZone.POOL && decision != DropDecision.ALLOW
@@ -1043,7 +1042,14 @@ fun CanvasDragOverlay(controller: LayoutCanvasController) {
 
     Surface(
         modifier = Modifier
-            .offset { IntOffset(localX, localY) }
+            .offset {
+                val pointer = controller.pointerInRoot
+                val containerOffset = controller.containerRootOffset
+                IntOffset(
+                    x = (pointer.x - containerOffset.x).roundToInt() - halfWidthPx,
+                    y = (pointer.y - containerOffset.y).roundToInt() - halfHeightPx,
+                )
+            }
             .graphicsLayer {
                 scaleX = 1.08f
                 scaleY = 1.08f

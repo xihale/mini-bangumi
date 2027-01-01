@@ -42,8 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -319,19 +320,23 @@ private fun TrackingPendingUndoBar(
                         )
                     }
                 }
+                val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                val progressColor = MaterialTheme.colorScheme.primary
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress.value.coerceIn(0f, 1f))
-                            .height(2.dp)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
+                        .drawBehind {
+                            drawRect(color = trackColor)
+                            val fraction = progress.value.coerceIn(0f, 1f)
+                            if (fraction > 0f) {
+                                drawRect(
+                                    color = progressColor,
+                                    size = size.copy(width = size.width * fraction),
+                                )
+                            }
+                        },
+                )
             }
         }
     }
@@ -527,7 +532,7 @@ private fun TrackingSortDirectionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val arrowRotation by animateFloatAsState(
+    val arrowRotationState = animateFloatAsState(
         targetValue = if (sortDesc) 0f else 180f,
         label = "TrackingSortDirectionArrow",
     )
@@ -563,7 +568,7 @@ private fun TrackingSortDirectionPill(
             Icon(
                 modifier = Modifier
                     .size(16.dp)
-                    .rotate(arrowRotation),
+                    .graphicsLayer { rotationZ = arrowRotationState.value },
                 imageVector = vectorResource(Res.drawable.ic_arrow_down),
                 contentDescription = stringResource(
                     if (sortDesc) Res.string.zen_filter_sort_desc else Res.string.zen_filter_sort_asc

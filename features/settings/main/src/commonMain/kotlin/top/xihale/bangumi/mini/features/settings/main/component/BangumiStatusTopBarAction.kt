@@ -281,7 +281,7 @@ private fun StatusBreathingDot(
 private fun statusDotInfo(status: String?): StatusDotInfo {
     val semanticColors = MaterialTheme.semanticColors
     return when (status) {
-        "ok" -> StatusDotInfo(color = semanticColors.statusDoing, breathing = true)
+        "ok" -> StatusDotInfo(color = semanticColors.statusDoing, breathing = false)
         "degraded" -> StatusDotInfo(color = semanticColors.statusOnHold, breathing = true)
         "down" -> StatusDotInfo(color = MaterialTheme.colorScheme.error, breathing = true)
         else -> StatusDotInfo(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), breathing = true)
@@ -292,7 +292,7 @@ private fun statusDotInfo(status: String?): StatusDotInfo {
 private fun Modifier.breathing(enabled: Boolean): Modifier {
     if (!enabled) return this
     val transition = rememberInfiniteTransition(label = "BangumiStatusBreathing")
-    val alpha by transition.animateFloat(
+    val alphaState = transition.animateFloat(
         initialValue = 0.45f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -301,7 +301,7 @@ private fun Modifier.breathing(enabled: Boolean): Modifier {
         ),
         label = "alpha",
     )
-    val scale by transition.animateFloat(
+    val scaleState = transition.animateFloat(
         initialValue = 0.85f,
         targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
@@ -310,11 +310,12 @@ private fun Modifier.breathing(enabled: Boolean): Modifier {
         ),
         label = "scale",
     )
-    return this.graphicsLayer(
-        alpha = alpha,
-        scaleX = scale,
-        scaleY = scale,
-    )
+    return this.graphicsLayer {
+        alpha = alphaState.value
+        val scale = scaleState.value
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 @Preview
