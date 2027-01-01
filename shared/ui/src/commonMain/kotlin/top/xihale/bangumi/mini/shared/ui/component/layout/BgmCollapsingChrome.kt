@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.currentCoroutineContext
@@ -177,16 +176,14 @@ fun BgmCollapsingTopAppBar(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val iconColor = if (imageColorState != null) {
-        val interpolatedColor by remember(progressProvider, onSurfaceColor, imageColorState) {
-            derivedStateOf {
-                resolveCollapsingTopAppBarIconColor(
-                    progress = progressProvider(),
-                    onSurfaceColor = onSurfaceColor,
-                    headerContentColor = imageColorState.contentColor,
-                )
-            }
+        val isCollapsed by remember(progressProvider, style.iconColorThreshold) {
+            derivedStateOf { progressProvider() > style.iconColorThreshold }
         }
-        interpolatedColor
+        resolveCollapsingTopAppBarIconColor(
+            isCollapsed = isCollapsed,
+            onSurfaceColor = onSurfaceColor,
+            headerContentColor = imageColorState.contentColor,
+        )
     } else {
         onSurfaceColor
     }
@@ -247,15 +244,11 @@ internal fun resolveCollapsingStatusBarLightIcons(
 }
 
 internal fun resolveCollapsingTopAppBarIconColor(
-    progress: Float,
+    isCollapsed: Boolean,
     onSurfaceColor: Color,
     headerContentColor: Color?,
-): Color = if (headerContentColor == null) {
+): Color = if (isCollapsed || headerContentColor == null) {
     onSurfaceColor
 } else {
-    lerp(
-        start = headerContentColor,
-        stop = onSurfaceColor,
-        fraction = progress.coerceIn(0f, 1f),
-    )
+    headerContentColor
 }
