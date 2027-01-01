@@ -1,6 +1,8 @@
 package top.xihale.bangumi.mini.features.subject.detail.page
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
@@ -117,6 +122,7 @@ import top.xihale.bangumi.mini.shared.ui.kts.isMediumScreen
 import top.xihale.bangumi.mini.shared.ui.kts.isSmallScreen
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.view.episode.EpisodePager
@@ -626,11 +632,34 @@ internal fun subjectDetailTagDestination(
     )
 }
 
+/**
+ * 解析条目详情标签区展开/收起尺寸变化的动画规格；减弱动态效果下返回 [snap]。
+ *
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ * @param motionScheme 当前主题提供的 Material 3 动态方案。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal fun resolveSubjectDetailTagContentSizeSpec(
+    reducedMotion: Boolean,
+    motionScheme: MotionScheme,
+): FiniteAnimationSpec<IntSize> {
+    return if (reducedMotion) {
+        snap()
+    } else {
+        motionScheme.defaultSpatialSpec()
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SubjectDetailTag(
     subject: ComposeSubject,
     onUiEvent: (SubjectDetailEvent.UI) -> Unit,
 ) {
+    val contentSizeSpec = resolveSubjectDetailTagContentSizeSpec(
+        reducedMotion = LocalReducedMotion.current,
+        motionScheme = MaterialTheme.motionScheme,
+    )
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ContentMargin),
@@ -640,7 +669,7 @@ private fun SubjectDetailTag(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ContentMargin)
-                .animateContentSize(),
+                .animateContentSize(animationSpec = contentSizeSpec),
             subject = subject,
             initialMaxTags = 9,
             onClick = {

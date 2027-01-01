@@ -3,6 +3,7 @@ package top.xihale.bangumi.mini.shared.ui.view.zen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -210,6 +211,7 @@ fun <T> ZenQuickScrubPicker(
     val viewConfig = LocalViewConfiguration.current
     val windowInfo = LocalWindowInfo.current
     val haptic = LocalHapticFeedback.current
+    val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
 
     val effectiveCardWidth = remember(cardWidth) {
@@ -248,6 +250,7 @@ fun <T> ZenQuickScrubPicker(
     val currentGeometry by rememberUpdatedState(geometry)
     val currentAnchorSize by rememberUpdatedState(anchorSize)
     val currentHaptic by rememberUpdatedState(haptic)
+    val currentReducedMotion by rememberUpdatedState(reducedMotion)
 
     val marginPx = with(density) { ContentMargin.toPx() }
     val cardOffsetX = remember(anchorPosInWindow, anchorSize, geometry, windowInfo.containerSize.width, alignEnd, marginPx) {
@@ -277,7 +280,11 @@ fun <T> ZenQuickScrubPicker(
             tetherTargetX = 0f
             tetherTargetY = 0f
             cardShown = false
-            if (isPopupVisible && dismissJob?.isActive != true) {
+            if (shouldDismissZenQuickScrubImmediately(currentReducedMotion)) {
+                dismissJob?.cancel()
+                dismissJob = null
+                isPopupVisible = false
+            } else if (isPopupVisible && dismissJob?.isActive != true) {
                 dismissJob = scope.launch {
                     try {
                         delay(ScrubExitDurationMs)
@@ -414,18 +421,23 @@ fun <T> ZenQuickScrubPicker(
                         }
                     }
 
-                    // tanh 阻尼微牵引
-                    val dxFromCenter = pos.x - cardCenterX
-                    tetherTargetX = tanh((dxFromCenter / (geo.cardWidthPx * 0.8f)).toDouble()).toFloat() * maxTetherX
-                    val verticalOverscroll = when {
-                        pos.y < listTop -> pos.y - listTop
-                        pos.y > listBottom -> pos.y - listBottom
-                        else -> 0f
-                    }
-                    tetherTargetY = if (verticalOverscroll == 0f) {
-                        0f
+                    if (currentReducedMotion) {
+                        tetherTargetX = 0f
+                        tetherTargetY = 0f
                     } else {
-                        tanh((verticalOverscroll / overscrollRef).toDouble()).toFloat() * maxTetherY
+                        // tanh 阻尼微牵引
+                        val dxFromCenter = pos.x - cardCenterX
+                        tetherTargetX = tanh((dxFromCenter / (geo.cardWidthPx * 0.8f)).toDouble()).toFloat() * maxTetherX
+                        val verticalOverscroll = when {
+                            pos.y < listTop -> pos.y - listTop
+                            pos.y > listBottom -> pos.y - listBottom
+                            else -> 0f
+                        }
+                        tetherTargetY = if (verticalOverscroll == 0f) {
+                            0f
+                        } else {
+                            tanh((verticalOverscroll / overscrollRef).toDouble()).toFloat() * maxTetherY
+                        }
                     }
                 }
 
@@ -496,13 +508,18 @@ fun <T> ZenQuickScrubPicker(
                 label = "ZenScrubScrimAlpha",
             )
 
+            val isPopupInteractive = resolveZenQuickScrubPopupInteractive(
+                isScrubbing = isScrubbing,
+                cardShown = cardShown,
+            )
+
             Popup(
                 popupPositionProvider = positionProvider,
                 onDismissRequest = dismissPopup,
                 properties = PopupProperties(
-                    focusable = !isScrubbing,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = !isScrubbing,
+                    focusable = isPopupInteractive,
+                    dismissOnBackPress = cardShown,
+                    dismissOnClickOutside = isPopupInteractive,
                     clippingEnabled = false,
                 ),
             ) {
@@ -514,7 +531,7 @@ fun <T> ZenQuickScrubPicker(
                         }
                         .background(Color.Black.copy(alpha = scrimAlpha))
                         .then(
-                            if (!isScrubbing) {
+                            if (isPopupInteractive) {
                                 Modifier.clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -528,13 +545,13 @@ fun <T> ZenQuickScrubPicker(
                     val cardTopPx = (anchorPosInWindow.y + anchorSize.height + geometry.anchorGapPx - popupOriginInWindow.y).roundToInt()
                     val cardLeftPx = (anchorPosInWindow.x + cardOffsetX - popupOriginInWindow.x).roundToInt()
                     val tetherX by animateFloatAsState(
-                        targetValue = tetherTargetX,
-                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        targetValue = if (reducedMotion) 0f else tetherTargetX,
+                        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
                         label = "ZenScrubTetherX",
                     )
                     val tetherY by animateFloatAsState(
-                        targetValue = tetherTargetY,
-                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        targetValue = if (reducedMotion) 0f else tetherTargetY,
+                        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
                         label = "ZenScrubTetherY",
                     )
 
@@ -551,9 +568,12 @@ fun <T> ZenQuickScrubPicker(
                                 translationY = cardTopPx + tetherY
                             },
                     ) {
-                        AnimatedVisibility(
-                            visible = cardShown,
-                            enter = scaleIn(
+                        val enterTransition = if (reducedMotion) {
+                            fadeIn(
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            )
+                        } else {
+                            scaleIn(
                                 initialScale = 0.76f,
                                 transformOrigin = TransformOrigin(originX, 0f),
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -562,8 +582,14 @@ fun <T> ZenQuickScrubPicker(
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             ) + fadeIn(
                                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                            ),
-                            exit = scaleOut(
+                            )
+                        }
+                        val exitTransition = if (reducedMotion) {
+                            fadeOut(
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            )
+                        } else {
+                            scaleOut(
                                 targetScale = 0.88f,
                                 transformOrigin = TransformOrigin(originX, 0f),
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -572,12 +598,19 @@ fun <T> ZenQuickScrubPicker(
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             ) + fadeOut(
                                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                            ),
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = cardShown,
+                            enter = enterTransition,
+                            exit = exitTransition,
                         ) {
                             ZenQuickScrubCard(
                                 options = options,
                                 selected = selected,
                                 hoveredIndex = hoveredIndex,
+                                interactive = cardShown,
                                 geometry = geometry,
                                 cardWidth = effectiveCardWidth,
                                 isDark = isDark,
@@ -615,6 +648,7 @@ private fun <T> ZenQuickScrubCard(
     options: ImmutableList<ComposeZenOption<T>>,
     selected: T,
     hoveredIndex: Int,
+    interactive: Boolean,
     geometry: ZenScrubGeometry,
     cardWidth: Dp,
     isDark: Boolean,
@@ -623,6 +657,7 @@ private fun <T> ZenQuickScrubCard(
     onItemClick: (ComposeZenOption<T>) -> Unit,
     onItemHover: (Int) -> Unit,
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val cardShape = ZenControlDefaults.menuShape()
     val cardBg = ZenControlDefaults.menuContainerColor()
     val cardShadow = if (isDark) 4.dp else 12.dp
@@ -631,15 +666,20 @@ private fun <T> ZenQuickScrubCard(
     // 单选磁吸高亮 Pill：全列表共享同一个，首次进入先 snapTo 再淡入放大
     val pillOffsetY = remember { Animatable(0f) }
     val pillAlpha = remember { Animatable(0f) }
-    val pillScale = remember { Animatable(0.95f) }
+    val pillScale = remember { Animatable(if (reducedMotion) 1f else 0.95f) }
     var wasHovering by remember { mutableStateOf(false) }
     val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
-    LaunchedEffect(hoveredIndex) {
+    LaunchedEffect(hoveredIndex, reducedMotion) {
         if (hoveredIndex in options.indices) {
             val targetY = geometry.pillTargetY(hoveredIndex)
-            if (!wasHovering) {
+            if (reducedMotion) {
+                wasHovering = true
+                pillOffsetY.snapTo(targetY)
+                pillScale.snapTo(1f)
+                launch { pillAlpha.animateTo(1f, effectsSpec) }
+            } else if (!wasHovering) {
                 wasHovering = true
                 pillOffsetY.snapTo(targetY)
                 launch { pillAlpha.animateTo(1f, effectsSpec) }
@@ -652,7 +692,11 @@ private fun <T> ZenQuickScrubCard(
         } else {
             wasHovering = false
             launch { pillAlpha.animateTo(0f, effectsSpec) }
-            launch { pillScale.animateTo(0.95f, spatialSpec) }
+            if (reducedMotion) {
+                pillScale.snapTo(1f)
+            } else {
+                launch { pillScale.animateTo(0.95f, spatialSpec) }
+            }
         }
     }
 
@@ -696,6 +740,7 @@ private fun <T> ZenQuickScrubCard(
                     index = index,
                     isSelected = isSelected,
                     isHovered = isHovered,
+                    interactive = interactive,
                     icon = iconProvider?.invoke(option.value),
                     trailingText = trailingTextProvider?.invoke(option.value),
                     onClick = {
@@ -723,6 +768,29 @@ internal fun resolveZenQuickScrubEnterDelayMs(
 }
 
 /**
+ * 判断悬浮快捷选择浮层关闭时是否应跳过退场延迟并立即卸载 `Popup`。
+ *
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun shouldDismissZenQuickScrubImmediately(reducedMotion: Boolean): Boolean {
+    return reducedMotion
+}
+
+/**
+ * 判断悬浮快捷选择 `Popup` 及其背景遮罩当前是否应接收焦点与外部点击。
+ * 退场动画期间（[cardShown] 为 `false`）立即返回 `false`，避免吞噬底层页面的后续触摸或返回键。
+ *
+ * @param isScrubbing 当前是否处于一指磁吸滑动选择态。
+ * @param cardShown 悬浮卡片当前是否处于可见交互态。
+ */
+internal fun resolveZenQuickScrubPopupInteractive(
+    isScrubbing: Boolean,
+    cardShown: Boolean,
+): Boolean {
+    return !isScrubbing && cardShown
+}
+
+/**
  * 悬浮快捷选择卡片中的单个选项行，支持错峰入场与悬浮微放大。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -732,6 +800,7 @@ private fun <T> ZenQuickScrubRow(
     index: Int,
     isSelected: Boolean,
     isHovered: Boolean,
+    interactive: Boolean,
     icon: DrawableResource?,
     trailingText: String?,
     onClick: () -> Unit,
@@ -754,18 +823,18 @@ private fun <T> ZenQuickScrubRow(
         label = "ZenScrubRowAlpha",
     )
     val enterOffsetY by animateFloatAsState(
-        targetValue = if (entered) 0f else -6f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        targetValue = if (reducedMotion || entered) 0f else -6f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ZenScrubRowOffset",
     )
     val rowScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.02f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        targetValue = if (!reducedMotion && isHovered) 1.02f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ZenScrubRowScale",
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.08f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        targetValue = if (!reducedMotion && isHovered) 1.08f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ZenScrubIconScale",
     )
     val density = LocalDensity.current
@@ -786,7 +855,13 @@ private fun <T> ZenQuickScrubRow(
                 scaleY = rowScale
             }
             .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(onClick = onClick)
+            .then(
+                if (interactive) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

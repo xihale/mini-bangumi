@@ -165,7 +165,56 @@ class ZenScrollStateTest {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun createChromeHarness(scheduler: TestCoroutineScheduler): ChromeTestHarness {
+    @Test
+    fun reducedMotionSnapsCollapseAndExpandImmediatelyWithoutSpringFrames() = runTest {
+        val harness = createChromeHarness(
+            scheduler = testScheduler,
+            initialReducedMotion = true,
+        )
+        val state = harness.state
+
+        state.collapse()
+        assertEquals(1f, state.collapseFraction, 1e-6f)
+        assertTrue(state.isHidden)
+
+        state.expand()
+        assertEquals(0f, state.collapseFraction, 1e-6f)
+        assertFalse(state.isHidden)
+
+        harness.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun enablingReducedMotionMidFlightSnapsToCurrentTargetImmediately() = runTest {
+        val harness = createChromeHarness(
+            scheduler = testScheduler,
+            initialReducedMotion = false,
+        )
+        val state = harness.state
+
+        state.collapse()
+        harness.stepFrames(3)
+        assertTrue(
+            state.collapseFraction in 0.05f..0.95f,
+            "Expected in-flight collapse before enabling reduced motion, got ${state.collapseFraction}",
+        )
+
+        state.updateMotion(
+            reducedMotion = true,
+            animationSpec = androidx.compose.animation.core.snap(),
+        )
+        assertEquals(1f, state.collapseFraction, 1e-6f)
+        assertTrue(state.isHidden)
+
+        harness.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun createChromeHarness(
+        scheduler: TestCoroutineScheduler,
+        initialReducedMotion: Boolean = false,
+    ): ChromeTestHarness {
         val clock = SteppingFrameClock()
         val job = SupervisorJob()
         val scope = CoroutineScope(StandardTestDispatcher(scheduler) + job + clock)
@@ -173,6 +222,7 @@ class ZenScrollStateTest {
             coroutineScope = scope,
             density = Density(density = 1f, fontScale = 1f),
             initialEnabled = true,
+            initialReducedMotion = initialReducedMotion,
         )
         return ChromeTestHarness(
             state = state,

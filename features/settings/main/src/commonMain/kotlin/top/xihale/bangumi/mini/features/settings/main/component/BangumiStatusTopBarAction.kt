@@ -60,6 +60,7 @@ import top.xihale.bangumi.mini.shared.core.utils.formatDate
 import top.xihale.bangumi.mini.shared.data.constant.WebConstant
 import top.xihale.bangumi.mini.shared.data.model.response.chore.ComposeBangumiStatus
 import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
@@ -277,20 +278,45 @@ private fun StatusBreathingDot(
     )
 }
 
+/**
+ * 判断 Bangumi 服务状态指示点是否应启用呼吸闪烁提示；正常稳态 `"ok"` 不做无限呼吸动画。
+ *
+ * @param status Bangumi 服务状态字符串，例如 `"ok"`、`"degraded"`、`"down"` 或 `null`。
+ */
+internal fun shouldStatusDotBreathe(status: String?): Boolean {
+    return status != "ok"
+}
+
+/**
+ * 判断状态指示点是否应启动无限呼吸过渡动画。
+ *
+ * @param enabled 当前状态本身是否需要呼吸提示。
+ * @param reducedMotion 当前系统是否启用减弱动态效果。
+ */
+internal fun shouldRunStatusBreathing(
+    enabled: Boolean,
+    reducedMotion: Boolean,
+): Boolean {
+    return enabled && !reducedMotion
+}
+
 @Composable
 private fun statusDotInfo(status: String?): StatusDotInfo {
     val semanticColors = MaterialTheme.semanticColors
+    val breathing = shouldStatusDotBreathe(status)
     return when (status) {
-        "ok" -> StatusDotInfo(color = semanticColors.statusDoing, breathing = true)
-        "degraded" -> StatusDotInfo(color = semanticColors.statusOnHold, breathing = true)
-        "down" -> StatusDotInfo(color = MaterialTheme.colorScheme.error, breathing = true)
-        else -> StatusDotInfo(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), breathing = true)
+        "ok" -> StatusDotInfo(color = semanticColors.statusDoing, breathing = breathing)
+        "degraded" -> StatusDotInfo(color = semanticColors.statusOnHold, breathing = breathing)
+        "down" -> StatusDotInfo(color = MaterialTheme.colorScheme.error, breathing = breathing)
+        else -> StatusDotInfo(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), breathing = breathing)
     }
 }
 
 @Composable
 private fun Modifier.breathing(enabled: Boolean): Modifier {
-    if (!enabled) return this
+    if (!shouldRunStatusBreathing(enabled = enabled, reducedMotion = LocalReducedMotion.current)) {
+        return this
+    }
     val transition = rememberInfiniteTransition(label = "BangumiStatusBreathing")
     val alpha by transition.animateFloat(
         initialValue = 0.45f,
