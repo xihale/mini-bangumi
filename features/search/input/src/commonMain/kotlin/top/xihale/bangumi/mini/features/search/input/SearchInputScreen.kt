@@ -1,5 +1,6 @@
 package top.xihale.bangumi.mini.features.search.input
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -187,90 +189,118 @@ private fun SearchInputScreen(
 }
 
 /**
+ * 搜索输入内容区的离散状态分桶，用于驱动 `Crossfade` 并在同桶数据更新时保留滚动状态。
+ */
+internal enum class SearchInputContentMode {
+    SUGGESTIONS,
+    HISTORY,
+    EMPTY,
+}
+
+/**
+ * 根据搜索输入状态解析当前应展示的内容模式。
+ *
+ * @param state 当前搜索输入状态。
+ */
+internal fun resolveSearchInputContentMode(state: SearchInputState): SearchInputContentMode = when {
+    state.suggestions.isNotEmpty() -> SearchInputContentMode.SUGGESTIONS
+    state.histories.isNotEmpty() && state.query.text.isBlank() -> SearchInputContentMode.HISTORY
+    else -> SearchInputContentMode.EMPTY
+}
+
+/**
  * 搜索输入内容区：联想词列表、历史记录列表或友好的空状态引导。
  *
  * @param state 搜索输入状态。
  * @param onActionEvent 业务操作事件回调。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchInputScreenContent(
     state: SearchInputState,
     onActionEvent: (SearchInputEvent.Action) -> Unit,
 ) {
-    when {
-        state.suggestions.isNotEmpty() -> {
-            val distinctSuggestions = remember(state.suggestions) { state.suggestions.distinct() }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = rememberScrollUpLazyListState(),
-                contentPadding = PaddingValues(
-                    start = ContentMargin,
-                    end = ContentMargin,
-                    top = ContentMarginHalf,
-                    bottom = zenContentBottomPadding(),
-                ),
-                verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
-            ) {
-                items(
-                    items = distinctSuggestions,
-                    key = { it },
-                    contentType = { CONTENT_TYPE_SUGGESTION },
-                ) { suggestion ->
-                    ZenEditorialCard(
-                        modifier = Modifier
-                            .animateItem()
-                            .fillMaxWidth(),
-                        onClick = {
-                            onActionEvent(SearchInputEvent.Action.OnQueryChange(suggestion.asTextFieldValue()))
-                            onActionEvent(SearchInputEvent.Action.OnSearch)
-                        },
-                    ) {
-                        Row(
+    val contentMode = resolveSearchInputContentMode(state)
+    Crossfade(
+        targetState = contentMode,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "searchInputContentMode",
+    ) { targetMode ->
+        when (targetMode) {
+            SearchInputContentMode.SUGGESTIONS -> {
+                val distinctSuggestions = remember(state.suggestions) { state.suggestions.distinct() }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = rememberScrollUpLazyListState(),
+                    contentPadding = PaddingValues(
+                        start = ContentMargin,
+                        end = ContentMargin,
+                        top = ContentMarginHalf,
+                        bottom = zenContentBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(ContentMarginHalf),
+                ) {
+                    items(
+                        items = distinctSuggestions,
+                        key = { it },
+                        contentType = { CONTENT_TYPE_SUGGESTION },
+                    ) { suggestion ->
+                        ZenEditorialCard(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = ContentMargin, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
+                                .animateItem()
+                                .fillMaxWidth(),
+                            onClick = {
+                                onActionEvent(SearchInputEvent.Action.OnQueryChange(suggestion.asTextFieldValue()))
+                                onActionEvent(SearchInputEvent.Action.OnSearch)
+                            },
                         ) {
-                            Icon(
-                                modifier = Modifier.size(18.dp),
-                                imageVector = vectorResource(Res.drawable.ic_action_search),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = suggestion,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Normal,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = ContentMargin, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(ContentMarginHalf + 4.dp),
+                            ) {
+                                Icon(
+                                    modifier = Modifier.size(18.dp),
+                                    imageVector = vectorResource(Res.drawable.ic_action_search),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = suggestion,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Normal,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        state.histories.isNotEmpty() && state.query.text.isBlank() -> SearchInputHistory(
-            state = state,
-            onActionEvent = onActionEvent
-        )
+            SearchInputContentMode.HISTORY -> SearchInputHistory(
+                state = state,
+                onActionEvent = onActionEvent,
+            )
 
-        else -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = zenContentBottomPadding()),
-                contentAlignment = Alignment.Center,
-            ) {
-                ZenEmptyState(
-                    title = if (state.query.text.isBlank()) {
-                        stringResource(Res.string.global_search)
-                    } else {
-                        stringResource(Res.string.global_empty_content)
-                    },
-                    icon = Res.drawable.ic_action_search,
-                    actionText = null,
-                )
+            SearchInputContentMode.EMPTY -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = zenContentBottomPadding()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ZenEmptyState(
+                        title = if (state.query.text.isBlank()) {
+                            stringResource(Res.string.global_search)
+                        } else {
+                            stringResource(Res.string.global_empty_content)
+                        },
+                        icon = Res.drawable.ic_action_search,
+                        actionText = null,
+                    )
+                }
             }
         }
     }
