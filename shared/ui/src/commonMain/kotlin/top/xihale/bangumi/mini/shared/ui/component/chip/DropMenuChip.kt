@@ -84,29 +84,27 @@ fun <T : Any> DropMenuActionButton(
             }
         }
 
-        if (expanded) {
-            DropdownMenu(
-                expanded = true,
-                shape = ZenControlDefaults.menuShape(),
-                containerColor = ZenControlDefaults.menuContainerColor(),
-                border = BorderStroke(
-                    width = ZenControlDefaults.BorderWidth,
-                    color = ZenControlDefaults.menuBorderColor(),
-                ),
-                onDismissRequest = { expanded = false },
-            ) {
-                options.fastForEach {
-                    DropdownMenuItem(
-                        colors = MenuDefaults.itemColors(
-                            textColor = if (it.contentColor != Color.Unspecified) it.contentColor else LocalContentColor.current
-                        ),
-                        text = { Text(text = it.displayText()) },
-                        onClick = {
-                            expanded = false
-                            onOptionClick(it)
-                        }
-                    )
-                }
+        DropdownMenu(
+            expanded = expanded,
+            shape = ZenControlDefaults.menuShape(),
+            containerColor = ZenControlDefaults.menuContainerColor(),
+            border = BorderStroke(
+                width = ZenControlDefaults.BorderWidth,
+                color = ZenControlDefaults.menuBorderColor(),
+            ),
+            onDismissRequest = { expanded = false },
+        ) {
+            options.fastForEach {
+                DropdownMenuItem(
+                    colors = MenuDefaults.itemColors(
+                        textColor = if (it.contentColor != Color.Unspecified) it.contentColor else LocalContentColor.current
+                    ),
+                    text = { Text(text = it.displayText()) },
+                    onClick = {
+                        expanded = false
+                        onOptionClick(it)
+                    }
+                )
             }
         }
     }
@@ -235,61 +233,59 @@ fun <T : Any> DropMenuChip(
             }
         }
 
-        if (expanded) {
-            DropdownMenu(
-                expanded = true,
-                shape = ZenControlDefaults.menuShape(),
-                containerColor = ZenControlDefaults.menuContainerColor(),
-                border = BorderStroke(
-                    width = ZenControlDefaults.BorderWidth,
-                    color = ZenControlDefaults.menuBorderColor(),
-                ),
-                onDismissRequest = { expanded = false },
-            ) {
-                options.fastForEach { option ->
-                    val selected = option.type == current
-                    DropdownMenuItem(
-                        modifier = if (selected) {
-                            Modifier.background(
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                            )
+        DropdownMenu(
+            expanded = expanded,
+            shape = ZenControlDefaults.menuShape(),
+            containerColor = ZenControlDefaults.menuContainerColor(),
+            border = BorderStroke(
+                width = ZenControlDefaults.BorderWidth,
+                color = ZenControlDefaults.menuBorderColor(),
+            ),
+            onDismissRequest = { expanded = false },
+        ) {
+            options.fastForEach { option ->
+                val selected = option.type == current
+                DropdownMenuItem(
+                    modifier = if (selected) {
+                        Modifier.background(
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                        )
+                    } else {
+                        Modifier
+                    },
+                    colors = MenuDefaults.itemColors(
+                        textColor = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else if (option.contentColor != Color.Unspecified) {
+                            option.contentColor
                         } else {
-                            Modifier
+                            MaterialTheme.colorScheme.onSurface
                         },
-                        colors = MenuDefaults.itemColors(
-                            textColor = if (selected) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else if (option.contentColor != Color.Unspecified) {
-                                option.contentColor
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            trailingIconColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        text = {
-                            Text(
-                                text = option.displayText(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        trailingIconColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    text = {
+                        Text(
+                            text = option.displayText(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                modifier = Modifier.size(18.dp),
+                                imageVector = vectorResource(Res.drawable.ic_action_done),
+                                contentDescription = null,
                             )
-                        },
-                        trailingIcon = if (selected) {
-                            {
-                                Icon(
-                                    modifier = Modifier.size(18.dp),
-                                    imageVector = vectorResource(Res.drawable.ic_action_done),
-                                    contentDescription = null,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onClick = {
-                            expanded = false
-                            onOptionClick(option)
                         }
-                    )
-                }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onOptionClick(option)
+                    }
+                )
             }
         }
     }

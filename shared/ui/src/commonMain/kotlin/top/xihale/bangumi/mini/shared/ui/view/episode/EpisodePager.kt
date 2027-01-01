@@ -493,7 +493,7 @@ private fun BoxScope.EpisodeCell(
             )
         }
 
-        if (!isSplitter && expanded) {
+        if (shouldMountEpisodeDropMenu(item)) {
             EpisodeDropMenu(
                 episodes = episodes,
                 item = item,
@@ -505,6 +505,13 @@ private fun BoxScope.EpisodeCell(
         }
     }
 }
+
+/**
+ * 判断剧集格子是否应挂载操作菜单；分隔符格子不挂载下拉菜单，普通剧集格子保持挂载以播放退场动画。
+ *
+ * @param item 当前剧集格子数据。
+ */
+internal fun shouldMountEpisodeDropMenu(item: ComposeEpisode): Boolean = item.splitter.isEmpty()
 
 @Composable
 fun EpisodeDropMenu(
