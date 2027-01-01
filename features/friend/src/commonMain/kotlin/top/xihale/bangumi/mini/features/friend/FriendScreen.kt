@@ -1,5 +1,11 @@
 package top.xihale.bangumi.mini.features.friend
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -24,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.vectorResource
 import org.orbitmvi.orbit.compose.collectAsState
@@ -241,6 +249,10 @@ private fun FriendScreenContent(
 ) {
     val listState = rememberScrollUpLazyListState()
     var selectedKey by remember { mutableStateOf<String?>(null) }
+    var lastSelectedKey by remember { mutableStateOf("") }
+    if (selectedKey != null) {
+        lastSelectedKey = selectedKey.orEmpty()
+    }
     val hasIndexBar = state.keys.isNotEmpty()
     val endInset: Dp = if (hasIndexBar) FriendIndexListEndInset else ContentMargin
 
@@ -307,22 +319,91 @@ private fun FriendScreenContent(
             )
         }
 
-        selectedKey?.let { key ->
+        AnimatedVisibility(
+            visible = selectedKey != null,
+            modifier = Modifier.align(Alignment.Center),
+            enter = fadeIn(tween(durationMillis = 120)) + scaleIn(
+                initialScale = 0.85f,
+                animationSpec = tween(durationMillis = 120),
+            ),
+            exit = fadeOut(tween(durationMillis = 100)) + scaleOut(
+                targetScale = 0.85f,
+                animationSpec = tween(durationMillis = 100),
+            ),
+        ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
                     .size(72.dp)
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = key,
+                    text = lastSelectedKey,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onPrimary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         }
+    }
+}
+
+/**
+ * 保存索引栏当前活动的滚动协程任务，避免频繁取消与重启触发额外重组。
+ */
+private class IndexBarScrollJobHolder {
+    var job: Job? = null
+}
+
+/**
+ * 根据纵坐标计算命中的字母索引键。
+ *
+ * @param keys 索引字母列表。
+ * @param containerHeightPx 索引栏容器高度（px）。
+ * @param offsetY 指针相对索引栏顶部的纵坐标（px）。
+ */
+internal fun resolveAlphabetIndexKey(
+    keys: List<String>,
+    containerHeightPx: Int,
+    offsetY: Float,
+): String? {
+    if (keys.isEmpty() || containerHeightPx <= 0) return null
+    val index = (offsetY / (containerHeightPx.toFloat() / keys.size))
+        .toInt()
+        .coerceIn(0, keys.lastIndex)
+    return keys[index]
+}
+
+/**
+ * 字母索引栏纵向拖拽去重器，仅在命中的字母键发生变化时发射新键。
+ */
+internal class AlphabetScrubDeduplicator {
+    var lastKey: String? = null
+        private set
+
+    /**
+     * 处理一次拖拽纵坐标采样，若命中的字母键与上次不同则返回新键，否则返回 `null`。
+     *
+     * @param keys 索引字母列表。
+     * @param containerHeightPx 索引栏容器高度（px）。
+     * @param offsetY 指针相对索引栏顶部的纵坐标（px）。
+     */
+    fun onPosition(
+        keys: List<String>,
+        containerHeightPx: Int,
+        offsetY: Float,
+    ): String? {
+        val key = resolveAlphabetIndexKey(keys, containerHeightPx, offsetY) ?: return null
+        if (key == lastKey) return null
+        lastKey = key
+        return key
+    }
+
+    /**
+     * 重置去重状态，供拖拽结束或取消时调用。
+     */
+    fun reset() {
+        lastKey = null
     }
 }
 
@@ -346,7 +427,10 @@ private fun FriendAlphabetIndexBar(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val feedback = LocalHapticFeedback.current
+    val currentState by rememberUpdatedState(state)
+    val currentOnSelectedKeyChange by rememberUpdatedState(onSelectedKeyChange)
+    val currentFeedback by rememberUpdatedState(LocalHapticFeedback.current)
+    val scrollJobHolder = remember { IndexBarScrollJobHolder() }
 
     Column(
         modifier = modifier
@@ -354,33 +438,59 @@ private fun FriendAlphabetIndexBar(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
             .pointerInput(keys) {
                 detectTapGestures(onTap = { offset ->
-                    if (keys.isEmpty() || size.height <= 0) return@detectTapGestures
-                    val index = (offset.y / (size.height.toFloat() / keys.size))
-                        .toInt()
-                        .coerceIn(0, keys.lastIndex)
-                    val key = keys[index]
-                    scope.launch {
-                        feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scrollToKey(listState, state, key)
+                    val key = resolveAlphabetIndexKey(
+                        keys = keys,
+                        containerHeightPx = size.height,
+                        offsetY = offset.y,
+                    ) ?: return@detectTapGestures
+                    currentFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scrollJobHolder.job?.cancel()
+                    scrollJobHolder.job = scope.launch {
+                        scrollToKey(listState, currentState, key)
                     }
                 })
             }
             .pointerInput(keys) {
+                val deduplicator = AlphabetScrubDeduplicator()
                 detectVerticalDragGestures(
-                    onVerticalDrag = { change, _ ->
-                        if (keys.isEmpty() || size.height <= 0) return@detectVerticalDragGestures
-                        val index = (change.position.y / (size.height.toFloat() / keys.size))
-                            .toInt()
-                            .coerceIn(0, keys.lastIndex)
-                        val key = keys[index]
-                        if (selectedKey != key) {
-                            feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectedKeyChange(key)
-                            scope.launch { scrollToKey(listState, state, key) }
+                    onDragStart = { offset ->
+                        val key = deduplicator.onPosition(
+                            keys = keys,
+                            containerHeightPx = size.height,
+                            offsetY = offset.y,
+                        )
+                        if (key != null) {
+                            currentFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnSelectedKeyChange(key)
+                            scrollJobHolder.job?.cancel()
+                            scrollJobHolder.job = scope.launch {
+                                scrollToKey(listState, currentState, key)
+                            }
                         }
                     },
-                    onDragEnd = { onSelectedKeyChange(null) },
-                    onDragCancel = { onSelectedKeyChange(null) },
+                    onVerticalDrag = { change, _ ->
+                        val key = deduplicator.onPosition(
+                            keys = keys,
+                            containerHeightPx = size.height,
+                            offsetY = change.position.y,
+                        )
+                        if (key != null) {
+                            currentFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnSelectedKeyChange(key)
+                            scrollJobHolder.job?.cancel()
+                            scrollJobHolder.job = scope.launch {
+                                scrollToKey(listState, currentState, key)
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        deduplicator.reset()
+                        currentOnSelectedKeyChange(null)
+                    },
+                    onDragCancel = {
+                        deduplicator.reset()
+                        currentOnSelectedKeyChange(null)
+                    },
                 )
             }
             .padding(vertical = ContentMarginHalf / 2),

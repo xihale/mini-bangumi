@@ -1,7 +1,14 @@
 package top.xihale.bangumi.mini.shared.ui.view.subject
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
@@ -36,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -371,12 +380,12 @@ fun SubjectQuickTrackingBar(
         effectiveTotal > 0 -> (safeAiredCount / effectiveTotal.toFloat()).coerceIn(0f, 1f)
         else -> 1f
     }
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "QuickTrackingProgress",
     )
-    val animatedAiredProgress by animateFloatAsState(
+    val animatedAiredProgressState = animateFloatAsState(
         targetValue = targetAiredProgress,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "QuickTrackingAiredProgress",
@@ -449,32 +458,35 @@ fun SubjectQuickTrackingBar(
                     )
                 }
             }
+            val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            val airedProgressColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            val progressColor = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(BgmPillShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            ) {
-                if (animatedAiredProgress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedAiredProgress.coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .clip(BgmPillShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-                    )
-                }
-                if (animatedProgress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .clip(BgmPillShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-            }
+                    .drawBehind {
+                        drawRect(color = trackColor)
+                        val cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        val airedFraction = animatedAiredProgressState.value.coerceIn(0f, 1f)
+                        if (airedFraction > 0f) {
+                            drawRoundRect(
+                                color = airedProgressColor,
+                                size = size.copy(width = size.width * airedFraction),
+                                cornerRadius = cornerRadius,
+                            )
+                        }
+                        val watchedFraction = animatedProgressState.value.coerceIn(0f, 1f)
+                        if (watchedFraction > 0f) {
+                            drawRoundRect(
+                                color = progressColor,
+                                size = size.copy(width = size.width * watchedFraction),
+                                cornerRadius = cornerRadius,
+                            )
+                        }
+                    },
+            )
         }
 
         QuickAddSlideButton(
@@ -673,6 +685,13 @@ private fun QuickAddSlideButton(
         Modifier
     }
 
+    var cachedSlideOptions by remember { mutableStateOf(slideOptions) }
+    if (slideOptions.isNotEmpty()) {
+        cachedSlideOptions = slideOptions
+    }
+    val popupVisibleState = remember { MutableTransitionState(false) }
+    popupVisibleState.targetState = isPopupVisible && slideOptions.isNotEmpty()
+
     Box(modifier = Modifier.size(QuickAddButtonSize)) {
         Surface(
             modifier = Modifier
@@ -708,7 +727,7 @@ private fun QuickAddSlideButton(
             }
         }
 
-        if (isPopupVisible && slideOptions.isNotEmpty()) {
+        if ((popupVisibleState.currentState || popupVisibleState.targetState) && cachedSlideOptions.isNotEmpty()) {
             val positionProvider = remember(anchorGapPx, sideGapPx, screenMarginPx, geometryHolder) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
@@ -757,10 +776,22 @@ private fun QuickAddSlideButton(
                     clippingEnabled = false,
                 ),
             ) {
-                TrackingSlideEpisodePopup(
-                    options = slideOptions,
-                    hoveredIndex = hoveredIndex,
-                )
+                AnimatedVisibility(
+                    visibleState = popupVisibleState,
+                    enter = fadeIn(tween(durationMillis = 120)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = tween(durationMillis = 120),
+                    ),
+                    exit = fadeOut(tween(durationMillis = 100)) + scaleOut(
+                        targetScale = 0.92f,
+                        animationSpec = tween(durationMillis = 100),
+                    ),
+                ) {
+                    TrackingSlideEpisodePopup(
+                        options = cachedSlideOptions,
+                        hoveredIndex = hoveredIndex,
+                    )
+                }
             }
         }
     }

@@ -32,6 +32,7 @@ import top.xihale.bangumi.mini.shared.core.types.settings.SettingTheme
 import top.xihale.bangumi.mini.shared.data.manager.shared.currentSettings
 import top.xihale.bangumi.mini.shared.libnative.component.SideEffectForStatusBar
 import top.xihale.bangumi.mini.shared.ui.platform.component.dialog.LocalHideStatusBar
+import top.xihale.bangumi.mini.shared.ui.platform.theme.LocalReducedMotion as PlatformLocalReducedMotion
 import org.koin.compose.KoinApplicationPreview
 import org.koin.dsl.ModuleDeclaration
 import org.koin.dsl.module
@@ -127,7 +128,7 @@ fun currentInDarkTheme(): Boolean {
 /**
  * 当前作用域是否启用系统减弱动态效果。
  */
-val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalReducedMotion = PlatformLocalReducedMotion
 
 /**
  * 根据是否启用减弱动态效果选择对应的 Material 3 动态方案。

@@ -1,6 +1,8 @@
 package top.xihale.bangumi.mini.shared.ui.view.episode
 
 import androidx.annotation.IntRange
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -76,6 +80,7 @@ import top.xihale.bangumi.mini.shared.ui.component.pager.BgmGridPager
 import top.xihale.bangumi.mini.shared.ui.component.tab.ComposeTextTab
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
+import top.xihale.bangumi.mini.shared.ui.theme.LocalReducedMotion
 import top.xihale.bangumi.mini.shared.ui.theme.PreviewColumn
 import top.xihale.bangumi.mini.shared.ui.theme.semanticColors
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
@@ -145,6 +150,24 @@ private data class EpisodeAirTimeSnapshot(
 )
 
 /**
+ * 判断剧集网格展开或折叠时是否应启用容器尺寸动画。
+ *
+ * @param reducedMotion 当前是否启用减弱动态效果。
+ */
+internal fun shouldAnimateEpisodeGridSize(reducedMotion: Boolean): Boolean = !reducedMotion
+
+/**
+ * 解析剧集格子下一话高亮边框的目标颜色。
+ *
+ * @param isNextToWatch 当前格子是否为下一话待看剧集。
+ * @param primaryColor 当前主题主色。
+ */
+internal fun resolveEpisodeCellBorderColor(
+    isNextToWatch: Boolean,
+    primaryColor: Color,
+): Color = primaryColor.copy(alpha = if (isNextToWatch) 0.55f else 0f)
+
+/**
  * 剧集网格组件。
  *
  * 当剧集数量超过 [collapsedRows] 行时，默认仅渲染靠近当前观看进度的窗口区间，
@@ -162,6 +185,7 @@ private data class EpisodeAirTimeSnapshot(
  * @param onEpisodeChange 剧集状态变更回调
  * @param onClickEpisode 点击剧集跳转讨论回调
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EpisodeGrid(
     episodes: SerializeList<ComposeEpisode>,
@@ -239,9 +263,18 @@ fun EpisodeGrid(
             }
         }
 
+        val sizeAnimationModifier = if (shouldAnimateEpisodeGridSize(LocalReducedMotion.current)) {
+            Modifier.animateContentSize(
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            )
+        } else {
+            Modifier
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(sizeAnimationModifier)
                 .padding(contentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -356,6 +389,7 @@ fun EpisodePager(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BoxScope.EpisodeCell(
     episodes: SerializeList<ComposeEpisode>,
@@ -390,11 +424,31 @@ private fun BoxScope.EpisodeCell(
             MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f) to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.30f)
     }
 
+    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val animatedBg by animateColorAsState(
+        targetValue = resolvedBg,
+        animationSpec = colorSpec,
+        label = "episodeCellBg",
+    )
+    val animatedContent by animateColorAsState(
+        targetValue = resolvedContent,
+        animationSpec = colorSpec,
+        label = "episodeCellContent",
+    )
+    val animatedBorderColor by animateColorAsState(
+        targetValue = resolveEpisodeCellBorderColor(
+            isNextToWatch = isNextToWatch,
+            primaryColor = MaterialTheme.colorScheme.primary,
+        ),
+        animationSpec = colorSpec,
+        label = "episodeCellBorder",
+    )
+
     val cellShape = MaterialTheme.shapes.small
-    val cellBorderModifier = if (isNextToWatch) {
+    val cellBorderModifier = if (animatedBorderColor.alpha > 0f) {
         Modifier.border(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+            color = animatedBorderColor,
             shape = cellShape,
         )
     } else {
@@ -405,7 +459,7 @@ private fun BoxScope.EpisodeCell(
         modifier = Modifier
             .matchParentSize()
             .clip(cellShape)
-            .background(resolvedBg)
+            .background(animatedBg)
             .then(cellBorderModifier)
             .clickable(enabled = !isSplitter) { expanded = true },
         contentAlignment = Alignment.Center
@@ -419,7 +473,7 @@ private fun BoxScope.EpisodeCell(
             Text(
                 modifier = Modifier.padding(horizontal = 3.dp),
                 text = "${EpisodeType.toAbbrType(item.episodeType)} ${item.sortOrder.toTrimString()}",
-                color = resolvedContent,
+                color = animatedContent,
                 style = MaterialTheme.typography.labelSmall.tabularNums(),
                 autoSize = episodeBadgeAutoSize,
                 fontWeight = labelWeight,
@@ -430,7 +484,7 @@ private fun BoxScope.EpisodeCell(
         } else {
             Text(
                 text = item.splitter.ifEmpty { item.sortOrder.toTrimString() },
-                color = resolvedContent,
+                color = animatedContent,
                 style = if (isSplitter) MaterialTheme.typography.labelMedium else textStyle,
                 autoSize = if (isSplitter) null else episodeNumberAutoSize,
                 fontWeight = labelWeight,
@@ -439,7 +493,7 @@ private fun BoxScope.EpisodeCell(
             )
         }
 
-        if (!isSplitter && expanded) {
+        if (shouldMountEpisodeDropMenu(item)) {
             EpisodeDropMenu(
                 episodes = episodes,
                 item = item,
@@ -451,6 +505,13 @@ private fun BoxScope.EpisodeCell(
         }
     }
 }
+
+/**
+ * 判断剧集格子是否应挂载操作菜单；分隔符格子不挂载下拉菜单，普通剧集格子保持挂载以播放退场动画。
+ *
+ * @param item 当前剧集格子数据。
+ */
+internal fun shouldMountEpisodeDropMenu(item: ComposeEpisode): Boolean = item.splitter.isEmpty()
 
 @Composable
 fun EpisodeDropMenu(

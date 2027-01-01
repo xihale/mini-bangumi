@@ -46,6 +46,7 @@ import top.xihale.bangumi.mini.shared.ui.component.action.LocalActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.action.rememberAppActionHandler
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.AlertDialogState
 import top.xihale.bangumi.mini.shared.ui.component.dialog.alert.rememberAlertDialogState
+import top.xihale.bangumi.mini.shared.ui.component.image.DEFAULT_IMAGE_CROSSFADE_MS
 import top.xihale.bangumi.mini.shared.ui.component.image.ImageInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.image.ImagePriorityGateInterceptor
 import top.xihale.bangumi.mini.shared.ui.component.navigation.Navigator
@@ -172,7 +173,8 @@ fun App(
         val apiClient: ApiClient = koin.get()
         var imageLoaderRef: ImageLoader? = null
         ImageLoader.Builder(context)
-            .crossfade(false)
+            // Coil 3 会在命中内存缓存时自动跳过淡入过渡，确保快速滚动复用已缓存图片时即时渲染。
+            .crossfade(DEFAULT_IMAGE_CROSSFADE_MS)
             .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(6))
             .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
             .components {

@@ -318,7 +318,7 @@ private fun Modifier.breathing(enabled: Boolean): Modifier {
         return this
     }
     val transition = rememberInfiniteTransition(label = "BangumiStatusBreathing")
-    val alpha by transition.animateFloat(
+    val alphaState = transition.animateFloat(
         initialValue = 0.45f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -327,7 +327,7 @@ private fun Modifier.breathing(enabled: Boolean): Modifier {
         ),
         label = "alpha",
     )
-    val scale by transition.animateFloat(
+    val scaleState = transition.animateFloat(
         initialValue = 0.85f,
         targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
@@ -336,11 +336,12 @@ private fun Modifier.breathing(enabled: Boolean): Modifier {
         ),
         label = "scale",
     )
-    return this.graphicsLayer(
-        alpha = alpha,
-        scaleX = scale,
-        scaleY = scale,
-    )
+    return this.graphicsLayer {
+        alpha = alphaState.value
+        val scale = scaleState.value
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 @Preview

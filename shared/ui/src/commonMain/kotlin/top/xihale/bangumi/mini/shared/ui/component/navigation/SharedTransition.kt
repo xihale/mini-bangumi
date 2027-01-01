@@ -37,6 +37,11 @@ import top.xihale.bangumi.mini.shared.data.model.response.bgm.subject.ComposeSub
 const val CONTAINER_TRANSFORM_DURATION_MS: Int = 280
 
 /**
+ * 容器收拢 / 共享元素退出转场默认时长（毫秒）。
+ */
+const val CONTAINER_TRANSFORM_EXIT_DURATION_MS: Int = 220
+
+/**
  * 舒缓平滑的减速曲线（`easeOutCubic/Quint` 过渡感），起步清晰可见、尾段柔顺落位。
  */
 val ZenTransformEasing: CubicBezierEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)

@@ -5,15 +5,23 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import coil3.ColorImage
+import coil3.Extras
 import coil3.PlatformContext
 import coil3.compose.AsyncImagePainter.State
 import coil3.decode.DataSource
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.crossfade
+import coil3.request.transitionFactory
+import coil3.size.Precision
+import coil3.size.Size as CoilSize
+import coil3.transition.CrossfadeTransition
+import coil3.transition.Transition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class StateImageErrorPlaceholderTest {
@@ -138,6 +146,111 @@ class StateImageErrorPlaceholderTest {
         assertEquals(Size.Unspecified, painter.intrinsicSize)
         assertEquals(ErrorImagePlaceholderPainter(color), painter)
         assertEquals(ErrorImagePlaceholderPainter(color).hashCode(), painter.hashCode())
+    }
+
+    @Test
+    fun resolveImageCrossfadeDurationMsRespectsReducedMotion() {
+        assertEquals(150, DEFAULT_IMAGE_CROSSFADE_MS)
+        assertEquals(DEFAULT_IMAGE_CROSSFADE_MS, resolveImageCrossfadeDurationMs(reducedMotion = false))
+        assertEquals(0, resolveImageCrossfadeDurationMs(reducedMotion = true))
+    }
+
+    @Test
+    fun resolveStateImageRequestModelReturnsRawModelWhenNoOverridesNeeded() {
+        val context = allocateStubPlatformContext()
+        val url = "https://example.com/cover.jpg"
+
+        val resolved = resolveStateImageRequestModel(
+            model = url,
+            platformContext = context,
+            placeholderMemoryCacheKey = null,
+            resolvedCacheKey = url,
+            shouldTrackSource = false,
+            reducedMotion = false,
+        )
+
+        assertSame(url, resolved)
+    }
+
+    @Test
+    fun resolveStateImageRequestModelReturnsNullWhenModelIsNullAndNoKeysNeeded() {
+        val context = allocateStubPlatformContext()
+
+        val resolved = resolveStateImageRequestModel(
+            model = null,
+            platformContext = context,
+            placeholderMemoryCacheKey = null,
+            resolvedCacheKey = null,
+            shouldTrackSource = false,
+            reducedMotion = true,
+        )
+
+        assertNull(resolved)
+    }
+
+    @Test
+    fun resolveStateImageRequestModelDisablesCrossfadeForStringModelUnderReducedMotion() {
+        val context = allocateStubPlatformContext()
+        val url = "https://example.com/cover.jpg"
+        val loaderDefaults = createCrossfadeDefaults(context)
+
+        val resolved = resolveStateImageRequestModel(
+            model = url,
+            platformContext = context,
+            placeholderMemoryCacheKey = "thumb-key",
+            resolvedCacheKey = url,
+            shouldTrackSource = true,
+            reducedMotion = true,
+        )
+
+        val request = assertIs<ImageRequest>(resolved)
+        assertEquals(url, request.data)
+        assertEquals("thumb-key", request.placeholderMemoryCacheKey?.key)
+        assertEquals(url, request.memoryCacheKey)
+        val mergedWithLoaderDefaults = request.newBuilder().defaults(loaderDefaults).build()
+        assertSame(Transition.Factory.NONE, mergedWithLoaderDefaults.transitionFactory)
+    }
+
+    @Test
+    fun resolveStateImageRequestModelPreservesImageRequestSettingsWhileDisablingCrossfade() {
+        val context = allocateStubPlatformContext()
+        val customExtraKey = Extras.Key(default = "")
+        val originalRequest = ImageRequest.Builder(context)
+            .data("https://example.com/large.jpg")
+            .memoryCacheKey("caller-memory-key")
+            .size(CoilSize(320, 480))
+            .precision(Precision.EXACT)
+            .crossfade(DEFAULT_IMAGE_CROSSFADE_MS)
+            .apply {
+                extras[customExtraKey] = "preserved-value"
+            }
+            .build()
+
+        assertIs<CrossfadeTransition.Factory>(originalRequest.transitionFactory)
+
+        val resolved = resolveStateImageRequestModel(
+            model = originalRequest,
+            platformContext = context,
+            placeholderMemoryCacheKey = "caller-placeholder",
+            resolvedCacheKey = "ignored-default-key",
+            shouldTrackSource = true,
+            reducedMotion = true,
+        )
+
+        val updatedRequest = assertIs<ImageRequest>(resolved)
+        assertEquals("https://example.com/large.jpg", updatedRequest.data)
+        assertEquals("caller-memory-key", updatedRequest.memoryCacheKey)
+        assertEquals("caller-placeholder", updatedRequest.placeholderMemoryCacheKey?.key)
+        assertEquals(Precision.EXACT, updatedRequest.precision)
+        assertEquals("preserved-value", updatedRequest.extras[customExtraKey])
+        assertSame(Transition.Factory.NONE, updatedRequest.transitionFactory)
+    }
+
+    private fun createCrossfadeDefaults(context: PlatformContext): ImageRequest.Defaults {
+        val template = ImageRequest.Builder(context)
+            .crossfade(DEFAULT_IMAGE_CROSSFADE_MS)
+            .build()
+        return ImageRequest.Defaults(extras = template.extras)
     }
 
     private fun createTestImageRequest(): ImageRequest {

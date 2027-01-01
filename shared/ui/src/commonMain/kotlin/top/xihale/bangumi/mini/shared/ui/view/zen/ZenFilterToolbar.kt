@@ -43,10 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -693,7 +693,7 @@ private fun ZenSortPill(
     modifier: Modifier = Modifier,
 ) {
     val hasQuickMenu = sortMenuOptions.isNotEmpty() && onSelectSortOption != null
-    val rotation by animateFloatAsState(
+    val rotationState = animateFloatAsState(
         targetValue = if (ascending) 180f else 0f,
         label = "zenSortArrowRotation",
     )
@@ -769,7 +769,7 @@ private fun ZenSortPill(
                 Icon(
                     modifier = Modifier
                         .size(15.dp)
-                        .rotate(rotation),
+                        .graphicsLayer { rotationZ = rotationState.value },
                     imageVector = vectorResource(Res.drawable.ic_arrow_down),
                     contentDescription = stringResource(
                         if (ascending) Res.string.zen_filter_sort_asc else Res.string.zen_filter_sort_desc

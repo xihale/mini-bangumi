@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,8 +163,10 @@ import top.xihale.bangumi.mini.shared.ui.component.scroll.zenContentBottomPaddin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMargin
 import top.xihale.bangumi.mini.shared.ui.theme.ContentMarginHalf
 import top.xihale.bangumi.mini.shared.ui.theme.tabularNums
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
@@ -554,6 +557,18 @@ private fun AboutAppBottomSheet(
     onOpenUpstreamRepo: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnOpenForkRepo by rememberUpdatedState(onOpenForkRepo)
+    val currentOnOpenUpstreamRepo by rememberUpdatedState(onOpenUpstreamRepo)
+    val dismissController = remember(sheetState, scope) {
+        AboutSheetDismissController(
+            scope = scope,
+            isVisible = { sheetState.isVisible },
+            hideSheet = { sheetState.hide() },
+        )
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -621,25 +636,63 @@ private fun AboutAppBottomSheet(
 
             Spacer(modifier = Modifier.height(ContentMarginHalf))
             Button(
-                onClick = onOpenForkRepo,
+                onClick = { dismissController.dismissThen { currentOnOpenForkRepo() } },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_open_fork))
             }
             FilledTonalButton(
-                onClick = onOpenUpstreamRepo,
+                onClick = { dismissController.dismissThen { currentOnOpenUpstreamRepo() } },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_open_upstream))
             }
             TextButton(
-                onClick = onDismiss,
+                onClick = { dismissController.dismissThen { currentOnDismiss() } },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
             ) {
                 Text(text = stringResource(Res.string.settings_about_dialog_close))
+            }
+        }
+    }
+}
+
+/**
+ * 关于弹窗按钮关闭动画协调器，防止连点重复触发退场协程，并在隐藏动画结束后执行后续动作。
+ *
+ * @param scope 执行隐藏动画的协程作用域。
+ * @param isVisible 判断底部弹窗当前是否可见。
+ * @param hideSheet 挂起执行底部弹窗隐藏动画的操作。
+ */
+internal class AboutSheetDismissController(
+    private val scope: CoroutineScope,
+    private val isVisible: () -> Boolean,
+    private val hideSheet: suspend () -> Unit,
+) {
+    var isDismissing: Boolean = false
+        private set
+
+    /**
+     * 先播放底部弹窗退场动画，完成后再执行 [onAfterHide]；退场进行中或作用域已取消时忽略重复触发。
+     *
+     * @param onAfterHide 弹窗隐藏完成后执行的回调。
+     */
+    fun dismissThen(onAfterHide: () -> Unit) {
+        if (isDismissing || !scope.isActive) return
+        isDismissing = true
+        scope.launch {
+            try {
+                if (isVisible()) {
+                    hideSheet()
+                }
+            } finally {
+                isDismissing = false
+                if (coroutineContext.isActive) {
+                    onAfterHide()
+                }
             }
         }
     }

@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -821,7 +822,7 @@ fun ZenFilterCollapsibleSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }
-    val arrowRotation by animateFloatAsState(
+    val arrowRotationState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         label = "zenCollapsibleArrow",
     )
@@ -859,7 +860,7 @@ fun ZenFilterCollapsibleSection(
             Icon(
                 modifier = Modifier
                     .size(18.dp)
-                    .rotate(arrowRotation),
+                    .graphicsLayer { rotationZ = arrowRotationState.value },
                 imageVector = vectorResource(Res.drawable.ic_action_arrow_drop_down),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
